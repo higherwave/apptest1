@@ -57,6 +57,17 @@ const sortedMeasures = (list: LaunchMeasure[]) => [...list].sort((a, b) => (a.re
 const totalOf = (t: Theme) => t.projects.reduce((n, p) => n + p.measures.length, 0)
 
 // One measure with its result: what was expected (the sentence) beside what was read, tinted by how it went; earlier readings below.
+// The number stays large; the words after it ("within 60 days", "a quarter") are set smaller so the reading wraps less.
+function ReadingLine({ text }: { text: string }) {
+  const [, num, rest] = /^([\d.,]+(?:\s*%)?)(.*)$/s.exec(text) ?? [null, text || '–', '']
+  return (
+    <p className={styles.reading}>
+      {num}
+      {rest.trim() && <span className={styles.readingUnit}> {rest.trim()}</span>}
+    </p>
+  )
+}
+
 function ResultRow({ m }: { m: LaunchMeasure }) {
   const latest = latestOf(m)
   const v = RESULTS.find((r) => r.key === m.result)
@@ -71,7 +82,7 @@ function ResultRow({ m }: { m: LaunchMeasure }) {
       <p className={styles.expected}>{sentence || 'Not described.'}</p>
       {latest && (
         <>
-          <p className={styles.reading}>{readingText(latest.value, m.unit) || '–'}</p>
+          <ReadingLine text={readingText(latest.value, m.unit)} />
           <p className={styles.asOf}>As of {dayText(latest.on)}</p>
           {latest.note && <p className={styles.note}>{latest.note}</p>}
         </>

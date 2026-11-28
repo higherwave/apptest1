@@ -233,10 +233,15 @@
 }
 
 .reading {
-  // The latest reading: half the old 28px, so a reading like "64 % within 60 days" stays on one line in the detail panel.
-  @include tokens.role('button-sm');
+  // not-a-heading: a large reading (the number; the words after it are .readingUnit)
+  @include tokens.role('display-sm');
   margin: 0;
   color: var(--at-ink);
+}
+
+.readingUnit {
+  // not-a-heading: 18px, the words after the number ("within 60 days", "a quarter")
+  @include tokens.role('title-sm');
 }
 
 .asOf {
