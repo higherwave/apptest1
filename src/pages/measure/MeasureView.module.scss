@@ -233,8 +233,8 @@
 }
 
 .reading {
-  // not-a-heading: a large reading
-  @include tokens.role('display-sm');
+  // The latest reading: half the old 28px, so a reading like "64 % within 60 days" stays on one line in the detail panel.
+  @include tokens.role('button-sm');
   margin: 0;
   color: var(--at-ink);
 }
