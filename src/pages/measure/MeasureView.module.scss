@@ -11,7 +11,8 @@
 // The team and project pickers above the counts.
 .filters {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 16rem));
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 18rem));
+  align-items: end;
   gap: var(--at-space-md);
 
   @media (max-width: 40rem) { grid-template-columns: minmax(0, 1fr); }
@@ -73,7 +74,7 @@
   justify-content: flex-end;
 }
 
-.projectBox { inline-size: min(100%, 18rem); }
+.projectBox { inline-size: 100%; }
 
 .list {
   display: flex;

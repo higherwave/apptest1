@@ -195,25 +195,7 @@ export function MeasureView(props: MeasureViewProps) {
                 <Dropdown id="measure-owner" titleText="Owner" label="All owners" size="md" items={owners} itemToString={(c) => c?.label ?? ''} selectedItem={owners.find((c) => c.id === owner) ?? owners[0]} onChange={({ selectedItem }) => props.onOwner(selectedItem?.id ?? null)} />
               )}
               <Dropdown id="measure-result" titleText="Result" label="All" size="md" items={options} itemToString={(c) => c?.label ?? ''} selectedItem={options.find((r) => r.key === (result ?? 'all')) ?? options[0]} onChange={({ selectedItem }) => props.onResult(!selectedItem || selectedItem.key === 'all' ? null : (selectedItem.key as Result))} />
-          </section>
-          {countAll('needs_attention') > 0 && result !== 'needs_attention' && (
-            <p className={styles.attention} data-testid="needs-attention-callout">
-              <Tag size="sm" type="red">{countAll('needs_attention')} need attention</Tag>
-              <Button kind="ghost" size="sm" onClick={() => props.onResult('needs_attention')}>Show only these</Button>
-            </p>
-          )}
-          {result === 'needs_attention' && (
-            <p className={styles.attention}>
-              <Button kind="ghost" size="sm" onClick={() => props.onResult(null)}>Show everything again</Button>
-            </p>
-          )}
-          {shown.length === 0 ? (
-            <p className={styles.muted}>Nothing matches those choices.</p>
-          ) : (
-            <div className={styles.layout} data-wide={wide}>
-              <div className={styles.listCol}>
               {projectChoices.length > 1 && (
-                <div className={styles.listTools}>
                   <ComboBox
                     id="measure-project"
                     data-testid="measure-project"
@@ -231,8 +213,24 @@ export function MeasureView(props: MeasureViewProps) {
                       return !typed.trim() || item.label.toLowerCase().includes(typed.trim().toLowerCase())
                     }}
                   />
-                </div>
               )}
+          </section>
+          {countAll('needs_attention') > 0 && result !== 'needs_attention' && (
+            <p className={styles.attention} data-testid="needs-attention-callout">
+              <Tag size="sm" type="red">{countAll('needs_attention')} need attention</Tag>
+              <Button kind="ghost" size="sm" onClick={() => props.onResult('needs_attention')}>Show only these</Button>
+            </p>
+          )}
+          {result === 'needs_attention' && (
+            <p className={styles.attention}>
+              <Button kind="ghost" size="sm" onClick={() => props.onResult(null)}>Show everything again</Button>
+            </p>
+          )}
+          {shown.length === 0 ? (
+            <p className={styles.muted}>Nothing matches those choices.</p>
+          ) : (
+            <div className={styles.layout} data-wide={wide}>
+              <div className={styles.listCol}>
               <ul className={styles.list} aria-label="Themes with results">
                 {shown.map((t) => (
                   <ThemeCard key={t.id ?? 'none'} theme={t} selected={t.id === selected?.id} onSelect={() => setSelectedId(t.id)} inlinePanel={!wide && t.id === selected?.id ? <ThemePanel theme={t} onCopy={props.onCopy} /> : undefined} />
