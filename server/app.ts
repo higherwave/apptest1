@@ -1236,7 +1236,7 @@ export function createApp(options: AppOptions = {}) {
     const ctx = c.get('ctx')
     const access = await pulseAccess(getDb(), ctx)
     if (!access) throw new ApiError(404, 'not_found', 'Not found.')
-    if (need === 'edit' && access !== 'edit') throw new ApiError(403, 'forbidden', 'You can view Pulse but not change it.')
+    if (need === 'edit' && access !== 'edit') throw new ApiError(403, 'forbidden', 'You can view Conversational Intelligence but not change it.')
     if (need === 'owner' && ctx.role !== 'owner') throw new ApiError(403, 'forbidden', 'Only an owner can change this.')
   }
   const signalId = (c: Context) => {

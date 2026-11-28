@@ -10,10 +10,10 @@ export function PulseViewers() {
   const set = useSetPulseViewer()
   const members = list.data?.members ?? []
   return (
-    <section className={styles.card} aria-label="Who can view Pulse" data-testid="pulse-viewers-card">
-      <h2 className={styles.head}>Who can view Pulse</h2>
+    <section className={styles.card} aria-label="Who can view Conversational Intelligence" data-testid="pulse-viewers-card">
+      <h2 className={styles.head}>Who can view Conversational Intelligence</h2>
       <p className={styles.text}>
-        Owners and editors can always see Pulse, and editors can change it. Other people see it only when you give them view access here, for example department leaders in sales, customer success, sales ops, product and design. View access
+        Owners and editors can always see Conversational Intelligence, and editors can change it. Other people see it only when you give them view access here, for example department leaders in sales, customer success, sales ops, product and design. View access
         never lets someone change anything.
       </p>
       {list.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load people" subtitle={friendlyMessage(list.error)} />}

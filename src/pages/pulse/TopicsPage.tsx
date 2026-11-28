@@ -86,7 +86,7 @@ export function TopicsPage() {
 
   return (
     <div className={styles.page}>
-      <PageHero title="Topics" description="What customers keep raising, found by Pulse in Slack, Salesforce and call notes, and ranked by how much each counts" glow="left" variant="wave" graphic="pulse" />
+      <PageHero title="Conversational Intelligence" description="What customers keep raising in Slack, Salesforce and call notes, grouped into topics and ranked by how much each counts" glow="left" variant="wave" />
 
       {topics.isPending && (
         <SkeletonRegion label="Loading topics">
@@ -100,7 +100,7 @@ export function TopicsPage() {
         <ul className={styles.notes} aria-label="Waiting">
           <li data-testid="topics-since">
             {plural(list.sinceUpdate, 'signal')} added since topics were last updated.{' '}
-            {list.scheduledUpdates ? 'Topics update by themselves every hour.' : canStart ? 'Update topics in Settings, Pulse to include them.' : 'They are included the next time an owner or editor updates topics.'}
+            {list.scheduledUpdates ? 'Topics update by themselves every hour.' : canStart ? 'Update topics in Settings, Conversational Intelligence, to include them.' : 'They are included the next time an owner or editor updates topics.'}
           </li>
         </ul>
       )}
@@ -118,7 +118,7 @@ export function TopicsPage() {
 
       {list && !list.topics.length && (
         <section className={styles.empty} data-testid="topics-empty">
-          <p className={styles.text}>No topics yet. A topic forms when at least two signals are about the same thing. Pulse reads the Slack channels and Salesforce notes set up in Settings; you can also add call notes.</p>
+          <p className={styles.text}>No topics yet. A topic forms when at least two signals are about the same thing. Topics come from the Slack channels and Salesforce notes set up in Settings; you can also add call notes.</p>
           {canStart && <div className={styles.emptyActions}>
             <Button kind="primary" size="md" data-testid="topics-update" disabled={update.isPending} onClick={() => update.mutate('regroup')}>
               Update topics

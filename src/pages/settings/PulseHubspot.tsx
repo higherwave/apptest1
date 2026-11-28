@@ -53,7 +53,7 @@ export function PulseHubspot() {
     <section className={styles.card} aria-label="HubSpot" data-testid="pulse-hubspot-card">
       <h2 className={styles.head}>HubSpot support tickets</h2>
       <p className={styles.text}>
-        Pulse can read the support tickets in HubSpot, read only: the subject, description and category of each ticket, and the company it belongs to. Agent notes, conversations and contact details are never read, and nothing is ever
+        Conversational Intelligence can read the support tickets in HubSpot, read only: the subject, description and category of each ticket, and the company it belongs to. Agent notes, conversations and contact details are never read, and nothing is ever
         written to HubSpot. Tickets count as their own channel, HubSpot Support.
       </p>
       {connected && (
@@ -104,9 +104,9 @@ export function PulseHubspot() {
           </div>
         </>
       )}
-      {has && <p className={styles.detail}>Support tickets are read about once an hour. Check them now, switch them off or remove them under Where Pulse listens.</p>}
+      {has && <p className={styles.detail}>Support tickets are read about once an hour. Check them now, switch them off or remove them under Where Conversational Intelligence listens.</p>}
       <Modal open={confirming} danger modalHeading="Disconnect HubSpot?" primaryButtonText={disconnect.isPending ? 'Disconnecting…' : 'Disconnect'} secondaryButtonText="Cancel" primaryButtonDisabled={disconnect.isPending} onRequestClose={() => setConfirming(false)} onRequestSubmit={remove} data-testid="hubspot-disconnect-modal">
-        <p>The stored key is deleted and no new tickets are read. Tickets Pulse has already read stay, and you can connect again at any time.</p>
+        <p>The stored key is deleted and no new tickets are read. Tickets Conversational Intelligence has already read stay, and you can connect again at any time.</p>
         {disconnect.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not disconnected" subtitle={friendlyMessage(disconnect.error)} />}
       </Modal>
     </section>

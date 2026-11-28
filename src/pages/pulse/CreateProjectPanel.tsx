@@ -70,7 +70,7 @@ export function CreateProjectPanel({ topics, open, onClose }: { topics: PulseTop
   const signals = topics.reduce((a, t) => a + t.signals, 0)
 
   return (
-    <RightPanel open={open} heading="New Signal Flow project" label="From Pulse" wide onClose={onClose} focus="#pp-name">
+    <RightPanel open={open} heading="New Signal Flow project" label="From Conversational Intelligence" wide onClose={onClose} focus="#pp-name">
       <div className={styles.body} data-testid="create-project-panel">
         <p className={styles.from} data-testid="pp-from">
           From {plural(topics.length, 'topic')} and {plural(signals, 'signal')}: {topics.map((t) => t.title).join(', ')}.

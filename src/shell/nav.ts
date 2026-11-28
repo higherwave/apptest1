@@ -31,7 +31,7 @@ export const SETTINGS_SECTIONS = [
   { key: 'access', label: 'User Access' },
   { key: 'data', label: 'Data' },
   { key: 'audit', label: 'Audit log' },
-  { key: 'pulse', label: 'Pulse' },
+  { key: 'pulse', label: 'Conversational Intelligence' },
   { key: 'apps', label: 'Apps' },
 ]
 
@@ -47,7 +47,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   { label: 'User Access', ownerOnly: true, items: [{ key: 'people', label: 'People', section: 'access', tab: 'people', testId: 'tab-people' }, { key: 'teams', label: 'Teams', section: 'access', tab: 'teams', testId: 'tab-teams' }, { key: 'approvals', label: T.Approvals, section: 'access', tab: 'approvals', testId: 'tab-approvals' }] },
   { label: 'Data and Compliance', ownerOnly: true, items: [{ key: 'data', label: 'Data', section: 'data' }, { key: 'audit', label: 'Audit log', section: 'audit' }] },
   { label: 'Apps', ownerOnly: true, items: [{ key: 'apps', label: 'Apps', section: 'apps' }] },
-  { label: 'Pulse', ownerOnly: true, needsPulse: true, items: [{ key: 'pulse', label: 'Pulse', section: 'pulse' }] },
+  { label: 'Conversational Intelligence', ownerOnly: true, needsPulse: true, items: [{ key: 'pulse', label: 'Conversational Intelligence', section: 'pulse' }] },
 ]
 
 export const SECTION_TITLES: Record<string, string> = Object.fromEntries([

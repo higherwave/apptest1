@@ -34,7 +34,7 @@ export function TestPlanTabsView({ state, project, form, tasks, errors, methodOp
       {fromPulse && (
         <div className={styles.fromPulse} data-testid="from-pulse">
           <span>
-            From Pulse: {fromPulse.topics.length} {fromPulse.topics.length === 1 ? 'topic' : 'topics'}, {fromPulse.signals} {fromPulse.signals === 1 ? 'signal' : 'signals'}.
+            From Conversational Intelligence: {fromPulse.topics.length} {fromPulse.topics.length === 1 ? 'topic' : 'topics'}, {fromPulse.signals} {fromPulse.signals === 1 ? 'signal' : 'signals'}.
           </span>
           {fromPulse.topics.map((t) =>
             t.id ? (

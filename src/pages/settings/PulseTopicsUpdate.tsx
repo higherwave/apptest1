@@ -18,7 +18,7 @@ export function PulseTopicsUpdate() {
       <h2 className={styles.head}>Update topics</h2>
       <p className={styles.text}>
         {topics.data?.scheduledUpdates
-          ? 'Pulse brings the topics up to date by itself every hour: new kept signals join their topics and the ranking is worked out again. Update them now to see a change at once, for example after keeping signals or changing a weight.'
+          ? 'Conversational Intelligence brings the topics up to date by itself every hour: new kept signals join their topics and the ranking is worked out again. Update them now to see a change at once, for example after keeping signals or changing a weight.'
           : 'Topics change only when you update them here: new signals join the topic they fit and the ranking is worked out again. Automatic updates are switched off for now, so nothing changes by itself.'}
         {updatedAt ? ` Last updated ${when(updatedAt)}.` : ' Topics have not been updated yet.'}
       </p>
@@ -36,7 +36,7 @@ export function PulseTopicsUpdate() {
         open={confirming}
         size="sm"
         modalHeading="Regroup all topics?"
-        modalLabel="Pulse"
+        modalLabel="Conversational Intelligence"
         primaryButtonText="Regroup"
         secondaryButtonText="Cancel"
         data-testid="regroup-confirm"
@@ -47,7 +47,7 @@ export function PulseTopicsUpdate() {
         }}
       >
         <p>
-          Every signal is sorted again, by the AI model when it is switched on for this workspace (it uses some of the monthly AI budget) and by word matching when it is not. A topic you renamed, merged, split or dismissed stays as you set it; the others can be renamed or regrouped. Use it to see what the model makes of everything Pulse has heard, not for a routine update.
+          Every signal is sorted again, by the AI model when it is switched on for this workspace (it uses some of the monthly AI budget) and by word matching when it is not. A topic you renamed, merged, split or dismissed stays as you set it; the others can be renamed or regrouped. Use it to see what the model makes of everything Conversational Intelligence has heard, not for a routine update.
         </p>
       </Modal>
     </section>

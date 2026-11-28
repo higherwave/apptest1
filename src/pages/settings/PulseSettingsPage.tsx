@@ -26,7 +26,7 @@ export function PulseSettingsPage() {
   if (me.data && !me.data.features.pulse) {
     return (
       <div className={styles.page}>
-        <p className={styles.text}>Pulse is not switched on for this workspace. Turn it on under Apps.</p>
+        <p className={styles.text}>Conversational Intelligence is not switched on for this workspace. Turn it on under Apps.</p>
       </div>
     )
   }

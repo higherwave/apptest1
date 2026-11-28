@@ -190,8 +190,8 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
                         {(() => {
                           const heard = (pulseTopics ?? []).filter((p) => p.researched.some((r) => r.id === t.id))
                           return heard.length ? (
-                            <section aria-label="Also heard in Pulse" data-testid={`heard-${t.id}`}>
-                              <h3 className={styles.label}>Also heard in Pulse</h3>
+                            <section aria-label="Also heard in Conversational Intelligence" data-testid={`heard-${t.id}`}>
+                              <h3 className={styles.label}>Also heard in Conversational Intelligence</h3>
                               <p className={styles.text}>
                                 {heard.map((p, i) => (
                                   <span key={p.id}>

@@ -25,7 +25,7 @@ export function PulseSalesforce() {
     <section className={styles.card} aria-label="Salesforce" data-testid="pulse-salesforce-card">
       <h2 className={styles.head}>Salesforce, for ARR</h2>
       <p className={styles.text}>
-        Pulse can copy each account's name and annual recurring revenue (ARR) from Salesforce, read only, so topics show the revenue behind the accounts that raised them. A signal's account is matched to a Salesforce account by name,
+        Conversational Intelligence can copy each account's name and annual recurring revenue (ARR) from Salesforce, read only, so topics show the revenue behind the accounts that raised them. A signal's account is matched to a Salesforce account by name,
         ignoring capitals, punctuation and endings like "Inc". Nothing is ever written to Salesforce. Amounts are shown in US dollars.
       </p>
       {done && <InlineNotification hideCloseButton lowContrast kind="success" title="Salesforce is connected" subtitle="Salesforce accepted the sign-in and the ARR field can be read. The secret is stored encrypted and is not shown again. Copy the accounts next." data-testid="connected-salesforce" />}
@@ -73,7 +73,7 @@ export function PulseSalesforce() {
           <span className={styles.detail}>Accounts are also copied by themselves about once a day.</span>
         </div>
       )}
-      <DisconnectModal kind="salesforce" name="Salesforce" open={confirming} pending={disconnect.isPending} error={disconnect.isError ? disconnect.error : null} extra="The accounts and opportunity notes Pulse already read stay." onClose={() => setConfirming(false)} onConfirm={async () => { try { await disconnect.mutateAsync('salesforce'); setConfirming(false); setDone(false) } catch { /* shown */ } }} />
+      <DisconnectModal kind="salesforce" name="Salesforce" open={confirming} pending={disconnect.isPending} error={disconnect.isError ? disconnect.error : null} extra="The accounts and opportunity notes Conversational Intelligence already read stay." onClose={() => setConfirming(false)} onConfirm={async () => { try { await disconnect.mutateAsync('salesforce'); setConfirming(false); setDone(false) } catch { /* shown */ } }} />
     </section>
   )
 }

@@ -20,7 +20,7 @@ export function TopicPeek({ id, onClose }: { id: string | null; onClose: () => v
   const topic = usePulseTopic(shown ?? undefined, undefined, !!shown)
   const t = topic.data
   return (
-    <RightPanel open={!!id} heading={t?.title ?? 'Pulse topic'} label="Pulse topic" onClose={onClose}>
+    <RightPanel open={!!id} heading={t?.title ?? 'Topic'} label="Conversational Intelligence" onClose={onClose}>
       {shown && (
         <div className={panel.body} data-testid="peek-topic">
           <div className={panel.scroll}>
@@ -74,7 +74,7 @@ export function TopicPeek({ id, onClose }: { id: string | null; onClose: () => v
           </div>
           <div className={panel.actions}>
             <Link className={styles.more} to={peekHref({ kind: 'topic', id: shown })} data-testid="peek-more">
-              View details in Pulse
+              View details in Conversational Intelligence
               <ArrowRight size={16} aria-hidden />
             </Link>
           </div>

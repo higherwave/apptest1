@@ -3,7 +3,10 @@
 import brand from '../../brand/brand.json'
 
 export type AppKey = 'signal-flow' | 'pulse'
-export type NavItem = { to: string; label: string; match: (path: string) => boolean }
+export type NavItem = { to: string; label: string; match: (path: string) => boolean; /** Shown only when the workspace has Conversational Intelligence (Pulse) switched on for this person. */ needsPulse?: boolean }
+
+/** The app switcher (the dots at the left of the header, with a card per app). Off: Conversational Intelligence is one section of Signal Flow. Set VITE_SHOW_APP_SWITCHER=true to bring the multi-app header back (the browser tests for Pulse and the launcher run that way). */
+export const SHOW_APP_SWITCHER = import.meta.env.VITE_SHOW_APP_SWITCHER === 'true'
 
 export type AppDef = {
   key: AppKey
@@ -27,6 +30,7 @@ export const APPS: Record<AppKey, AppDef> = {
     icon: '/app-icons/signal-flow-128.png',
     items: [
       { to: '/insights/themes', label: 'Platform Insights', match: startsWith('/insights') },
+      { to: '/pulse', label: 'Conversational Intelligence', match: startsWith('/pulse'), needsPulse: true },
       { to: '/projects', label: 'Projects', match: (p) => startsWith('/projects')(p) || startsWith('/requirements')(p) || startsWith('/launches')(p) },
       { to: '/measure', label: 'Measure', match: startsWith('/measure') },
     ],
@@ -35,7 +39,7 @@ export const APPS: Record<AppKey, AppDef> = {
   },
   pulse: {
     key: 'pulse',
-    name: 'Pulse',
+    name: 'Conversational Intelligence',
     blurb: 'What customers are telling you',
     icon: '/app-icons/pulse-128.png',
     items: [
@@ -46,7 +50,8 @@ export const APPS: Record<AppKey, AppDef> = {
   },
 }
 
-export const appFor = (path: string): AppDef => (APPS.pulse.owns(path) ? APPS.pulse : APPS['signal-flow'])
+// Conversational Intelligence (key 'pulse') is a section of Signal Flow while SHOW_APP_SWITCHER is off, so its pages get Signal Flow's header; its own app definition stays for when the suite comes back.
+export const appFor = (path: string): AppDef => (SHOW_APP_SWITCHER && APPS.pulse.owns(path) ? APPS.pulse : APPS['signal-flow'])
 
 /** Where people land after signing in: Platform Insights, Signal Flow's home. Not an app of its own, so it has no launcher card. */
 export const HOME = { to: '/insights/themes', label: 'Platform Insights', blurb: 'Everything the suite has learned', icon: '/app-icons/platform-insights-128.png' }

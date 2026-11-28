@@ -44,9 +44,9 @@ export function AddCallNotes({ open, onClose }: { open: boolean; onClose: () => 
     }
   }
   return (
-    <RightPanel open={open} heading="Add call notes" label="Pulse" onClose={close}>
+    <RightPanel open={open} heading="Add call notes" label="Conversational Intelligence" onClose={close}>
       <div className={styles.form} data-testid="pulse-import">
-        <p className={styles.text}>Paste a transcript from a customer meeting, or type an ad-hoc note. Each paragraph (or line) becomes a signal. Slack and Salesforce are read by Pulse itself.</p>
+        <p className={styles.text}>Paste a transcript from a customer meeting, or type an ad-hoc note. Each paragraph (or line) becomes a signal. Slack and Salesforce are read by Conversational Intelligence itself.</p>
         <TextArea id="notes-text" data-testid="notes-text" labelText="Notes" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         <TextInput id="notes-label" labelText="What the notes are" placeholder="Renewal call with Northwind" value={label} onChange={(e) => setLabel(e.target.value)} />
         <div className={styles.row}>
@@ -65,7 +65,7 @@ export function AddCallNotes({ open, onClose }: { open: boolean; onClose: () => 
             subtitle={[
               result.created ? 'They count at once, and topics pick them up at the next update.' : 'Very short lines are left out.',
               result.skipped ? `${plural(result.skipped, 'more paragraph')} were left out: at most 200 are added at a time.` : '',
-              result.duplicates ? `${plural(result.duplicates, 'paragraph')} repeated what Pulse already has.` : '',
+              result.duplicates ? `${plural(result.duplicates, 'paragraph')} repeated what Conversational Intelligence already has.` : '',
             ].filter(Boolean).join(' ')}
             data-testid="notes-result"
           />

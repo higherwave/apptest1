@@ -37,9 +37,9 @@ export function PulseSources() {
   const sources = list.data?.sources ?? []
   return (
     <section className={styles.card} aria-label="Feedback sources" data-testid="pulse-sources-card">
-      <h2 className={styles.head}>Where Pulse listens</h2>
+      <h2 className={styles.head}>Where Conversational Intelligence listens</h2>
       <p className={styles.text}>
-        Pulse reads only the Slack channels you list here, never the rest of Slack. Pick channels set up for customer feedback and pain points. Each is read about once an hour. Messages from bots and joins are left out, and a message is never read twice.
+        Conversational Intelligence reads only the Slack channels you list here, never the rest of Slack. Pick channels set up for customer feedback and pain points. Each is read about once an hour. Messages from bots and joins are left out, and a message is never read twice.
         Everything read counts at once and joins the topics at the next update; a person dismisses a topic that is not useful.
       </p>
       {list.data && !list.data.slackConnected && (
