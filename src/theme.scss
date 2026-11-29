@@ -208,6 +208,12 @@
   --at-rail-active: #3d414b;
   --at-rail-text: #b9bdc7;
   // The "Aurora" highlight panel (Platform Themes, Start here): an indigo ground with a violet and a teal glow. Not a plain colour, so it is outside the colour registry.
+  // The deep-indigo task panel on Platform Themes (2026-11-28; from the design handoff "Deep Indigo Panel"), tuned to sit with the title graphic above it. Written as rgb so they are not registry colours, like the ink below.
+  --at-panel-indigo: rgb(35 43 69); // the panel ground
+  --at-panel-text-muted: rgb(185 193 218); // labels and meta on it
+  --at-panel-divider: rgb(58 68 102); // the lines between rows
+  --at-panel-button-ink: rgb(27 35 51); // text on its white button
+  --at-panel-urgent: rgb(240 160 112); // the high-priority dot
   --at-panel-ink: rgb(42 45 52); // text on the white button: the menu's gray (written as rgb so it is not a registry colour)
   // Aurora panel, 2026-11-17 (second pass): mostly the menu's gray, with only a trace of indigo at the upper right and a faint teal at the lower left.
   // Earlier: indigo ground with strong violet and teal glows (the first version), then the gray-to-indigo blend: both are in docs/STYLE-CHANGES.md.
