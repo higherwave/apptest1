@@ -102,6 +102,21 @@ export const reopenSchema = z.object({ reason: text(1000).min(3, 'Say why the re
 export const setupSchema = z.object({ status: z.enum(['done', 'skipped']), acknowledged: z.array(z.boolean()).max(10).optional() })
 // Pulse
 export const pulsePreviewSchema = z.object({ enabled: z.boolean() })
+// Timbre
+export const timbreItemSchema = z.object({ value: text(200).min(1, 'Enter a value.') })
+export const timbreReleaseSchema = z.object({ note: optionalText(500) })
+const tag = text(40).min(1)
+export const timbrePrototypeSchema = z.object({
+  title: text(160).min(1, 'Enter a title.'),
+  url: text(2000).regex(/^https?:\/\/\S+$/i, 'Enter a link that starts with http:// or https://.'),
+  product: optionalText(80),
+  pattern: optionalText(120),
+  usageNotes: optionalText(4000),
+  status: z.enum(['exploring', 'chosen', 'built', 'retired']).default('exploring'),
+  tags: z.array(tag).max(12).default([]),
+  ownerId: z.string().uuid().nullish().transform((v) => v ?? null),
+})
+export const timbrePrototypePatchSchema = timbrePrototypeSchema.partial()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-11-20.').refine((d) => !Number.isNaN(Date.parse(d)), 'That is not a date.')
 const signalKind = z.enum(['complaint', 'request', 'praise', 'question', 'other'])
 const channel = z.enum(['slack', 'call_notes', 'salesforce', 'support_tickets'])

@@ -7,7 +7,13 @@ const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLin
 export function AppMark({ app, size = 28 }: { app: AppKey; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable="false">
-      {app === 'pulse' ? (
+      {app === 'timbre' ? (
+        <>
+          <path {...line} d="M2.5 12c2-5 4-5 6 0s4 5 6 0 4-5 7 0" />
+          <path {...line} d="M2.5 8c2-3 4-3 6 0s4 3 6 0 4-3 7 0" opacity="0.6" />
+          <path {...line} d="M2.5 16c2-3 4-3 6 0s4 3 6 0 4-3 7 0" opacity="0.6" />
+        </>
+      ) : app === 'pulse' ? (
         <>
           <path {...line} d="M2.5 13h3.5l2-4" />
           <path {...line} d="M8 9l3.5 10 3-14" />

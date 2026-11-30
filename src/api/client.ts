@@ -171,11 +171,36 @@ export const getPulseDemo = () => request<PulsePreview>('/pulse/demo')
 export const setPulseDemo = (enabled: boolean) => request<PulsePreview>('/pulse/demo', { method: 'PUT', body: { enabled } })
 export const getPulsePreview = () => request<PulsePreview>('/pulse/preview')
 export const setPulsePreview = (enabled: boolean) => request<PulsePreview>('/pulse/preview', { method: 'PUT', body: { enabled } })
+// Timbre: a team's design system and the prototype gallery.
+export type TimbreDesignSystem = components['schemas']['TimbreDesignSystem']
+export type TimbreItem = components['schemas']['TimbreItem']
+export type TimbreVersion = components['schemas']['TimbreVersion']
+export type TimbreChange = components['schemas']['TimbreChange']
+export type TimbreCompare = components['schemas']['TimbreCompare']
+export type TimbrePrototype = components['schemas']['TimbrePrototype']
+export type TimbrePrototypeList = components['schemas']['TimbrePrototypeList']
+export type TimbrePrototypeInput = components['schemas']['TimbrePrototypeInput']
+export const getTimbrePreview = () => request<PulsePreview>('/timbre/preview')
+export const setTimbrePreview = (enabled: boolean) => request<PulsePreview>('/timbre/preview', { method: 'PUT', body: { enabled } })
+export const getTimbreDesignSystem = () => request<TimbreDesignSystem>('/timbre/design-system')
+export const setTimbreItem = (id: string, value: string) => request<TimbreDesignSystem>(`/timbre/design-system/items/${encodeURIComponent(id)}`, { method: 'PUT', body: { value } })
+export const clearTimbreItem = (id: string) => request<TimbreDesignSystem>(`/timbre/design-system/items/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const discardTimbreDraft = () => request<TimbreDesignSystem>('/timbre/design-system/discard', { method: 'POST' })
+export const releaseTimbre = (note: string | null) => request<TimbreDesignSystem & { version: number }>('/timbre/design-system/release', { method: 'POST', body: { note } })
+export const listTimbreVersions = () => request<{ versions: TimbreVersion[] }>('/timbre/versions')
+export const compareTimbreVersions = (from: number, to: number | 'draft') => request<TimbreCompare>(`/timbre/versions/compare?from=${from}&to=${to}`)
+export const restoreTimbreVersion = (n: number) => request<TimbreDesignSystem & { version: number }>(`/timbre/versions/${n}/restore`, { method: 'POST' })
 export type SignalOrigin = 'auto' | 'manual'
 const query = (params: Record<string, string | undefined>) => {
   const q = Object.entries(params).filter((e): e is [string, string] => !!e[1]).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
   return q ? `?${q}` : ''
 }
+export type TimbreFilter = { status?: string; owner?: string; product?: string; pattern?: string; tag?: string; q?: string }
+export const listTimbrePrototypes = (f: TimbreFilter = {}) => request<TimbrePrototypeList>(`/timbre/prototypes${query(f)}`)
+export const getTimbrePrototype = (id: string) => request<TimbrePrototype>(`/timbre/prototypes/${id}`)
+export const createTimbrePrototype = (body: Partial<TimbrePrototypeInput>) => request<TimbrePrototype>('/timbre/prototypes', { method: 'POST', body })
+export const updateTimbrePrototype = (id: string, body: Partial<TimbrePrototypeInput>) => request<TimbrePrototype>(`/timbre/prototypes/${id}`, { method: 'PATCH', body })
+export const deleteTimbrePrototype = (id: string) => request<void>(`/timbre/prototypes/${id}`, { method: 'DELETE' })
 export const listPulseSignals = (status?: PulseStatus, origin?: SignalOrigin) => request<PulseSignalList>(`/pulse/signals${query({ status, origin })}`)
 export const addPulseSignal = (body: NewPulseSignal) => request<PulseSignal>('/pulse/signals', { method: 'POST', body })
 export const importPulseNotes = (body: { text: string; channel?: PulseChannel; sourceLabel?: string | null; sourceUrl?: string | null; saidBy?: string | null; account?: string | null; occurredOn?: string | null }) => request<{ created: number; skipped: number; duplicates: number }>('/pulse/signals/import', { method: 'POST', body })

@@ -2087,6 +2087,258 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /timbre/preview:
+    get:
+      operationId: getTimbrePreview
+      summary: Whether the Timbre preview is switched on for this workspace. Owners only (403 otherwise).
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PulsePreview' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setTimbrePreview
+      summary: An owner switches the Timbre preview on or off for the workspace. Recorded in the audit log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PulsePreview' }
+      responses:
+        '200':
+          description: The switch after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PulsePreview' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/design-system:
+    get:
+      operationId: getTimbreDesignSystem
+      summary: >
+        The workspace's design system: the core release's tokens and components with their tier (free, bounded, locked), the value in force in the draft, the released value, a contrast check of every
+        color pair that must be readable, the latest released version, whether the draft differs from it, and why a release would be refused right now. 404 unless Timbre is on for the caller.
+      responses:
+        '200':
+          description: The design system.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreDesignSystem' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/design-system/items/{id}:
+    put:
+      operationId: setTimbreItem
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'An item id such as primary or radius.' }
+      summary: Sets one item in the draft. A locked item is refused (422); a bounded value outside its range is refused (422); a value equal to the core default clears the override. Owners and editors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: { type: string }
+      responses:
+        '200':
+          description: The design system after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreDesignSystem' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: clearTimbreItem
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: 'An item id such as primary or radius.' }
+      summary: Takes one item's override out of the draft, back to the core default. Owners and editors.
+      responses:
+        '200':
+          description: The design system after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreDesignSystem' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/design-system/discard:
+    post:
+      operationId: discardTimbreDraft
+      summary: Puts the draft back to the latest release (or to the core, when nothing is released). Owners and editors.
+      responses:
+        '200':
+          description: The design system after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreDesignSystem' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/design-system/release:
+    post:
+      operationId: releaseTimbre
+      summary: >
+        Releases the draft as the next numbered version, which is never changed afterwards. Owners only. Refused with 409 `nothing_to_release` when nothing changed, and 409 `release_blocked`
+        (with `blockers`) when a color pair fails its contrast or the draft holds a bounded change. A release changes no running page.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: [string, 'null'] }
+      responses:
+        '201':
+          description: The new version number, and the design system after the release.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreReleased' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/versions:
+    get:
+      operationId: listTimbreVersions
+      summary: The workspace's released versions, newest first, each with who released it, its note, and how many values it changed from the version before.
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versions]
+                properties:
+                  versions:
+                    type: array
+                    items: { $ref: '#/components/schemas/TimbreVersion' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/versions/compare:
+    get:
+      operationId: compareTimbreVersions
+      summary: What changed between two versions (`from` may be 0 for the core as shipped; `to` may be `draft`), as the values in force.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: integer, minimum: 0 } }
+        - { name: to, in: query, required: true, schema: { type: string }, description: 'A version number, or draft.' }
+      responses:
+        '200':
+          description: The changes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreCompare' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/versions/{number}/restore:
+    post:
+      operationId: restoreTimbreVersion
+      summary: Makes a new version that is a copy of an older one, and sets the draft to match. History is never rewritten. Owners only. 409 `nothing_to_release` when the latest already matches.
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '201':
+          description: The new version number, and the design system after the restore.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreReleased' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/prototypes:
+    get:
+      operationId: listTimbrePrototypes
+      summary: The prototype gallery, filtered, with the values each filter can take. Everyone with Timbre access may read.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [exploring, chosen, built, retired] } }
+        - { name: owner, in: query, required: false, schema: { type: string } }
+        - { name: product, in: query, required: false, schema: { type: string } }
+        - { name: pattern, in: query, required: false, schema: { type: string } }
+        - { name: tag, in: query, required: false, schema: { type: string } }
+        - { name: q, in: query, required: false, schema: { type: string }, description: 'Words in the title, pattern or usage notes.' }
+      responses:
+        '200':
+          description: The prototypes and facets.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbrePrototypeList' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createTimbrePrototype
+      summary: Registers a prototype by link. Owners and editors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimbrePrototypeInput' }
+      responses:
+        '201':
+          description: The prototype.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbrePrototype' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/prototypes/{id}:
+    get:
+      operationId: getTimbrePrototype
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: One prototype, for its detail page.
+      responses:
+        '200':
+          description: The prototype.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbrePrototype' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateTimbrePrototype
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: Changes a prototype's details. Owners and editors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimbrePrototypeInput' }
+      responses:
+        '200':
+          description: The prototype after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbrePrototype' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteTimbrePrototype
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: Removes a prototype from the gallery. Owners and editors.
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /pulse/preview:
     get:
       operationId: getPulsePreview
@@ -4376,6 +4628,130 @@ components:
           items: { $ref: '#/components/schemas/BoardChange' }
         keep: { type: integer }
         applied: { type: boolean }
+    TimbreItem:
+      type: object
+      required: [id, kind, category, name, tier, description, value, overridden, releasedValue]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [token, component] }
+        category: { type: string }
+        name: { type: string }
+        tier: { type: string, enum: [free, bounded, locked] }
+        description: { type: string }
+        type: { type: string, enum: [color, font, length, number, enum] }
+        default: { type: string }
+        min: { type: number }
+        max: { type: number }
+        unit: { type: string }
+        options: { type: array, items: { type: string } }
+        locks: { type: string, description: 'Components only: what the lock holds in place.' }
+        value: { type: [string, 'null'], description: 'The value in force in the draft (tokens only).' }
+        overridden: { type: boolean }
+        releasedValue: { type: [string, 'null'] }
+    TimbreContrast:
+      type: object
+      required: [text, on, label, needs, ratio, pass]
+      properties:
+        text: { type: string }
+        on: { type: string }
+        label: { type: string }
+        needs: { type: number }
+        ratio: { type: number }
+        pass: { type: boolean }
+    TimbreDesignSystem:
+      type: object
+      required: [coreRelease, items, values, contrast, latest, unreleased, blockers]
+      properties:
+        coreRelease: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/TimbreItem' } }
+        values: { type: object, additionalProperties: { type: string } }
+        contrast: { type: array, items: { $ref: '#/components/schemas/TimbreContrast' } }
+        latest: { type: [integer, 'null'] }
+        unreleased: { type: boolean }
+        blockers: { type: array, items: { type: string } }
+    TimbreReleased:
+      allOf:
+        - { $ref: '#/components/schemas/TimbreDesignSystem' }
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer }
+    TimbreVersion:
+      type: object
+      required: [number, baseCore, parentNumber, note, restoredFrom, publishedAt, publishedBy, changes]
+      properties:
+        number: { type: integer }
+        baseCore: { type: string }
+        parentNumber: { type: [integer, 'null'] }
+        note: { type: [string, 'null'] }
+        restoredFrom: { type: [integer, 'null'] }
+        publishedAt: { type: string }
+        publishedBy: { type: [string, 'null'] }
+        changes: { type: integer }
+    TimbreChange:
+      type: object
+      required: [id, name, tier, from, to]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        tier: { type: string, enum: [free, bounded, locked] }
+        from: { type: string }
+        to: { type: string }
+    TimbreCompare:
+      type: object
+      required: [from, to, changes]
+      properties:
+        from: { type: integer }
+        to: { oneOf: [{ type: integer }, { type: string, enum: [draft] }] }
+        changes: { type: array, items: { $ref: '#/components/schemas/TimbreChange' } }
+    TimbrePrototypeInput:
+      type: object
+      properties:
+        title: { type: string }
+        url: { type: string }
+        product: { type: [string, 'null'] }
+        pattern: { type: [string, 'null'] }
+        usageNotes: { type: [string, 'null'] }
+        status: { type: string, enum: [exploring, chosen, built, retired] }
+        tags: { type: array, items: { type: string } }
+        ownerId: { type: [string, 'null'] }
+    TimbrePrototype:
+      type: object
+      required: [id, title, url, product, pattern, usageNotes, status, tags, ownerId, ownerName, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        url: { type: string }
+        product: { type: [string, 'null'] }
+        pattern: { type: [string, 'null'] }
+        usageNotes: { type: [string, 'null'] }
+        status: { type: string, enum: [exploring, chosen, built, retired] }
+        tags: { type: array, items: { type: string } }
+        ownerId: { type: [string, 'null'] }
+        ownerName: { type: [string, 'null'] }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    TimbrePrototypeList:
+      type: object
+      required: [prototypes, facets]
+      properties:
+        prototypes: { type: array, items: { $ref: '#/components/schemas/TimbrePrototype' } }
+        facets:
+          type: object
+          required: [statuses, owners, products, patterns, tags]
+          properties:
+            statuses: { type: array, items: { type: string } }
+            owners:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+            products: { type: array, items: { type: string } }
+            patterns: { type: array, items: { type: string } }
+            tags: { type: array, items: { type: string } }
     PulsePreview:
       type: object
       required: [enabled]
@@ -5350,7 +5726,7 @@ components:
         mailConfigured: { type: boolean, description: 'False when this deployment has no email sender set up.' }
     Me:
       type: object
-      required: [userId, email, displayName, avatarUrl, workspaceId, workspaceName, role, via, external, signInAvailable, rolesManagedBySso, teamsManagedBySso, teams, features]
+      required: [userId, email, displayName, avatarUrl, workspaceId, workspaceName, role, via, external, signInAvailable, rolesManagedBySso, teamsManagedBySso, teams, features, timbre]
       properties:
         userId: { type: string }
         email: { type: string }
@@ -5371,6 +5747,10 @@ components:
           properties:
             pulse: { type: boolean }
             pulseEdit: { type: boolean }
+        timbre:
+          type: [string, 'null']
+          enum: [owner, edit, view, null]
+          description: 'What this caller may do in Timbre, or null when they cannot see it: Timbre is off until an owner switches the preview on, and is never shown to the read-only demo visitor or an external member. Everyone else with access reads; owners and editors change the draft and the gallery; only an owner releases.'
         teams:
           type: array
           description: 'The teams the person belongs to, with their role in each. A leader (workspace owner) sees every team''s projects whether or not they belong to it.'

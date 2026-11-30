@@ -28,7 +28,7 @@ export function AppHeader() {
   const settings = pathname.startsWith('/settings')
 
   // Pulse is an app an owner switches on for the workspace: the server says whether this person may use it, and nobody else gets even a launcher card.
-  const apps: AppDef[] = SHOW_APP_SWITCHER ? [APPS['signal-flow'], ...(me.data?.features.pulse ? [APPS.pulse] : [])] : []
+  const apps: AppDef[] = SHOW_APP_SWITCHER ? [APPS['signal-flow'], ...(me.data?.features.pulse ? [APPS.pulse] : []), ...(me.data?.timbre ? [APPS.timbre] : [])] : []
   const items = app.items.filter((i) => !i.needsPulse || !!me.data?.features.pulse).map((i) => ({ ...i, active: !settings && i.match(pathname) }))
   const current = settings ? 'Settings' : (items.find((i) => i.active)?.label ?? app.name)
   // The links out of the app are brand settings; with none, they are not shown.

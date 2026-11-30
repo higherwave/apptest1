@@ -22,6 +22,9 @@ import { DesignPage } from './pages/design/DesignPage'
 import { MeasurePage } from './pages/measure/MeasurePage'
 import { TopicsPage } from './pages/pulse/TopicsPage'
 import { TopicDetailPage } from './pages/pulse/TopicDetailPage'
+import { DesignSystemPage } from './pages/timbre/DesignSystemPage'
+import { GalleryPage } from './pages/timbre/GalleryPage'
+import { PrototypeDetailPage } from './pages/timbre/PrototypeDetailPage'
 import { AppsPage } from './pages/settings/AppsPage'
 import { LaunchPage } from './pages/launch/LaunchPage'
 import { LaunchByIdPage } from './pages/launch/LaunchByIdPage'
@@ -84,6 +87,9 @@ export function App() {
         <Route path="pulse" element={<TopicsPage />} />
         <Route path="pulse/topics/:id" element={<TopicDetailPage />} />
         <Route path="pulse/signals" element={<Navigate to="/pulse?tab=all" replace />} />
+        <Route path="timbre" element={<DesignSystemPage />} />
+        <Route path="timbre/gallery" element={<GalleryPage />} />
+        <Route path="timbre/gallery/:id" element={<PrototypeDetailPage />} />
         <Route path="projects/:projectId/:section" element={<Placeholder />} />
         <Route path="members" element={<Navigate to="/settings/access?tab=people" replace />} />
         <Route path="insights/themes" element={<InsightThemesPage />} />

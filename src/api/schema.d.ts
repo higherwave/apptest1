@@ -1572,6 +1572,181 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the Timbre preview is switched on for this workspace. Owners only (403 otherwise). */
+        get: operations["getTimbrePreview"];
+        /** An owner switches the Timbre preview on or off for the workspace. Recorded in the audit log. */
+        put: operations["setTimbrePreview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/design-system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The workspace's design system: the core release's tokens and components with their tier (free, bounded, locked), the value in force in the draft, the released value, a contrast check of every color pair that must be readable, the latest released version, whether the draft differs from it, and why a release would be refused right now. 404 unless Timbre is on for the caller. */
+        get: operations["getTimbreDesignSystem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/design-system/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets one item in the draft. A locked item is refused (422); a bounded value outside its range is refused (422); a value equal to the core default clears the override. Owners and editors. */
+        put: operations["setTimbreItem"];
+        post?: never;
+        /** Takes one item's override out of the draft, back to the core default. Owners and editors. */
+        delete: operations["clearTimbreItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/design-system/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts the draft back to the latest release (or to the core, when nothing is released). Owners and editors. */
+        post: operations["discardTimbreDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/design-system/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Releases the draft as the next numbered version, which is never changed afterwards. Owners only. Refused with 409 `nothing_to_release` when nothing changed, and 409 `release_blocked` (with `blockers`) when a color pair fails its contrast or the draft holds a bounded change. A release changes no running page. */
+        post: operations["releaseTimbre"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The workspace's released versions, newest first, each with who released it, its note, and how many values it changed from the version before. */
+        get: operations["listTimbreVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/versions/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What changed between two versions (`from` may be 0 for the core as shipped; `to` may be `draft`), as the values in force. */
+        get: operations["compareTimbreVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/versions/{number}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes a new version that is a copy of an older one, and sets the draft to match. History is never rewritten. Owners only. 409 `nothing_to_release` when the latest already matches. */
+        post: operations["restoreTimbreVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/prototypes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The prototype gallery, filtered, with the values each filter can take. Everyone with Timbre access may read. */
+        get: operations["listTimbrePrototypes"];
+        put?: never;
+        /** Registers a prototype by link. Owners and editors. */
+        post: operations["createTimbrePrototype"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/prototypes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One prototype, for its detail page. */
+        get: operations["getTimbrePrototype"];
+        put?: never;
+        post?: never;
+        /** Removes a prototype from the gallery. Owners and editors. */
+        delete: operations["deleteTimbrePrototype"];
+        options?: never;
+        head?: never;
+        /** Changes a prototype's details. Owners and editors. */
+        patch: operations["updateTimbrePrototype"];
+        trace?: never;
+    };
     "/pulse/preview": {
         parameters: {
             query?: never;
@@ -3300,6 +3475,113 @@ export interface components {
             keep: number;
             applied: boolean;
         };
+        TimbreItem: {
+            id: string;
+            /** @enum {string} */
+            kind: "token" | "component";
+            category: string;
+            name: string;
+            /** @enum {string} */
+            tier: "free" | "bounded" | "locked";
+            description: string;
+            /** @enum {string} */
+            type?: "color" | "font" | "length" | "number" | "enum";
+            default?: string;
+            min?: number;
+            max?: number;
+            unit?: string;
+            options?: string[];
+            /** @description Components only: what the lock holds in place. */
+            locks?: string;
+            /** @description The value in force in the draft (tokens only). */
+            value: string | null;
+            overridden: boolean;
+            releasedValue: string | null;
+        };
+        TimbreContrast: {
+            text: string;
+            on: string;
+            label: string;
+            needs: number;
+            ratio: number;
+            pass: boolean;
+        };
+        TimbreDesignSystem: {
+            coreRelease: string;
+            items: components["schemas"]["TimbreItem"][];
+            values: {
+                [key: string]: string;
+            };
+            contrast: components["schemas"]["TimbreContrast"][];
+            latest: number | null;
+            unreleased: boolean;
+            blockers: string[];
+        };
+        TimbreReleased: components["schemas"]["TimbreDesignSystem"] & {
+            version: number;
+        };
+        TimbreVersion: {
+            number: number;
+            baseCore: string;
+            parentNumber: number | null;
+            note: string | null;
+            restoredFrom: number | null;
+            publishedAt: string;
+            publishedBy: string | null;
+            changes: number;
+        };
+        TimbreChange: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            tier: "free" | "bounded" | "locked";
+            from: string;
+            to: string;
+        };
+        TimbreCompare: {
+            from: number;
+            to: number | "draft";
+            changes: components["schemas"]["TimbreChange"][];
+        };
+        TimbrePrototypeInput: {
+            title?: string;
+            url?: string;
+            product?: string | null;
+            pattern?: string | null;
+            usageNotes?: string | null;
+            /** @enum {string} */
+            status?: "exploring" | "chosen" | "built" | "retired";
+            tags?: string[];
+            ownerId?: string | null;
+        };
+        TimbrePrototype: {
+            id: string;
+            title: string;
+            url: string;
+            product: string | null;
+            pattern: string | null;
+            usageNotes: string | null;
+            /** @enum {string} */
+            status: "exploring" | "chosen" | "built" | "retired";
+            tags: string[];
+            ownerId: string | null;
+            ownerName: string | null;
+            createdAt: string;
+            updatedAt: string;
+        };
+        TimbrePrototypeList: {
+            prototypes: components["schemas"]["TimbrePrototype"][];
+            facets: {
+                statuses: string[];
+                owners: {
+                    id: string;
+                    name: string;
+                }[];
+                products: string[];
+                patterns: string[];
+                tags: string[];
+            };
+        };
         PulsePreview: {
             enabled: boolean;
         };
@@ -4221,6 +4503,11 @@ export interface components {
                 pulse: boolean;
                 pulseEdit: boolean;
             };
+            /**
+             * @description What this caller may do in Timbre, or null when they cannot see it: Timbre is off until an owner switches the preview on, and is never shown to the read-only demo visitor or an external member. Everyone else with access reads; owners and editors change the draft and the gallery; only an owner releases.
+             * @enum {string|null}
+             */
+            timbre: "owner" | "edit" | "view" | null;
             /** @description The teams the person belongs to, with their role in each. A leader (workspace owner) sees every team's projects whether or not they belong to it. */
             teams: {
                 id: string;
@@ -8032,6 +8319,403 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getTimbrePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PulsePreview"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    setTimbrePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PulsePreview"];
+            };
+        };
+        responses: {
+            /** @description The switch after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PulsePreview"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getTimbreDesignSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design system. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreDesignSystem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setTimbreItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An item id such as primary or radius. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    value: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The design system after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreDesignSystem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    clearTimbreItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An item id such as primary or radius. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design system after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreDesignSystem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    discardTimbreDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design system after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreDesignSystem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    releaseTimbre: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The new version number, and the design system after the release. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreReleased"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listTimbreVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: components["schemas"]["TimbreVersion"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    compareTimbreVersions: {
+        parameters: {
+            query: {
+                from: number;
+                /** @description A version number, or draft. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreCompare"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    restoreTimbreVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new version number, and the design system after the restore. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreReleased"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listTimbrePrototypes: {
+        parameters: {
+            query?: {
+                status?: "exploring" | "chosen" | "built" | "retired";
+                owner?: string;
+                product?: string;
+                pattern?: string;
+                tag?: string;
+                /** @description Words in the title, pattern or usage notes. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prototypes and facets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbrePrototypeList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createTimbrePrototype: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimbrePrototypeInput"];
+            };
+        };
+        responses: {
+            /** @description The prototype. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbrePrototype"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getTimbrePrototype: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prototype. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbrePrototype"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteTimbrePrototype: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateTimbrePrototype: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimbrePrototypeInput"];
+            };
+        };
+        responses: {
+            /** @description The prototype after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbrePrototype"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };

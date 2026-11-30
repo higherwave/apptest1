@@ -25,7 +25,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, reviewerAwaySchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, reviewerAwaySchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   CannotUndo, getBoard, getStory, moveStory, NoBoard, NothingToUndo, patchStory, saveChecklist, StoryNotFound, StoryVersionConflict, undoMove, UnknownChecklistItem,
 } from './stories.js'
@@ -52,6 +52,7 @@ import { requirementsHtml, storyboardHtml } from './launch-documents.js'
 import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
+import { clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, release as releaseTimbre, restore as restoreTimbre, setOverride, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype } from './timbre.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
@@ -226,6 +227,8 @@ export function createApp(options: AppOptions = {}) {
       teamsManagedBySso: !!ssoPolicy(env).teamGroupPrefix,
       teams,
       features: await (async () => { const access = await pulseAccess(getDb(), ctx); return { pulse: access !== null, pulseEdit: access === 'edit' } })(),
+      // Timbre: what this person may do there (null: nothing, and the app is not shown). Kept apart from `features`, which Pulse's tests pin.
+      timbre: await timbreAccess(getDb(), ctx),
     })
   })
 
@@ -1270,6 +1273,121 @@ export function createApp(options: AppOptions = {}) {
     c.header('Cache-Control', 'private, no-store')
     return c.json({ enabled: input.enabled })
   })
+  // Timbre: a team's version of the core design system, and a stand-alone gallery of prototypes (timbre.ts). Only while an owner has switched Timbre on; anyone with no access gets the
+  // answer a page that does not exist gives. Everyone signed in may read; owners and editors change the draft and the gallery; only an owner releases or restores a version.
+  const timbreOnly = async (c: Context, need: 'view' | 'edit' | 'owner' = 'view') => {
+    const access = await timbreAccess(getDb(), c.get('ctx'))
+    if (!access) throw new ApiError(404, 'not_found', 'Not found.')
+    if (need === 'edit' && access === 'view') throw new ApiError(403, 'forbidden', 'You can view Timbre but not change it.')
+    if (need === 'owner' && access !== 'owner') throw new ApiError(403, 'forbidden', 'Only an owner can do this.')
+  }
+  const timbreErrors = async <T,>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run()
+    } catch (err) {
+      if (err instanceof TimbreNotFound) throw new ApiError(404, 'not_found', 'Not found.')
+      if (err instanceof TimbreRefused) throw new ApiError(err.code === 'invalid_value' ? 422 : 409, err.code === 'invalid_value' ? 'validation_failed' : err.code, err.message, err.field, err.extra)
+      throw err
+    }
+  }
+  const timbreItemId = (c: Context) => {
+    const id = c.req.param('id') ?? ''
+    if (!/^[a-z][a-z0-9-]{0,60}$/.test(id)) throw new ApiError(404, 'not_found', 'Not found.')
+    return id
+  }
+  const timbreNumber = (v: string | undefined) => {
+    const n = Number(v)
+    if (!Number.isInteger(n) || n < 0) throw new ApiError(422, 'validation_failed', 'Give a version number.')
+    return n
+  }
+  app.get('/timbre/preview', withContext, async (c) => {
+    if (c.get('ctx').role !== 'owner') throw new ApiError(403, 'forbidden', 'Only an owner can change previews.')
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ enabled: await timbreEnabled(getDb(), c.get('ctx').workspaceId) })
+  })
+  app.put('/timbre/preview', withContext, async (c) => {
+    if (c.get('ctx').role !== 'owner') throw new ApiError(403, 'forbidden', 'Only an owner can change previews.')
+    const input = parseBody(pulsePreviewSchema, await readJson(c))
+    await setTimbrePreview(getDb(), c.get('ctx'), input.enabled)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ enabled: input.enabled })
+  })
+  app.get('/timbre/design-system', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await getDesignSystem(getDb(), c.get('ctx')))
+  })
+  app.put('/timbre/design-system/items/:id', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    const id = timbreItemId(c)
+    const input = parseBody(timbreItemSchema, await readJson(c))
+    await timbreErrors(() => setOverride(getDb(), c.get('ctx'), id, input.value))
+    return c.json(await getDesignSystem(getDb(), c.get('ctx')))
+  })
+  app.delete('/timbre/design-system/items/:id', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    await timbreErrors(() => clearOverride(getDb(), c.get('ctx'), timbreItemId(c)))
+    return c.json(await getDesignSystem(getDb(), c.get('ctx')))
+  })
+  app.post('/timbre/design-system/discard', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    await discardDraft(getDb(), c.get('ctx'))
+    return c.json(await getDesignSystem(getDb(), c.get('ctx')))
+  })
+  app.post('/timbre/design-system/release', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const input = parseBody(timbreReleaseSchema, await readJson(c))
+    const version = await timbreErrors(() => releaseTimbre(getDb(), c.get('ctx'), input.note))
+    return c.json({ version, ...(await getDesignSystem(getDb(), c.get('ctx'))) }, 201)
+  })
+  app.get('/timbre/versions', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ versions: await listVersions(getDb(), c.get('ctx')) })
+  })
+  app.get('/timbre/versions/compare', withReadContext, async (c) => {
+    await timbreOnly(c)
+    const to = c.req.query('to') === 'draft' ? 'draft' : timbreNumber(c.req.query('to'))
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await timbreErrors(() => compareVersions(getDb(), c.get('ctx'), timbreNumber(c.req.query('from')), to)))
+  })
+  app.post('/timbre/versions/:number/restore', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const version = await timbreErrors(() => restoreTimbre(getDb(), c.get('ctx'), timbreNumber(c.req.param('number'))))
+    return c.json({ version, ...(await getDesignSystem(getDb(), c.get('ctx'))) }, 201)
+  })
+  app.get('/timbre/prototypes', withReadContext, async (c) => {
+    await timbreOnly(c)
+    const q = (k: string) => c.req.query(k) || undefined
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await listPrototypes(getDb(), c.get('ctx'), { status: q('status'), owner: q('owner'), product: q('product'), pattern: q('pattern'), tag: q('tag'), q: q('q') }))
+  })
+  app.post('/timbre/prototypes', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    const input = parseBody(timbrePrototypeSchema, await readJson(c))
+    return c.json(await createPrototype(getDb(), c.get('ctx'), input), 201)
+  })
+  const prototypeId = (c: Context) => {
+    const id = c.req.param('id') ?? ''
+    if (!UUID.test(id)) throw new ApiError(404, 'not_found', 'Not found.')
+    return id
+  }
+  app.get('/timbre/prototypes/:id', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await timbreErrors(() => getPrototype(getDb(), c.get('ctx'), prototypeId(c))))
+  })
+  app.patch('/timbre/prototypes/:id', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    const input = parseBody(timbrePrototypePatchSchema, await readJson(c))
+    return c.json(await timbreErrors(() => updatePrototype(getDb(), c.get('ctx'), prototypeId(c), input)))
+  })
+  app.delete('/timbre/prototypes/:id', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    await timbreErrors(() => deletePrototype(getDb(), c.get('ctx'), prototypeId(c)))
+    return c.body(null, 204)
+  })
+
   // The two views of Signals: ?origin=auto (found by Pulse itself) or ?origin=manual (put in by a person). Left out, everything.
   const originParam = (c: Context) => {
     const v = c.req.query('origin')
