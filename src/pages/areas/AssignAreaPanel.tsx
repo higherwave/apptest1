@@ -4,6 +4,7 @@ import { similarAreas } from '../../../shared/areas'
 import { ApiRequestError, friendlyMessage, type Area } from '../../api/client'
 import { useAreas, useCreateArea, useMe } from '../../api/hooks'
 import { RightPanel } from '../../components/RightPanel'
+import panel from '../../components/PanelParts.module.scss'
 import styles from './AssignAreaPanel.module.scss'
 
 // Files a theme that has no experience category. Choose one from the list (search by name or another name), or type a new name and choose
@@ -52,7 +53,8 @@ export function AssignAreaPanel({ open, themeTitle, onClose, onChoose }: { open:
   }
   return (
     <RightPanel open={open} heading="Add to Experience Category" label={themeTitle} focus="input.cds--search-input" onClose={close}>
-      <div className={styles.body} data-testid="assign-area-panel">
+      <div className={panel.body} data-testid="assign-area-panel">
+       <div className={`${panel.scroll} ${styles.body}`}>
         <Search size="md" labelText="Search or add an experience category" placeholder="Search, or type a new category" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter() }} />
         {areas.isSuccess && live.length === 0 && !q && <p className={styles.empty}>There are no experience categories yet. Type a name to add the first one.</p>}
         {q && matched.length === 0 && !canAdd && <p className={styles.empty}>No experience category matches “{q}”.</p>}
@@ -79,6 +81,7 @@ export function AssignAreaPanel({ open, themeTitle, onClose, onChoose }: { open:
           )}
         </ul>
         {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Not added" subtitle={error} />}
+       </div>
       </div>
     </RightPanel>
   )

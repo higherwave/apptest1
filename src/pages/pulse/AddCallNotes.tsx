@@ -3,6 +3,7 @@ import { Button, InlineNotification, TextArea, TextInput } from '@carbon/react'
 import { friendlyMessage } from '../../api/client'
 import { useImportPulseNotes } from '../../api/hooks'
 import { RightPanel } from '../../components/RightPanel'
+import panel from '../../components/PanelParts.module.scss'
 import styles from './AddCallNotes.module.scss'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -45,7 +46,8 @@ export function AddCallNotes({ open, onClose }: { open: boolean; onClose: () => 
   }
   return (
     <RightPanel open={open} heading="Add call notes" label="Conversational Intelligence" onClose={close}>
-      <div className={styles.form} data-testid="pulse-import">
+      <div className={panel.body} data-testid="pulse-import">
+       <div className={`${panel.scroll} ${styles.form}`}>
         <p className={styles.text}>Paste a transcript from a customer meeting, or type an ad-hoc note. Each paragraph (or line) becomes a signal. Slack and Salesforce are read by Conversational Intelligence itself.</p>
         <TextArea id="notes-text" data-testid="notes-text" labelText="Notes" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         <TextInput id="notes-label" labelText="What the notes are" placeholder="Renewal call with Northwind" value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -70,12 +72,13 @@ export function AddCallNotes({ open, onClose }: { open: boolean; onClose: () => 
             data-testid="notes-result"
           />
         )}
-        <div className={styles.actions}>
-          <Button kind="primary" size="md" data-testid="notes-save" disabled={!text.trim() || dateBad || urlBad || imp.isPending} onClick={run}>
-            {imp.isPending ? 'Adding…' : 'Add notes'}
-          </Button>
+       </div>
+        <div className={panel.actions}>
           <Button kind="ghost" size="md" onClick={close}>
             Close
+          </Button>
+          <Button kind="primary" size="md" data-testid="notes-save" disabled={!text.trim() || dateBad || urlBad || imp.isPending} onClick={run}>
+            {imp.isPending ? 'Adding…' : 'Add notes'}
           </Button>
         </div>
       </div>

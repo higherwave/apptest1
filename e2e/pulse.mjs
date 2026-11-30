@@ -132,6 +132,18 @@ try {
   const panel = await page.evaluate(() => ({ name: document.querySelector('#pp-name').value, desc: document.querySelector('#pp-description').value, qs: document.querySelectorAll('[data-testid="pp-question"]').length, from: document.querySelector('[data-testid="pp-from"]').innerText }))
   ok('the panel starts with a name, a description and four to six questions drafted from the topics', panel.name.length > 3 && /Frame the problem/.test(panel.desc) && panel.qs >= 4 && panel.qs <= 6 && /2 topics/.test(panel.from), JSON.stringify({ ...panel, desc: panel.desc.slice(0, 40) }))
   ok('the questions come with the customer words that prompted them', await page.evaluate(() => [...document.querySelectorAll('[data-testid="pp-question"]')].some((q) => /from .*: “/.test(q.innerText))))
+  // However many questions there are, the panel scrolls and Create stays in view (a long list once ran off the bottom with no way to reach it).
+  for (let i = 0; i < 8; i++) await click(page, 'pp-add-question')
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid="pp-question"]').length >= n + 8, { timeout: 4000 }, panel.qs)
+  ok('a long list of questions scrolls inside the panel and Create stays in view', await page.evaluate(() => {
+    const scroller = document.querySelector('[data-testid="create-project-panel"] > div')
+    const save = document.querySelector('[data-testid="pp-save"]').getBoundingClientRect()
+    const before = scroller.scrollTop
+    scroller.scrollTop = scroller.scrollHeight
+    const last = [...document.querySelectorAll('[data-testid="pp-question"]')].at(-1).getBoundingClientRect()
+    return scroller.scrollHeight > scroller.clientHeight && scroller.scrollTop > before && save.bottom <= innerHeight && last.bottom <= save.top + 1
+  }))
+  while ((await page.$$('[data-testid="pp-question"]')).length > panel.qs) await page.evaluate(() => [...document.querySelectorAll('[data-testid="pp-question"]')].at(-1).querySelector('button').click()), await new Promise((r) => setTimeout(r, 100))
   await page.$eval('#pp-name', (el) => el.select())
   await page.keyboard.type('Trust and handoffs')
   await page.evaluate(() => [...document.querySelectorAll('[data-testid="pp-question"] button')].find((b) => /Remove question 1/.test(b.getAttribute('aria-label') ?? b.innerText)).click())

@@ -5,6 +5,7 @@ import { friendlyMessage, type PulseQuestion, type PulseTopic } from '../../api/
 import { useCreatePulseProject, useSuggestPulseQuestions, useTemplates } from '../../api/hooks'
 import { RightPanel } from '../../components/RightPanel'
 import { CHANNEL_LABEL } from './channels'
+import panel from '../../components/PanelParts.module.scss'
 import styles from './CreateProjectPanel.module.scss'
 
 type Q = { key: number; prompt: string; topicId: string | null; topicTitle: string; evidence: PulseQuestion['evidence'] }
@@ -71,7 +72,8 @@ export function CreateProjectPanel({ topics, open, onClose }: { topics: PulseTop
 
   return (
     <RightPanel open={open} heading="New Signal Flow project" label="From Conversational Intelligence" wide onClose={onClose} focus="#pp-name">
-      <div className={styles.body} data-testid="create-project-panel">
+      <div className={panel.body} data-testid="create-project-panel">
+       <div className={`${panel.scroll} ${styles.body}`}>
         <p className={styles.from} data-testid="pp-from">
           From {plural(topics.length, 'topic')} and {plural(signals, 'signal')}: {topics.map((t) => t.title).join(', ')}.
         </p>
@@ -116,7 +118,9 @@ export function CreateProjectPanel({ topics, open, onClose }: { topics: PulseTop
 
         {suggest.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Questions could not be drafted" subtitle={friendlyMessage(suggest.error)} />}
         {create.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="The project was not created" subtitle={friendlyMessage(create.error)} />}
-        <div className={styles.actions}>
+       </div>
+        {/* Outside the scrolling part, so Cancel and Create stay in view however many questions there are. */}
+        <div className={panel.actions}>
           <Button kind="ghost" size="md" onClick={onClose}>
             Cancel
           </Button>

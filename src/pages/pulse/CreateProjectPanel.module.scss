@@ -71,10 +71,3 @@
   color: var(--at-muted);
 }
 
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--at-space-sm);
-  padding-block-start: var(--at-space-sm);
-  border-block-start: 1px solid var(--at-hairline);
-}
