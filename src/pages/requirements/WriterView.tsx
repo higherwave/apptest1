@@ -142,9 +142,13 @@ export function WriterView(p: WriterViewProps) {
               {!spec.standalone && spec.boardChanges === 0 && <p className={styles.muted}>The board matches this document.</p>}
               {!spec.standalone && p.lock?.locked && <p className={styles.muted}>{lockText(p.lock.permanent)}</p>}
               <div className={styles.bannerActions}>
+                {/* Open to everyone, the read-only demo included: it is a preview and writes nothing. */}
+                <Button kind="primary" size="md" onClick={() => setConfluenceOpen(true)} data-testid="send-to-confluence">
+                  Send requirements to Confluence
+                </Button>
                 {!spec.standalone && (
                   <>
-                    <Button kind={boardWaiting ? 'secondary' : 'primary'} size="md" onClick={p.onViewDesign}>
+                    <Button kind="secondary" size="md" onClick={p.onViewDesign}>
                       View design
                     </Button>
                     <Button kind="secondary" size="md" onClick={p.onViewStories}>
@@ -152,10 +156,6 @@ export function WriterView(p: WriterViewProps) {
                     </Button>
                   </>
                 )}
-                {/* Open to everyone, the read-only demo included: it is a preview and writes nothing. */}
-                <Button kind={spec.standalone ? 'primary' : 'secondary'} size="md" onClick={() => setConfluenceOpen(true)} data-testid="send-to-confluence">
-                  Send requirements to Confluence
-                </Button>
                 {!spec.standalone && boardWaiting && (
                   <Button kind="primary" size="md" disabled={p.busy} onClick={p.onUpdateBoard}>
                     Update board
