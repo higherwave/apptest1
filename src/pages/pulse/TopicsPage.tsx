@@ -100,7 +100,7 @@ export function TopicsPage() {
         <ul className={styles.notes} aria-label="Waiting">
           <li data-testid="topics-since">
             {plural(list.sinceUpdate, 'signal')} added since topics were last updated.{' '}
-            {list.scheduledUpdates ? 'Topics update by themselves every hour.' : canStart ? 'Update topics in Settings, Conversational Intelligence, to include them.' : 'They are included the next time an owner or editor updates topics.'}
+            {list.scheduledUpdates ? 'Topics update by themselves every hour.' : canStart ? 'Update topics in Settings, Apps, to include them.' : 'They are included the next time an owner or editor updates topics.'}
           </li>
         </ul>
       )}

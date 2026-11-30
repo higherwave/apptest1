@@ -22,7 +22,6 @@ import { DesignPage } from './pages/design/DesignPage'
 import { MeasurePage } from './pages/measure/MeasurePage'
 import { TopicsPage } from './pages/pulse/TopicsPage'
 import { TopicDetailPage } from './pages/pulse/TopicDetailPage'
-import { PulseSettingsPage } from './pages/settings/PulseSettingsPage'
 import { AppsPage } from './pages/settings/AppsPage'
 import { LaunchPage } from './pages/launch/LaunchPage'
 import { LaunchByIdPage } from './pages/launch/LaunchByIdPage'
@@ -99,7 +98,7 @@ export function App() {
           <Route path="areas" element={<Navigate to="/settings/categories" replace />} />
           <Route path="categories" element={<AreasPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
-          <Route path="pulse" element={<PulseSettingsPage />} />
+          <Route path="pulse" element={<Navigate to="/settings/apps" replace />} />
           <Route path="apps" element={<AppsPage />} />
           <Route path="preview" element={<Navigate to="/settings/apps" replace />} />
           <Route path="usage" element={<UsageAndCostsPage />} />

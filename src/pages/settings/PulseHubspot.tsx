@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Button, InlineNotification, Modal, Tag, TextInput } from '@carbon/react'
 import { friendlyMessage } from '../../api/client'
 import { useAddPulseTicketSource, useCheckPulseHubspot, useConnectPulseHubspot, useDisconnectPulseHubspot, usePulseHubspot, usePulseSources } from '../../api/hooks'
+import { CardAccordion } from '../../components/CardAccordion'
 import styles from './PulseSources.module.scss'
 
-// Settings, Pulse: the read-only HubSpot link. Pulse reads the subject, description and category of support tickets, and the company each belongs to, so what customers write to support is
+// Settings, Apps (under Conversational Intelligence): the read-only HubSpot link. Pulse reads the subject, description and category of support tickets, and the company each belongs to, so what customers write to support is
 // heard alongside everything else. It never writes to HubSpot, and agent notes, conversations and contact details are never read. An owner connects it here by pasting a HubSpot service key
 // that can only read: the app tries the key first, then stores it encrypted, and never shows it again.
 export function PulseHubspot() {
@@ -50,8 +51,7 @@ export function PulseHubspot() {
     }
   }
   return (
-    <section className={styles.card} aria-label="HubSpot" data-testid="pulse-hubspot-card">
-      <h2 className={styles.head}>HubSpot support tickets</h2>
+    <CardAccordion ariaLabel="HubSpot" testId="pulse-hubspot-card" title="HubSpot support tickets" summary="Support tickets, read only">
       <p className={styles.text}>
         Conversational Intelligence can read the support tickets in HubSpot, read only: the subject, description and category of each ticket, and the company it belongs to. Agent notes, conversations and contact details are never read, and nothing is ever
         written to HubSpot. Tickets count as their own channel, HubSpot Support.
@@ -109,6 +109,6 @@ export function PulseHubspot() {
         <p>The stored key is deleted and no new tickets are read. Tickets Conversational Intelligence has already read stay, and you can connect again at any time.</p>
         {disconnect.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not disconnected" subtitle={friendlyMessage(disconnect.error)} />}
       </Modal>
-    </section>
+    </CardAccordion>
   )
 }

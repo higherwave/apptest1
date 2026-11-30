@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button, InlineNotification, Select, SelectItem, TextInput } from '@carbon/react'
 import { friendlyMessage } from '../../api/client'
 import { useAddPulseOpportunitySource, usePulseSources } from '../../api/hooks'
+import { CardAccordion } from '../../components/CardAccordion'
 import styles from './PulseSources.module.scss'
 
 const SCOPES = [
@@ -10,7 +11,7 @@ const SCOPES = [
   { key: 'lost', label: 'Lost in the last 90 days only' },
 ] as const
 
-// Settings, Pulse: the notes on Salesforce opportunities as a source. The owner names the fields (their API names) and which opportunities; only those fields are read. The source then
+// Settings, Apps (under Conversational Intelligence): the notes on Salesforce opportunities as a source. The owner names the fields (their API names) and which opportunities; only those fields are read. The source then
 // appears in "Where Pulse listens" with the rest, where it is checked, switched off or removed.
 export function PulseOpportunities() {
   const sources = usePulseSources()
@@ -21,8 +22,7 @@ export function PulseOpportunities() {
   if (sources.data?.sources.some((s) => s.kind === 'salesforce_opportunity')) return null
   const list = fields.split(',').map((f) => f.trim()).filter(Boolean)
   return (
-    <section className={styles.card} aria-label="Opportunity notes" data-testid="pulse-opportunities-card">
-      <h2 className={styles.head}>Salesforce opportunity notes</h2>
+    <CardAccordion ariaLabel="Opportunity notes" testId="pulse-opportunities-card" title="Salesforce opportunity notes" summary="Notes on opportunities as a source">
       <p className={styles.text}>
         Read the notes on opportunities as customer signals, with the opportunity's amount, stage and close date, so topics can show how much is at stake. Name the fields to read by their API names. Only those fields are read, and nothing is
         written back. Name only fields that are fine to read: everything in them counts at once.
@@ -44,6 +44,6 @@ export function PulseOpportunities() {
           {add.isPending ? 'Adding…' : 'Add opportunity notes'}
         </Button>
       </div>
-    </section>
+    </CardAccordion>
   )
 }

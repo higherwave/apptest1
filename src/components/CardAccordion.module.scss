@@ -1,0 +1,52 @@
+@use '../tokens' as tokens;
+
+// A settings section in its own container: the same hairline card as the other settings cards, with a full-width header button and, when open, the body below a hairline.
+.card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-canvas);
+  overflow: hidden;
+
+  &[data-open='true'] .heading { border-block-end: 1px solid var(--at-hairline); }
+}
+
+.heading { margin: 0; }
+
+.trigger {
+  inline-size: 100%;
+  max-inline-size: none;
+  min-block-size: 0;
+  padding-block: var(--at-space-md);
+  padding-inline-start: var(--at-space-md);
+  white-space: normal;
+  text-align: start;
+  align-items: center;
+  border-radius: 0;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+  min-inline-size: 0;
+}
+
+.title {
+  // not-a-heading: the title inside the heading's own button (the h3 around the button is the heading)
+  @include tokens.role('heading-3');
+  color: var(--at-ink);
+}
+
+.summary {
+  @include tokens.role('meta');
+  color: var(--at-muted);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-md);
+  padding: var(--at-space-md);
+}

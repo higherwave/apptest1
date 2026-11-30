@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, InlineNotification, TextInput } from '@carbon/react'
 import { friendlyMessage, type PulseWeights } from '../../api/client'
 import { useMe, usePulseWeights, useSetPulseWeights } from '../../api/hooks'
+import { CardAccordion } from '../../components/CardAccordion'
 import { CHANNELS } from '../pulse/channels'
 import { PulseHubspot } from './PulseHubspot'
 import { PulseOpportunities } from './PulseOpportunities'
@@ -11,9 +12,9 @@ import { PulseTopicsUpdate } from './PulseTopicsUpdate'
 import { PulseViewers } from './PulseViewers'
 import styles from './NotificationsPage.module.scss'
 
-// Settings, Pulse (owners, while Pulse is switched on): what a signal from each channel counts for in a topic's ranking. A change re-ranks the topics at once, because the score is
+// Conversational Intelligence's settings, shown under it on Settings, Apps while it is switched on (owners): what a signal from each channel counts for in a topic's ranking. A change re-ranks the topics at once, because the score is
 // worked out from the signals and these weights every time it is read. The designated feedback sources are listed below the weights.
-export function PulseSettingsPage() {
+export function PulseSettings() {
   const me = useMe()
   const weights = usePulseWeights(!!me.data?.features.pulse)
   const save = useSetPulseWeights()
@@ -23,13 +24,6 @@ export function PulseSettingsPage() {
     if (weights.data) setDraft(Object.fromEntries(CHANNELS.map((c) => [c.key, String(weights.data.weights[c.key])])))
   }, [weights.data])
 
-  if (me.data && !me.data.features.pulse) {
-    return (
-      <div className={styles.page}>
-        <p className={styles.text}>Conversational Intelligence is not switched on for this workspace. Turn it on under Apps.</p>
-      </div>
-    )
-  }
   const parsed = CHANNELS.map((c) => ({ key: c.key, n: draft[c.key] === undefined || draft[c.key].trim() === '' ? NaN : Number(draft[c.key]) }))
   const invalid = (n: number) => !Number.isFinite(n) || n < 0 || n > 5
   const bad = parsed.some((p) => invalid(p.n))
@@ -44,9 +38,9 @@ export function PulseSettingsPage() {
     }
   }
   return (
-    <div className={styles.page}>
-      <section className={styles.card} aria-label="Channel weights" data-testid="pulse-weights-card">
-        <h2 className={styles.head}>What each channel counts for</h2>
+    <div className={styles.group} role="group" aria-labelledby="pulse-settings-heading">
+      <h2 className={styles.head} id="pulse-settings-heading">Conversational Intelligence settings</h2>
+      <CardAccordion ariaLabel="Channel weights" testId="pulse-weights-card" title="What each channel counts for" summary="How much a signal from each channel counts toward a topic's rank">
         <p className={styles.text}>
           A topic's score is its signals added up, each multiplied by the weight of the channel it was heard in. Direct customer words weigh most by default. Changing a weight re-ranks the topics at once, and the Topics page shows the sums, so
           anyone can see why a topic ranks where it does. A weight is a number from 0 (ignore the channel) to 5.
@@ -77,7 +71,7 @@ export function PulseSettingsPage() {
             {save.isPending ? 'Saving…' : 'Save weights'}
           </Button>
         </div>
-      </section>
+      </CardAccordion>
       <PulseTopicsUpdate />
       <PulseViewers />
       <PulseSources />

@@ -23,6 +23,13 @@ const click = async (page, testid) => {
   await page.waitForFunction((id) => { const el = document.querySelector(`[data-testid="${id}"]`); return !!el && !el.disabled }, { timeout: 8000 }, testid)
   await page.evaluate((id) => { const el = document.querySelector(`[data-testid="${id}"]`); el.scrollIntoView({ block: 'center' }); el.click() }, testid)
 }
+// Conversational Intelligence's settings are on Settings, Apps, each in a closed card: open the page and every one of them (the tests then reach the fields as before).
+const ciSettings = async (page) => {
+  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="pulse-weights-card"]', { timeout: 8000 })
+  await page.evaluate(() => document.querySelectorAll('[data-testid^="pulse-"][data-open="false"] button[aria-expanded="false"]').forEach((b) => b.click()))
+  await new Promise((r) => setTimeout(r, 300))
+}
 // The apps the launcher offers: it is opened, read, and closed again.
 const menu = async (page) => {
   await page.click('[data-testid="app-launcher"]')
@@ -229,10 +236,10 @@ try {
   }
   const before = await page.evaluate(() => document.querySelector('[data-testid="topic-score"]').innerText.trim())
 
-  // Weights live in Settings, Pulse (owners): a change re-ranks at once.
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  // Weights live in Settings, Apps, under Conversational Intelligence (owners): a change re-ranks at once.
+  await ciSettings(page)
   await page.waitForSelector('#weight-call_notes', { timeout: 8000 })
-  ok('Settings has a Pulse tab, with a weight for each channel', await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Settings sections"] a')].some((b) => b.innerText.trim() === 'Conversational Intelligence') && ['call_notes', 'slack', 'salesforce'].every((k) => !!document.querySelector(`#weight-${k}`))))
+  ok('Settings, Apps has the Conversational Intelligence settings in their own cards, with a weight for each channel, and the Settings menu has no separate tab for them', await page.evaluate(() => ![...document.querySelectorAll('nav[aria-label="Settings sections"] a')].some((b) => b.innerText.trim() === 'Conversational Intelligence') && ['call_notes', 'slack', 'salesforce'].every((k) => !!document.querySelector(`#weight-${k}`)) && document.querySelectorAll('[data-testid^="pulse-"][data-open="true"]').length >= 5))
   await page.$eval('#weight-slack', (el) => el.select())
   await page.keyboard.type('5')
   await click(page, 'weights-save')
@@ -241,7 +248,7 @@ try {
   await page.waitForSelector('[data-testid="topic-score"]', { timeout: 8000 })
   const after = await page.evaluate(() => document.querySelector('[data-testid="topic-score"]').innerText.trim())
   ok("raising Slack's weight raises the topic score at once", Number(after) > Number(before), `${before} to ${after}`)
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  await ciSettings(page)
   await page.waitForSelector('#weight-slack', { timeout: 8000 })
   await page.$eval('#weight-slack', (el) => el.select())
   await page.keyboard.type('9')
@@ -249,7 +256,7 @@ try {
   await page.screenshot({ path: process.env.PULSE_SHOT || '/tmp/pulse.png' })
 
   // Who can view Pulse: owners and editors always; a viewer can be given view access one person at a time.
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  await ciSettings(page)
   await page.waitForSelector('[data-testid="pulse-viewers"] li', { timeout: 8000 })
   ok('Settings lists who can view Pulse: owners and editors always, and a checkbox for each viewer', await page.evaluate(() => /Owner: always/.test(document.querySelector('[data-testid="pulse-viewers"]').innerText) && /Editor: always/.test(document.querySelector('[data-testid="pulse-viewers"]').innerText) && !!document.querySelector('[data-testid^="viewer-check-"]')))
   const box = await page.$('[data-testid^="viewer-check-"]')
@@ -262,7 +269,7 @@ try {
   ok('and taken away again', true)
 
   // Feedback sources live under the weights: list a channel, read it, and its messages wait in the Signals list for review.
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  await ciSettings(page)
   await page.waitForSelector('[data-testid="source-name"]', { timeout: 8000 })
   await page.type('#source-name', '#customer-feedback')
   await click(page, 'source-add')
@@ -272,7 +279,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="source-note"]')?.innerText.includes('4 new messages'), { timeout: 8000 })
   ok('Check now reads the channel and says how many messages it found', true)
   ok('those messages count at once, marked as from the channel', (await api('GET', '/pulse/signals?status=kept')).signals.some((x) => x.sourceLabel === '#customer-feedback' && x.status === 'kept' && /weekly digest does not match/.test(x.body)))
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  await ciSettings(page)
   await page.waitForSelector('[data-testid="source-check-customer-feedback"]', { timeout: 8000 })
   await click(page, 'source-check-customer-feedback')
   await page.waitForFunction(() => document.querySelector('[data-testid="source-note"]')?.innerText.includes('Nothing new'), { timeout: 8000 })
@@ -317,7 +324,7 @@ try {
   ok('connecting and disconnecting both are in the Audit log without any secret', ['connected:Slack', 'connected:Jira', 'disconnected:Slack', 'disconnected:Jira'].every((x) => logged2.includes(x)))
 
   // Salesforce: disconnect, connect again from the form, then copy the accounts.
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  await ciSettings(page)
   await page.waitForSelector('[data-testid="disconnect-salesforce"]', { timeout: 8000 })
   await click(page, 'disconnect-salesforce')
   await page.waitForSelector('.cds--modal.is-visible', { timeout: 5000 })
@@ -332,7 +339,7 @@ try {
   await page.waitForSelector('[data-testid="salesforce-sync"]', { timeout: 10000 })
   ok('Salesforce is tried and connected from the form, and the secret is gone from the page', await page.evaluate(() => !!document.querySelector('[data-testid="salesforce-sync"]') && !document.body.innerHTML.includes('demo-consumer-secret')))
   // Salesforce (read only): copy the accounts, and the topics show the ARR behind them, in the table, on the map and on the topic's page.
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  await ciSettings(page)
   await page.waitForSelector('[data-testid="salesforce-sync"]', { timeout: 8000 })
   await click(page, 'salesforce-sync')
   await page.waitForFunction(() => /4 accounts copied/.test(document.querySelector('[data-testid="salesforce-status"]')?.innerText ?? ''), { timeout: 8000 })
@@ -349,7 +356,7 @@ try {
   await page.waitForSelector('[data-testid="topic-accounts"]', { timeout: 8000 })
   ok("a topic's page shows each account's ARR, and says which were not found", await page.evaluate(() => /ARR · /.test(document.querySelector('[data-testid="topic-accounts"]').innerText) && /ARR/.test(document.querySelector('h1').closest('div').parentElement.innerText)))
   // Salesforce opportunity notes: designate the fields, read them, and topics show what is at stake; "Rank by" can order by it.
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  await ciSettings(page)
   await page.waitForSelector('[data-testid="opp-add"]', { timeout: 8000 })
   await click(page, 'opp-add')
   await page.waitForSelector('[data-testid^="source-check-opportunities"]', { timeout: 8000 })
@@ -403,9 +410,9 @@ try {
   await page.waitForSelector('[data-testid="theme-search"]', { timeout: 8000 })
   ok('Platform Insights has no Heard in Pulse table: Pulse stays in its own app', !(await page.$('[data-testid="heard-in-pulse"]')))
   // Settings, Pulse: Update topics (new signals only) and Regroup all topics (everything not edited, after a confirmation that says what changes).
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  await ciSettings(page)
   await page.waitForSelector('[data-testid="topics-regroup"]', { timeout: 8000 })
-  ok('Settings, Pulse says automatic updates are off and offers Update topics and Regroup all topics', await page.evaluate(() => { const c = document.querySelector('[data-testid="pulse-update-card"]').innerText; return /switched off for now/.test(c) && /Update topics/.test(c) && /Regroup all topics/.test(c) }))
+  ok('Settings, Apps says automatic updates are off and offers Update topics and Regroup all topics', await page.evaluate(() => { const c = document.querySelector('[data-testid="pulse-update-card"]').innerText; return /switched off for now/.test(c) && /Update topics/.test(c) && /Regroup all topics/.test(c) }))
   await click(page, 'topics-regroup')
   await page.waitForSelector('.cds--modal.is-visible', { timeout: 5000 })
   ok('Regroup all topics asks first, and says what stays as it is', await page.evaluate(() => { const m = document.querySelector('.cds--modal.is-visible').innerText; return /Regroup all topics\?/.test(m) && /renamed, merged, split or dismissed stays as you set it/.test(m) && /monthly AI budget/.test(m) }))
@@ -419,10 +426,10 @@ try {
   await page.waitForSelector('[data-testid="topics-updated"]', { timeout: 10000 })
   ok('confirming regroups everything and says so', true)
   // HubSpot support tickets: connected by the operator; an owner designates the tickets, they are read as signals in their own channel, with the company and a link back.
-  await page.goto(`${BASE}/settings/pulse`, { waitUntil: 'networkidle0' })
+  await ciSettings(page)
   await page.waitForSelector('[data-testid="pulse-hubspot-card"]', { timeout: 8000 })
   await page.waitForSelector('[data-testid="hubspot-check"]', { timeout: 8000 })
-  ok('Settings, Pulse has a HubSpot card that says it is connected and has a Test connection button', await page.evaluate(() => /Connected/.test(document.querySelector('[data-testid="pulse-hubspot-card"]').innerText) && !document.querySelector('[data-testid="hubspot-not-connected"]')))
+  ok('Settings, Apps has a HubSpot card that says it is connected and has a Test connection button', await page.evaluate(() => /Connected/.test(document.querySelector('[data-testid="pulse-hubspot-card"]').innerText) && !document.querySelector('[data-testid="hubspot-not-connected"]')))
   await click(page, 'hubspot-check')
   await page.waitForSelector('[data-testid="hubspot-ok"]', { timeout: 8000 })
   ok('Test connection says HubSpot answered and the key can read tickets', true)

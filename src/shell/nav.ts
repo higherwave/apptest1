@@ -31,13 +31,12 @@ export const SETTINGS_SECTIONS = [
   { key: 'access', label: 'User Access' },
   { key: 'data', label: 'Data' },
   { key: 'audit', label: 'Audit log' },
-  { key: 'pulse', label: 'Conversational Intelligence' },
   { key: 'apps', label: 'Apps' },
 ]
 
 // The Settings menu (the horizontal one under the title bar, like a project's): groups of views. Each view is a section's page (/settings/<section>), and where a section has views of its own the
-// choice is in the address (?tab=...), the first being the default. A group is for owners only where `ownerOnly` says so (editors see Experience Categories and Communication), and the Pulse group
-// shows only while Pulse is switched on for the workspace. The terms for the sign-off roles come from shared/terms.mjs.
+// choice is in the address (?tab=...), the first being the default. A group is for owners only where `ownerOnly` says so (editors see Experience Categories and Communication). Conversational Intelligence's
+// settings are on the Apps page, under the app's own card (they were a menu of their own until 2026-12-01). The terms for the sign-off roles come from shared/terms.mjs.
 export type AdminItem = { key: string; label: string; section: string; tab?: string; testId?: string }
 export type AdminGroup = { label: string; items: AdminItem[]; ownerOnly?: boolean; needsPulse?: boolean }
 export const ADMIN_GROUPS: AdminGroup[] = [
@@ -47,7 +46,6 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   { label: 'User Access', ownerOnly: true, items: [{ key: 'people', label: 'People', section: 'access', tab: 'people', testId: 'tab-people' }, { key: 'teams', label: 'Teams', section: 'access', tab: 'teams', testId: 'tab-teams' }, { key: 'approvals', label: T.Approvals, section: 'access', tab: 'approvals', testId: 'tab-approvals' }] },
   { label: 'Data and Compliance', ownerOnly: true, items: [{ key: 'data', label: 'Data', section: 'data' }, { key: 'audit', label: 'Audit log', section: 'audit' }] },
   { label: 'Apps', ownerOnly: true, items: [{ key: 'apps', label: 'Apps', section: 'apps' }] },
-  { label: 'Conversational Intelligence', ownerOnly: true, needsPulse: true, items: [{ key: 'pulse', label: 'Conversational Intelligence', section: 'pulse' }] },
 ]
 
 export const SECTION_TITLES: Record<string, string> = Object.fromEntries([

@@ -4,10 +4,11 @@ import { friendlyMessage } from '../../api/client'
 import { usePulseDemo, usePulsePreview, useSetPulseDemo, useSetPulsePreview, useSetup } from '../../api/hooks'
 import { T } from '../../../shared/terms.mjs'
 import { ConnectionsSection } from './ConnectionsSection'
+import { PulseSettings } from './PulseSettings'
 import styles from './NotificationsPage.module.scss'
 
 // Settings, Apps: which apps of the suite this workspace uses, and the owner setup flow so it can be shown any time. An owner switches Pulse on or off for the whole workspace; while it is off nobody sees it,
-// and while it is on owners and editors use it and anyone else sees it only when they were given view access (Settings, Pulse).
+// and while it is on owners and editors use it and anyone else sees it only when they were given view access (below).
 export function AppsPage() {
   const pulse = usePulsePreview()
   const set = useSetPulsePreview()
@@ -21,7 +22,7 @@ export function AppsPage() {
         <h2 className={styles.head}>Conversational Intelligence</h2>
         <p className={styles.text}>
           What customers are telling you. Conversational Intelligence reads the Slack channels and Salesforce notes you choose, together with call notes you add, finds the patterns and ranks them, so research starts from what customers actually raise. Turning it on
-          adds Conversational Intelligence to the Signal Flow menu for owners and editors, and for anyone you give view access to under Conversational Intelligence in Settings. Turning it off hides it from everyone, and nothing is deleted.
+          adds Conversational Intelligence to the Signal Flow menu for owners and editors, and for anyone you give view access to under Who can view Conversational Intelligence, below. Turning it off hides it from everyone, and nothing is deleted.
         </p>
         <Toggle
           id="app-pulse"
@@ -50,6 +51,7 @@ export function AppsPage() {
         />
         {(demo.isError || setDemo.isError) && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(setDemo.error ?? demo.error)} />}
       </section>
+      {pulse.data?.enabled && <PulseSettings />}
       <ConnectionsSection />
       <section className={styles.card} aria-label="Workspace setup" data-testid="apps-setup-card">
         <h2 className={styles.head}>Workspace setup</h2>

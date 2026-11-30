@@ -2,11 +2,12 @@ import { Button, InlineNotification, Modal } from '@carbon/react'
 import { useState } from 'react'
 import { friendlyMessage } from '../../api/client'
 import { usePulseTopics, useUpdatePulseTopics } from '../../api/hooks'
+import { CardAccordion } from '../../components/CardAccordion'
 import styles from './PulseSources.module.scss'
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null)
 
-// Settings, Pulse: bring the topics up to date now. When scheduled updates are on, Pulse also does this by itself every hour (new kept signals join their topics and the ranking is worked out again, with a full
+// Settings, Apps (under Conversational Intelligence): bring the topics up to date now. When scheduled updates are on, Pulse also does this by itself every hour (new kept signals join their topics and the ranking is worked out again, with a full
 // regrouping about once a day); while they are paused (PULSE_SCHEDULED_UPDATES), this button is the only way.
 export function PulseTopicsUpdate() {
   const topics = usePulseTopics()
@@ -14,8 +15,7 @@ export function PulseTopicsUpdate() {
   const updatedAt = topics.data?.updatedAt ?? null
   const [confirming, setConfirming] = useState(false)
   return (
-    <section className={styles.card} aria-label="Update topics" data-testid="pulse-update-card">
-      <h2 className={styles.head}>Update topics</h2>
+    <CardAccordion ariaLabel="Update topics" testId="pulse-update-card" title="Update topics" summary="Bring the topics up to date now">
       <p className={styles.text}>
         {topics.data?.scheduledUpdates
           ? 'Conversational Intelligence brings the topics up to date by itself every hour: new kept signals join their topics and the ranking is worked out again. Update them now to see a change at once, for example after keeping signals or changing a weight.'
@@ -50,6 +50,6 @@ export function PulseTopicsUpdate() {
           Every signal is sorted again, by the AI model when it is switched on for this workspace (it uses some of the monthly AI budget) and by word matching when it is not. A topic you renamed, merged, split or dismissed stays as you set it; the others can be renamed or regrouped. Use it to see what the model makes of everything Conversational Intelligence has heard, not for a routine update.
         </p>
       </Modal>
-    </section>
+    </CardAccordion>
   )
 }

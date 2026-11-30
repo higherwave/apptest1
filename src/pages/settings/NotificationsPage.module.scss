@@ -38,3 +38,10 @@
   max-inline-size: 40rem;
   overflow-wrap: anywhere;
 }
+
+// A group of cards under one heading (Conversational Intelligence's settings on Settings, Apps): the heading, then the cards close together.
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+}

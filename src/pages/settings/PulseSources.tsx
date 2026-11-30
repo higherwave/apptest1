@@ -3,11 +3,12 @@ import { Button, InlineNotification, Select, SelectItem, TextInput, Tag } from '
 import { friendlyMessage, type PulseSource } from '../../api/client'
 import { useAddPulseSource, useCheckPulseSource, usePulseSources, useRemovePulseSource, useUpdatePulseSource } from '../../api/hooks'
 import { CHANNELS } from '../pulse/channels'
+import { CardAccordion } from '../../components/CardAccordion'
 import styles from './PulseSources.module.scss'
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'not yet')
 
-// Settings, Pulse: the places Pulse may read customer feedback from. Only a channel listed here is ever read.
+// Settings, Apps (under Conversational Intelligence): the places Pulse may read customer feedback from. Only a channel listed here is ever read.
 export function PulseSources() {
   const list = usePulseSources()
   const add = useAddPulseSource()
@@ -36,8 +37,7 @@ export function PulseSources() {
   }
   const sources = list.data?.sources ?? []
   return (
-    <section className={styles.card} aria-label="Feedback sources" data-testid="pulse-sources-card">
-      <h2 className={styles.head}>Where Conversational Intelligence listens</h2>
+    <CardAccordion ariaLabel="Feedback sources" testId="pulse-sources-card" title="Where Conversational Intelligence listens" summary="The Slack channels and other places it reads">
       <p className={styles.text}>
         Conversational Intelligence reads only the Slack channels you list here, never the rest of Slack. Pick channels set up for customer feedback and pain points. Each is read about once an hour. Messages from bots and joins are left out, and a message is never read twice.
         Everything read counts at once and joins the topics at the next update; a person dismisses a topic that is not useful.
@@ -93,6 +93,6 @@ export function PulseSources() {
         </Button>
       </div>
       {add.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not added" subtitle={friendlyMessage(add.error)} data-testid="source-add-error" />}
-    </section>
+    </CardAccordion>
   )
 }
