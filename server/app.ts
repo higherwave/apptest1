@@ -59,6 +59,7 @@ import { BadHubspotKey, connectHubspot, disconnectHubspot, hubspotPortalId, NoEn
 import { connectJira, connectionStatus, connectSalesforce, connectSlack, disconnect as disconnectConnection } from './connections.js'
 import type { SalesforceFetch } from './salesforce.js'
 import { addOpportunitySource, addSource, addTicketSource, BadSource, checkSource, listSources, removeSource, SourceNotFound, updateSource } from './pulse-sources.js'
+import { runDemoFeed } from './pulse-demo-feed.js'
 import { addSignal, BadSplit, dismissTopic, pulseDemoEnabled, setPulseDemo, getWeights, importNotes, listSignals, listTopics, listViewers, mergeTopic, NotGrantable, isOrigin, pulseAccess, pulseEnabled, setViewer, renameTopic, runPulseUpdates, setPulsePreview, setWeights, SignalNotFound, splitTopic, TopicNotFound, updateSignal, updateTopics } from './pulse.js'
 import { BadSetupStep, getSetup, markSetup, NotOptional, SetupLocked, SetupNotReady } from './setup.js'
 import { afterFirstTicket, afterRequirements, afterReopen, afterStoryboard } from './launch-updates.js'
@@ -2268,7 +2269,12 @@ export function createApp(options: AppOptions = {}) {
             console.error('pulse update failed', err instanceof Error ? err.message : err)
             return null
           })
-    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}) })
+    // The demo's daily sample signal (PULSE_DEMO_FEED=true): only workspaces that show Conversational Intelligence in the read-only demo, sorted by the simulation (no model call).
+    const demoFeed = env.PULSE_DEMO_FEED !== 'true' ? null : await runDemoFeed(platformDb()).catch((err) => {
+      console.error('demo feed failed', err instanceof Error ? err.message : err)
+      return null
+    })
+    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}) })
   })
 
   return app

@@ -160,6 +160,11 @@ and the Topics page says so (`core.pulse_state.grouped_*`). **Scheduled Pulse up
 then reads no sources and changes no topics (its answer says `pulse: { paused: true }`), so demo data does not move and no model call is made on a schedule.
 "Update topics" in Settings, Pulse still works by hand. Set the variable to `true` in Vercel to switch the hourly and daily updates back on.
 
+**The demo feed** (`server/pulse-demo-feed.ts`, `PULSE_DEMO_FEED=true`, off by default) keeps the read-only demo alive without turning those updates on: once a day the hourly job adds one dated
+Anchor CX sample signal (from a pool of 30, so a month before one repeats) to each workspace that has Conversational Intelligence on AND shown in the read-only demo, and sorts it with the built-in
+simulation. No model is called and no source is read, so it costs nothing; real workspaces are never touched; the hourly job runs it many times a day but a day's signal is keyed on the date, so it is added once
+(its answer says `demoFeed: { workspaces, added }`).
+
 Theme matching (`server/ai-matching.ts`, prompt `theme-match-v3`, model `claude-haiku-5-5`, `AI_MATCH_MODEL` to change it) runs after each
 analysis. Only current themes that have no platform theme yet are sent (tags already given stay put, so the numbers do not shuffle and
 each call stays small). The model puts each one under an existing platform theme or names a new one; matches below 0.6 confidence are
