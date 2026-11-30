@@ -1,0 +1,53 @@
+@use '../../tokens' as tokens;
+
+.dialog { :global(.cds--modal-container) { max-block-size: calc(100vh - 2rem); } }
+
+.intro {
+  @include tokens.role('body-md');
+  margin: 0 0 var(--at-space-md);
+  color: var(--at-body);
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-xs);
+  margin-block-end: var(--at-space-sm);
+}
+
+// The page as Confluence would show it: white, a title, then each section.
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-lg);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-md);
+  background: var(--at-canvas);
+}
+
+.title {
+  @include tokens.role('heading-2');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.meta {
+  @include tokens.role('meta');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.section { display: flex; flex-direction: column; gap: var(--at-space-xs); }
+
+.sectionHead {
+  @include tokens.role('heading-3');
+  margin: var(--at-space-sm) 0 0;
+  color: var(--at-ink);
+}
+
+.para {
+  @include tokens.role('reading-md');
+  margin: 0;
+  color: var(--at-body);
+}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { BoardSyncPlan, SpecDetail, SpecStep } from '../../api/client'
 import { CATEGORY_LABEL } from '../themes/themeEdits'
 import { ClampedBlock } from './ClampedBlock'
+import { ConfluencePreview } from './ConfluencePreview'
 import { StepCard } from './StepCard'
 import { T } from '../../../shared/terms.mjs'
 import { lockText } from '../../components/lockText'
@@ -91,6 +92,7 @@ export function WriterView(p: WriterViewProps) {
   const { state, spec } = p
   const [themesOpen, setThemesOpen] = useState(false)
   const [output, setOutput] = useState<'brief' | 'document'>('brief')
+  const [confluenceOpen, setConfluenceOpen] = useState(false)
   const banner = useRef<HTMLElement>(null)
   useEffect(() => {
     if (p.readyCue === 0 || !banner.current) return
@@ -139,26 +141,32 @@ export function WriterView(p: WriterViewProps) {
               )}
               {!spec.standalone && spec.boardChanges === 0 && <p className={styles.muted}>The board matches this document.</p>}
               {!spec.standalone && p.lock?.locked && <p className={styles.muted}>{lockText(p.lock.permanent)}</p>}
-              {!spec.standalone && (
-                <div className={styles.bannerActions}>
-                  <Button kind={boardWaiting ? 'secondary' : 'primary'} size="md" onClick={p.onViewDesign}>
-                    View design
-                  </Button>
-                  <Button kind="secondary" size="md" onClick={p.onViewStories}>
-                    View stories
-                  </Button>
-                  {boardWaiting && (
-                    <Button kind="primary" size="md" disabled={p.busy} onClick={p.onUpdateBoard}>
-                      Update board
+              <div className={styles.bannerActions}>
+                {!spec.standalone && (
+                  <>
+                    <Button kind={boardWaiting ? 'secondary' : 'primary'} size="md" onClick={p.onViewDesign}>
+                      View design
                     </Button>
-                  )}
-                  {p.lock?.canReopen && (
-                    <Button kind="tertiary" size="md" disabled={p.busy} onClick={p.onReopen} data-testid="reopen-requirements">
-                      Return to draft
+                    <Button kind="secondary" size="md" onClick={p.onViewStories}>
+                      View stories
                     </Button>
-                  )}
-                </div>
-              )}
+                  </>
+                )}
+                {/* Open to everyone, the read-only demo included: it is a preview and writes nothing. */}
+                <Button kind={spec.standalone ? 'primary' : 'secondary'} size="md" onClick={() => setConfluenceOpen(true)} data-testid="send-to-confluence">
+                  Send requirements to Confluence
+                </Button>
+                {!spec.standalone && boardWaiting && (
+                  <Button kind="primary" size="md" disabled={p.busy} onClick={p.onUpdateBoard}>
+                    Update board
+                  </Button>
+                )}
+                {!spec.standalone && p.lock?.canReopen && (
+                  <Button kind="tertiary" size="md" disabled={p.busy} onClick={p.onReopen} data-testid="reopen-requirements">
+                    Return to draft
+                  </Button>
+                )}
+              </div>
             </>
           ) : (
             <>
@@ -340,6 +348,7 @@ export function WriterView(p: WriterViewProps) {
         </aside>
       </div>
 
+      <ConfluencePreview open={confluenceOpen} spec={spec} onClose={() => setConfluenceOpen(false)} />
       <Modal
         open={p.redoing !== null}
         size="sm"

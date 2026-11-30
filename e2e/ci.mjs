@@ -68,6 +68,24 @@ try {
   await click(page, 'take-a-tour')
   await page.waitForSelector('[data-testid="start-insights"]', { visible: true, timeout: 5000 })
   ok('and the welcome screen offers only the other two tours', !(await page.$('[data-testid="start-pulse"]')) && !!(await page.$('[data-testid="start-project"]')))
+  // The read-only visitor (no token): a published document's banner offers Send requirements to Confluence, enabled, and it is a preview that sends nothing.
+  const visitor = await (await browser.createBrowserContext()).newPage()
+  await visitor.setViewport({ width: 1400, height: 1000 })
+  await visitor.evaluateOnNewDocument(() => { try { localStorage.setItem('signal-flow-tour', JSON.stringify({ welcomed: true, finished: [] })) } catch { /* ignore */ } })
+  const API = process.env.E2E_API || 'http://localhost:8791'
+  const specs = (await (await fetch(`${API}/api/v1/specs`)).json()).data ?? []
+  const published = specs.find((x) => x.status === 'published' && !x.standalone)
+  ok('the demo has a published document to look at', !!published)
+  if (published) {
+    await visitor.goto(`${BASE}/requirements/${published.id}`, { waitUntil: 'networkidle0' })
+    await visitor.waitForSelector('[data-testid="send-to-confluence"]', { visible: true, timeout: 8000 })
+    ok('a read-only visitor sees Send requirements to Confluence enabled in the banner', await visitor.evaluate(() => { const b = document.querySelector('section[aria-label="Published"] [data-testid="send-to-confluence"]'); return !!b && !b.disabled && /Send requirements to Confluence/.test(b.innerText) }))
+    await visitor.evaluate(() => document.querySelector('[data-testid="send-to-confluence"]').click())
+    await visitor.waitForSelector('.cds--modal.is-visible [data-testid="confluence-preview"]', { visible: true, timeout: 5000 })
+    await visitor.evaluate(() => [...document.querySelectorAll('.cds--modal.is-visible button')].find((b) => b.innerText.trim() === 'Send (preview)').click())
+    await visitor.waitForSelector('[data-testid="confluence-sent"]', { visible: true, timeout: 5000 })
+    ok('and sending only says it was a preview (nothing is written)', await visitor.evaluate(() => /Nothing was written to Confluence/.test(document.querySelector('[data-testid="confluence-sent"]').innerText)))
+  }
   await wait(100)
 } catch (err) {
   failed++
