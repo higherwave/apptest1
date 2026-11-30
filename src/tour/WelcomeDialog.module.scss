@@ -1,62 +1,158 @@
 @use '../tokens' as tokens;
 
-.dialog { :global(.cds--modal-container) { max-block-size: calc(100vh - 2rem); } }
+// The welcome screen: a dark story panel at the left (280px) and the tour picker at the right, 680px wide, stacking under 720px.
+// Carbon's Modal supplies the container, the close button and the focus trap; its header and content padding are taken off here so the panels fill it.
+.dialog {
+  :global(.cds--modal-container) {
+    inline-size: min(42.5rem, calc(100vw - 2rem));
+    max-inline-size: none;
+    max-block-size: calc(100vh - 2rem);
+    block-size: auto;
+  }
+
+  // The header holds only the close button now (the title is in the story panel).
+  :global(.cds--modal-header) {
+    position: static;
+    min-block-size: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  :global(.cds--modal-content) {
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+  }
+
+  :global(.cds--modal-content)::after { display: none; }
+
+  // The close button says what it is by its icon: no "Close" bubble (the theme hides it too, but Carbon's open-popover rule wins when the button has focus on opening).
+  // (Invisible rather than removed: the button's name still comes from it.)
+  :global(.cds--modal-close-button .cds--popover) { opacity: 0; pointer-events: none; }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 17.5rem minmax(0, 1fr);
+
+  @media (max-width: 45rem) { grid-template-columns: minmax(0, 1fr); }
+}
+
+// The story: dark ground like the menu, mint eyebrow, the footnote pinned to the bottom.
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-lg);
+  padding: 2.25rem var(--at-space-lg);
+  background: var(--at-surface-dark);
+  color: var(--at-surface-strong);
+}
+
+.eyebrow {
+  @include tokens.role('eyebrow');
+  margin: 0;
+  color: var(--at-signature-mint);
+}
+
+.title {
+  // not-a-heading: the welcome's display title on the story panel (28px, as in the design), outside the heading ladder
+  @include tokens.role('display-sm');
+  margin: 0;
+  color: var(--at-on-dark);
+  text-wrap: balance;
+}
 
 .lead {
-  @include tokens.role('reading-lg');
-  margin: 0 0 var(--at-space-md);
-  color: var(--at-body);
+  @include tokens.role('reading-md');
+  margin: 0;
+  color: var(--at-surface-strong);
+  text-wrap: pretty;
+}
+
+.foot {
+  @include tokens.role('meta');
+  margin: auto 0 0;
+  color: var(--at-rail-text);
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-lg);
+}
+
+.pickHead {
+  @include tokens.role('eyebrow');
+  margin: 0 0 var(--at-space-xxs);
+  padding-inline-end: var(--at-space-xl);
+  color: var(--at-muted);
 }
 
 .tours {
   display: flex;
   flex-direction: column;
   gap: var(--at-space-sm);
-  margin-block: var(--at-space-lg);
 }
 
 .tour {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--at-space-lg);
-  padding: var(--at-space-md) var(--at-space-lg);
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  padding: var(--at-space-md);
   background: var(--at-surface-soft);
   border: 1px solid var(--at-hairline);
   border-radius: var(--at-radius-md);
+
+  // A finished tour goes back to white; only what is still to do keeps the soft fill.
+  &[data-done='true'] { background: var(--at-canvas); }
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--at-space-sm);
 }
 
 .name {
   @include tokens.role('heading-3');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.time {
+  @include tokens.role('meta');
+  flex: none;
+  color: var(--at-muted);
+  white-space: nowrap;
+}
+
+.summary {
+  @include tokens.role('body-md');
+  margin: 0;
+  color: var(--at-body);
+  text-wrap: pretty;
+}
+
+.status {
   display: flex;
   align-items: center;
-  gap: var(--at-space-xs);
-  margin: 0 0 var(--at-space-xxs);
-  color: var(--at-ink);
+  justify-content: space-between;
+  gap: var(--at-space-sm);
+  padding-block-start: var(--at-space-xxs);
+}
+
+.done,
+.todo {
+  @include tokens.role('button-sm');
+  display: inline-flex;
+  align-items: center;
+  gap: var(--at-space-xxs);
 }
 
 .done { color: var(--at-success); }
 
-.summary {
-  @include tokens.role('body-md');
-  margin: 0 0 var(--at-space-xxs);
-  color: var(--at-body);
-}
+.todo { color: var(--at-muted); font-weight: 400; }
 
-.time {
-  @include tokens.role('body-md');
-  margin: 0;
-  color: var(--at-muted);
-}
-
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--at-space-md);
-}
-
-.hint {
-  @include tokens.role('body-md');
-  color: var(--at-muted);
-}
+.explore { align-self: flex-start; }

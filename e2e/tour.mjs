@@ -55,7 +55,7 @@ async function walk(page, label, tourId, expectSteps) {
     await page.waitForFunction((t) => document.querySelector('[data-testid="tour"] h2')?.innerText !== t, { timeout: 8000 }, before)
   }
   ok(`${label}: the ${tourId} tour has ${expectSteps} steps and ends`, seen.length === expectSteps && !(await page.$('[data-testid="tour"]')), `${seen.length} seen`)
-  ok(`${label}: the ${tourId} tour counts its steps ("Step 1 of ${expectSteps}")`, /step 1 of /i.test(seen[0].eyebrow) && seen.at(-1).eyebrow.toLowerCase().includes(`step ${expectSteps} of ${expectSteps}`))
+  ok(`${label}: the ${tourId} tour counts its steps ("1 / ${expectSteps}")`, /\b1 \/ \d+/.test(seen[0].eyebrow) && seen.at(-1).eyebrow.includes(`${expectSteps} / ${expectSteps}`))
   const missing = seen.map((s, i) => [s, i + 1]).filter(([s, i]) => s.status === 'center' && i !== seen.length)
   ok(`${label}: every step of the ${tourId} tour finds what it points at`, missing.length === 0, missing.map(([s, i]) => `${i} "${s.title}"`).join('; '))
   const covered = seen.map((s, i) => [s, i + 1]).filter(([s]) => s.overlap)

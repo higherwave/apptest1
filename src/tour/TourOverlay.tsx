@@ -71,6 +71,7 @@ export function TourOverlay({ tour, steps, index, onBack, onNext, onEnd }: Props
     el = target.current
     if (!el || !el.isConnected) {
       node.dataset.spot = 'false'
+      delete node.dataset.side
       box.dataset.mode = 'center'
       return
     }
@@ -83,6 +84,16 @@ export function TourOverlay({ tour, steps, index, onBack, onNext, onEnd }: Props
     node.style.setProperty('--tour-w', rem(t.width))
     node.style.setProperty('--tour-h', rem(t.height))
     box.dataset.mode = p.mode
+    // The pointer: on the card's edge facing the target, lined up with the target's middle (kept off the card's corners).
+    if (p.mode === 'beside') {
+      const across = p.side === 'below' || p.side === 'above'
+      const mid = across ? t.x + t.width / 2 - p.x : t.y + t.height / 2 - p.y
+      const room = (across ? size.width : size.height) - 28
+      node.dataset.side = p.side
+      node.style.setProperty('--tour-pointer', rem(Math.max(14, Math.min(mid, room)) - 7))
+      node.style.setProperty('--tour-card-w', rem(size.width))
+      node.style.setProperty('--tour-card-h', rem(size.height))
+    } else delete node.dataset.side
     // A target too tall to show above a docked card is lit only as far as the card, so nothing lit is ever covered.
     if (p.mode === 'dock') {
       const bottom = view.height - MARGIN - size.height - GAP
@@ -185,8 +196,11 @@ export function TourOverlay({ tour, steps, index, onBack, onNext, onEnd }: Props
       <div className={styles.dim} />
       <div className={styles.spot} />
       <div className={styles.card} ref={card} data-mode="center" data-state={status} role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body">
-        <p className={styles.eyebrow}>
-          {tour.title} · Step {index + 1} of {steps.length}
+        <p className={styles.meta}>
+          <span>{tour.title}</span>
+          <span className={styles.count}>
+            {index + 1} / {steps.length}
+          </span>
         </p>
         <h2 className={styles.title} id="tour-title">
           {step.title}
@@ -196,21 +210,22 @@ export function TourOverlay({ tour, steps, index, onBack, onNext, onEnd }: Props
         </p>
         <div className={styles.actions}>
           {!last && (
-            <Button kind="ghost" size="md" onClick={onEnd} data-testid="tour-skip">
+            <Button kind="ghost" size="md" className={styles.skip} onClick={onEnd} data-testid="tour-skip">
               Skip tour
             </Button>
           )}
           <span className={styles.spacer} />
           {index > 0 && (
-            <Button kind="secondary" size="md" onClick={onBack} data-testid="tour-back">
+            <Button kind="ghost" size="md" className={styles.back} onClick={onBack} data-testid="tour-back">
               Back
             </Button>
           )}
-          <Button kind="primary" size="md" ref={next} onClick={last ? onEnd : onNext} data-testid="tour-next">
+          <Button kind="primary" size="md" className={styles.next} ref={next} onClick={last ? onEnd : onNext} data-testid="tour-next">
             {last ? 'Done' : 'Next'}
           </Button>
         </div>
       </div>
+      <div className={styles.pointer} aria-hidden />
     </div>
   )
 }

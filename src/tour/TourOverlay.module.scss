@@ -14,7 +14,7 @@ $card-width: 22rem;
 .dim {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--at-ink) 55%, transparent);
+  background: color-mix(in srgb, var(--at-ink) 60%, transparent);
 
   .root[data-spot='true'] & { display: none; }
 }
@@ -28,7 +28,8 @@ $card-width: 22rem;
   inline-size: var(--tour-w, 0);
   block-size: var(--tour-h, 0);
   border-radius: var(--at-radius-md);
-  box-shadow: 0 0 0 0.1875rem var(--at-info-border), 0 0 0 100vmax color-mix(in srgb, var(--at-ink) 55%, transparent);
+  // A white halo round the lit window, as in the design (it is 4px here, 8px there, so the pointer still clears it).
+  box-shadow: 0 0 0 0.25rem var(--at-canvas), 0 0 0 100vmax color-mix(in srgb, var(--at-ink) 60%, transparent);
   pointer-events: none;
 
   .root[data-spot='true'] & { display: block; }
@@ -41,11 +42,10 @@ $card-width: 22rem;
   max-block-size: calc(100vh - 2rem);
   overflow-y: auto;
   padding: var(--at-space-lg);
-  background: var(--at-canvas);
-  border: 1px solid var(--at-hairline);
+  background: var(--at-surface-dark);
   border-radius: var(--at-radius-lg);
-  box-shadow: 0 1rem 2.5rem color-mix(in srgb, var(--at-ink) 18%, transparent);
-  color: var(--at-body);
+  box-shadow: 0 1rem 2.5rem color-mix(in srgb, var(--at-ink) 35%, transparent);
+  color: var(--at-surface-strong);
 
   // Hidden until it knows where to go, so it never flashes in the wrong place.
   &[data-state='finding'] { visibility: hidden; }
@@ -70,21 +70,54 @@ $card-width: 22rem;
   }
 }
 
-.eyebrow {
-  @include tokens.role('eyebrow-sm');
+// The pointer: a square turned 45 degrees on the edge facing the target, about 7px proud of it, at --tour-pointer along the edge (set by the component so it
+// points at the target, not just at the card's corner). The card scrolls when it is too tall, which would clip a pointer drawn inside it, so the
+// pointer is its own element outside the scrolling box.
+.pointer {
+  display: none;
+  position: absolute;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  background: var(--at-surface-dark);
+  transform: rotate(45deg);
+  pointer-events: none;
+
+  .root[data-side='below'] &,
+  .root[data-side='above'] &,
+  .root[data-side='right'] &,
+  .root[data-side='left'] & { display: block; }
+
+  .root[data-side='below'] & { inset-block-start: calc(var(--tour-card-y, 0) - 0.25rem); inset-inline-start: calc(var(--tour-card-x, 0) + var(--tour-pointer, 3.5rem)); }
+  .root[data-side='above'] & { inset-block-start: calc(var(--tour-card-y, 0) + var(--tour-card-h, 0) - 0.625rem); inset-inline-start: calc(var(--tour-card-x, 0) + var(--tour-pointer, 3.5rem)); }
+  .root[data-side='right'] & { inset-inline-start: calc(var(--tour-card-x, 0) - 0.25rem); inset-block-start: calc(var(--tour-card-y, 0) + var(--tour-pointer, 3.5rem)); }
+  .root[data-side='left'] & { inset-inline-start: calc(var(--tour-card-x, 0) + var(--tour-card-w, 0) - 0.625rem); inset-block-start: calc(var(--tour-card-y, 0) + var(--tour-pointer, 3.5rem)); }
+}
+
+// The tour's name and the step count, small, on one line.
+.meta {
+  @include tokens.role('meta');
+  display: flex;
+  justify-content: space-between;
+  gap: var(--at-space-sm);
   margin: 0 0 var(--at-space-xs);
-  color: var(--at-muted);
+  color: var(--at-rail-text);
+}
+
+.count {
+  color: var(--at-on-dark);
+  font-weight: 500;
 }
 
 .title {
-  @include tokens.role('heading-3');
+  @include tokens.role('heading-2');
   margin: 0 0 var(--at-space-sm);
-  color: var(--at-ink);
+  color: var(--at-on-dark);
 }
 
 .body {
   @include tokens.role('reading-md');
   margin: 0 0 var(--at-space-lg);
+  color: var(--at-surface-strong);
 }
 
 .actions {
@@ -95,3 +128,32 @@ $card-width: 22rem;
 }
 
 .spacer { flex: 1; }
+
+// Buttons on the dark card: Skip is quiet, Back is a plain text button, Next is the one white button. (Two classes, so these win over the theme's button rules.)
+.card .skip,
+.card .back {
+  background: transparent;
+  color: var(--at-rail-text);
+
+  &:hover { background: var(--at-rail-hover); color: var(--at-on-dark); }
+  &:active { background: var(--at-rail-active); color: var(--at-on-dark); }
+}
+
+.card .back { color: var(--at-surface-strong); border: 0; }
+
+// Skip is left-aligned with the text above it.
+.card .skip { margin-inline-start: calc(-1 * var(--at-space-sm)); }
+
+.card .next {
+  background: var(--at-on-dark);
+  color: var(--at-ink);
+
+  &:hover { background: var(--at-surface-strong); color: var(--at-ink); }
+  &:active { background: var(--at-hairline); color: var(--at-ink); }
+}
+
+// Keyboard focus on the dark card is a white ring (the theme's ink ring would vanish on it).
+.card :global(.cds--btn:focus-visible) {
+  border-color: var(--at-on-dark);
+  box-shadow: inset 0 0 0 1px var(--at-on-dark);
+}

@@ -371,7 +371,7 @@ try {
   await page.waitForSelector('[data-testid="top-priorities"]', { timeout: 8000 })
   await click(page, 'take-a-tour')
   await page.waitForSelector('[data-testid="start-pulse"]', { visible: true, timeout: 5000 })
-  ok('Take a tour in the multi-app header offers the Conversational Intelligence tour only', await page.evaluate(() => !document.querySelector('[data-testid="start-insights"]') && !document.querySelector('[data-testid="start-project"]') && /Conversational Intelligence shows what customers keep raising/.test(document.querySelector('.cds--modal.is-visible').innerText)))
+  ok('Take a tour in the multi-app header offers the Conversational Intelligence tour only', await page.evaluate(() => !document.querySelector('[data-testid="start-insights"]') && !document.querySelector('[data-testid="start-project"]') && /Conversational Intelligence turns what customers say/.test(document.querySelector('.cds--modal.is-visible').innerText)))
   await click(page, 'start-pulse')
   const steps = []
   for (let i = 0; i < 12; i++) {
