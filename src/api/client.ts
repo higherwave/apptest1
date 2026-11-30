@@ -201,6 +201,20 @@ export const getTimbrePrototype = (id: string) => request<TimbrePrototype>(`/tim
 export const createTimbrePrototype = (body: Partial<TimbrePrototypeInput>) => request<TimbrePrototype>('/timbre/prototypes', { method: 'POST', body })
 export const updateTimbrePrototype = (id: string, body: Partial<TimbrePrototypeInput>) => request<TimbrePrototype>(`/timbre/prototypes/${id}`, { method: 'PATCH', body })
 export const deleteTimbrePrototype = (id: string) => request<void>(`/timbre/prototypes/${id}`, { method: 'DELETE' })
+export type TimbreCheck = components['schemas']['TimbreCheck']
+export type TimbreFinding = components['schemas']['TimbreFinding']
+export type TimbreRule = components['schemas']['TimbreRule']
+export type TimbreRules = components['schemas']['TimbreRules']
+export const getTimbreRules = () => request<TimbreRules>('/timbre/rules')
+export const checkTimbrePrototype = (id: string) => request<TimbreCheck>(`/timbre/prototypes/${id}/check`, { method: 'POST' })
+export const listTimbreChecks = (id: string) => request<{ checks: TimbreCheck[] }>(`/timbre/prototypes/${id}/checks`)
+/** A check's picture, fetched with the same sign-in as every other request (an img tag would send none in a tab that signs in with a token) and handed back as an address the page can show. */
+export async function timbreCheckImage(id: string, checkId: string): Promise<string> {
+  const bearer = getToken()
+  const res = await fetch(`/api/v1/timbre/prototypes/${id}/checks/${checkId}/image`, { headers: bearer ? { authorization: `Bearer ${bearer}` } : {} })
+  if (!res.ok) throw new ApiRequestError(res.status, 'image_unavailable', 'The picture is not available.')
+  return URL.createObjectURL(await res.blob())
+}
 export const listPulseSignals = (status?: PulseStatus, origin?: SignalOrigin) => request<PulseSignalList>(`/pulse/signals${query({ status, origin })}`)
 export const addPulseSignal = (body: NewPulseSignal) => request<PulseSignal>('/pulse/signals', { method: 'POST', body })
 export const importPulseNotes = (body: { text: string; channel?: PulseChannel; sourceLabel?: string | null; sourceUrl?: string | null; saidBy?: string | null; account?: string | null; occurredOn?: string | null }) => request<{ created: number; skipped: number; duplicates: number }>('/pulse/signals/import', { method: 'POST', body })

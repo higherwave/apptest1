@@ -55,6 +55,7 @@ export const APPS: Record<AppKey, AppDef> = {
     icon: '/app-icons/timbre.svg',
     items: [
       { to: '/timbre', label: 'Design system', match: (p) => p === '/timbre' },
+      { to: '/timbre/rules', label: 'Rules', match: startsWith('/timbre/rules') },
       { to: '/timbre/gallery', label: 'Gallery', match: startsWith('/timbre/gallery') },
     ],
     hasTour: false,

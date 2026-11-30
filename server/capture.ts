@@ -4,6 +4,7 @@
 // before it is fetched. This file is the seam: the API only knows CaptureService, so tests use a stand-in and never start Chrome.
 import { lookup as dnsLookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
+import type { Page } from 'puppeteer-core'
 import type { Env } from './db.js'
 
 export type Screenshot = { type: 'image/jpeg'; data: Buffer }
@@ -100,7 +101,7 @@ const OVERALL_MS = 40_000
 
 // One capture at a time on an instance: Chromium is heavy, and a burst of links should queue rather than run the function out of memory.
 let tail: Promise<unknown> = Promise.resolve()
-const oneAtATime = <T>(job: () => Promise<T>): Promise<T> => {
+export const oneAtATime = <T>(job: () => Promise<T>): Promise<T> => {
   const run = tail.then(job, job)
   tail = run.catch(() => undefined)
   return run
@@ -115,7 +116,16 @@ export function makeCapture(env: Env): CaptureService {
   return (link) => oneAtATime(() => capture(link, env, env.DESIGN_CAPTURE_ALLOW_PRIVATE === 'true'))
 }
 
-async function capture(link: string, env: Env, allowPrivate: boolean): Promise<Screenshot> {
+/** What a person is told when the page could not be opened, then what they can do about it (Design offers an upload; a Timbre check has no alternative). */
+type PageOpts = { allowPrivate: boolean; hint?: string }
+
+/**
+ * Opens a public page in our own headless browser with every request checked (see assertCapturable), waits for it to settle, runs `work` on it and always closes the browser.
+ * The one place a page is visited: thumbnails for the Design step and Timbre's rendered checks both come through here, so the address checks cannot be skipped by one of them.
+ */
+export async function withPage<T>(link: string, env: Env, opts: PageOpts, work: (page: Page) => Promise<T>): Promise<T> {
+  const { allowPrivate } = opts
+  const hint = opts.hint ? ` ${opts.hint}` : ''
   const first = await assertCapturable(link, { allowPrivate })
   const { default: puppeteer } = await import('puppeteer-core')
   let browser: Awaited<ReturnType<typeof puppeteer.launch>>
@@ -127,8 +137,8 @@ async function capture(link: string, env: Env, allowPrivate: boolean): Promise<S
       browser = await puppeteer.launch({ executablePath: await chromium.executablePath(), args: chromium.args, headless: 'shell' })
     }
   } catch (err) {
-    console.error('Thumbnail capture: the browser did not start', err)
-    throw new CaptureError(`The thumbnail service could not start (${reason(err)}). Upload a screenshot instead.`)
+    console.error('Page capture: the browser did not start', err)
+    throw new CaptureError(`The page service could not start (${reason(err)}).${hint}`)
   }
   const timer = setTimeout(() => void browser.close().catch(() => undefined), OVERALL_MS)
   try {
@@ -162,27 +172,37 @@ async function capture(link: string, env: Env, allowPrivate: boolean): Promise<S
       if (err instanceof CaptureError) throw err
       // A page that never goes quiet (video, live data) is still captured once it has loaded.
       reached = page.url() !== 'about:blank' && !/chrome-error:/.test(page.url())
-      if (!reached) throw new CaptureError('That page could not be opened. Check the link, or upload a screenshot instead.')
+      if (!reached) throw new CaptureError(`That page could not be opened. Check the link.${hint}`)
     }
     if (!/^https?:/i.test(page.url()) && !allowPrivate) throw new CaptureError('That page could not be captured.')
     await new Promise((r) => setTimeout(r, 800)) // fonts and entrance animations
-    let quality = 80
-    let data = Buffer.from(await page.screenshot({ type: 'jpeg', quality }))
-    while (data.length > MAX_BYTES && quality > 40) {
-      quality -= 20
-      data = Buffer.from(await page.screenshot({ type: 'jpeg', quality }))
-    }
-    if (data.length > MAX_BYTES) throw new CaptureError('The picture of that page is too large to keep.')
-    return { type: 'image/jpeg', data }
+    return await work(page)
   } catch (err) {
     if (err instanceof CaptureError) throw err
-    console.error('Thumbnail capture failed', err)
-    throw new CaptureError(`The page could not be captured (${reason(err)}). Upload a screenshot instead.`)
+    console.error('Page capture failed', err)
+    throw new CaptureError(`The page could not be captured (${reason(err)}).${hint}`)
   } finally {
     clearTimeout(timer)
     await browser.close().catch(() => undefined)
   }
 }
+
+/** A jpeg of the page's first screen, under the size the API keeps (quality steps down until it fits). */
+export async function shoot(page: Page): Promise<Screenshot> {
+  let quality = 80
+  let data = Buffer.from(await page.screenshot({ type: 'jpeg', quality }))
+  while (data.length > MAX_BYTES && quality > 40) {
+    quality -= 20
+    data = Buffer.from(await page.screenshot({ type: 'jpeg', quality }))
+  }
+  if (data.length > MAX_BYTES) throw new CaptureError('The picture of that page is too large to keep.')
+  return { type: 'image/jpeg', data }
+}
+
+async function capture(link: string, env: Env, allowPrivate: boolean): Promise<Screenshot> {
+  return withPage(link, env, { allowPrivate, hint: 'Upload a screenshot instead.' }, shoot)
+}
+
 
 export type PreflightStep = { name: string; ok: boolean; ms: number; detail?: string }
 export type Preflight = { ok: boolean; enabled: boolean; node: string; platform: string; arch: string; steps: PreflightStep[]; checkedAt: string }

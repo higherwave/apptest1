@@ -8,7 +8,7 @@ import {
   createProject, listAreaProposals, acceptAreaProposal, dismissAreaProposal, deleteProject, listHolds, placeHold, releaseHold, listTrash, restoreFromTrash, deleteFromTrash, listAreas, createArea, updateArea, mergeArea, retireArea, getMe, getSignInOptions, getProject, getSpec, listSpecs, getProjectStage, getTranscripts, listProjects, listTemplates, saveStudy, saveTasks, saveTranscripts, startAnalysis,
   type AuditGroup, type DismissReason, type LaunchAnswerInput, type LaunchDetail, type SetUpLaunchInput, type WorkflowRequest, type DesignRequest, type MemberRole, type Board, type BoardStory, type ChecklistInput, type CreateProjectRequest, type Priority, type ProjectDetail, type StoryStatus,
   getPulsePreview, setPulsePreview, getPulseDemo, setPulseDemo, listPulseSignals, addPulseSignal, importPulseNotes, updatePulseSignal, listPulseTopics, updatePulseTopics, renamePulseTopic, mergePulseTopic, dismissPulseTopic, getPulseWeights, setPulseWeights, getPulseSalesforce, syncPulseSalesforce, getConnections, type Connections, connectSlack, connectJira, connectSalesforce, disconnectConnection, getPulseHubspot, checkPulseHubspot, connectPulseHubspot, disconnectPulseHubspot, addPulseTicketSource, listPulseViewers, setPulseViewer, listPulseSources, addPulseSource, addPulseOpportunitySource, updatePulseSource, removePulseSource, checkPulseSource, getPulseTopic, suggestPulseQuestions, createPulseProject, getPulseOrigin, type PulseWeights, type SignalOrigin, type NewPulseSignal, type PulseSignal, type PulseStatus,
-  getTimbrePreview, setTimbrePreview, getTimbreDesignSystem, setTimbreItem, clearTimbreItem, discardTimbreDraft, releaseTimbre, listTimbreVersions, compareTimbreVersions, restoreTimbreVersion, listTimbrePrototypes, getTimbrePrototype, createTimbrePrototype, updateTimbrePrototype, deleteTimbrePrototype, type TimbreFilter,
+  timbreCheckImage, getTimbreRules, checkTimbrePrototype, listTimbreChecks, getTimbrePreview, setTimbrePreview, getTimbreDesignSystem, setTimbreItem, clearTimbreItem, discardTimbreDraft, releaseTimbre, listTimbreVersions, compareTimbreVersions, restoreTimbreVersion, listTimbrePrototypes, getTimbrePrototype, createTimbrePrototype, updateTimbrePrototype, deleteTimbrePrototype, type TimbreFilter,
 } from './client'
 import { moved } from '../../shared/board.mjs'
 import { getToken, subscribeToken } from './token'
@@ -557,6 +557,13 @@ export const useCreateTimbrePrototype = () => {
 export const useUpdateTimbrePrototype = () => {
   const queryClient = useQueryClient()
   return useMutation({ mutationFn: (v: { id: string; body: Partial<import('./client').TimbrePrototypeInput> }) => updateTimbrePrototype(v.id, v.body), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['timbre'] }) })
+}
+export const useTimbreCheckImage = (id: string, checkId: string | undefined, enabled = true) => useQuery({ queryKey: ['timbre', 'check-image', id, checkId], queryFn: () => timbreCheckImage(id, checkId!), enabled: !!checkId && enabled, retry: false, staleTime: Infinity, gcTime: 600_000 })
+export const useTimbreRules = (enabled = true) => useQuery({ queryKey: ['timbre', 'rules'], queryFn: getTimbreRules, enabled, retry: false })
+export const useTimbreChecks = (id: string | undefined, enabled = true) => useQuery({ queryKey: ['timbre', 'checks', id], queryFn: () => listTimbreChecks(id!), enabled: !!id && enabled, retry: false, staleTime: 0 })
+export const useCheckTimbrePrototype = () => {
+  const queryClient = useQueryClient()
+  return useMutation({ mutationFn: (id: string) => checkTimbrePrototype(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['timbre'] }) })
 }
 export const useDeleteTimbrePrototype = () => {
   const queryClient = useQueryClient()

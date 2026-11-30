@@ -1747,6 +1747,74 @@ export interface paths {
         patch: operations["updateTimbrePrototype"];
         trace?: never;
     };
+    "/timbre/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The core rules a rendered prototype is checked against, each with its reason and fix. Read only, the same for every workspace. */
+        get: operations["getTimbreRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/prototypes/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Opens the prototype in our own browser, runs the core rules over what it reads (colors, sizes, names; never the words on the page), and keeps the findings, a score and a picture of the first screen. Owners and editors. Only public web addresses can be checked; 422 check_failed says why a page could not be. */
+        post: operations["checkTimbrePrototype"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/prototypes/{id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The checks kept for a prototype (the newest ten), newest first. */
+        get: operations["listTimbreChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/prototypes/{id}/checks/{checkId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The picture of a prototype's first screen, taken by that check. */
+        get: operations["getTimbreCheckImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pulse/preview": {
         parameters: {
             query?: never;
@@ -3554,6 +3622,44 @@ export interface components {
             tags?: string[];
             ownerId?: string | null;
         };
+        TimbreCheckSummary: {
+            id: string;
+            score: number;
+            errors: number;
+            warnings: number;
+            checkedAt: string;
+            dsVersion: number | null;
+            rulePack: string;
+        };
+        TimbreFinding: {
+            rule: string;
+            /** @enum {string} */
+            severity: "error" | "warning";
+            count: number;
+            examples: string[];
+        };
+        TimbreCheck: components["schemas"]["TimbreCheckSummary"] & {
+            findings: components["schemas"]["TimbreFinding"][];
+            truncated: boolean;
+            hasImage: boolean;
+            checkedByName: string | null;
+        };
+        TimbreChecks: {
+            checks: components["schemas"]["TimbreCheck"][];
+        };
+        TimbreRule: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            severity: "error" | "warning";
+            reason: string;
+            fix: string;
+            appliesTo: string;
+        };
+        TimbreRules: {
+            pack: string;
+            rules: components["schemas"]["TimbreRule"][];
+        };
         TimbrePrototype: {
             id: string;
             title: string;
@@ -3568,6 +3674,7 @@ export interface components {
             ownerName: string | null;
             createdAt: string;
             updatedAt: string;
+            check: components["schemas"]["TimbreCheckSummary"] | null;
         };
         TimbrePrototypeList: {
             prototypes: components["schemas"]["TimbrePrototype"][];
@@ -8717,6 +8824,107 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    getTimbreRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule pack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreRules"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    checkTimbrePrototype: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The check. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreCheck"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listTimbreChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreChecks"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getTimbreCheckImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getPulsePreview: {

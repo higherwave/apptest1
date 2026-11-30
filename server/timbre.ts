@@ -6,7 +6,8 @@
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
-import { ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, needsApproval, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
+import { evaluate, RULE_PACK, type Finding, type Snapshot } from './timbre-rules.js'
+import { CORE_ITEMS, ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, needsApproval, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
 
 export type TimbreAccess = 'owner' | 'edit' | 'view'
 export class TimbreRefused extends Error {
@@ -200,15 +201,19 @@ export { CONTRAST_PAIRS }
 
 export const PROTOTYPE_STATUSES = ['exploring', 'chosen', 'built', 'retired'] as const
 export type PrototypeStatus = (typeof PROTOTYPE_STATUSES)[number]
-export type Prototype = { id: string; title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; status: PrototypeStatus; tags: string[]; ownerId: string | null; ownerName: string | null; createdAt: string; updatedAt: string }
+export type Prototype = { id: string; title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; status: PrototypeStatus; tags: string[]; ownerId: string | null; ownerName: string | null; createdAt: string; updatedAt: string; check: CheckSummary | null }
 export type PrototypeFilter = { status?: string; owner?: string; product?: string; pattern?: string; tag?: string; q?: string }
 export type PrototypeInput = { title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; status: PrototypeStatus; tags: string[]; ownerId: string | null }
 
+export type CheckSummary = { id: string; score: number; errors: number; warnings: number; checkedAt: string; dsVersion: number | null; rulePack: string }
 const shape = (r: Record<string, any>): Prototype => ({
   id: r.id, title: r.title, url: r.url, product: r.product ?? null, pattern: r.pattern ?? null, usageNotes: r.usage_notes ?? null, status: r.status, tags: r.tags ?? [],
   ownerId: r.owner_id ?? null, ownerName: r.display_name ?? r.email ?? null, createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
+  check: r.check_id ? { id: r.check_id, score: r.check_score, errors: r.check_errors, warnings: r.check_warnings, checkedAt: new Date(r.check_at).toISOString(), dsVersion: r.check_ds_version ?? null, rulePack: r.check_pack } : null,
 })
-const SELECT = `select p.*, u.display_name, u.email from core.timbre_prototypes p left join core.users u on u.id = p.owner_id`
+const SELECT = `select p.*, u.display_name, u.email, c.id as check_id, c.score as check_score, c.errors as check_errors, c.warnings as check_warnings, c.checked_at as check_at, c.ds_version as check_ds_version, c.rule_pack as check_pack
+  from core.timbre_prototypes p left join core.users u on u.id = p.owner_id
+  left join lateral (select id, score, errors, warnings, checked_at, ds_version, rule_pack from core.timbre_checks k where k.prototype_id = p.id order by k.checked_at desc, k.id limit 1) c on true`
 
 /** The gallery, filtered, plus the values each filter can take (from everything in the gallery, so a filter never hides its own other choices). */
 export async function listPrototypes(db: Queryable, ctx: RequestContext, f: PrototypeFilter): Promise<{ prototypes: Prototype[]; facets: { statuses: string[]; owners: { id: string; name: string }[]; products: string[]; patterns: string[]; tags: string[] } }> {
@@ -286,4 +291,73 @@ export async function deletePrototype(db: Db, ctx: RequestContext, id: string): 
     if (!r.rows[0]) throw new TimbreNotFound()
     await insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity: 'core.timbre_prototypes', entity_id: id, verb: 'removed', after: { title: r.rows[0].title } }])
   })
+}
+
+
+// ---- rendered checks ---------------------------------------------------------------------------------------------------------
+
+/** What a check needs from a browser: the facts off the page and a picture of its first screen. A test passes a stand-in; the real one is in timbre-check.ts. */
+export type CheckService = (url: string) => Promise<{ snapshot: Snapshot; image: { type: 'image/jpeg'; data: Buffer } }>
+export type CheckRow = CheckSummary & { findings: Finding[]; truncated: boolean; hasImage: boolean; checkedByName: string | null }
+const KEEP_CHECKS = 10
+
+/** The colors and typeface a page is held to: the workspace's latest RELEASED version (what new pages use), or the core defaults while it has none. */
+export async function palette(db: Queryable, ctx: RequestContext): Promise<{ colors: string[]; fontFamily: string; version: number | null }> {
+  const row = (await db.query('select number, overrides from core.timbre_versions where workspace_id = $1 order by number desc limit 1', [ctx.workspaceId])).rows[0]
+  const values = resolve((row?.overrides ?? {}) as Overrides)
+  return { colors: CORE_ITEMS.filter((i) => i.type === 'color').map((i) => values[i.id]), fontFamily: values['font-sans'], version: row?.number ?? null }
+}
+
+/** Opens the prototype in the browser seam, applies the core rules and keeps the result. The browser is called BEFORE any transaction opens (it is slow and must not hold one). */
+export async function runCheck(db: Db, ctx: RequestContext, prototypeId: string, service: CheckService): Promise<CheckRow> {
+  const proto = await getPrototype(db, ctx, prototypeId)
+  const pal = await palette(db, ctx)
+  const { snapshot, image } = await service(proto.url)
+  const result = evaluate(snapshot, pal.colors, pal.fontFamily)
+  const id = await db.transaction(async (tx) => {
+    const row = (
+      await tx.query(
+        `insert into core.timbre_checks (workspace_id, prototype_id, rule_pack, ds_version, score, errors, warnings, findings, truncated, image, image_type, checked_by)
+         values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12) returning id`,
+        [ctx.workspaceId, prototypeId, RULE_PACK, pal.version, result.score, result.errors, result.warnings, JSON.stringify(result.findings), snapshot.truncated, image.data, image.type, ctx.userId],
+      )
+    ).rows[0]
+    // Only the newest few checks are kept, so a page that is checked every day does not fill the database with pictures.
+    await tx.query(
+      `delete from core.timbre_checks where prototype_id = $1 and workspace_id = $2 and id not in (select id from core.timbre_checks where prototype_id = $1 and workspace_id = $2 order by checked_at desc, id limit ${KEEP_CHECKS})`,
+      [prototypeId, ctx.workspaceId],
+    )
+    await insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity: 'core.timbre_checks', entity_id: row.id, verb: 'checked', after: { prototype: prototypeId, score: result.score, errors: result.errors, warnings: result.warnings } }])
+    return row.id as string
+  })
+  return (await getCheck(db, ctx, prototypeId, id))!
+}
+
+const checkShape = (r: Record<string, any>): CheckRow => ({
+  id: r.id, score: r.score, errors: r.errors, warnings: r.warnings, checkedAt: new Date(r.checked_at).toISOString(), dsVersion: r.ds_version ?? null, rulePack: r.rule_pack,
+  findings: r.findings ?? [], truncated: !!r.truncated, hasImage: !!r.has_image, checkedByName: r.display_name ?? r.email ?? null,
+})
+const CHECK_SELECT = `select k.id, k.score, k.errors, k.warnings, k.checked_at, k.ds_version, k.rule_pack, k.findings, k.truncated, k.image is not null as has_image, u.display_name, u.email
+  from core.timbre_checks k left join core.users u on u.id = k.checked_by`
+
+/** One check of a prototype (the newest when `id` is left out), or null if it has never been checked. */
+export async function getCheck(db: Queryable, ctx: RequestContext, prototypeId: string, id?: string): Promise<CheckRow | null> {
+  await getPrototype(db, ctx, prototypeId)
+  const params: unknown[] = [ctx.workspaceId, prototypeId]
+  if (id) params.push(id)
+  const r = (await db.query(`${CHECK_SELECT} where k.workspace_id = $1 and k.prototype_id = $2 ${id ? 'and k.id = $3' : ''} order by k.checked_at desc, k.id limit 1`, params)).rows[0]
+  return r ? checkShape(r) : null
+}
+
+/** The checks kept for a prototype, newest first (findings included: they are small). */
+export async function listChecks(db: Queryable, ctx: RequestContext, prototypeId: string): Promise<CheckRow[]> {
+  await getPrototype(db, ctx, prototypeId)
+  const rows = (await db.query(`${CHECK_SELECT} where k.workspace_id = $1 and k.prototype_id = $2 order by k.checked_at desc, k.id`, [ctx.workspaceId, prototypeId])).rows
+  return rows.map(checkShape)
+}
+
+export async function checkImage(db: Queryable, ctx: RequestContext, prototypeId: string, id: string): Promise<{ type: string; data: Buffer }> {
+  const r = (await db.query('select image, image_type from core.timbre_checks where workspace_id = $1 and prototype_id = $2 and id = $3', [ctx.workspaceId, prototypeId, id])).rows[0]
+  if (!r?.image) throw new TimbreNotFound()
+  return { type: r.image_type, data: Buffer.from(r.image) }
 }

@@ -47,12 +47,14 @@ import { AUDIT_GROUPS, BadCursor, listAudit, type AuditGroup } from './audit.js'
 import { acceptProposal, dismissProposal, ProposalMissing, proposeAreas } from './area-proposals.js'
 import { AreaConflict, AreaDuplicate, AreaMissing, AreaSimilar, createArea, listAreas, mergeAreas, retireArea, updateArea } from './areas.js'
 import { CaptureError, capturePreflight, makeCapture, type CaptureService } from './capture.js'
+import { makeCheck } from './timbre-check.js'
+import { CORE_RULES, RULE_PACK } from './timbre-rules.js'
 import { exportFileName, launchRecordHtml } from './launch-export.js'
 import { requirementsHtml, storyboardHtml } from './launch-documents.js'
 import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
-import { clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, release as releaseTimbre, restore as restoreTimbre, setOverride, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype } from './timbre.js'
+import { checkImage, listChecks, runCheck, type CheckService, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, release as releaseTimbre, restore as restoreTimbre, setOverride, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype } from './timbre.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
@@ -76,7 +78,7 @@ import { createTeam, deleteTeam, listTeams, MembersManagedBySso, moveProject, Pe
 import { getTheme, listThemes, patchTheme, setThemeArea, resetPriorityOverrides, ThemeConflict, ThemeNotFound, ThemeSuperseded } from './themes.js'
 import { T } from '../shared/terms.mjs'
 
-export type AppOptions = { env?: Env; getDb?: () => Db; provider?: AiProvider; auth?: AuthService; capture?: CaptureService | null; mailer?: Mailer; jiraFetch?: JiraFetch; slack?: SlackClient; pdf?: PdfService; salesforceFetch?: SalesforceFetch; hubspotFetch?: HubspotFetch; slackFetch?: SlackFetch }
+export type AppOptions = { env?: Env; getDb?: () => Db; provider?: AiProvider; auth?: AuthService; capture?: CaptureService | null; timbreCheck?: CheckService | null; mailer?: Mailer; jiraFetch?: JiraFetch; slack?: SlackClient; pdf?: PdfService; salesforceFetch?: SalesforceFetch; hubspotFetch?: HubspotFetch; slackFetch?: SlackFetch }
 
 export function createApp(options: AppOptions = {}) {
   const env: Env = options.env ?? process.env
@@ -103,6 +105,8 @@ export function createApp(options: AppOptions = {}) {
   // null switches capture off (a test); undefined builds the real one. DESIGN_CAPTURE=false switches it off at request time.
   const capture = options.capture === null ? undefined : options.capture ?? makeCapture(env)
   const captureOn = () => !!capture && env.DESIGN_CAPTURE !== 'false'
+  // Timbre's rendered checks use the same browser and the same switch (DESIGN_CAPTURE=false). null: a test with no browser.
+  const timbreCheck = options.timbreCheck === null ? undefined : options.timbreCheck ?? makeCheck(env)
   const app = new Hono().basePath('/api/v1')
 
   // Headers every answer carries, whatever hosts it (vercel.json adds the page-level ones, including the content security policy).
@@ -1381,6 +1385,34 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c, 'edit')
     const input = parseBody(timbrePrototypePatchSchema, await readJson(c))
     return c.json(await timbreErrors(() => updatePrototype(getDb(), c.get('ctx'), prototypeId(c), input)))
+  })
+  app.get('/timbre/rules', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ pack: RULE_PACK, rules: CORE_RULES })
+  })
+  // A rendered check: our own browser opens the prototype, the core rules run over what it reads, and the findings, a score and a picture are kept.
+  app.post('/timbre/prototypes/:id/check', withContext, limited('timbre-check', 10), async (c) => {
+    await timbreOnly(c, 'edit')
+    if (!timbreCheck || env.DESIGN_CAPTURE === 'false') throw new ApiError(503, 'capture_unavailable', 'Checking a page is switched off on this deployment.')
+    try {
+      return c.json(await timbreErrors(() => runCheck(getDb(), c.get('ctx'), prototypeId(c), timbreCheck)), 201)
+    } catch (err) {
+      if (err instanceof CaptureError) throw new ApiError(422, 'check_failed', err.message)
+      throw err
+    }
+  })
+  app.get('/timbre/prototypes/:id/checks', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ checks: await timbreErrors(() => listChecks(getDb(), c.get('ctx'), prototypeId(c))) })
+  })
+  app.get('/timbre/prototypes/:id/checks/:checkId/image', withReadContext, async (c) => {
+    await timbreOnly(c)
+    const checkId = c.req.param('checkId') ?? ''
+    if (!UUID.test(checkId)) throw new ApiError(404, 'not_found', 'Not found.')
+    const img = await timbreErrors(() => checkImage(getDb(), c.get('ctx'), prototypeId(c), checkId))
+    return new Response(new Uint8Array(img.data), { headers: { 'content-type': img.type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' } })
   })
   app.delete('/timbre/prototypes/:id', withContext, async (c) => {
     await timbreOnly(c, 'edit')

@@ -6,6 +6,7 @@ import { friendlyMessage } from '../../api/client'
 import { useDeleteTimbrePrototype, useMe, useTimbrePrototype } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
+import { ChecksPanel } from './ChecksPanel'
 import { PrototypeForm } from './PrototypeForm'
 import { STATUS_LABEL } from './statusLabels'
 import { TimbreNotFound } from './TimbreNotFound'
@@ -66,7 +67,7 @@ export function PrototypeDetailPage() {
               </div>
             )}
           </div>
-          <div className={styles.shot} data-testid="proto-shot">A screenshot and a score from Timbre's checks will appear here. Checks arrive in a later release.</div>
+          <ChecksPanel id={p.id} canRun={canEdit} enabled={!!access} />
         </div>
       )}
       {p && editing && <PrototypeForm open prototype={p} onClose={() => setEditing(false)} />}

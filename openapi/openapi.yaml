@@ -2339,6 +2339,68 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /timbre/rules:
+    get:
+      operationId: getTimbreRules
+      summary: The core rules a rendered prototype is checked against, each with its reason and fix. Read only, the same for every workspace.
+      responses:
+        '200':
+          description: The rule pack.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreRules' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/prototypes/{id}/check:
+    post:
+      operationId: checkTimbrePrototype
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: >
+        Opens the prototype in our own browser, runs the core rules over what it reads (colors, sizes, names; never the words on the page), and keeps the findings, a score and a picture of the first screen.
+        Owners and editors. Only public web addresses can be checked; 422 check_failed says why a page could not be.
+      responses:
+        '201':
+          description: The check.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreCheck' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /timbre/prototypes/{id}/checks:
+    get:
+      operationId: listTimbreChecks
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: The checks kept for a prototype (the newest ten), newest first.
+      responses:
+        '200':
+          description: The checks.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreChecks' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/prototypes/{id}/checks/{checkId}/image:
+    get:
+      operationId: getTimbreCheckImage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: checkId, in: path, required: true, schema: { type: string } }
+      summary: The picture of a prototype's first screen, taken by that check.
+      responses:
+        '200':
+          description: The picture.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /pulse/preview:
     get:
       operationId: getPulsePreview
@@ -4715,9 +4777,59 @@ components:
         status: { type: string, enum: [exploring, chosen, built, retired] }
         tags: { type: array, items: { type: string } }
         ownerId: { type: [string, 'null'] }
+    TimbreCheckSummary:
+      type: object
+      required: [id, score, errors, warnings, checkedAt, dsVersion, rulePack]
+      properties:
+        id: { type: string }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        errors: { type: integer }
+        warnings: { type: integer }
+        checkedAt: { type: string }
+        dsVersion: { type: [integer, 'null'] }
+        rulePack: { type: string }
+    TimbreFinding:
+      type: object
+      required: [rule, severity, count, examples]
+      properties:
+        rule: { type: string }
+        severity: { type: string, enum: [error, warning] }
+        count: { type: integer }
+        examples: { type: array, items: { type: string } }
+    TimbreCheck:
+      allOf:
+        - { $ref: '#/components/schemas/TimbreCheckSummary' }
+        - type: object
+          required: [findings, truncated, hasImage, checkedByName]
+          properties:
+            findings: { type: array, items: { $ref: '#/components/schemas/TimbreFinding' } }
+            truncated: { type: boolean }
+            hasImage: { type: boolean }
+            checkedByName: { type: [string, 'null'] }
+    TimbreChecks:
+      type: object
+      required: [checks]
+      properties:
+        checks: { type: array, items: { $ref: '#/components/schemas/TimbreCheck' } }
+    TimbreRule:
+      type: object
+      required: [id, title, severity, reason, fix, appliesTo]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        severity: { type: string, enum: [error, warning] }
+        reason: { type: string }
+        fix: { type: string }
+        appliesTo: { type: string }
+    TimbreRules:
+      type: object
+      required: [pack, rules]
+      properties:
+        pack: { type: string }
+        rules: { type: array, items: { $ref: '#/components/schemas/TimbreRule' } }
     TimbrePrototype:
       type: object
-      required: [id, title, url, product, pattern, usageNotes, status, tags, ownerId, ownerName, createdAt, updatedAt]
+      required: [id, title, url, product, pattern, usageNotes, status, tags, ownerId, ownerName, createdAt, updatedAt, check]
       properties:
         id: { type: string }
         title: { type: string }
@@ -4731,6 +4843,10 @@ components:
         ownerName: { type: [string, 'null'] }
         createdAt: { type: string }
         updatedAt: { type: string }
+        check:
+          oneOf:
+            - { $ref: '#/components/schemas/TimbreCheckSummary' }
+            - { type: 'null' }
     TimbrePrototypeList:
       type: object
       required: [prototypes, facets]

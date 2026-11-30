@@ -1,0 +1,79 @@
+import { Button, InlineNotification, Tag } from '@carbon/react'
+import { Renew } from '@carbon/icons-react'
+import { friendlyMessage, type TimbreCheck, type TimbreRule } from '../../api/client'
+import { useCheckTimbrePrototype, useTimbreCheckImage, useTimbreChecks, useTimbreRules } from '../../api/hooks'
+import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
+import { scoreTag } from './scoreTag'
+import styles from './Timbre.module.scss'
+
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+// What one check found, rule by rule: the places it found them (never the page's words), why the rule exists and how to fix it.
+function Findings({ check, rules }: { check: TimbreCheck; rules: TimbreRule[] }) {
+  if (!check.findings.length) return <p className={styles.statusText} data-testid="check-clean">No rule found anything on this page. That is evidence, not a promise: Timbre checks what a browser can measure, and a person still needs to try the page.</p>
+  return (
+    <ul className={styles.findings} data-testid="check-findings">
+      {check.findings.map((f) => {
+        const rule = rules.find((r) => r.id === f.rule)
+        return (
+          <li key={f.rule} className={styles.finding} data-testid={`finding-${f.rule}`}>
+            <div className={styles.itemHead}>
+              <h4 className={styles.itemName}>{rule?.title ?? f.rule}</h4>
+              <Tag type={f.severity === 'error' ? 'red' : 'warm-gray'} size="sm">{f.severity === 'error' ? 'Error' : 'Warning'}</Tag>
+              <span className={styles.itemText} data-testid={`finding-count-${f.rule}`}>{f.count} found</span>
+            </div>
+            <ul className={styles.examples}>{f.examples.map((e) => <li key={e}>{e}</li>)}</ul>
+            {rule && <p className={styles.itemText}>{rule.reason} <strong>To fix:</strong> {rule.fix}</p>}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+// A prototype's rendered checks: run one (owners and editors), see the picture, the score and the findings of the newest, and the earlier scores.
+export function ChecksPanel({ id, canRun, enabled }: { id: string; canRun: boolean; enabled: boolean }) {
+  const checks = useTimbreChecks(id, enabled)
+  const rules = useTimbreRules(enabled)
+  const run = useCheckTimbrePrototype()
+  const list = checks.data?.checks ?? []
+  const latest = list[0]
+  const image = useTimbreCheckImage(id, latest?.hasImage ? latest.id : undefined, enabled)
+  return (
+    <section aria-label="Checks" className={styles.group} data-testid="proto-checks">
+      <h3 className={styles.groupTitle}>Rendered checks</h3>
+      {canRun && (
+        <div className={styles.actions}>
+          <Button kind={latest ? 'tertiary' : 'primary'} size="md" renderIcon={Renew} disabled={run.isPending} data-testid="check-run" onClick={() => run.mutate(id)}>
+            {run.isPending ? 'Checking the page…' : latest ? 'Check again' : 'Check this page'}
+          </Button>
+        </div>
+      )}
+      <p className={styles.itemText}>Timbre opens the page in its own browser and measures colors, sizes, names and structure against the core rules. It reads no text from the page, and it can only open public web addresses.</p>
+      {run.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not checked" subtitle={friendlyMessage(run.error)} data-testid="check-error" />}
+      {checks.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(checks.error)} />}
+      {!checks.data && !checks.isError && <SkeletonRegion label="Loading the checks"><SkeletonCard lines={3} /></SkeletonRegion>}
+      {checks.data && !latest && <p className={styles.empty} data-testid="check-none">This page has not been checked yet.{canRun ? ' Run a check to see its score and findings.' : ''}</p>}
+      {latest && (
+        <>
+          <div className={styles.score} data-testid="check-score">
+            <Tag type={scoreTag(latest.score)} size="md">Score {latest.score}</Tag>
+            <span className={styles.itemText}>{latest.errors} {latest.errors === 1 ? 'error' : 'errors'}, {latest.warnings} {latest.warnings === 1 ? 'warning' : 'warnings'}</span>
+            <span className={styles.itemText}>Checked {when(latest.checkedAt)}{latest.checkedByName ? ` by ${latest.checkedByName}` : ''} against {latest.dsVersion ? `design system version ${latest.dsVersion}` : 'the core colors (nothing released yet)'}, rules {latest.rulePack}.</span>
+          </div>
+          {latest.truncated && <InlineNotification hideCloseButton lowContrast kind="info" title="A large page" subtitle="This page has more elements than a check reads, so the counts are a minimum." />}
+          {image.data && <img className={styles.checkImage} src={image.data} alt="The first screen of the page when it was last checked" data-testid="check-image" />}
+          <Findings check={latest} rules={rules.data?.rules ?? []} />
+          {list.length > 1 && (
+            <div data-testid="check-history">
+              <h4 className={styles.itemName}>Earlier checks</h4>
+              <ul className={styles.history}>
+                {list.slice(1).map((c) => <li key={c.id}>{when(c.checkedAt)}: score {c.score}, {c.errors} errors, {c.warnings} warnings</li>)}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

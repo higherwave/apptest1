@@ -6,6 +6,7 @@ import { useMe, useTimbrePrototypes } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
 import { PrototypeForm } from './PrototypeForm'
+import { scoreTag } from './scoreTag'
 import { STATUS_LABEL } from './statusLabels'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
@@ -72,6 +73,7 @@ export function GalleryPage() {
                 <h3 className={styles.cardTitle}>{p.title}</h3>
                 {p.pattern && <p className={styles.cardMeta}>Pattern: {p.pattern}</p>}
                 <p className={styles.cardMeta}>{[p.product, p.ownerName].filter(Boolean).join(' · ')}</p>
+                {p.check ? <Tag type={scoreTag(p.check.score)} size="sm" data-testid={`gallery-score-${p.id}`}>Score {p.check.score}</Tag> : <p className={styles.cardMeta}>Not checked yet</p>}
               </div>
             </ClickableTile>
           ))}

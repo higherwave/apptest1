@@ -24,6 +24,7 @@ import { TopicsPage } from './pages/pulse/TopicsPage'
 import { TopicDetailPage } from './pages/pulse/TopicDetailPage'
 import { DesignSystemPage } from './pages/timbre/DesignSystemPage'
 import { GalleryPage } from './pages/timbre/GalleryPage'
+import { RulesPage } from './pages/timbre/RulesPage'
 import { PrototypeDetailPage } from './pages/timbre/PrototypeDetailPage'
 import { AppsPage } from './pages/settings/AppsPage'
 import { LaunchPage } from './pages/launch/LaunchPage'
@@ -88,6 +89,7 @@ export function App() {
         <Route path="pulse/topics/:id" element={<TopicDetailPage />} />
         <Route path="pulse/signals" element={<Navigate to="/pulse?tab=all" replace />} />
         <Route path="timbre" element={<DesignSystemPage />} />
+        <Route path="timbre/rules" element={<RulesPage />} />
         <Route path="timbre/gallery" element={<GalleryPage />} />
         <Route path="timbre/gallery/:id" element={<PrototypeDetailPage />} />
         <Route path="projects/:projectId/:section" element={<Placeholder />} />

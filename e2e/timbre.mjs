@@ -179,6 +179,71 @@ try {
   await page.waitForSelector('[data-testid="gallery-cards"]', { timeout: 8000 })
   ok('removing a prototype takes it out of the gallery', (await page.$$('[data-testid^="gallery-card-"]')).length === 1)
 
+  // Rendered checks: two small pages served from this machine, one with flaws counted by hand and one built from the design system's own colors. The browser opens them for real.
+  const http = await import('node:http')
+  const sysNow = (await (await api('GET', '/timbre/design-system')).json()).values
+  const family = sysNow['font-sans']
+  const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+  const FLAWED = `<!doctype html><html><head><title>Flawed</title></head><body style="font-family: Georgia, serif">
+<h2>Skipped a level</h2>
+<p style="color:#999999;background:#ffffff">Low contrast text</p>
+<img src="${PIXEL}" width="40" height="40">
+<a href="#" style="display:inline-block;width:30px;height:30px"></a>
+<div onclick="void 0" style="padding:4px">Click here</div>
+<button style="width:16px;height:16px;padding:0">Go</button>
+</body></html>`
+  const CLEAN = `<!doctype html><html lang="en"><head><title>Clean</title><style>
+body { margin: 0; background: ${sysNow.background}; color: ${sysNow.foreground}; font-family: ${family}; }
+button { background: ${sysNow.primary}; color: ${sysNow['primary-foreground']}; border: 0; min-width: 48px; min-height: 48px; font-family: inherit; }
+a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
+</style></head><body><main><h1>Account health</h1><h2>This week</h2><p>Scores moved.</p><img src="${PIXEL}" width="40" height="40" alt="A small decoration"><button>Save</button> <a href="#next">Next page</a></main></body></html>`
+  const server = http.createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(req.url.startsWith('/clean') ? CLEAN : FLAWED) })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const origin = `http://127.0.0.1:${server.address().port}`
+  await fetch(`${API}/__test/capture/true`, { method: 'POST' })
+  const bad = await (await api('POST', '/timbre/prototypes', { title: 'Flawed page', url: `${origin}/flawed.html`, pattern: 'Report', status: 'exploring', tags: [] })).json()
+  const good = await (await api('POST', '/timbre/prototypes', { title: 'Clean page', url: `${origin}/clean.html`, pattern: 'Report', status: 'exploring', tags: [] })).json()
+
+  await page.goto(`${BASE}/timbre/gallery/${bad.id}`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="check-none"]', { timeout: 8000 })
+  ok('a prototype that was never checked says so and offers to check it', (await text(page)).includes('has not been checked yet') && !!(await page.$('[data-testid="check-run"]')))
+  await click(page, 'check-run')
+  await page.waitForSelector('[data-testid="check-score"]', { timeout: 60000 })
+  const count = (rule) => page.$eval(`[data-testid="finding-count-${rule}"]`, (e) => Number(e.innerText.split(' ')[0])).catch(() => 0)
+  // Counted by hand from the page above.
+  ok('the flawed page: no language is 1', (await count('page-language')) === 1)
+  ok('the flawed page: one piece of low-contrast text', (await count('text-contrast')) === 1)
+  ok('the flawed page: one image without alt text', (await count('image-alt')) === 1)
+  ok('the flawed page: one link with no name', (await count('control-name')) === 1)
+  ok('the flawed page: five elements with an inline style', (await count('inline-style')) === 5)
+  ok('the flawed page: one clickable div that is not a control', (await count('real-controls')) === 1)
+  ok('the flawed page: one control under 24 by 24 (the 30 by 30 link passes)', (await count('target-size')) === 1)
+  ok('the flawed page: headings start at level 2', (await count('heading-order')) === 1)
+  ok('the flawed page: no main area and no heading 1', (await count('page-structure')) === 2)
+  ok('the flawed page: Georgia is flagged and #999999 is off the palette', (await text(page)).toLowerCase().includes('georgia') && (await text(page)).includes('#999999'))
+  const found = await page.$$eval('[data-testid^="finding-"]:not([data-testid^="finding-count"])', (els) => els.map((e) => e.getAttribute('data-testid').replace('finding-', '')))
+  ok('and the four errors are reported', ['text-contrast', 'image-alt', 'control-name', 'page-language'].every((r) => found.includes(r)) && (await page.$eval('[data-testid="check-score"]', (e) => e.innerText)).includes('4 errors'))
+  await page.waitForFunction(() => { const i = document.querySelector('[data-testid="check-image"]'); return !!i && i.complete && i.naturalWidth > 100 }, { timeout: 10000 }).catch(() => undefined)
+  ok('the picture of the first screen is drawn', await page.$eval('[data-testid="check-image"]', (i) => i.complete && i.naturalWidth > 100))
+  await page.goto(`${BASE}/timbre/gallery/${good.id}`, { waitUntil: 'networkidle0' })
+  await click(page, 'check-run')
+  await page.waitForSelector('[data-testid="check-clean"]', { timeout: 60000 })
+  ok('the page built from the design system scores 100 with nothing found', (await page.$eval('[data-testid="check-score"]', (e) => e.innerText)).includes('Score 100'))
+  await page.goto(`${BASE}/timbre/gallery`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector(`[data-testid="gallery-score-${good.id}"]`, { timeout: 8000 })
+  ok('the gallery cards carry the scores', (await page.$eval(`[data-testid="gallery-score-${good.id}"]`, (e) => e.innerText)).includes('100') && !!(await page.$(`[data-testid="gallery-score-${bad.id}"]`)))
+  await page.goto(`${BASE}/timbre/rules`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="timbre-rules"]', { timeout: 8000 })
+  ok('Rules lists the core rules read only, each with its reason and fix', (await page.$$('[data-testid^="rule-"]')).length >= 10 && (await text(page)).includes('To fix:'))
+  // A page that cannot be reached says why and keeps nothing.
+  const lost = await (await api('POST', '/timbre/prototypes', { title: 'Missing page', url: 'http://127.0.0.1:9/none.html', status: 'exploring', tags: [] })).json()
+  await page.goto(`${BASE}/timbre/gallery/${lost.id}`, { waitUntil: 'networkidle0' })
+  await click(page, 'check-run')
+  await page.waitForSelector('[data-testid="check-error"]', { timeout: 60000 })
+  ok('a page that cannot be opened says so and leaves no score', (await text(page)).includes('could not be opened') && !(await page.$('[data-testid="check-score"]')))
+  await fetch(`${API}/__test/capture/false`, { method: 'POST' })
+  server.close()
+
   // A viewer sees it and cannot change it.
   const viewer = await open('', '/timbre')
   await waitText(viewer, 'Design system')
