@@ -65,6 +65,10 @@ details ul{margin:16px 0 0;padding-left:20px;font-size:15px;line-height:1.7}
 .pipe code,.tools code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:#f0f1f3;border-radius:4px;padding:1px 5px;color:#181d26}
 .tools{margin:32px 0 0;padding:20px 24px;background:#fff;border-radius:12px;font-size:15px;line-height:1.7;color:#333840}
 .tools strong{color:#181d26}
+.a11y{margin:16px 0 0;padding:20px 24px;background:#fff;border-radius:12px;border-left:4px solid #8fd3d8;font-size:15px;line-height:1.7;color:#333840}
+.a11y strong{color:#181d26}
+.a11y ul{margin:10px 0 0;padding-left:20px}
+.a11y li{margin:0 0 4px}
 /* Why it matters: three columns. */
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin-top:40px}
 .three h3{padding-top:16px;border-top:3px solid var(--c)}
@@ -228,6 +232,13 @@ footer .brand{font-size:18px}
 <li style="--c:#a8d8c4"><div class="n">5</div><h3>Ship and learn</h3><p>The page deploys, and Measure records whether the requirement worked, so the next study starts from what happened.</p></li>
 </ol>
 <p class="tools"><strong>The rules are a versioned copy, not a convention.</strong> The design system's rules live in one repository and are pinned into each project. A rule that was too strict (a missing component on the allowlist, say) is fixed once upstream and synced into the project with one command, so the allowlist stays a living, versioned list. Every violation says what rule it broke and why.</p>
+<div class="a11y"><strong>Accessibility is part of the same gate.</strong> It is not a separate review at the end. The checks that run on every push include:
+<ul>
+<li>Contrast on every text and background pair in the design tokens.</li>
+<li>Controls that are real buttons and links. A click handler on a plain element is refused, so keyboard and screen reader behavior come with the component.</li>
+<li>A name on every icon-only button, alt text on every image, and one shared ladder for heading levels.</li>
+</ul>
+These checks are evidence, not certification. Nothing here claims a page is compliant, and a person still needs to try it with a keyboard and a screen reader.</div>
 </div></section>
 
 <section aria-labelledby="why-h"><div class="wrap">
@@ -258,7 +269,7 @@ footer .brand{font-size:18px}
 <h2 id="adopt-h">What a team would adopt, and in what order</h2>
 <p class="lead">The pieces stack, and each one is useful alone. Most teams would start at the first.</p>
 <ol class="levels">
-<li style="--c:#a8d8c4"><span class="tag">Start here</span><h3>The rules and the gate</h3><p>Pin the rule pack into a repository and run the page, token and contrast checks in CI. No new service, nothing leaves your environment.</p><div class="eff">Small: a pinned folder and one CI step.</div></li>
+<li style="--c:#a8d8c4"><span class="tag">Start here</span><h3>The rules and the gate</h3><p>Pin the rule pack into a repository and run the page, token, contrast and accessibility checks in CI. No new service, nothing leaves your environment.</p><div class="eff">Small: a pinned folder and one CI step.</div></li>
 <li style="--c:#c3b5f2"><span class="tag">Then</span><h3>The design-system server</h3><p>Give Claude Code and Claude Design access to tokens, components and patterns through MCP, so they build from the system instead of guessing at it.</p><div class="eff">Medium: one MCP server and a configuration for the tools.</div></li>
 <li style="--c:#8ec5f0"><span class="tag">When it earns it</span><h3>The product</h3><p>Research, requirements, stories, launch approvals and measurement, connected to Slack, Jira, Salesforce and HubSpot, linking each design to the reason for it.</p><div class="eff">Larger: a workspace per team, connections you set up in minutes.</div></li>
 </ol>
