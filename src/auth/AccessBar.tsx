@@ -1,10 +1,12 @@
-import { Button, InlineNotification, Modal, Tag, TextInput } from '@carbon/react'
+import { Locked, Login, Unlocked } from '@carbon/icons-react'
+import { Button, InlineNotification, Modal, Popover, PopoverContent, Tag, TextInput } from '@carbon/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { friendlyMessage, getMe } from '../api/client'
 import { useMe, useSignInOptions } from '../api/hooks'
 import { setToken } from '../api/token'
 import { AccountPanel } from './AccountPanel'
+import { Avatar } from './Avatar'
 import { signInWith } from './authClient'
 import styles from './AccessBar.module.scss'
 
@@ -18,6 +20,7 @@ export function AccessBar() {
   const signInOptions = useSignInOptions()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [menu, setMenu] = useState(false)
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
@@ -60,27 +63,38 @@ export function AccessBar() {
 
   return (
     <div className={styles.bar}>
-      {!signedIn && (showAccess || !editing) ? (
-        <Tag size="sm" type={editing ? 'green' : 'gray'}>
-          {editing ? 'Editing unlocked' : 'Read-only demo'}
-        </Tag>
-      ) : null}
-      {tokenControls &&
-        (editing ? (
-          showAccess && (
-            <Button kind="ghost" size="sm" onClick={lock}>
-              Lock
-            </Button>
-          )
-        ) : (
-          <Button kind="ghost" size="sm" onClick={() => setOpen(true)}>
-            Unlock editing
+      {!signedIn && (
+        <Popover open={menu} align="bottom-end" dropShadow onRequestClose={() => setMenu(false)}>
+          <Button kind="ghost" size="sm" className={styles.trigger} aria-label="Demo account" aria-haspopup="true" aria-expanded={menu} data-testid="demo-button" onClick={() => setMenu((o) => !o)}>
+            <Avatar url={null} name="Demo" label="Demo" />
           </Button>
-        ))}
-      {!signedIn && me.data?.signInAvailable && (
-        <Button kind="ghost" size="sm" onClick={() => signInWith(signInOptions.data?.data[0]?.id ?? 'google')}>
-          Sign in
-        </Button>
+          <PopoverContent className={styles.panel}>
+            <div className={styles.who} data-testid="demo-panel">
+              <Tag size="sm" type={editing ? 'green' : 'gray'}>
+                {editing ? 'Editing unlocked' : 'Read-only demo'}
+              </Tag>
+            </div>
+            <div className={styles.links}>
+              {me.data?.signInAvailable && (
+                <Button kind="ghost" size="md" className={styles.link} renderIcon={Login} data-testid="demo-sign-in" onClick={() => signInWith(signInOptions.data?.data[0]?.id ?? 'google')}>
+                  Sign in
+                </Button>
+              )}
+              {tokenControls &&
+                (editing ? (
+                  showAccess && (
+                    <Button kind="ghost" size="md" className={styles.link} renderIcon={Locked} onClick={() => { setMenu(false); void lock() }}>
+                      Lock
+                    </Button>
+                  )
+                ) : (
+                  <Button kind="ghost" size="md" className={styles.link} renderIcon={Unlocked} onClick={() => { setMenu(false); setOpen(true) }}>
+                    Unlock editing
+                  </Button>
+                ))}
+            </div>
+          </PopoverContent>
+        </Popover>
       )}
       {signedIn && me.data && (
         <AccountPanel

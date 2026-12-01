@@ -27,6 +27,9 @@ const throughDrawer = async (kind, ready, during) => {
   await page.evaluate((k) => document.querySelector(`[data-testid="peek-${k}"] [data-testid="peek-more"]`).click(), kind)
 }
 const waitText = (t, timeout = 8000) => page.waitForFunction((x) => document.body.innerText.toLowerCase().includes(x.toLowerCase()), { timeout }, t)
+// The demo avatar's panel keeps its words hidden until it is opened.
+const openDemo = () => page.evaluate(() => { const p = document.querySelector('[data-testid="demo-panel"]'); if (!p || p.offsetParent === null) document.querySelector('[data-testid="demo-button"]').click() })
+const closeDemo = () => page.evaluate(() => { const p = document.querySelector('[data-testid="demo-panel"]'); if (p && p.offsetParent !== null) document.querySelector('[data-testid="demo-button"]').click() })
 const clickText = async (t, tag = 'button') => {
   const handle = await page.evaluateHandle((t, tag) => [...document.querySelectorAll(tag)].find((el) => el.innerText.trim() === t || el.textContent.trim() === t), t, tag)
   if (!handle.asElement()) throw new Error(`no <${tag}> with text "${t}"`)
@@ -52,6 +55,7 @@ try {
   // 1. A visitor without the token is a read-only viewer.
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
   await waitText('Projects')
+  await openDemo()
   await waitText('Read-only demo')
   ok('the app bar shows the app’s name and the two areas, and no project bar on the home screen', (await header()).includes('Signal Flow') && (await header()).includes('Platform Insights') && !(await page.$('[data-context]')))
   ok('visitor sees the read-only badge', (await text()).includes('Read-only demo'))
@@ -60,6 +64,7 @@ try {
   ok('no remove menu for a visitor', (await page.$$('.cds--overflow-menu')).length === 0)
 
   // 2. A wrong token is refused; the right one unlocks.
+  await openDemo()
   await clickText('Unlock editing')
   await page.waitForSelector('#access-token', { visible: true })
   await page.type('#access-token', 'wrong-token')
@@ -68,8 +73,10 @@ try {
   ok('a wrong token is refused with a message', (await text()).includes('Not unlocked'))
   await retype('#access-token', TOKEN)
   await clickText('Unlock')
+  await openDemo()
   await waitText('Editing unlocked')
   ok('the right token unlocks editing', (await text()).includes('Editing unlocked'))
+  await closeDemo()
   ok('the token is in session storage only', await page.evaluate((token) => sessionStorage.getItem('signalflow.editToken') === token && !Object.keys(localStorage).some((k) => k.includes(token) || localStorage.getItem(k).includes(token)), TOKEN))
   ok('remove menus appear once unlocked', (await page.$$('.cds--overflow-menu')).length === 4)
   ok('each menu has its own accessible name', (await page.evaluate(() => [...document.querySelectorAll('.cds--overflow-menu svg')].map((s) => s.getAttribute('aria-label')))).every((l) => /^Actions for .+/.test(l ?? '')))
@@ -1676,8 +1683,10 @@ try {
 
   // 7. Locking returns to read-only.
   await new Promise((r) => setTimeout(r, 800)) // let the closing dialog finish
+  await openDemo()
   await clickText('Lock')
   await new Promise((r) => setTimeout(r, 500))
+  await openDemo()
   await waitText('Read-only demo')
   ok('locking returns to read-only and clears the token', await page.evaluate(() => sessionStorage.getItem('signalflow.editToken') === null))
   await page.goto(`${BASE}/projects/${projectId}/plan`, { waitUntil: 'networkidle0' })

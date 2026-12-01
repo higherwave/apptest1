@@ -50,6 +50,8 @@ try {
   await fetch(`${API}/__test/public-view/true`, { method: 'POST' })
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
   await waitText('Projects')
+  await page.$eval('[data-testid="demo-button"]', (b) => b.click())
+  await new Promise((r) => setTimeout(r, 300))
   const visitor = await page.evaluate(() => document.querySelector('header')?.innerText ?? '')
   ok('a visitor can look around: projects load, the header says read-only and offers Sign in', visitor.includes('Read-only demo') && visitor.includes('Sign in') && (await page.$$('[data-status]')).length >= 3)
   ok('a visitor cannot start a project or remove one', await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'New project')?.disabled === true) && (await page.$$('.cds--overflow-menu')).length === 0)
