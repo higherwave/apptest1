@@ -117,6 +117,16 @@ export const timbrePrototypeSchema = z.object({
   ownerId: z.string().uuid().nullish().transform((v) => v ?? null),
 })
 export const timbrePrototypePatchSchema = timbrePrototypeSchema.partial()
+export const timbreRuleSchema = z.object({
+  name: text(120).min(1, 'Give the rule a name.'),
+  template: text(40).min(1, 'Choose a template.'),
+  params: z.record(z.string(), z.union([z.number(), z.string(), z.array(z.string().max(80)).max(40)])).default({}),
+  severity: z.enum(['error', 'warning']),
+  product: optionalText(80),
+  enabled: z.boolean().optional(),
+})
+export const timbreDryRunSchema = timbreRuleSchema.omit({ enabled: true, name: true }).extend({ name: text(120).optional() })
+export const timbreExceptionSchema = z.object({ rule: text(80).min(1), prototypeId: text(60).min(1), reason: text(500).min(1, 'Say why the rule is set aside.'), expiresOn: text(10).min(1, 'Choose the date the exception ends.') })
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-11-20.').refine((d) => !Number.isNaN(Date.parse(d)), 'That is not a date.')
 const signalKind = z.enum(['complaint', 'request', 'praise', 'question', 'other'])
 const channel = z.enum(['slack', 'call_notes', 'salesforce', 'support_tickets'])

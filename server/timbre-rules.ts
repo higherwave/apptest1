@@ -43,7 +43,8 @@ export const CORE_RULES: RuleDef[] = [
   { id: 'page-structure', title: 'The page has a title and a main area', severity: 'warning', reason: 'A title names the page in a tab and to a screen reader; a main landmark lets people skip straight to the content.', fix: 'Add a title element and wrap the page content in a main element.', appliesTo: 'The page' },
 ]
 
-export type Finding = { rule: string; severity: Severity; count: number; examples: string[] }
+/** `title` is set for an owner's rule (a core rule's title is looked up by its id); `excepted` marks a finding an exception covers: it is shown, with its reason, but costs nothing. */
+export type Finding = { rule: string; severity: Severity; count: number; examples: string[]; title?: string; excepted?: { reason: string; until: string } }
 export type CheckResult = { findings: Finding[]; errors: number; warnings: number; score: number }
 
 const MAX_EXAMPLES = 5
@@ -59,7 +60,7 @@ const GENERIC_FONT = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-
  * what each failing rule costs: an error costs 15 and a warning 5, plus a point (two for an error) for each further instance, up to five. It is a way to compare and to watch a page
  * improve, not a grade: the findings are the point.
  */
-export function evaluate(snap: Snapshot, palette: string[], fontFamily: string): CheckResult {
+export function evaluate(snap: Snapshot, palette: string[], fontFamily: string, extra: Extra = {}): CheckResult {
   const found: (Finding | null)[] = []
   const allowed = new Set(palette.map((c) => c.toLowerCase()))
 
@@ -94,12 +95,102 @@ export function evaluate(snap: Snapshot, palette: string[], fontFamily: string):
   const structure = [...(snap.page.title ? [] : ['no title']), ...(snap.page.main ? [] : ['no main area']), ...(snap.page.h1 === 0 ? ['no heading 1'] : [])]
   found.push(finding('page-structure', 'warning', structure))
 
-  const findings = found.filter((f): f is Finding => !!f)
-  const cost = findings.reduce((n, f) => n + (f.severity === 'error' ? 15 + Math.min(f.count - 1, 5) * 2 : 5 + Math.min(f.count - 1, 5)), 0)
+  for (const rule of extra.custom ?? []) {
+    if (rule.enabled === false || (rule.product !== null && rule.product !== extra.product)) continue
+    found.push(runCustom(rule, snap))
+  }
+  const excepted = extra.exceptions ?? {}
+  const findings = found.filter((f): f is Finding => !!f).map((f) => (excepted[f.rule] ? { ...f, excepted: excepted[f.rule] } : f))
+  const counted = findings.filter((f) => !f.excepted)
+  const cost = counted.reduce((n, f) => n + (f.severity === 'error' ? 15 + Math.min(f.count - 1, 5) * 2 : 5 + Math.min(f.count - 1, 5)), 0)
   return {
     findings,
-    errors: findings.filter((f) => f.severity === 'error').length,
-    warnings: findings.filter((f) => f.severity === 'warning').length,
+    errors: counted.filter((f) => f.severity === 'error').length,
+    warnings: counted.filter((f) => f.severity === 'warning').length,
     score: Math.max(0, 100 - cost),
   }
+}
+
+// ---- an owner's own rules ----------------------------------------------------------------------------------------------------
+// A rule is built from a template, never written as code: pick what to measure, give it a limit and a severity, and say which prototypes it is for. Each is a pure function of the snapshot, so a
+// dry run over every prototype already checked needs no browser. An owner's rule can flag a page; it does not stop a design-system release.
+
+export type Param = { key: string; label: string; type: 'number' | 'list'; min?: number; max?: number; default: number | string[]; help: string }
+export type Template = { id: string; title: string; description: string; params: Param[] }
+export const TEMPLATES: Template[] = [
+  { id: 'min-text-size', title: 'Smallest text size', description: 'Text must be at least this size.', params: [{ key: 'px', label: 'Smallest size (px)', type: 'number', min: 8, max: 48, default: 14, help: 'Text drawn smaller than this is flagged.' }] },
+  { id: 'min-contrast', title: 'Stricter contrast', description: 'Text must meet a higher contrast than the core rule asks for.', params: [{ key: 'ratio', label: 'Contrast needed (to 1)', type: 'number', min: 3, max: 21, default: 7, help: 'WCAG AAA asks for 7 to 1 for body text.' }] },
+  { id: 'min-target-size', title: 'Larger touch targets', description: 'Controls must be at least this large.', params: [{ key: 'px', label: 'Smallest side (px)', type: 'number', min: 24, max: 96, default: 44, help: 'Controls narrower or shorter than this are flagged. Links inside a line of text are exempt.' }] },
+  { id: 'max-inline-styles', title: 'Limit inline styles', description: 'A page may have at most this many elements with an inline style.', params: [{ key: 'n', label: 'Most allowed', type: 'number', min: 0, max: 1000, default: 0, help: 'Zero means none.' }] },
+  { id: 'one-h1', title: 'One main heading', description: 'A page has exactly one heading 1.', params: [] },
+  { id: 'allowed-fonts', title: 'Allowed typefaces', description: 'Text may use only these typefaces (plus generic families like sans-serif).', params: [{ key: 'fonts', label: 'Typefaces', type: 'list', default: ['inter'], help: 'One name per line or separated by commas, like Inter.' }] },
+  { id: 'deny-colors', title: 'Forbidden colors', description: 'These colors must not appear on the page.', params: [{ key: 'colors', label: 'Colors', type: 'list', default: ['#ff0000'], help: 'Six-digit hex colors, like #ff0000.' }] },
+]
+export type CustomRule = { id: string; name: string; template: string; params: Record<string, number | string[]>; severity: Severity; product: string | null; enabled?: boolean }
+export type Extra = { custom?: CustomRule[]; product?: string | null; exceptions?: Record<string, { reason: string; until: string }> }
+
+const HEXC = /^#[0-9a-f]{6}$/i
+/** Whether the parameters suit the template, with them tidied; otherwise what to tell the person. */
+export function checkRuleParams(template: string, raw: unknown): { ok: true; params: Record<string, number | string[]> } | { ok: false; reason: string; field: string } {
+  const t = TEMPLATES.find((x) => x.id === template)
+  if (!t) return { ok: false, reason: 'Choose one of the templates.', field: 'template' }
+  const given = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const out: Record<string, number | string[]> = {}
+  for (const p of t.params) {
+    const v = given[p.key]
+    if (p.type === 'number') {
+      const n = typeof v === 'number' ? v : Number(v)
+      if (v === undefined || v === '' || !Number.isFinite(n)) return { ok: false, reason: `${p.label}: enter a number.`, field: p.key }
+      if ((p.min !== undefined && n < p.min) || (p.max !== undefined && n > p.max)) return { ok: false, reason: `${p.label}: use a number from ${p.min} to ${p.max}.`, field: p.key }
+      out[p.key] = n
+    } else {
+      const items = (Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[\n,]/) : []).map((x) => String(x).trim()).filter(Boolean)
+      if (!items.length || items.length > 20) return { ok: false, reason: `${p.label}: give between 1 and 20.`, field: p.key }
+      if (template === 'deny-colors') {
+        const bad = items.find((c) => !HEXC.test(c))
+        if (bad) return { ok: false, reason: `"${bad}" is not a color. Use six hexadecimal digits, like #ff0000.`, field: p.key }
+        out[p.key] = [...new Set(items.map((c) => c.toLowerCase()))]
+      } else {
+        if (items.some((x) => !/^[A-Za-z0-9 ._'-]{1,60}$/.test(x))) return { ok: false, reason: `${p.label}: use plain typeface names.`, field: p.key }
+        out[p.key] = [...new Set(items.map((x) => x.toLowerCase()))]
+      }
+    }
+  }
+  return { ok: true, params: out }
+}
+
+/** One owner's rule over one snapshot: a finding, or null when the page passes. */
+export function runCustom(rule: CustomRule, snap: Snapshot): Finding | null {
+  const num = (k: string) => Number(rule.params[k])
+  const list = (k: string) => (rule.params[k] as string[]) ?? []
+  let hits: string[] = []
+  switch (rule.template) {
+    case 'min-text-size':
+      hits = snap.texts.filter((t) => t.size < num('px')).map((t) => `${t.sel}: ${Math.round(t.size * 10) / 10}px, needs ${num('px')}px`)
+      break
+    case 'min-contrast':
+      hits = snap.texts.flatMap((t) => (t.bg !== null && contrastRatio(t.fg, t.bg) < num('ratio') ? [`${t.sel}: ${Math.round(contrastRatio(t.fg, t.bg) * 10) / 10} to 1, needs ${num('ratio')}`] : []))
+      break
+    case 'min-target-size':
+      hits = snap.controls.filter((c) => !c.inline && (c.w < num('px') || c.h < num('px'))).map((c) => `${c.sel}: ${Math.round(c.w)} by ${Math.round(c.h)}`)
+      break
+    case 'max-inline-styles':
+      hits = snap.inlineStyles > num('n') ? [`${snap.inlineStyles} elements have an inline style (at most ${num('n')})`] : []
+      break
+    case 'one-h1':
+      hits = snap.page.h1 === 1 ? [] : [snap.page.h1 === 0 ? 'no heading 1' : `${snap.page.h1} heading 1s`]
+      break
+    case 'allowed-fonts': {
+      const ok = new Set(list('fonts').map((f) => f.toLowerCase()))
+      hits = snap.fonts.filter((f) => !ok.has(f.family) && !GENERIC_FONT.test(f.family)).map((f) => `${f.family} (${f.uses} uses)`)
+      break
+    }
+    case 'deny-colors': {
+      const bad = new Set(list('colors').map((c) => c.toLowerCase()))
+      hits = snap.colors.filter((c) => bad.has(c.value.toLowerCase())).map((c) => `${c.value} (${c.uses} uses)`)
+      break
+    }
+  }
+  if (!hits.length) return null
+  return { rule: `custom:${rule.id}`, title: rule.name, severity: rule.severity, count: hits.length, examples: [...new Set(hits)].slice(0, MAX_EXAMPLES) }
 }

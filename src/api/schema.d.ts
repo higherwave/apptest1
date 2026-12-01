@@ -1764,6 +1764,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/rules/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds an owner's own rule, built from a template. Owners only. It can flag a page; it does not stop a release. */
+        post: operations["createTimbreRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/rules/custom/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes an owner's rule (or switches it off with enabled false). Owners only. The newest check of every prototype is worked out again. */
+        put: operations["updateTimbreRule"];
+        post?: never;
+        /** Removes an owner's rule and the exceptions made to it. Owners only. */
+        delete: operations["deleteTimbreRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/rules/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a rule would flag over the snapshot every prototype's newest check kept. Saves nothing and opens no browser. Owners and editors. */
+        post: operations["dryRunTimbreRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sets one rule (core or an owner's) aside for one prototype, with a reason and an end date at most a year away. Owners only; one per prototype and rule (a second replaces the first). */
+        post: operations["createTimbreException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/exceptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ends an exception now. Owners only. */
+        delete: operations["deleteTimbreException"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/prototypes/{id}/check": {
         parameters: {
             query?: never;
@@ -3637,6 +3723,11 @@ export interface components {
             severity: "error" | "warning";
             count: number;
             examples: string[];
+            title?: string;
+            excepted?: {
+                reason: string;
+                until: string;
+            };
         };
         TimbreCheck: components["schemas"]["TimbreCheckSummary"] & {
             findings: components["schemas"]["TimbreFinding"][];
@@ -3659,6 +3750,81 @@ export interface components {
         TimbreRules: {
             pack: string;
             rules: components["schemas"]["TimbreRule"][];
+            templates: components["schemas"]["TimbreTemplate"][];
+            custom: components["schemas"]["TimbreCustomRule"][];
+            exceptions: components["schemas"]["TimbreException"][];
+        };
+        TimbreTemplateParam: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            type: "number" | "list";
+            min?: number;
+            max?: number;
+            default: number | string[];
+            help: string;
+        };
+        TimbreTemplate: {
+            id: string;
+            title: string;
+            description: string;
+            params: components["schemas"]["TimbreTemplateParam"][];
+        };
+        TimbreRuleInput: {
+            name?: string;
+            template: string;
+            params: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            severity: "error" | "warning";
+            product?: string | null;
+            enabled?: boolean;
+        };
+        TimbreCustomRule: {
+            id: string;
+            name: string;
+            template: string;
+            params: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            severity: "error" | "warning";
+            product: string | null;
+            enabled: boolean;
+            createdAt: string;
+        };
+        TimbreExceptionInput: {
+            rule: string;
+            prototypeId: string;
+            reason: string;
+            /** @description A date, YYYY-MM-DD, at most a year from today. */
+            expiresOn: string;
+        };
+        TimbreException: {
+            id: string;
+            rule: string;
+            prototypeId: string;
+            prototypeTitle: string;
+            reason: string;
+            expiresAt: string;
+            active: boolean;
+            createdByName: string | null;
+        };
+        TimbreDryRun: {
+            inScope: number;
+            checked: number;
+            flagged: number;
+            prototypes: {
+                id: string;
+                title: string;
+                count: number;
+                examples: string[];
+            }[];
+            notChecked: {
+                id: string;
+                title: string;
+            }[];
         };
         TimbrePrototype: {
             id: string;
@@ -8845,6 +9011,166 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createTimbreRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimbreRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreCustomRule"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    updateTimbreRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimbreRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreCustomRule"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    deleteTimbreRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    dryRunTimbreRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimbreRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The count and the prototypes it would flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreDryRun"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    createTimbreException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimbreExceptionInput"];
+            };
+        };
+        responses: {
+            /** @description The exception. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreException"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    deleteTimbreException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

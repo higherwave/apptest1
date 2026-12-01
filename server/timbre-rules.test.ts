@@ -1,7 +1,7 @@
 // Timbre's core rules over hand-made snapshots: every number below is counted by hand from the snapshot, so a rule that drifts fails here before it reaches a page.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CORE_RULES, evaluate, RULE_PACK, type Snapshot } from './timbre-rules.js'
+import { CORE_RULES, checkRuleParams, evaluate, RULE_PACK, runCustom, type CustomRule, type Snapshot } from './timbre-rules.js'
 
 const PALETTE = ['#ffffff', '#0f172a', '#2563eb', '#475569']
 const clean = (): Snapshot => ({
@@ -106,4 +106,65 @@ test('the score never goes below 0 and always counts a failing rule, however oft
   const six = clean()
   six.images = { total: 6, missingAlt: ['a', 'b', 'c', 'd', 'e', 'f'] }
   assert.ok(evaluate(six, PALETTE, 'Inter').score < evaluate(one, PALETTE, 'Inter').score)
+})
+
+test('an owner’s rule templates, counted by hand: each flags exactly what it says and passes the rest', () => {
+  const s = clean()
+  s.texts = [
+    { sel: 'p.small', fg: '#0f172a', bg: '#ffffff', size: 11, bold: false, family: 'inter' },
+    { sel: 'p.body', fg: '#0f172a', bg: '#ffffff', size: 16, bold: false, family: 'inter' },
+    { sel: 'p.mid', fg: '#767676', bg: '#ffffff', size: 16, bold: false, family: 'inter' }, // 4.5 to 1: passes the core rule, fails a 7 to 1 rule
+  ]
+  s.controls = [
+    { sel: 'button.a', tag: 'button', kind: 'button', named: true, w: 30, h: 30, inline: false }, // 30: passes 24, fails 44
+    { sel: 'button.b', tag: 'button', kind: 'button', named: true, w: 48, h: 48, inline: false },
+    { sel: 'a.text', tag: 'a', kind: 'link', named: true, w: 20, h: 14, inline: true }, // in a line of text: exempt
+  ]
+  s.inlineStyles = 3
+  s.page.h1 = 2
+  s.fonts = [{ family: 'inter', uses: 5 }, { family: 'georgia', uses: 2 }, { family: 'sans-serif', uses: 1 }]
+  s.colors = [{ value: '#FF0000', uses: 4 }, { value: '#0f172a', uses: 9 }]
+  const rule = (template: string, params: Record<string, number | string[]>): CustomRule => ({ id: 'r1', name: 'Mine', template, params, severity: 'warning', product: null })
+  const hits = (template: string, params: Record<string, number | string[]>) => runCustom(rule(template, params), s)
+  assert.equal(hits('min-text-size', { px: 14 })!.count, 1)
+  assert.equal(hits('min-text-size', { px: 10 }), null)
+  assert.equal(hits('min-contrast', { ratio: 7 })!.count, 1, 'only the grey line is under 7 to 1')
+  assert.equal(hits('min-target-size', { px: 44 })!.count, 1, 'the 30 by 30 button; the in-text link is exempt')
+  assert.equal(hits('min-target-size', { px: 24 }), null)
+  assert.equal(hits('max-inline-styles', { n: 0 })!.count, 1)
+  assert.equal(hits('max-inline-styles', { n: 3 }), null, 'at most 3 means 3 is fine')
+  assert.equal(hits('one-h1', {})!.examples[0], '2 heading 1s')
+  assert.deepEqual(hits('allowed-fonts', { fonts: ['inter'] })!.examples, ['georgia (2 uses)'], 'a generic family is always fine')
+  assert.equal(hits('allowed-fonts', { fonts: ['inter', 'georgia'] }), null)
+  assert.deepEqual(hits('deny-colors', { colors: ['#ff0000'] })!.examples, ['#FF0000 (4 uses)'], 'colors match whatever the case')
+  const f = hits('min-text-size', { px: 14 })!
+  assert.deepEqual([f.rule, f.title, f.severity], ['custom:r1', 'Mine', 'warning'])
+})
+
+test('rule parameters are checked and tidied before a rule is saved', () => {
+  assert.deepEqual(checkRuleParams('min-text-size', { px: '14' }), { ok: true, params: { px: 14 } })
+  assert.equal(checkRuleParams('min-text-size', { px: 3 }).ok, false)
+  assert.equal(checkRuleParams('min-text-size', {}).ok, false)
+  assert.equal(checkRuleParams('nope', {}).ok, false)
+  assert.deepEqual(checkRuleParams('deny-colors', { colors: '#FF0000, #00ff00\n#ff0000' }), { ok: true, params: { colors: ['#ff0000', '#00ff00'] } })
+  assert.equal(checkRuleParams('deny-colors', { colors: ['red'] }).ok, false)
+  assert.deepEqual(checkRuleParams('allowed-fonts', { fonts: ['Inter', ' Georgia '] }), { ok: true, params: { fonts: ['inter', 'georgia'] } })
+  assert.deepEqual(checkRuleParams('one-h1', { junk: 1 }), { ok: true, params: {} })
+})
+
+test('an owner’s rule is scoped to a product, can be switched off, and an exception costs nothing but stays visible', () => {
+  const s = clean()
+  s.inlineStyles = 2
+  const mine: CustomRule = { id: 'x', name: 'No inline styles', template: 'max-inline-styles', params: { n: 0 }, severity: 'error', product: 'Anchor' }
+  const base = evaluate(s, PALETTE, 'Inter')
+  assert.equal(evaluate(s, PALETTE, 'Inter', { custom: [mine], product: 'Other' }).score, base.score, 'another product: the rule does not apply')
+  assert.equal(evaluate(s, PALETTE, 'Inter', { custom: [{ ...mine, enabled: false }], product: 'Anchor' }).score, base.score, 'switched off')
+  const on = evaluate(s, PALETTE, 'Inter', { custom: [mine], product: 'Anchor' })
+  assert.deepEqual([on.errors, on.score], [base.errors + 1, base.score - 15])
+  const set = evaluate(s, PALETTE, 'Inter', { custom: [mine], product: 'Anchor', exceptions: { 'custom:x': { reason: 'Legacy page', until: '2027-01-01' } } })
+  assert.equal(set.score, base.score)
+  assert.equal(set.errors, base.errors)
+  assert.deepEqual(set.findings.find((f) => f.rule === 'custom:x')!.excepted, { reason: 'Legacy page', until: '2027-01-01' }, 'still listed, with the reason')
+  const core = evaluate({ ...s, page: { ...s.page, lang: false } }, PALETTE, 'Inter', { exceptions: { 'page-language': { reason: 'Prototype only', until: '2027-01-01' } } })
+  assert.equal(core.errors, 0, 'a core rule can be set aside for one page too')
 })

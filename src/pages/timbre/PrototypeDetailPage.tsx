@@ -67,7 +67,7 @@ export function PrototypeDetailPage() {
               </div>
             )}
           </div>
-          <ChecksPanel id={p.id} canRun={canEdit} enabled={!!access} />
+          <ChecksPanel id={p.id} title={p.title} canRun={canEdit} isOwner={access === 'owner'} enabled={!!access} />
         </div>
       )}
       {p && editing && <PrototypeForm open prototype={p} onClose={() => setEditing(false)} />}

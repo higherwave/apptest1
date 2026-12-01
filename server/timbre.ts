@@ -6,7 +6,7 @@
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
-import { evaluate, RULE_PACK, type Finding, type Snapshot } from './timbre-rules.js'
+import { CORE_RULES, checkRuleParams, evaluate, RULE_PACK, runCustom, TEMPLATES, type CustomRule, type Extra, type Finding, type Severity, type Snapshot } from './timbre-rules.js'
 import { CORE_ITEMS, ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, needsApproval, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
 
 export type TimbreAccess = 'owner' | 'edit' | 'view'
@@ -301,11 +301,22 @@ export type CheckService = (url: string) => Promise<{ snapshot: Snapshot; image:
 export type CheckRow = CheckSummary & { findings: Finding[]; truncated: boolean; hasImage: boolean; checkedByName: string | null }
 const KEEP_CHECKS = 10
 
-/** The colors and typeface a page is held to: the workspace's latest RELEASED version (what new pages use), or the core defaults while it has none. */
-export async function palette(db: Queryable, ctx: RequestContext): Promise<{ colors: string[]; fontFamily: string; version: number | null }> {
-  const row = (await db.query('select number, overrides from core.timbre_versions where workspace_id = $1 order by number desc limit 1', [ctx.workspaceId])).rows[0]
+/** The colors and typeface a page is held to: the workspace's latest RELEASED version (what new pages use), or the core defaults while it has none. `version` asks for one released version instead. */
+export async function palette(db: Queryable, ctx: RequestContext, version?: number | null): Promise<{ colors: string[]; fontFamily: string; version: number | null }> {
+  const row = (
+    version === undefined
+      ? await db.query('select number, overrides from core.timbre_versions where workspace_id = $1 order by number desc limit 1', [ctx.workspaceId])
+      : await db.query('select number, overrides from core.timbre_versions where workspace_id = $1 and number = $2', [ctx.workspaceId, version ?? -1])
+  ).rows[0]
   const values = resolve((row?.overrides ?? {}) as Overrides)
   return { colors: CORE_ITEMS.filter((i) => i.type === 'color').map((i) => values[i.id]), fontFamily: values['font-sans'], version: row?.number ?? null }
+}
+
+/** What the owner's rules and the exceptions add to a check of this prototype. An exception counts until its expiry. */
+async function rulesFor(db: Queryable, ctx: RequestContext, prototypeId: string, product: string | null): Promise<Extra> {
+  const custom = (await db.query('select * from core.timbre_rules where workspace_id = $1 and enabled order by created_at', [ctx.workspaceId])).rows.map(ruleShape)
+  const ex = (await db.query('select rule_ref, reason, expires_at from core.timbre_exceptions where workspace_id = $1 and prototype_id = $2 and expires_at > now()', [ctx.workspaceId, prototypeId])).rows
+  return { custom, product, exceptions: Object.fromEntries(ex.map((e) => [e.rule_ref, { reason: e.reason, until: new Date(e.expires_at).toISOString() }])) }
 }
 
 /** Opens the prototype in the browser seam, applies the core rules and keeps the result. The browser is called BEFORE any transaction opens (it is slow and must not hold one). */
@@ -313,16 +324,17 @@ export async function runCheck(db: Db, ctx: RequestContext, prototypeId: string,
   const proto = await getPrototype(db, ctx, prototypeId)
   const pal = await palette(db, ctx)
   const { snapshot, image } = await service(proto.url)
-  const result = evaluate(snapshot, pal.colors, pal.fontFamily)
+  const result = evaluate(snapshot, pal.colors, pal.fontFamily, await rulesFor(db, ctx, prototypeId, proto.product))
   const id = await db.transaction(async (tx) => {
     const row = (
       await tx.query(
-        `insert into core.timbre_checks (workspace_id, prototype_id, rule_pack, ds_version, score, errors, warnings, findings, truncated, image, image_type, checked_by)
-         values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12) returning id`,
-        [ctx.workspaceId, prototypeId, RULE_PACK, pal.version, result.score, result.errors, result.warnings, JSON.stringify(result.findings), snapshot.truncated, image.data, image.type, ctx.userId],
+        `insert into core.timbre_checks (workspace_id, prototype_id, rule_pack, ds_version, score, errors, warnings, findings, truncated, image, image_type, checked_by, snapshot)
+         values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13::jsonb) returning id`,
+        [ctx.workspaceId, prototypeId, RULE_PACK, pal.version, result.score, result.errors, result.warnings, JSON.stringify(result.findings), snapshot.truncated, image.data, image.type, ctx.userId, JSON.stringify(snapshot)],
       )
     ).rows[0]
-    // Only the newest few checks are kept, so a page that is checked every day does not fill the database with pictures.
+    // Only the newest check keeps its snapshot (the rest are history as they were), and only the newest few checks are kept, so a page that is checked every day does not fill the database with pictures.
+    await tx.query('update core.timbre_checks set snapshot = null where prototype_id = $1 and workspace_id = $2 and id <> $3 and snapshot is not null', [prototypeId, ctx.workspaceId, row.id])
     await tx.query(
       `delete from core.timbre_checks where prototype_id = $1 and workspace_id = $2 and id not in (select id from core.timbre_checks where prototype_id = $1 and workspace_id = $2 order by checked_at desc, id limit ${KEEP_CHECKS})`,
       [prototypeId, ctx.workspaceId],
@@ -360,4 +372,175 @@ export async function checkImage(db: Queryable, ctx: RequestContext, prototypeId
   const r = (await db.query('select image, image_type from core.timbre_checks where workspace_id = $1 and prototype_id = $2 and id = $3', [ctx.workspaceId, prototypeId, id])).rows[0]
   if (!r?.image) throw new TimbreNotFound()
   return { type: r.image_type, data: Buffer.from(r.image) }
+}
+
+
+// ---- an owner's rules, exceptions and the dry run -----------------------------------------------------------------------------
+
+export type RuleRow = { id: string; name: string; template: string; params: Record<string, number | string[]>; severity: Severity; product: string | null; enabled: boolean; createdAt: string }
+export type ExceptionRow = { id: string; rule: string; prototypeId: string; prototypeTitle: string; reason: string; expiresAt: string; active: boolean; createdByName: string | null }
+export type RuleInput = { name: string; template: string; params: unknown; severity: Severity; product: string | null; enabled?: boolean }
+
+const ruleShape = (r: Record<string, any>): RuleRow => ({ id: r.id, name: r.name, template: r.template, params: r.params ?? {}, severity: r.severity, product: r.product ?? null, enabled: !!r.enabled, createdAt: new Date(r.created_at).toISOString() })
+
+export async function listRules(db: Queryable, ctx: RequestContext): Promise<{ pack: string; rules: typeof CORE_RULES; templates: typeof TEMPLATES; custom: RuleRow[]; exceptions: ExceptionRow[] }> {
+  const custom = (await db.query('select * from core.timbre_rules where workspace_id = $1 order by created_at, id', [ctx.workspaceId])).rows.map(ruleShape)
+  const ex = (
+    await db.query(
+      `select e.id, e.rule_ref, e.prototype_id, p.title, e.reason, e.expires_at, e.expires_at > now() as active, u.display_name, u.email
+         from core.timbre_exceptions e join core.timbre_prototypes p on p.id = e.prototype_id left join core.users u on u.id = e.created_by
+        where e.workspace_id = $1 order by e.expires_at, e.id`,
+      [ctx.workspaceId],
+    )
+  ).rows
+  return {
+    pack: RULE_PACK, rules: CORE_RULES, templates: TEMPLATES, custom,
+    exceptions: ex.map((e) => ({ id: e.id, rule: e.rule_ref, prototypeId: e.prototype_id, prototypeTitle: e.title, reason: e.reason, expiresAt: new Date(e.expires_at).toISOString(), active: !!e.active, createdByName: e.display_name ?? e.email ?? null })),
+  }
+}
+
+function checkedRule(input: RuleInput): { params: Record<string, number | string[]> } {
+  const name = input.name.trim()
+  if (!name) throw new TimbreRefused('Give the rule a name.', 'invalid_value', 'name')
+  const p = checkRuleParams(input.template, input.params)
+  if (!p.ok) throw new TimbreRefused(p.reason, 'invalid_value', p.field)
+  return { params: p.params }
+}
+
+/** Works every prototype's newest check out again from the snapshot it kept, with today's rules and exceptions. Older checks are history and stay as they were. */
+export async function reevaluate(db: Queryable, ctx: RequestContext, prototypeId?: string): Promise<void> {
+  const rows = (
+    await db.query(
+      `select distinct on (k.prototype_id) k.id, k.prototype_id, k.ds_version, k.snapshot, p.product
+         from core.timbre_checks k join core.timbre_prototypes p on p.id = k.prototype_id
+        where k.workspace_id = $1 and k.snapshot is not null ${prototypeId ? 'and k.prototype_id = $2' : ''}
+        order by k.prototype_id, k.checked_at desc, k.id`,
+      prototypeId ? [ctx.workspaceId, prototypeId] : [ctx.workspaceId],
+    )
+  ).rows
+  for (const r of rows) {
+    const pal = await palette(db, ctx, r.ds_version ?? null)
+    const result = evaluate(r.snapshot as Snapshot, pal.colors, pal.fontFamily, await rulesFor(db, ctx, r.prototype_id, r.product ?? null))
+    await db.query('update core.timbre_checks set findings = $2::jsonb, score = $3, errors = $4, warnings = $5, evaluated_at = now() where id = $1', [r.id, JSON.stringify(result.findings), result.score, result.errors, result.warnings])
+  }
+}
+
+/** An exception that has run out stops counting: before reading, any newest check worked out before an expiry that has since passed is worked out again. */
+export async function refreshExpired(db: Db, ctx: RequestContext): Promise<void> {
+  const stale = (
+    await db.query(
+      `select 1 from core.timbre_exceptions e
+         join lateral (select evaluated_at from core.timbre_checks k where k.prototype_id = e.prototype_id and k.snapshot is not null order by k.checked_at desc, k.id limit 1) c on true
+        where e.workspace_id = $1 and e.expires_at <= now() and c.evaluated_at < e.expires_at limit 1`,
+      [ctx.workspaceId],
+    )
+  ).rows.length
+  if (stale) await db.transaction((tx) => reevaluate(tx, ctx))
+}
+
+const audit = (tx: Queryable, ctx: RequestContext, entity: string, id: string | null, verb: string, after: Record<string, unknown>) =>
+  insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity, entity_id: id, verb, after }])
+
+export async function createRule(db: Db, ctx: RequestContext, input: RuleInput): Promise<RuleRow> {
+  const { params } = checkedRule(input)
+  return db.transaction(async (tx) => {
+    const r = (
+      await tx.query(
+        `insert into core.timbre_rules (workspace_id, name, template, params, severity, product, enabled, created_by) values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8) returning *`,
+        [ctx.workspaceId, input.name.trim(), input.template, JSON.stringify(params), input.severity, input.product, input.enabled ?? true, ctx.userId],
+      )
+    ).rows[0]
+    await audit(tx, ctx, 'core.timbre_rules', r.id, 'added', { name: input.name.trim(), template: input.template })
+    await reevaluate(tx, ctx)
+    return ruleShape(r)
+  })
+}
+
+export async function updateRule(db: Db, ctx: RequestContext, id: string, input: RuleInput): Promise<RuleRow> {
+  const { params } = checkedRule(input)
+  return db.transaction(async (tx) => {
+    const r = (
+      await tx.query(
+        `update core.timbre_rules set name = $3, template = $4, params = $5::jsonb, severity = $6, product = $7, enabled = $8, updated_at = now() where workspace_id = $1 and id = $2 returning *`,
+        [ctx.workspaceId, id, input.name.trim(), input.template, JSON.stringify(params), input.severity, input.product, input.enabled ?? true],
+      )
+    ).rows[0]
+    if (!r) throw new TimbreNotFound()
+    await audit(tx, ctx, 'core.timbre_rules', id, 'changed', { name: input.name.trim(), template: input.template, enabled: input.enabled ?? true })
+    await reevaluate(tx, ctx)
+    return ruleShape(r)
+  })
+}
+
+export async function deleteRule(db: Db, ctx: RequestContext, id: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const r = await tx.query('delete from core.timbre_rules where workspace_id = $1 and id = $2 returning name', [ctx.workspaceId, id])
+    if (!r.rows[0]) throw new TimbreNotFound()
+    await tx.query('delete from core.timbre_exceptions where workspace_id = $1 and rule_ref = $2', [ctx.workspaceId, `custom:${id}`])
+    await audit(tx, ctx, 'core.timbre_rules', id, 'removed', { name: r.rows[0].name })
+    await reevaluate(tx, ctx)
+  })
+}
+
+const DAY_MS = 86_400_000
+export const MAX_EXCEPTION_DAYS = 365
+
+/** Sets one rule aside for one prototype until a date, with the reason. The date is required and at most a year away: an exception is a promise to come back, not a way to switch a rule off. */
+export async function setException(db: Db, ctx: RequestContext, input: { rule: string; prototypeId: string; reason: string; expiresOn: string }): Promise<ExceptionRow> {
+  const reason = input.reason.trim()
+  if (reason.length < 3) throw new TimbreRefused('Say why the rule is set aside.', 'invalid_value', 'reason')
+  const until = /^\d{4}-\d{2}-\d{2}$/.test(input.expiresOn) ? new Date(`${input.expiresOn}T23:59:59Z`) : null
+  if (!until || Number.isNaN(until.getTime())) throw new TimbreRefused('Choose the date the exception ends.', 'invalid_value', 'expiresOn')
+  const days = (until.getTime() - Date.now()) / DAY_MS
+  if (days <= 0) throw new TimbreRefused('The date must be in the future.', 'invalid_value', 'expiresOn')
+  if (days > MAX_EXCEPTION_DAYS) throw new TimbreRefused(`An exception can last at most ${MAX_EXCEPTION_DAYS} days. Choose an earlier date and renew it if you still need it.`, 'invalid_value', 'expiresOn')
+  return db.transaction(async (tx) => {
+    const known = CORE_RULES.some((r) => r.id === input.rule) || (input.rule.startsWith('custom:') && (await tx.query('select 1 from core.timbre_rules where workspace_id = $1 and id::text = $2', [ctx.workspaceId, input.rule.slice(7)])).rows.length > 0)
+    if (!known) throw new TimbreRefused('That is not a rule.', 'invalid_value', 'rule')
+    await getPrototype(tx, ctx, input.prototypeId)
+    const r = (
+      await tx.query(
+        `insert into core.timbre_exceptions (workspace_id, rule_ref, prototype_id, reason, expires_at, created_by) values ($1, $2, $3, $4, $5, $6)
+         on conflict (prototype_id, rule_ref) do update set reason = excluded.reason, expires_at = excluded.expires_at, created_by = excluded.created_by, created_at = now() returning id`,
+        [ctx.workspaceId, input.rule, input.prototypeId, reason, until.toISOString(), ctx.userId],
+      )
+    ).rows[0]
+    await audit(tx, ctx, 'core.timbre_exceptions', r.id, 'added', { rule: input.rule, prototype: input.prototypeId, until: until.toISOString() })
+    await reevaluate(tx, ctx, input.prototypeId)
+    const all = await listRules(tx, ctx)
+    return all.exceptions.find((e) => e.id === r.id)!
+  })
+}
+
+export async function deleteException(db: Db, ctx: RequestContext, id: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const r = await tx.query('delete from core.timbre_exceptions where workspace_id = $1 and id = $2 returning rule_ref, prototype_id', [ctx.workspaceId, id])
+    if (!r.rows[0]) throw new TimbreNotFound()
+    await audit(tx, ctx, 'core.timbre_exceptions', id, 'removed', { rule: r.rows[0].rule_ref, prototype: r.rows[0].prototype_id })
+    await reevaluate(tx, ctx, r.rows[0].prototype_id)
+  })
+}
+
+export type DryRun = { inScope: number; checked: number; flagged: number; prototypes: { id: string; title: string; count: number; examples: string[] }[]; notChecked: { id: string; title: string }[] }
+
+/** What a rule WOULD flag, worked out over the snapshot each prototype's newest check kept, without saving anything or opening a browser. Prototypes never checked are listed apart: they cannot be counted. */
+export async function dryRun(db: Queryable, ctx: RequestContext, input: { template: string; params: unknown; severity: Severity; product: string | null; name?: string }): Promise<DryRun> {
+  const p = checkRuleParams(input.template, input.params)
+  if (!p.ok) throw new TimbreRefused(p.reason, 'invalid_value', p.field)
+  const rows = (
+    await db.query(
+      `select p.id, p.title, (select snapshot from core.timbre_checks k where k.prototype_id = p.id and k.snapshot is not null order by k.checked_at desc, k.id limit 1) as snapshot
+         from core.timbre_prototypes p where p.workspace_id = $1 and ($2::text is null or p.product = $2) order by p.title`,
+      [ctx.workspaceId, input.product],
+    )
+  ).rows
+  const rule: CustomRule = { id: 'dry-run', name: input.name?.trim() || 'Dry run', template: input.template, params: p.params, severity: input.severity, product: input.product }
+  const out: DryRun = { inScope: rows.length, checked: 0, flagged: 0, prototypes: [], notChecked: [] }
+  for (const r of rows) {
+    if (!r.snapshot) { out.notChecked.push({ id: r.id, title: r.title }); continue }
+    out.checked++
+    const f = runCustom(rule, r.snapshot as Snapshot)
+    if (f) { out.flagged++; out.prototypes.push({ id: r.id, title: r.title, count: f.count, examples: f.examples }) }
+  }
+  return out
 }

@@ -205,7 +205,19 @@ export type TimbreCheck = components['schemas']['TimbreCheck']
 export type TimbreFinding = components['schemas']['TimbreFinding']
 export type TimbreRule = components['schemas']['TimbreRule']
 export type TimbreRules = components['schemas']['TimbreRules']
+export type TimbreCustomRule = components['schemas']['TimbreCustomRule']
+export type TimbreRuleInput = components['schemas']['TimbreRuleInput']
+export type TimbreTemplate = components['schemas']['TimbreTemplate']
+export type TimbreException = components['schemas']['TimbreException']
+export type TimbreExceptionInput = components['schemas']['TimbreExceptionInput']
+export type TimbreDryRun = components['schemas']['TimbreDryRun']
 export const getTimbreRules = () => request<TimbreRules>('/timbre/rules')
+export const createTimbreRule = (body: TimbreRuleInput) => request<TimbreCustomRule>('/timbre/rules/custom', { method: 'POST', body })
+export const updateTimbreRule = (id: string, body: TimbreRuleInput) => request<TimbreCustomRule>(`/timbre/rules/custom/${id}`, { method: 'PUT', body })
+export const deleteTimbreRule = (id: string) => request<void>(`/timbre/rules/custom/${id}`, { method: 'DELETE' })
+export const dryRunTimbreRule = (body: TimbreRuleInput) => request<TimbreDryRun>('/timbre/rules/dry-run', { method: 'POST', body })
+export const createTimbreException = (body: TimbreExceptionInput) => request<TimbreException>('/timbre/exceptions', { method: 'POST', body })
+export const deleteTimbreException = (id: string) => request<void>(`/timbre/exceptions/${id}`, { method: 'DELETE' })
 export const checkTimbrePrototype = (id: string) => request<TimbreCheck>(`/timbre/prototypes/${id}/check`, { method: 'POST' })
 export const listTimbreChecks = (id: string) => request<{ checks: TimbreCheck[] }>(`/timbre/prototypes/${id}/checks`)
 /** A check's picture, fetched with the same sign-in as every other request (an img tag would send none in a tab that signs in with a token) and handed back as an address the page can show. */

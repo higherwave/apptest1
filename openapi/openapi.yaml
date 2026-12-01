@@ -2351,6 +2351,105 @@ paths:
               schema: { $ref: '#/components/schemas/TimbreRules' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /timbre/rules/custom:
+    post:
+      operationId: createTimbreRule
+      summary: Adds an owner's own rule, built from a template. Owners only. It can flag a page; it does not stop a release.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimbreRuleInput' }
+      responses:
+        '201':
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreCustomRule' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/rules/custom/{id}:
+    put:
+      operationId: updateTimbreRule
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: Changes an owner's rule (or switches it off with enabled false). Owners only. The newest check of every prototype is worked out again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimbreRuleInput' }
+      responses:
+        '200':
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreCustomRule' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteTimbreRule
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: Removes an owner's rule and the exceptions made to it. Owners only.
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/rules/dry-run:
+    post:
+      operationId: dryRunTimbreRule
+      summary: What a rule would flag over the snapshot every prototype's newest check kept. Saves nothing and opens no browser. Owners and editors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimbreRuleInput' }
+      responses:
+        '200':
+          description: The count and the prototypes it would flag.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreDryRun' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/exceptions:
+    post:
+      operationId: createTimbreException
+      summary: Sets one rule (core or an owner's) aside for one prototype, with a reason and an end date at most a year away. Owners only; one per prototype and rule (a second replaces the first).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimbreExceptionInput' }
+      responses:
+        '201':
+          description: The exception.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreException' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/exceptions/{id}:
+    delete:
+      operationId: deleteTimbreException
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: Ends an exception now. Owners only.
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /timbre/prototypes/{id}/check:
     post:
       operationId: checkTimbrePrototype
@@ -4796,6 +4895,13 @@ components:
         severity: { type: string, enum: [error, warning] }
         count: { type: integer }
         examples: { type: array, items: { type: string } }
+        title: { type: string }
+        excepted:
+          type: object
+          required: [reason, until]
+          properties:
+            reason: { type: string }
+            until: { type: string }
     TimbreCheck:
       allOf:
         - { $ref: '#/components/schemas/TimbreCheckSummary' }
@@ -4823,10 +4929,99 @@ components:
         appliesTo: { type: string }
     TimbreRules:
       type: object
-      required: [pack, rules]
+      required: [pack, rules, templates, custom, exceptions]
       properties:
         pack: { type: string }
         rules: { type: array, items: { $ref: '#/components/schemas/TimbreRule' } }
+        templates: { type: array, items: { $ref: '#/components/schemas/TimbreTemplate' } }
+        custom: { type: array, items: { $ref: '#/components/schemas/TimbreCustomRule' } }
+        exceptions: { type: array, items: { $ref: '#/components/schemas/TimbreException' } }
+    TimbreTemplateParam:
+      type: object
+      required: [key, label, type, default, help]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        type: { type: string, enum: [number, list] }
+        min: { type: number }
+        max: { type: number }
+        default: { oneOf: [{ type: number }, { type: array, items: { type: string } }] }
+        help: { type: string }
+    TimbreTemplate:
+      type: object
+      required: [id, title, description, params]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        params: { type: array, items: { $ref: '#/components/schemas/TimbreTemplateParam' } }
+    TimbreRuleInput:
+      type: object
+      required: [template, params, severity]
+      properties:
+        name: { type: string }
+        template: { type: string }
+        params: { type: object, additionalProperties: true }
+        severity: { type: string, enum: [error, warning] }
+        product: { type: [string, 'null'] }
+        enabled: { type: boolean }
+    TimbreCustomRule:
+      type: object
+      required: [id, name, template, params, severity, product, enabled, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        template: { type: string }
+        params: { type: object, additionalProperties: true }
+        severity: { type: string, enum: [error, warning] }
+        product: { type: [string, 'null'] }
+        enabled: { type: boolean }
+        createdAt: { type: string }
+    TimbreExceptionInput:
+      type: object
+      required: [rule, prototypeId, reason, expiresOn]
+      properties:
+        rule: { type: string }
+        prototypeId: { type: string }
+        reason: { type: string }
+        expiresOn: { type: string, description: 'A date, YYYY-MM-DD, at most a year from today.' }
+    TimbreException:
+      type: object
+      required: [id, rule, prototypeId, prototypeTitle, reason, expiresAt, active, createdByName]
+      properties:
+        id: { type: string }
+        rule: { type: string }
+        prototypeId: { type: string }
+        prototypeTitle: { type: string }
+        reason: { type: string }
+        expiresAt: { type: string }
+        active: { type: boolean }
+        createdByName: { type: [string, 'null'] }
+    TimbreDryRun:
+      type: object
+      required: [inScope, checked, flagged, prototypes, notChecked]
+      properties:
+        inScope: { type: integer }
+        checked: { type: integer }
+        flagged: { type: integer }
+        prototypes:
+          type: array
+          items:
+            type: object
+            required: [id, title, count, examples]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              count: { type: integer }
+              examples: { type: array, items: { type: string } }
+        notChecked:
+          type: array
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: { type: string }
+              title: { type: string }
     TimbrePrototype:
       type: object
       required: [id, title, url, product, pattern, usageNotes, status, tags, ownerId, ownerName, createdAt, updatedAt, check]

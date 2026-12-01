@@ -103,6 +103,8 @@
 .examples { display: flex; flex-direction: column; gap: var(--at-space-xxs); margin: 0; padding-inline-start: var(--at-space-lg); @include tokens.role('meta'); color: var(--at-body); overflow-wrap: anywhere; }
 .score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs) var(--at-space-md); }
 .checkImage { display: block; inline-size: 100%; max-inline-size: 60rem; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); }
+.excepted { border-style: dashed; background: var(--at-surface-soft); }
+.dry { padding: var(--at-space-md); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-surface-soft); }
 .history { margin: 0; padding-inline-start: var(--at-space-lg); @include tokens.role('meta'); color: var(--at-muted); }
 
 .off { display: flex; flex-direction: column; gap: var(--at-space-md); max-inline-size: 40rem; padding: var(--at-space-lg) 0; }

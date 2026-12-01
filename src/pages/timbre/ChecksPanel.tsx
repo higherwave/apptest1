@@ -1,27 +1,33 @@
+import { useState } from 'react'
 import { Button, InlineNotification, Tag } from '@carbon/react'
 import { Renew } from '@carbon/icons-react'
 import { friendlyMessage, type TimbreCheck, type TimbreRule } from '../../api/client'
 import { useCheckTimbrePrototype, useTimbreCheckImage, useTimbreChecks, useTimbreRules } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
+import { ExceptionForm } from './ExceptionForm'
 import { scoreTag } from './scoreTag'
 import styles from './Timbre.module.scss'
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 // What one check found, rule by rule: the places it found them (never the page's words), why the rule exists and how to fix it.
-function Findings({ check, rules }: { check: TimbreCheck; rules: TimbreRule[] }) {
+function Findings({ check, rules, canSetAside, onSetAside }: { check: TimbreCheck; rules: TimbreRule[]; canSetAside: boolean; onSetAside: (rule: string, title: string) => void }) {
   if (!check.findings.length) return <p className={styles.statusText} data-testid="check-clean">No rule found anything on this page. That is evidence, not a promise: Timbre checks what a browser can measure, and a person still needs to try the page.</p>
   return (
     <ul className={styles.findings} data-testid="check-findings">
       {check.findings.map((f) => {
         const rule = rules.find((r) => r.id === f.rule)
+        const title = f.title ?? rule?.title ?? f.rule
         return (
-          <li key={f.rule} className={styles.finding} data-testid={`finding-${f.rule}`}>
+          <li key={f.rule} className={`${styles.finding} ${f.excepted ? styles.excepted : ''}`} data-testid={`finding-${f.rule}`}>
             <div className={styles.itemHead}>
-              <h4 className={styles.itemName}>{rule?.title ?? f.rule}</h4>
+              <h4 className={styles.itemName}>{title}</h4>
               <Tag type={f.severity === 'error' ? 'red' : 'warm-gray'} size="sm">{f.severity === 'error' ? 'Error' : 'Warning'}</Tag>
+              {f.excepted && <Tag type="blue" size="sm">Set aside until {new Date(f.excepted.until).toLocaleDateString(undefined, { dateStyle: 'medium' })}</Tag>}
               <span className={styles.itemText} data-testid={`finding-count-${f.rule}`}>{f.count} found</span>
+              {canSetAside && !f.excepted && <Button kind="ghost" size="sm" data-testid={`set-aside-${f.rule}`} onClick={() => onSetAside(f.rule, title)}>Set aside</Button>}
             </div>
+            {f.excepted && <p className={styles.itemText} data-testid={`excepted-reason-${f.rule}`}>Why: {f.excepted.reason}. It does not count against the score.</p>}
             <ul className={styles.examples}>{f.examples.map((e) => <li key={e}>{e}</li>)}</ul>
             {rule && <p className={styles.itemText}>{rule.reason} <strong>To fix:</strong> {rule.fix}</p>}
           </li>
@@ -32,10 +38,11 @@ function Findings({ check, rules }: { check: TimbreCheck; rules: TimbreRule[] })
 }
 
 // A prototype's rendered checks: run one (owners and editors), see the picture, the score and the findings of the newest, and the earlier scores.
-export function ChecksPanel({ id, canRun, enabled }: { id: string; canRun: boolean; enabled: boolean }) {
+export function ChecksPanel({ id, title, canRun, isOwner, enabled }: { id: string; title: string; canRun: boolean; isOwner: boolean; enabled: boolean }) {
   const checks = useTimbreChecks(id, enabled)
   const rules = useTimbreRules(enabled)
   const run = useCheckTimbrePrototype()
+  const [aside, setAside] = useState<{ rule: string; title: string } | null>(null)
   const list = checks.data?.checks ?? []
   const latest = list[0]
   const image = useTimbreCheckImage(id, latest?.hasImage ? latest.id : undefined, enabled)
@@ -63,7 +70,7 @@ export function ChecksPanel({ id, canRun, enabled }: { id: string; canRun: boole
           </div>
           {latest.truncated && <InlineNotification hideCloseButton lowContrast kind="info" title="A large page" subtitle="This page has more elements than a check reads, so the counts are a minimum." />}
           {image.data && <img className={styles.checkImage} src={image.data} alt="The first screen of the page when it was last checked" data-testid="check-image" />}
-          <Findings check={latest} rules={rules.data?.rules ?? []} />
+          <Findings check={latest} rules={rules.data?.rules ?? []} canSetAside={isOwner} onSetAside={(rule, t) => setAside({ rule, title: t })} />
           {list.length > 1 && (
             <div data-testid="check-history">
               <h4 className={styles.itemName}>Earlier checks</h4>
@@ -74,6 +81,7 @@ export function ChecksPanel({ id, canRun, enabled }: { id: string; canRun: boole
           )}
         </>
       )}
+      {aside && <ExceptionForm rule={aside.rule} ruleTitle={aside.title} prototypeId={id} prototypeTitle={title} onClose={() => setAside(null)} />}
     </section>
   )
 }
