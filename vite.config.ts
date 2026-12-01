@@ -14,7 +14,7 @@ function brandHtml(): Plugin {
     transformIndexHtml: (html) => renderBrand(html, loadBrand()),
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const page = (req.url || '').split('?')[0].match(/^\/(about|privacy|landing)\.html$/)
+        const page = (req.url || '').split('?')[0].match(/^\/(about|privacy|landing|system)(\.html)?$/)
         if (!page) return next()
         res.setHeader('content-type', 'text/html; charset=utf-8')
         res.end(renderBrand(readFileSync(`${here}public/${page[1]}.html`, 'utf8'), loadBrand()))

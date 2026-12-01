@@ -10,7 +10,7 @@ import { applyPack, checkPack, exportPack, MANIFEST } from './brand-pack.mjs'
 
 const root = join(import.meta.dirname, '..')
 const brand = loadBrand()
-const PAGES = ['public/about.html', 'public/privacy.html', 'public/landing.html', 'index.html']
+const PAGES = ['public/about.html', 'public/privacy.html', 'public/landing.html', 'public/system.html', 'index.html']
 
 test('placeholders are filled, values are escaped, and a missing value is an error, not a blank', () => {
   assert.equal(renderBrand('Hi {{appName}} / {{ orgName }}', { appName: 'A&B <x>', orgName: 'Acme' }), 'Hi A&amp;B &lt;x&gt; / Acme')
@@ -49,7 +49,7 @@ test('the company name, domain and contact address appear in brand.json only, ne
 
 test('the real build output has the names filled in', async () => {
   const dist = mkdtempSync(join(tmpdir(), 'dist-'))
-  for (const f of ['index.html', 'landing.html', 'about.html', 'privacy.html']) writeFileSync(join(dist, f), f === 'index.html' ? '<title>{{appName}}</title>' : readFileSync(join(root, 'public', f), 'utf8'))
+  for (const f of ['index.html', 'landing.html', 'about.html', 'privacy.html', 'system.html']) writeFileSync(join(dist, f), f === 'index.html' ? '<title>{{appName}}</title>' : readFileSync(join(root, 'public', f), 'utf8'))
   const { finishBuild } = await import('./finish-build.mjs')
   finishBuild(dist, { ...brand, appName: 'Acme Flow', orgName: 'Acme' })
   for (const f of ['index.html', 'about.html', 'privacy.html']) {

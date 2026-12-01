@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The {{appName}} System</title>
+<meta name="description" content="How {{appName}} fits together: the product from customer signals to launch and measurement, and the design-to-code pipeline underneath it that keeps pages on your design system. For engineers deciding whether to adopt it.">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-opsz.woff2) format('woff2-variations');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Inter Tight';font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-tight-latin-wght.woff2) format('woff2-variations');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+a:focus-visible{outline:2px solid #181d26;outline-offset:2px}
+.dark a:focus-visible{outline-color:#fff}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:#333840;background:#fff;font-size:14px}
+a{color:#1b61c9;text-decoration:none}a:hover{color:#1a3866;text-decoration:underline}.btn:hover{text-decoration:none}
+.nav{height:64px;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 max(48px,calc((100% - 960px)/2));border-bottom:1px solid #ddd;position:relative;z-index:2;background:#fff}
+.brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:500;color:#181d26}
+.brand img{width:32px;height:32px;display:block}
+.tabs{display:flex;align-self:stretch;gap:8px}
+.tabs a{display:flex;align-items:center;padding:0 12px;font-size:15px;color:#41454d;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a:hover{color:#181d26;text-decoration:none;border-bottom-color:#ddd}
+.tabs a[aria-current=page]{color:#181d26;font-weight:500;border-bottom-color:#181d26}
+.wrap{max-width:960px;margin:0 auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:400;color:#181d26;margin:0}
+h1{font-size:48px;line-height:1.1;max-width:780px}
+h2{font-size:32px;line-height:1.2}
+h3{font-size:20px;line-height:1.3}
+.lede{margin:20px 0 0;max-width:720px;font-size:18px;line-height:1.6;color:#333840}
+.intro{padding:88px 48px 64px}
+.actions{display:flex;gap:12px;margin-top:32px;flex-wrap:wrap}
+.btn{font-size:16px;font-weight:500;padding:16px 24px;border-radius:12px;border:1px solid transparent}
+.btn.primary{background:#2a2d34;color:#fff}.btn.primary:hover{background:#333840;color:#fff}
+.btn.secondary{background:#fff;color:#181d26;border-color:#ddd}.btn.secondary:hover{background:#f8fafc;color:#181d26}
+section{padding:72px 48px}
+.lead{margin:12px 0 0;max-width:720px;font-size:17px;line-height:1.6;color:#333840}
+/* The system diagram: a dark band with the whole picture, then the same picture as a list for anyone who cannot see it. */
+.dark{background:#181d26;color:#fff}
+.dark h2{color:#fff}
+.dark .lead{color:#c9ced6}
+.diagram{display:block;width:100%;height:auto;margin-top:40px}
+.diagram text{font-family:Inter,-apple-system,"Segoe UI",sans-serif;fill:#181d26}
+.diagram .h{font-size:15px;font-weight:600;fill:#c9ced6;letter-spacing:.02em}
+.diagram .t{font-size:17px;font-weight:600}
+.diagram .s{font-size:13.5px}
+.diagram .w{fill:#fff}
+.diagram .w2{fill:#e7e4fb}
+.diagram .line{stroke:#7b8494;stroke-width:2;fill:none}
+.diagram .line.core{stroke:#c3b5f2;stroke-width:2.5}
+details{margin-top:28px;color:#c9ced6}
+summary{cursor:pointer;font-size:15px;font-weight:500;color:#fff}
+summary:focus-visible{outline:2px solid #fff;outline-offset:4px}
+details ul{margin:16px 0 0;padding-left:20px;font-size:15px;line-height:1.7}
+/* The core: five steps. */
+.core{background:#f3f0fc;border-top:1px solid #ddd;border-bottom:1px solid #ddd}
+.kicker{display:inline-block;margin-bottom:16px;padding:4px 12px;border-radius:9999px;background:#c3b5f2;font-size:13px;font-weight:500;color:#181d26}
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:40px 0 0;padding:0;list-style:none}
+.pipe li{background:#fff;border-radius:12px;padding:20px;border-top:4px solid var(--c);box-shadow:0 1px 3px rgba(24,29,38,.12)}
+.pipe .n{font-size:13px;font-weight:500;color:#41454d}
+.pipe h3{margin:6px 0 0;font-size:18px}
+.pipe p{margin:10px 0 0;font-size:14.5px;line-height:1.55;color:#333840}
+.pipe code,.tools code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:#f0f1f3;border-radius:4px;padding:1px 5px;color:#181d26}
+.tools{margin:32px 0 0;padding:20px 24px;background:#fff;border-radius:12px;font-size:15px;line-height:1.7;color:#333840}
+.tools strong{color:#181d26}
+/* Why it matters: three columns. */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin-top:40px}
+.three h3{padding-top:16px;border-top:3px solid var(--c)}
+.three ul{margin:16px 0 0;padding-left:20px;font-size:15.5px;line-height:1.65}
+.three li{margin:0 0 10px}
+/* What you would adopt. */
+.adopt{background:#f8fafc;border-top:1px solid #ddd;border-bottom:1px solid #ddd}
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:40px 0 0;padding:0;list-style:none}
+.levels li{background:#fff;border:1px solid #ddd;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:10px}
+.levels .tag{align-self:flex-start;padding:2px 10px;border-radius:9999px;background:var(--c);font-size:12.5px;font-weight:500;color:#181d26}
+.levels h3{font-size:19px}
+.levels p{margin:0;font-size:15px;line-height:1.6}
+.levels .eff{margin-top:auto;padding-top:12px;border-top:1px solid #e0e2e6;font-size:13.5px;color:#41454d}
+/* How it is built. */
+.built{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px;margin-top:40px}
+.built dl{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:14px 20px}
+.built dt{font-size:15px;font-weight:500;color:#181d26}
+.built dd{margin:0;font-size:15px;line-height:1.6}
+.built h3{margin-bottom:16px}
+.built ul{margin:0;padding-left:20px;font-size:15.5px;line-height:1.65}
+.built li{margin:0 0 10px}
+.limits{background:#fdf6e6;border-top:1px solid #ddd;border-bottom:1px solid #ddd}
+.limits ul{margin:24px 0 0;padding-left:20px;max-width:760px;font-size:16px;line-height:1.7}
+.limits li{margin:0 0 10px}
+.cta{text-align:left}
+.legal{margin-top:24px;font-size:13px;line-height:1.6;color:#333840}
+.legal p{margin:0 0 10px;max-width:880px}
+footer{background:#e4e5e8;padding:48px}.foot{max-width:960px;margin:0 auto}
+footer .brand{font-size:18px}
+@media(max-width:900px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}.three,.levels{grid-template-columns:minmax(0,1fr)}.built{grid-template-columns:minmax(0,1fr);gap:40px}}
+@media(max-width:720px){.nav,footer{padding-left:24px;padding-right:24px}.tabs a{padding:0 8px;font-size:14px}.intro,section{padding-left:24px;padding-right:24px}h1{font-size:34px}h2{font-size:26px}.pipe{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="nav"><div class="brand"><img src="/landing-icon.png" alt="">{{appName}}</div>
+<nav class="tabs" aria-label="Sections"><a href="/">How it works</a><a href="/system" aria-current="page">The {{appName}} System</a></nav></header>
+
+<main>
+<div class="intro"><div class="wrap">
+<h1>How the {{appName}} system fits together</h1>
+<p class="lede">For engineers weighing whether to adopt it. The product takes customer signals through research, requirements, launch and measurement. Underneath it, a design-to-code pipeline keeps every page on your design system, from the first prototype to the pull request.</p>
+<div class="actions">
+<a class="btn primary" href="/insights/themes">Explore the read-only demo</a>
+<a class="btn secondary" href="/sign-in">Sign in</a>
+</div>
+</div></div>
+
+<section class="dark" aria-labelledby="diagram-h"><div class="wrap">
+<h2 id="diagram-h">The system at a glance</h2>
+<p class="lead">The product sits in the middle. The design-to-code pipeline below it is the core: it is how a prototype becomes a page that follows your design system, and it works with or without the product above it.</p>
+
+<svg class="diagram" viewBox="0 0 1200 790" role="img" aria-labelledby="dg-title dg-desc">
+<title id="dg-title">The Signal Flow system</title>
+<desc id="dg-desc">Customer signals and a prototype flow in from the left. In the middle, the Signal Flow product takes signals through research, themes, requirements, stories, launch approvals and measurement, and below it the design-to-code pipeline builds pages from the prototype using a design-system server and a rules gate. Jira, Slack, Confluence and your own repository receive the work on the right. Four shared foundations run underneath: the API, the database, sign-in and the AI layer.</desc>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7b8494"/></marker>
+<marker id="ahc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c3b5f2"/></marker>
+</defs>
+
+<text class="h" x="40" y="34">SIGNALS AND DESIGNS COME IN</text>
+<text class="h" x="360" y="34">THE PRODUCT</text>
+<text class="h" x="906" y="34">THE WORK GOES OUT</text>
+
+<!-- Inputs -->
+<g>
+<rect x="40" y="56" width="270" height="62" rx="10" fill="#8fd3d8"/><text class="t" x="58" y="83">Slack</text><text class="s" x="58" y="103">Channels you choose to listen to</text>
+<rect x="40" y="132" width="270" height="62" rx="10" fill="#8fd3d8"/><text class="t" x="58" y="159">Support tickets</text><text class="s" x="58" y="179">HubSpot, read only</text>
+<rect x="40" y="208" width="270" height="62" rx="10" fill="#8fd3d8"/><text class="t" x="58" y="235">Accounts and revenue</text><text class="s" x="58" y="255">Salesforce, read only</text>
+<rect x="40" y="284" width="270" height="62" rx="10" fill="#a8d8c4"/><text class="t" x="58" y="311">Interviews and calls</text><text class="s" x="58" y="331">Zoom, Meet or Teams transcripts</text>
+<rect x="40" y="384" width="270" height="62" rx="10" fill="#c3b5f2"/><text class="t" x="58" y="411">Prototype</text><text class="s" x="58" y="431">Claude Design, as a live link</text>
+</g>
+
+<!-- The product -->
+<rect x="350" y="56" width="500" height="320" rx="14" fill="#232a37" stroke="#3a4354" stroke-width="1.5"/>
+<text class="t w" x="372" y="88">{{appName}} product</text>
+<g>
+<rect x="372" y="108" width="212" height="52" rx="8" fill="#8fd3d8"/><text class="t" x="388" y="131">1 Capture signals</text><text class="s" x="388" y="149">Topics ranked by weight</text>
+<rect x="372" y="176" width="212" height="52" rx="8" fill="#a8d8c4"/><text class="t" x="388" y="199">2 Research</text><text class="s" x="388" y="217">Plan, run, transcribe</text>
+<rect x="372" y="244" width="212" height="52" rx="8" fill="#c3b5f2"/><text class="t" x="388" y="267">3 Themes</text><text class="s" x="388" y="285">Matched across projects</text>
+<rect x="616" y="108" width="212" height="52" rx="8" fill="#f0cf8a"/><text class="t" x="632" y="131">4 Requirements</text><text class="s" x="632" y="149">Product brief and stories</text>
+<rect x="616" y="176" width="212" height="52" rx="8" fill="#f0a99c"/><text class="t" x="632" y="199">5 Launch</text><text class="s" x="632" y="217">Approvals before you ship</text>
+<rect x="616" y="244" width="212" height="52" rx="8" fill="#8ec5f0"/><text class="t" x="632" y="267">6 Measure</text><text class="s" x="632" y="285">Did it work? Read it back</text>
+</g>
+<path class="line" d="M478 160 V176" marker-end="url(#ah)"/>
+<path class="line" d="M478 228 V244" marker-end="url(#ah)"/>
+<path class="line" d="M584 270 H600 V134 H616" marker-end="url(#ah)"/>
+<path class="line" d="M722 160 V176" marker-end="url(#ah)"/>
+<path class="line" d="M722 228 V244" marker-end="url(#ah)"/>
+<text class="s w2" x="372" y="334">Each story links to the prototype it was designed in,</text>
+<text class="s w2" x="372" y="354">and each measure to the requirement it checks.</text>
+
+<!-- Inputs into the product -->
+<path class="line" d="M310 87 H350" marker-end="url(#ah)"/>
+<path class="line" d="M310 163 H330 V120 H350" marker-end="url(#ah)"/>
+<path class="line" d="M310 239 H330 V152 H350" marker-end="url(#ah)"/>
+<path class="line" d="M310 315 H330 V184 H350" marker-end="url(#ah)"/>
+
+<!-- Outputs -->
+<g>
+<rect x="906" y="56" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="83">Jira tickets</text><text class="s" x="924" y="103">Real issues in your project</text>
+<rect x="906" y="132" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="159">Slack threads</text><text class="s" x="924" y="179">Launch status, edited in place</text>
+<rect x="906" y="208" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="235">Confluence</text><text class="s" x="924" y="255">Requirements page (preview)</text>
+<rect x="906" y="284" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="311">Documents</text><text class="s" x="924" y="331">PDF and workspace export</text>
+</g>
+<path class="line" d="M850 134 H880 V87 H906" marker-end="url(#ah)"/>
+<path class="line" d="M850 202 H880 V163 H906" marker-end="url(#ah)"/>
+<path class="line" d="M850 250 H880 V239 H906" marker-end="url(#ah)"/>
+<path class="line" d="M850 300 H880 V315 H906" marker-end="url(#ah)"/>
+
+<!-- The core pipeline -->
+<rect x="350" y="404" width="500" height="238" rx="14" fill="#3b2f8f" stroke="#c3b5f2" stroke-width="2"/>
+<text class="t w" x="372" y="436">Design-to-code MCP pipeline</text>
+<rect x="716" y="418" width="114" height="26" rx="13" fill="#c3b5f2"/><text class="s" x="773" y="436" text-anchor="middle" style="font-weight:600">THE CORE</text>
+<g>
+<rect x="372" y="460" width="456" height="50" rx="8" fill="#e7e4fb"/><text class="t" x="388" y="482">Design-system MCP server</text><text class="s" x="388" y="500">Tokens, approved components, patterns and rules</text>
+<rect x="372" y="524" width="456" height="50" rx="8" fill="#e7e4fb"/><text class="t" x="388" y="546">Claude Code builds the page</text><text class="s" x="388" y="564">From the prototype, using only what is approved</text>
+<rect x="372" y="588" width="456" height="42" rx="8" fill="#e7e4fb"/><text class="t" x="388" y="614">Rules gate on every push</text><text class="s" x="610" y="614">Page rules, tokens, contrast, tests</text>
+</g>
+<path class="line core" d="M600 510 V524" marker-end="url(#ahc)"/>
+<path class="line core" d="M600 574 V588" marker-end="url(#ahc)"/>
+<path class="line" d="M600 376 V404" marker-end="url(#ah)" marker-start="url(#ah)"/>
+
+<!-- Prototype into the pipeline, and the pipeline out to your repository -->
+<path class="line core" d="M175 446 V549 H350" marker-end="url(#ahc)"/>
+<g>
+<rect x="906" y="500" width="254" height="100" rx="10" fill="#c3b5f2"/><text class="t" x="924" y="528">Your repository</text><text class="s" x="924" y="549">Pull request, CI checks,</text><text class="s" x="924" y="568">preview and live deploy.</text><text class="s" x="924" y="587">Your code stays with you.</text>
+</g>
+<path class="line core" d="M850 549 H906" marker-end="url(#ahc)"/>
+
+<!-- Foundations -->
+<text class="h" x="40" y="690">SHARED FOUNDATIONS</text>
+<g>
+<rect x="40" y="704" width="272" height="64" rx="10" fill="#e4e5e8"/><text class="t" x="58" y="731">API</text><text class="s" x="58" y="752">Hono, written spec first</text>
+<rect x="326" y="704" width="272" height="64" rx="10" fill="#e4e5e8"/><text class="t" x="344" y="731">Database</text><text class="s" x="344" y="752">Postgres, a lock per workspace</text>
+<rect x="612" y="704" width="272" height="64" rx="10" fill="#e4e5e8"/><text class="t" x="630" y="731">Sign-in</text><text class="s" x="630" y="752">Google or company OIDC, roles</text>
+<rect x="898" y="704" width="262" height="64" rx="10" fill="#e4e5e8"/><text class="t" x="916" y="731">AI layer</text><text class="s" x="916" y="752">One seam, names masked, capped</text>
+</g>
+</svg>
+
+<details>
+<summary>Read the diagram as a list</summary>
+<ul>
+<li><strong>In:</strong> Slack channels, HubSpot support tickets, Salesforce accounts (both read only), Zoom, Meet or Teams transcripts, and prototypes made in Claude Design.</li>
+<li><strong>Product:</strong> capture signals, research, themes, requirements and stories, launch approvals, and measurement. Each story links to its prototype; each measure to its requirement.</li>
+<li><strong>Core:</strong> a design-system MCP server that serves tokens, approved components, patterns and rules; Claude Code builds the page from the prototype using only what the server offers; a rules gate runs on every push.</li>
+<li><strong>Out:</strong> Jira tickets, Slack launch threads, a Confluence requirements page (preview), PDFs and a full workspace export, and a pull request in your own repository with CI checks and a deploy.</li>
+<li><strong>Foundations:</strong> a Hono API written spec first, Postgres with a lock per workspace, sign-in with Google or a company provider, and one AI layer that masks names and caps spend.</li>
+</ul>
+</details>
+</div></section>
+
+<section class="core" aria-labelledby="core-h"><div class="wrap">
+<span class="kicker">The core</span>
+<h2 id="core-h">A design-to-code pipeline that your tools and your CI both enforce</h2>
+<p class="lead">A prototype is a live link. The pipeline turns it into a page that uses your tokens and your approved components, and refuses to ship one that does not. The same rules guide the tools that build the page and stop the build that ignores them.</p>
+<ol class="pipe">
+<li style="--c:#c3b5f2"><div class="n">1</div><h3>Design</h3><p>Claude Design produces a prototype and publishes it as a live link, not a screenshot or a spec to interpret.</p></li>
+<li style="--c:#f0cf8a"><div class="n">2</div><h3>Hand off</h3><p>A handoff folder holds a README, the prototype link and images of the current screens. In the product, each story links to its prototype so nobody hunts for the design.</p></li>
+<li style="--c:#8ec5f0"><div class="n">3</div><h3>Build</h3><p>Claude Code reads the design system through MCP: <code>list_components</code>, <code>list_design_tokens</code>, <code>get_pattern</code>. It builds from what exists and checks the page with <code>validate_page</code>.</p></li>
+<li style="--c:#f0a99c"><div class="n">4</div><h3>Gate</h3><p>CI runs the page rules, a token registry check and a contrast check on every push. A raw color, an off-scale pixel value, an inline style or an unapproved component fails the build.</p></li>
+<li style="--c:#a8d8c4"><div class="n">5</div><h3>Ship and learn</h3><p>The page deploys, and Measure records whether the requirement worked, so the next study starts from what happened.</p></li>
+</ol>
+<p class="tools"><strong>The rules are a versioned copy, not a convention.</strong> The design system's rules live in one repository and are pinned into each project. A rule that was too strict (a missing component on the allowlist, say) is fixed once upstream and synced into the project with one command, so the allowlist stays a living, versioned list. Every violation says what rule it broke and why.</p>
+</div></section>
+
+<section aria-labelledby="why-h"><div class="wrap">
+<h2 id="why-h">What this changes for a team</h2>
+<div class="three">
+<div style="--c:#8fd3d8"><h3>Design system management</h3><ul>
+<li>One source of truth for tokens, components and patterns, versioned and pinned per project.</li>
+<li>A change upstream reaches every project through a sync and a test run, not a hunt through repositories.</li>
+<li>Drift is a failing check, not a review comment weeks later.</li>
+<li>Contrast and structure are checked for evidence of accessibility. Nothing here claims a page is compliant.</li>
+</ul></div>
+<div style="--c:#f0cf8a"><h3>Developer handoffs</h3><ul>
+<li>The prototype is a link the builder can open, inspect and ask questions of, not a static picture.</li>
+<li>The requirement, the story, the design and the measure are linked, so a developer sees the reason as well as the screen.</li>
+<li>The build tool is told what is allowed before it writes, not scolded afterwards.</li>
+<li>A redesign lands as small slices, each with its own tests.</li>
+</ul></div>
+<div style="--c:#c3b5f2"><h3>Productivity</h3><ul>
+<li>Fewer review rounds spent on spacing, color and component choices that a rule can settle.</li>
+<li>Checks run before a push, so most problems are found in minutes, locally.</li>
+<li>Design-system questions go to the server, not to the one person who remembers.</li>
+<li>Requirements, tickets and launch approvals come from the same record, so they are not re-typed.</li>
+</ul></div>
+</div>
+</div></section>
+
+<section class="adopt" aria-labelledby="adopt-h"><div class="wrap">
+<h2 id="adopt-h">What a team would adopt, and in what order</h2>
+<p class="lead">The pieces stack, and each one is useful alone. Most teams would start at the first.</p>
+<ol class="levels">
+<li style="--c:#a8d8c4"><span class="tag">Start here</span><h3>The rules and the gate</h3><p>Pin the rule pack into a repository and run the page, token and contrast checks in CI. No new service, nothing leaves your environment.</p><div class="eff">Small: a pinned folder and one CI step.</div></li>
+<li style="--c:#c3b5f2"><span class="tag">Then</span><h3>The design-system server</h3><p>Give Claude Code and Claude Design access to tokens, components and patterns through MCP, so they build from the system instead of guessing at it.</p><div class="eff">Medium: one MCP server and a configuration for the tools.</div></li>
+<li style="--c:#8ec5f0"><span class="tag">When it earns it</span><h3>The product</h3><p>Research, requirements, stories, launch approvals and measurement, connected to Slack, Jira, Salesforce and HubSpot, linking each design to the reason for it.</p><div class="eff">Larger: a workspace per team, connections you set up in minutes.</div></li>
+</ol>
+</div></section>
+
+<section aria-labelledby="built-h"><div class="wrap">
+<h2 id="built-h">How it is built, and how it treats your data</h2>
+<div class="built">
+<div><h3>The stack</h3><dl>
+<dt>Interface</dt><dd>React with IBM Carbon, held to a design-system linter in the build.</dd>
+<dt>API</dt><dd>Hono, written spec first: the OpenAPI file comes before the code, tests check every route against it, and the client types are generated.</dd>
+<dt>Data</dt><dd>Postgres. Every customer is a workspace, and the database itself refuses another workspace's rows (row-level security) in addition to the API's own checks.</dd>
+<dt>Sign-in</dt><dd>Google or a company OpenID Connect provider, with roles from invitations or sign-in groups.</dd>
+<dt>Delivery</dt><dd>Every push runs typecheck, API and database tests, the design-system rules and browser tests, then deploys.</dd>
+</dl></div>
+<div><h3>Data and AI</h3><ul>
+<li>Connections to Slack, Jira, Salesforce and HubSpot are per workspace. Their keys are checked first, stored encrypted and never shown again. Salesforce and HubSpot are read only.</li>
+<li>Model calls go through one layer. Names and contact details are masked before text is sent, output is checked against the source, and spend is capped per month. With AI switched off, the analysis is simulated and nothing is sent.</li>
+<li>Rules and component names are the only design-system content that leaves a project. Your source code is not sent anywhere by the rule pack.</li>
+<li>Everything a workspace holds can be exported, deletions go to a trash first, and changes that matter are in an audit log.</li>
+</ul></div>
+</div>
+</div></section>
+
+<section class="limits" aria-labelledby="limits-h"><div class="wrap">
+<h2 id="limits-h">What to know before you rely on it</h2>
+<ul>
+<li>This site is a development, testing and demonstration environment. Use sample data only.</li>
+<li>The component base today is Carbon. An adapter for Tailwind with shadcn is planned, not built.</li>
+<li>The page checks look at what a browser can measure. They are evidence for accessibility work, and a person still needs to try the page.</li>
+<li>Patterns that worked becoming part of the design system, and live checks of running pages for drift, are directions, not features.</li>
+</ul>
+</div></section>
+
+<section class="cta" aria-labelledby="cta-h"><div class="wrap">
+<h2 id="cta-h">See it working</h2>
+<p class="lead">Anyone can look around the demonstration without an account. The story is a customer-success team whose health score nobody trusts.</p>
+<div class="actions">
+<a class="btn primary" href="/insights/themes">Explore the read-only demo</a>
+<a class="btn secondary" href="/">See how it works</a>
+</div>
+</div></section>
+</main>
+
+<footer><div class="foot"><div class="brand"><img src="/landing-icon.png" alt="">{{appName}}</div>
+<div class="legal"><p>Welcome to {{appName}}. This website is a development, testing, and demonstration environment used solely to showcase technical features and test functionality, including user authentication via Google Sign-In.</p>
+<p>Because this is a testing environment, please do not use real personal data, sensitive information, or production credentials when interacting with this site.</p>
+<p>Slack, Jira, Salesforce, HubSpot, Confluence, Claude and IBM Carbon are trademarks of their respective owners. They are named here only to say what {{appName}} connects to or is built with. {{appName}} is not affiliated with or endorsed by them.</p>
+<p><a href="/privacy">Privacy policy</a> · <a href="/about">About</a> · {{appName}} is run by {{orgName}} ({{orgDomain}}).</p></div></div></footer>
+</body>
+</html>

@@ -25,7 +25,11 @@
       "destination": "/about.html"
     },
     {
-      "source": "/((?!assets/|fonts/|favicon|apple-touch-icon.png|logo.png|robots.txt|privacy.html|about.html|landing|app.html).*)",
+      "source": "/system",
+      "destination": "/system.html"
+    },
+    {
+      "source": "/((?!assets/|fonts/|favicon|apple-touch-icon.png|logo.png|robots.txt|privacy.html|about.html|system.html|landing|app.html).*)",
       "destination": "/app.html"
     }
   ],

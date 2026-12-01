@@ -1,4 +1,4 @@
-# Signal Flow is a development, testing, and demonstration environment. The information pages (the home page, /about and /privacy)
+# Signal Flow is a development, testing, and demonstration environment. The information pages (the home page, /system, /about and /privacy)
 # may be read by anyone. The app itself and its API hold demo data and are not meant to be indexed.
 # This file asks well-behaved crawlers to stay out; it is not access control (sign-in and roles are).
 User-agent: *
@@ -9,3 +9,4 @@ Disallow: /requirements
 Disallow: /members
 Disallow: /sign-in
 Disallow: /landing.html
+Disallow: /system.html

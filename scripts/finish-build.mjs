@@ -11,7 +11,7 @@ export function finishBuild(dist, brand = loadBrand()) {
   const landing = join(dist, 'landing.html')
   if (!existsSync(index) || !existsSync(landing)) throw new Error(`Expected index.html and landing.html in ${dist}. Did the build run?`)
   // The static pages carry {{appName}}-style placeholders (brand/brand.json); fill them in before the landing page becomes the index.
-  for (const name of ['landing.html', 'about.html', 'privacy.html']) {
+  for (const name of ['landing.html', 'about.html', 'privacy.html', 'system.html']) {
     const file = join(dist, name)
     if (existsSync(file)) writeFileSync(file, renderBrand(readFileSync(file, 'utf8'), brand))
   }
