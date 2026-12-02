@@ -114,12 +114,15 @@ test('a request that has waited: alternates are asked to cover after 3 days and 
   assert.deepEqual(await sweepLaunches(at(2)), { sent: 0, held: 0, failed: 0 }, 'not yet')
   const day4 = await sweepLaunches(at(4))
   // Sam is the alternate for legal; the other waiting steps have none, so the owner hears of those at once.
-  assert.equal(day4.sent, 6)
+  assert.equal(day4.sent, 2, 'one email to the alternate, and ONE to the owner for all five steps (not one each)')
   const alt = mailer.sent.filter((m) => m.to === 'sam@acme-research.com')
   assert.equal(alt.length, 1)
-  assert.equal(alt[0].subject, 'Signal Flow: Legal on Spring release is waiting. Can you cover it?')
+  assert.equal(alt[0].subject, 'Signal Flow: Legal on Spring release is waiting. Can you cover it?', 'one step keeps the one-step wording')
   const owner = mailer.sent.filter((m) => m.to === 'alex@acme-research.com')
-  assert.deepEqual(owner.map((m) => m.subject).sort(), ['Documentation', 'Final decision', 'Marketing', 'Product leadership', 'Sales'].map((x) => `Signal Flow: ${x} on Spring release is still waiting`))
+  assert.equal(owner.length, 1)
+  assert.equal(owner[0].subject, 'Signal Flow: 5 steps on Spring release are still waiting')
+  for (const label of ['Product leadership', 'Final decision', 'Marketing', 'Sales', 'Documentation']) assert.match(owner[0].text, new RegExp(`${label} \\(4 days\\)`))
+  assert.doesNotMatch(owner[0].text, /Legal/, 'legal has an alternate, so the owner is not told of it yet')
   assert.deepEqual(await sweepLaunches(at(4)), { sent: 0, held: 0, failed: 0 }, 'each goes once')
   const day7 = await sweepLaunches(at(7))
   assert.equal(day7.sent, 1, 'the owner now hears of legal too, which had an alternate')
@@ -134,11 +137,60 @@ test('a step nobody covers is told to the owner once a week, and only after some
   await call(alex, 'POST', `/launches/${launch.id}/request`)
   mailer.sent.length = 0
   const first = await sweepLaunches(deps())
-  assert.equal(first.sent, 2, 'sales and documentation have no reviewer')
-  assert.deepEqual(mailer.sent.map((m) => m.subject).sort(), [`Signal Flow: no ${T.approver} for Documentation on Spring release`, `Signal Flow: no ${T.approver} for Sales on Spring release`])
+  assert.equal(first.sent, 1, 'sales and documentation have no reviewer: one email lists both')
+  assert.deepEqual(mailer.sent.map((m) => m.subject), [`Signal Flow: no ${T.approver} for 2 steps on Spring release`])
+  assert.match(mailer.sent[0].text, /Sales, Documentation|Documentation, Sales/)
   assert.match(mailer.sent[0].text, new RegExp(`Settings, ${T.Approvals}`))
   assert.equal((await sweepLaunches(deps())).sent, 0, 'once this week')
-  assert.equal((await sweepLaunches(deps(8))).sent >= 2, true, 'and again the next week')
+  assert.equal((await sweepLaunches(deps(8))).sent >= 1, true, 'and again the next week')
+})
+
+test('steps that are due together are ONE email per person (an alternate for several steps gets one), and each step is still sent only once', async () => {
+  const { db, call, alex, mailer, env, launch, reviewer } = await launched()
+  const { sweepLaunches } = await import('./launch-notices.js')
+  await reviewer('david', ['sales', 'documentation'])
+  await reviewer('sam', ['sales'], 'alternate') // Sam already covers legal as the alternate
+  await call(alex, 'POST', `/launches/${launch.id}/request`)
+  mailer.sent.length = 0
+  const at = (days: number) => ({ db, env, mailer, now: new Date(Date.now() + days * 86400000) })
+  await sweepLaunches(at(4))
+  const toSam = mailer.sent.filter((m) => m.to === 'sam@acme-research.com')
+  assert.equal(toSam.length, 1, 'two steps, one email')
+  assert.equal(toSam[0].subject, 'Signal Flow: 2 steps on Spring release are waiting. Can you cover them?')
+  assert.match(toSam[0].text, /Legal \(4 days\)/)
+  assert.match(toSam[0].text, /Sales \(4 days\)/)
+  assert.match(toSam[0].text, new RegExp(`please answer them if the ${T.approver} cannot`))
+  assert.doesNotMatch(toSam[0].text, /\?step=/, 'several steps open the launch itself')
+  // Documentation gets an alternate later: only that step is sent, on its own, and legal and sales are not repeated.
+  await reviewer('sam', ['documentation'], 'alternate')
+  mailer.sent.length = 0
+  const again = await sweepLaunches(at(4))
+  assert.equal(again.sent, 1)
+  assert.equal(mailer.sent[0].to, 'sam@acme-research.com')
+  assert.equal(mailer.sent[0].subject, 'Signal Flow: Documentation on Spring release is waiting. Can you cover it?')
+  assert.deepEqual(await sweepLaunches(at(4)), { sent: 0, held: 0, failed: 0 }, 'and then nothing more')
+})
+
+test('a grouped email that fails marks every step in it failed, and the next sweep sends them all again in one email', async () => {
+  const { db, pg, call, alex, mailer, env, launch, reviewer } = await launched()
+  const { sweepLaunches } = await import('./launch-notices.js')
+  await reviewer('david', ['sales', 'documentation'])
+  await reviewer('sam', ['sales', 'documentation'], 'alternate')
+  await call(alex, 'POST', `/launches/${launch.id}/request`)
+  mailer.sent.length = 0
+  const at = (days: number) => ({ db, env, mailer, now: new Date(Date.now() + days * 86400000) })
+  mailer.failNext = 'Graph said no'
+  const first = await sweepLaunches(at(4))
+  assert.equal(first.failed, 1, 'one email failed')
+  const failed = (await pg.query<any>(`select recipient_id, count(*)::int n from core.notifications where kind = 'launch.escalated' and status = 'failed' group by recipient_id`)).rows
+  assert.equal(failed.length, 1, 'one person, whose email was one message')
+  assert.equal(failed[0].n >= 3, true, 'one row per step, all marked failed together')
+  const retry = await sweepLaunches(at(4))
+  assert.equal(retry.failed, 0)
+  assert.equal((await pg.query<any>(`select count(*)::int n from core.notifications where kind = 'launch.escalated' and status = 'failed'`)).rows[0].n, 0, 'the retry sent them all')
+  const toSam = mailer.sent.filter((m) => m.to === 'sam@acme-research.com')
+  assert.equal(toSam.length, 1, 'Sam got one email in all, with the three steps')
+  assert.equal(toSam[0].subject, 'Signal Flow: 3 steps on Spring release are waiting. Can you cover them?')
 })
 
 test('held, not lost: the recipient limit keeps the others’ messages, which go out when asked again once it is lifted; placeholder addresses are never mailed', async () => {
@@ -179,5 +231,5 @@ test('the hourly job also sends the launch messages that are due, and says how m
   assert.equal(run.status, 200)
   const body = await run.json()
   assert.deepEqual(Object.keys(body.launches).sort(), ['failed', 'held', 'sent'])
-  assert.equal(body.launches.sent, 2, 'a step nobody covers: sales and documentation, to the owner')
+  assert.equal(body.launches.sent, 1, 'a step nobody covers: sales and documentation, in one email to the owner')
 })

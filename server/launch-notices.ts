@@ -161,6 +161,53 @@ export async function deliver(
   }
 }
 
+/** One step of a launch that a message is about, with its own once-only key. */
+type StepItem = { step: string; label: string; key: string; days?: number }
+
+/**
+ * One message about several steps of one launch to one person. Someone owed messages for several steps (a backup asked to cover three steps that have all
+ * waited, or everything that came due while the hourly job was not running) gets ONE email that lists them, not one per step. The once-only rule is
+ * still kept per step: every step has its own dedupe row, so a step that comes due later is sent on its own, and a step already sent is never sent again.
+ * Held (kept, not sent) and failed rows are retried on a later sweep, as in deliver().
+ */
+async function deliverSteps(
+  deps: Deps,
+  launch: Launch,
+  n: { to: Person; kind: string; items: StepItem[]; payload: Record<string, unknown>; build: (items: StepItem[], link: string, allReviews: string) => { subject: string; text: string; html: string } },
+): Promise<Outcome> {
+  const { db, env, mailer } = deps
+  const hold = holdReason(env, n.to.email)
+  const claimed: { id: string; item: StepItem }[] = []
+  for (const item of n.items) {
+    const row = (
+      await db.query(
+        `insert into core.notifications (workspace_id, recipient_id, kind, dedupe_key, project_id, payload, status, error) values ($1, $2, $3, $4, $5, $6, $7, $8)
+         on conflict (recipient_id, dedupe_key) do update set status = excluded.status, error = excluded.error, payload = excluded.payload
+           where core.notifications.status in ('failed', 'held')
+         returning id`,
+        [launch.workspaceId, n.to.userId, n.kind, item.key, launch.projectId, JSON.stringify({ launchId: launch.id, step: item.step, ...n.payload }), hold ? 'held' : 'pending', hold],
+      )
+    ).rows[0]
+    if (row) claimed.push({ id: row.id, item })
+  }
+  if (!claimed.length) return 'duplicate'
+  if (hold) return 'held'
+  try {
+    const base = await baseUrlFor(db, env, launch.workspaceId)
+    if (!base) throw new Error('APP_URL or BETTER_AUTH_URL is needed to build the links in the email.')
+    const items = claimed.map((c) => c.item)
+    // One step opens on that step; several open on the launch.
+    await mailer.send({ to: n.to.email, ...n.build(items, `${base}/launches/${launch.id}${items.length === 1 ? `?step=${items[0].step}` : ''}`, `${base}/launches`) })
+    for (const c of claimed) await db.query(`update core.notifications set status = 'sent', sent_at = now() where id = $1`, [c.id])
+    return 'sent'
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('launch email failed', err instanceof Error ? err.name : 'error', message)
+    for (const c of claimed) await db.query(`update core.notifications set status = 'failed', error = $2 where id = $1`, [c.id, message.slice(0, 500)])
+    return 'failed'
+  }
+}
+
 async function load(deps: Deps, workspaceId: string, id: string): Promise<Launch | null> {
   const launch = await launchForSystem(deps.db, workspaceId, id)
   return launch ? { ...launch, workspaceId } : null
@@ -347,6 +394,49 @@ async function remindReadings(deps: Deps, launch: Launch, now: Date, result: Swe
   }))
 }
 
+type SweepKind = 'reopened' | 'alternate' | 'owner' | 'missing'
+const SWEEP_KIND: Record<SweepKind, string> = { reopened: 'launch.reopened', alternate: 'launch.escalated', owner: 'launch.escalated', missing: 'launch.approver_missing' }
+
+/** The subject and lines of a sweep message about one step, or about several in one email. */
+export function sweepText(kind: SweepKind, launchName: string, items: { label: string; days?: number }[]): { subject: string; lines: string[] } {
+  const n = items.length
+  const one = n === 1
+  const labels = items.map((i) => i.label).join(', ')
+  const days = (i: { days?: number }) => Math.floor(i.days ?? 0)
+  const waited = items.map((i) => `${i.label} (${plural(days(i), 'day', 'days')})`).join(', ')
+  switch (kind) {
+    case 'reopened':
+      return {
+        subject: `Signal Flow: please confirm your ${one ? 'answer' : 'answers'} on ${launchName}`,
+        lines: [`The brief for ${launchName} changed after you answered ${labels}. Please confirm your ${one ? 'answer, or answer again' : 'answers, or answer again'}.`],
+      }
+    case 'alternate':
+      return one
+        ? {
+            subject: `Signal Flow: ${labels} on ${launchName} is waiting. Can you cover it?`,
+            lines: [`${labels} on ${launchName} has been waiting for an answer for ${days(items[0])} days. You are the ${T.backup}: please answer it if the ${T.approver} cannot.`],
+          }
+        : {
+            subject: `Signal Flow: ${n} steps on ${launchName} are waiting. Can you cover them?`,
+            lines: [`These steps on ${launchName} have been waiting for an answer: ${waited}. You are the ${T.backup}: please answer them if the ${T.approver} cannot.`],
+          }
+    case 'owner':
+      return one
+        ? { subject: `Signal Flow: ${labels} on ${launchName} is still waiting`, lines: [`${labels} on ${launchName} has been waiting for an answer for ${days(items[0])} days.`] }
+        : { subject: `Signal Flow: ${n} steps on ${launchName} are still waiting`, lines: [`These steps on ${launchName} have been waiting for an answer: ${waited}.`] }
+    case 'missing':
+      return one
+        ? {
+            subject: `Signal Flow: no ${T.approver} for ${labels} on ${launchName}`,
+            lines: [`${labels} on ${launchName} has no ${T.approver}, so nobody can answer it. A workspace owner can add one under Settings, ${T.Approvals}.`],
+          }
+        : {
+            subject: `Signal Flow: no ${T.approver} for ${n} steps on ${launchName}`,
+            lines: [`These steps on ${launchName} have no ${T.approver}, so nobody can answer them: ${labels}. A workspace owner can add ${T.approvers} under Settings, ${T.Approvals}.`],
+          }
+  }
+}
+
 /** One launch's due messages: reopened answers, requests that have waited, a step nobody covers. Each goes once (its dedupe key says which brief and step). */
 export async function sweepLaunch(deps: Deps, workspaceId: string, launchId: string, result: SweepResult = { sent: 0, held: 0, failed: 0 }): Promise<SweepResult> {
   const launch = await load(deps, workspaceId, launchId)
@@ -359,59 +449,46 @@ export async function sweepLaunch(deps: Deps, workspaceId: string, launchId: str
     const times = asked.filter((r) => r.payload?.briefAt === launch.briefAt && Array.isArray(r.payload?.steps) && r.payload.steps.includes(step)).map((r) => new Date(r.at).getTime())
     return times.length ? Math.min(...times) : null
   }
+  // What is due is collected first and sent after the loop, one email per person and kind that lists every step (see deliverSteps).
+  const due = new Map<string, { kind: SweepKind; to: Person; items: StepItem[] }>()
+  const owe = (kind: SweepKind, to: Person, item: StepItem) => {
+    const k = `${kind}:${to.userId}`
+    const entry = due.get(k) ?? { kind, to, items: [] }
+    entry.items.push(item)
+    due.set(k, entry)
+  }
   for (const s of launch.steps.filter((x) => x.used)) {
     if (s.state === 'reopened') {
       await reply(slackOf(deps), workspaceId, launchId, 'reopened', `reopened:${s.step}:${launch.briefAt}`, slackLines.reopened(s.label))
       await refreshStatus(deps, workspaceId, launch)
-      for (const p of s.reviewers.active) {
-        tally(result, await deliver(deps, launch, {
-          to: p,
-          kind: 'launch.reopened',
-          key: `reopened:${launch.id}:${s.step}:${launch.briefAt}`,
-          payload: { step: s.step, briefAt: launch.briefAt },
-          build: (link, allReviews) =>
-            compose({ name: p.name, subject: `Signal Flow: please confirm your answer on ${launch.name}`, lines: [`The brief for ${launch.name} changed after you answered ${s.label}. Please confirm your answer, or answer again.`], link, linkText: 'Open the launch', allReviews }),
-        }))
-      }
+      for (const p of s.reviewers.active) owe('reopened', p, { step: s.step, label: s.label, key: `reopened:${launch.id}:${s.step}:${launch.briefAt}` })
     }
     const at = s.state === 'waiting' || s.state === 'reopened' ? requestedAt(s.step) : null
     if (at !== null) {
       const days = (now.getTime() - at) / 86400000
       if (days >= ESCALATE_ALTERNATE_DAYS && s.reviewers.alternate.length > 0) {
-        for (const p of s.reviewers.alternate) {
-          tally(result, await deliver(deps, launch, {
-            to: p,
-            kind: 'launch.escalated',
-            key: `escalated-alt:${launch.id}:${s.step}:${launch.briefAt}`,
-            payload: { step: s.step, briefAt: launch.briefAt },
-            build: (link, allReviews) =>
-              compose({ name: p.name, subject: `Signal Flow: ${s.label} on ${launch.name} is waiting. Can you cover it?`, lines: [`${s.label} on ${launch.name} has been waiting for an answer for ${Math.floor(days)} days. You are the ${T.backup}: please answer it if the ${T.approver} cannot.`], link, linkText: 'Open the launch', allReviews }),
-          }))
-        }
+        for (const p of s.reviewers.alternate) owe('alternate', p, { step: s.step, label: s.label, days, key: `escalated-alt:${launch.id}:${s.step}:${launch.briefAt}` })
       }
       if (launch.createdBy && (days >= ESCALATE_OWNER_DAYS || (days >= ESCALATE_ALTERNATE_DAYS && s.reviewers.alternate.length === 0))) {
-        const to = launch.createdBy
-        tally(result, await deliver(deps, launch, {
-          to,
-          kind: 'launch.escalated',
-          key: `escalated-owner:${launch.id}:${s.step}:${launch.briefAt}`,
-          payload: { step: s.step, briefAt: launch.briefAt },
-          build: (link, allReviews) =>
-            compose({ name: to.name, subject: `Signal Flow: ${s.label} on ${launch.name} is still waiting`, lines: [`${s.label} on ${launch.name} has been waiting for an answer for ${Math.floor(days)} days.`], link, linkText: 'Open the launch', allReviews }),
-        }))
+        owe('owner', launch.createdBy, { step: s.step, label: s.label, days, key: `escalated-owner:${launch.id}:${s.step}:${launch.briefAt}` })
       }
     }
     if (s.state === 'missing' && everAsked && launch.createdBy) {
-      const to = launch.createdBy
-      tally(result, await deliver(deps, launch, {
-        to,
-        kind: 'launch.approver_missing',
-        key: `missing:${launch.id}:${s.step}:${isoWeek(now)}`,
-        payload: { step: s.step },
-        build: (link, allReviews) =>
-          compose({ name: to.name, subject: `Signal Flow: no ${T.approver} for ${s.label} on ${launch.name}`, lines: [`${s.label} on ${launch.name} has no ${T.approver}, so nobody can answer it. A workspace owner can add one under Settings, ${T.Approvals}.`], link, linkText: 'Open the launch', allReviews }),
-      }))
+      owe('missing', launch.createdBy, { step: s.step, label: s.label, key: `missing:${launch.id}:${s.step}:${isoWeek(now)}` })
     }
+  }
+  for (const g of due.values()) {
+    tally(result, await deliverSteps(deps, launch, {
+      to: g.to,
+      kind: SWEEP_KIND[g.kind],
+      items: g.items,
+      payload: { briefAt: launch.briefAt },
+      // The words follow the steps actually sent in this email: a step sent on an earlier sweep is not listed again.
+      build: (sent, link, allReviews) => {
+        const t = sweepText(g.kind, launch.name, sent)
+        return compose({ name: g.to.name, subject: t.subject, lines: t.lines, link, linkText: 'Open the launch', allReviews })
+      },
+    }))
   }
   await remindReadings(deps, launch, now, result)
   return result
