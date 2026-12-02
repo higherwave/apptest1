@@ -21,4 +21,8 @@ jobs:
           REMINDERS_SECRET: ${{ secrets.REMINDERS_SECRET }}
         run: |
           test -n "$REMINDERS_URL" && test -n "$REMINDERS_SECRET" || { echo "Set the REMINDERS_URL and REMINDERS_SECRET repository secrets."; exit 1; }
-          curl --fail-with-body --silent --show-error --max-time 60 -H "Authorization: Bearer $REMINDERS_SECRET" "$REMINDERS_URL/api/v1/cron/digest"
+          # Redirects are not followed (the secret must never be re-sent to another address) and anything but 200 fails the run: --fail alone
+          # passed a 308 from an http:// address as a success, and the hourly job reached nothing.
+          code=$(curl --silent --show-error --max-time 60 --max-redirs 0 -o response.json -w '%{http_code}' -H "Authorization: Bearer $REMINDERS_SECRET" "$REMINDERS_URL/api/v1/cron/digest")
+          cat response.json; echo
+          test "$code" = "200" || { echo "The app answered $code, not 200. A 301, 307 or 308 means REMINDERS_URL points at an address that redirects: use the final https:// address."; exit 1; }

@@ -28,8 +28,9 @@ async function waitFor(url, label, ms = 60_000) {
 // CAPTURE_TEST: thumbnails from links start switched off (the flow turns them on for its own section) and use this machine's Chrome.
 start('npx', ['tsx', 'server/dev-memory.ts'], { DEV_TOKEN: TOKEN, API_PORT: '8791', CAPTURE_TEST: 'true', SLACK_DEMO: 'true', SALESFORCE_DEMO: 'true', HUBSPOT_DEMO: 'true', CONNECT_DEMO: 'true', CHROME_PATH: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
 // Two copies of the app on the one API: the live look (Conversational Intelligence is a section of Signal Flow, no app switcher) on 5197, and the multi-app look (VITE_SHOW_APP_SWITCHER) on 5198 for the Pulse, Timbre and launcher tests.
-start('npx', ['vite', '--port', '5197', '--strictPort'], { API_PORT: '8791', VITE_SHOW_ACCESS_CONTROLS: 'true' }) // the tests lock and unlock editing, so the controls are shown
-start('npx', ['vite', '--port', '5198', '--strictPort'], { API_PORT: '8791', VITE_SHOW_ACCESS_CONTROLS: 'true', VITE_SHOW_APP_SWITCHER: 'true' })
+// --bypass-lock: Vite refuses a second dev server for one project folder, so a person's own `npm run dev` would stop these two copies from starting. The ports are fixed and --strictPort fails loudly if one is taken, so the bypass cannot start the tests against the wrong server.
+start('npx', ['vite', '--port', '5197', '--strictPort', '--bypass-lock'], { API_PORT: '8791', VITE_SHOW_ACCESS_CONTROLS: 'true' }) // the tests lock and unlock editing, so the controls are shown
+start('npx', ['vite', '--port', '5198', '--strictPort', '--bypass-lock'], { API_PORT: '8791', VITE_SHOW_ACCESS_CONTROLS: 'true', VITE_SHOW_APP_SWITCHER: 'true' })
 await waitFor('http://localhost:8791/api/v1/health', 'The API')
 await waitFor('http://localhost:5197/', 'The app')
 await waitFor('http://localhost:5198/', 'The multi-app copy of the app')
