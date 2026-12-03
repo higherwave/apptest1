@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { BoardSyncPlan, SpecDetail, SpecStep } from '../../api/client'
 import { CATEGORY_LABEL } from '../themes/themeEdits'
 import { ClampedBlock } from './ClampedBlock'
+import { useConfluence } from '../../api/hooks'
 import { ConfluencePreview } from './ConfluencePreview'
 import { StepCard } from './StepCard'
 import { T } from '../../../shared/terms.mjs'
@@ -93,6 +94,7 @@ export function WriterView(p: WriterViewProps) {
   const [themesOpen, setThemesOpen] = useState(false)
   const [output, setOutput] = useState<'brief' | 'document'>('brief')
   const [confluenceOpen, setConfluenceOpen] = useState(false)
+  const confluence = useConfluence(p.spec?.id, p.spec?.status === 'published')
   const banner = useRef<HTMLElement>(null)
   useEffect(() => {
     if (p.readyCue === 0 || !banner.current) return
@@ -140,6 +142,14 @@ export function WriterView(p: WriterViewProps) {
                 </p>
               )}
               {!spec.standalone && spec.boardChanges === 0 && <p className={styles.muted}>The board matches this document.</p>}
+              {confluence.data?.page && (
+                <p className={styles.muted} data-testid="confluence-sent-line">
+                  Sent to Confluence · updated {new Date(confluence.data.page.updatedAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })} ·{' '}
+                  <a href={confluence.data.page.url} target="_blank" rel="noopener noreferrer">
+                    View page
+                  </a>
+                </p>
+              )}
               {!spec.standalone && p.lock?.locked && <p className={styles.muted}>{lockText(p.lock.permanent)}</p>}
               <div className={styles.bannerActions}>
                 {/* Open to everyone, the read-only demo included: it is a preview and writes nothing. */}
@@ -348,7 +358,7 @@ export function WriterView(p: WriterViewProps) {
         </aside>
       </div>
 
-      <ConfluencePreview open={confluenceOpen} spec={spec} onClose={() => setConfluenceOpen(false)} />
+      <ConfluencePreview open={confluenceOpen} spec={spec} state={confluence.data} canSend={p.canEdit} onClose={() => setConfluenceOpen(false)} />
       <Modal
         open={p.redoing !== null}
         size="sm"

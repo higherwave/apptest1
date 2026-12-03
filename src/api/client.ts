@@ -369,6 +369,10 @@ export const reopenSpec = (specId: string, reason: string) => request<SpecDetail
 export const publishSpec = (specId: string, version: number) => request<PublishResult>(`/specs/${specId}/publish`, { method: 'POST', version })
 export type BoardSyncPlan = components['schemas']['BoardSyncPlan']
 export const syncBoard = (specId: string, apply: boolean) => request<BoardSyncPlan>(`/specs/${specId}/board-sync`, { method: 'POST', body: { apply } })
+export type ConfluenceState = components['schemas']['ConfluenceState']
+export type ConfluenceSent = components['schemas']['ConfluenceSent']
+export const getConfluence = (specId: string) => request<ConfluenceState>(`/specs/${specId}/confluence`)
+export const sendToConfluence = (specId: string) => request<ConfluenceSent>(`/specs/${specId}/confluence`, { method: 'POST' })
 export const deleteSpec = (specId: string) => request<null>(`/specs/${specId}`, { method: 'DELETE' })
 export const listProjects = () => request<components['schemas']['ProjectList']>('/projects').then((r) => r.data)
 
@@ -387,6 +391,11 @@ export function friendlyMessage(err: unknown): string {
     if (err.code === 'not_published') return 'Publish the document first: the board is made from it.'
     if (err.code === 'step_not_ready') return 'That step is not ready for this action yet.'
     if (err.code === 'steps_not_approved') return 'Every step must be approved before publishing.'
+    if (err.code === 'not_connected') return 'Confluence is not connected for this workspace.'
+    if (err.code === 'confluence_refused') return 'Confluence did not accept the sign-in. Check the Jira token in Admin, Apps.'
+    if (err.code === 'confluence_forbidden') return 'The Jira account is not allowed to write to that Confluence space.'
+    if (err.code === 'confluence_no_space') return 'That Confluence space was not found. Check the space key in Admin, Apps.'
+    if (err.code === 'confluence_unreachable') return 'Confluence could not be reached. Try again in a moment.'
     if (err.code === 'no_board') return 'Publish a requirements document to put its stories on the board.'
     if (err.code === 'nothing_to_undo') return 'There is no move of yours to undo.'
     if (err.code === 'cannot_undo') return 'That card has moved again since, so the move cannot be undone.'
