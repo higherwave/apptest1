@@ -1604,6 +1604,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/connections/confluence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** An owner chooses where requirements go in Confluence (a space key and, if wanted, a parent page). It uses the workspace's Jira sign-in, so Jira must be connected first (a 422 says so). The space is tried first; a refusal is a 422 that says what to fix and nothing is stored. Holds no secret. Recorded in the audit log. */
+        put: operations["connectConfluence"];
+        post?: never;
+        /** An owner removes the workspace's Confluence destination. Pages already sent stay in Confluence. Recorded in the audit log. */
+        delete: operations["disconnectConfluence"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connections/salesforce": {
         parameters: {
             query?: never;
@@ -4032,6 +4050,13 @@ export interface components {
                 projectKey: string | null;
                 email: string | null;
             };
+            confluence: {
+                connected: boolean;
+                /** @enum {string} */
+                source: "own" | "deployment" | "none";
+                spaceKey: string | null;
+                parentPageId: string | null;
+            };
             salesforce: {
                 connected: boolean;
                 instanceUrl: string | null;
@@ -4055,6 +4080,12 @@ export interface components {
             token: string;
             /** @description For example ACME. */
             projectKey: string;
+        };
+        ConnectConfluence: {
+            /** @description For example PRODUCT. Tried first. */
+            spaceKey: string;
+            /** @description Optional: the number of the page new pages go under. */
+            parentPageId?: string | null;
         };
         ConnectSalesforce: {
             /** @description For example https://yourcompany.my.salesforce.com. */
@@ -8712,6 +8743,55 @@ export interface operations {
         };
     };
     disconnectJira: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connections after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connections"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    connectConfluence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectConfluence"];
+            };
+        };
+        responses: {
+            /** @description The connections after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connections"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    disconnectConfluence: {
         parameters: {
             query?: never;
             header?: never;

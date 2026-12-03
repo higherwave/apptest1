@@ -293,6 +293,7 @@ try {
   await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="connect-slack-form"]', { timeout: 8000 })
   ok('Settings, Apps has a Slack card and a Jira card, each with a form that hides the secret', await page.evaluate(() => !!document.querySelector('[data-testid="connect-jira-card"]') && document.querySelector('#conn-slack-token').type === 'password' && document.querySelector('#conn-jira-token').type === 'password'))
+  ok('and a Confluence card that says Jira comes first when Jira is not connected', await page.evaluate(() => { const c = document.querySelector('[data-testid="connect-confluence-card"]'); return !!c && /Connect Jira first/.test(c.innerText) && !c.querySelector('[data-testid="connect-confluence-form"]') }))
   await page.type('#conn-slack-token', ['xoxb', '9999999999', '8888888888', 'notthedemotokenatall'].join('-')) // in pieces: written whole, it looks like a real Slack token and GitHub refuses the push
   await click(page, 'connect-slack')
   await page.waitForSelector('[data-testid="connect-error-slack"]', { timeout: 8000 })

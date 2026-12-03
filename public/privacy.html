@@ -86,6 +86,8 @@
 
   <h2>Jira tickets</h2>
   <p>When an editor chooses Create Jira ticket and a Jira connection is set up, the app sends what is shown in that dialog (the summary, description, issue type, priority, labels and, if chosen, the assignee) to {{orgName}}’s Jira site (Atlassian, atlassian.com), where it becomes an issue. Nothing is sent until an editor confirms the dialog, and the description is the requirement as written in the app, with a link back to it. Without a Jira connection the ticket is only recorded here and nothing is sent. Because this is a testing environment, please enter only made-up or sample data.</p>
+  <h2>Confluence pages</h2>
+  <p>When an editor chooses Send requirements to Confluence and a Confluence space is set up, the app sends the published requirements document (its headings and requirement lines, with a link back to it) to {{orgName}}’s Confluence site (Atlassian, atlassian.com), where it becomes one page in the chosen space. The page is updated each time it is sent again, and changes made to it in Confluence are replaced. Nothing is sent until an editor confirms the dialog, and the app never reads the page back. Without a Confluence connection the dialog is only a preview and nothing is sent. Because this is a testing environment, please enter only made-up or sample data.</p>
 
   <h2>Cookies</h2>
   <p>{{appName}} sets one first-party cookie, a session cookie (named like <code>better-auth.session_token</code>), that keeps you signed in for up to seven days or until you sign out. It is needed for sign-in to work. We do not use advertising or analytics cookies.</p>

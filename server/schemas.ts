@@ -181,6 +181,10 @@ export const connectJiraSchema = z.object({
   token: z.string().trim().min(1, 'Paste the Jira API token.').max(400),
   projectKey: z.string().trim().min(1, 'Enter the Jira project key.').max(20),
 })
+export const connectConfluenceSchema = z.object({
+  spaceKey: z.string().trim().min(1, 'Enter the Confluence space key.').max(255),
+  parentPageId: z.string().trim().max(19).nullish(),
+})
 export const connectSalesforceSchema = z.object({
   instanceUrl: z.string().trim().min(1, 'Enter the Salesforce address.').max(200),
   clientId: z.string().trim().min(1, 'Paste the consumer key.').max(300),

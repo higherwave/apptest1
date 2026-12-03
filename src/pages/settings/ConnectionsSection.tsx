@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, InlineNotification, Tag } from '@carbon/react'
-import { useConnections, useConnectJira, useConnectSlack, useDisconnect } from '../../api/hooks'
+import { useConnections, useConnectConfluence, useConnectJira, useConnectSlack, useDisconnect } from '../../api/hooks'
 import { T } from '../../../shared/terms.mjs'
 import { ConnectForm, DisconnectModal } from './ConnectionParts'
 import styles from './PulseSources.module.scss'
@@ -14,6 +14,7 @@ export function ConnectionsSection() {
     <>
       <SlackCard c={c?.slack} loaded={!!c} />
       <JiraCard c={c?.jira} loaded={!!c} />
+      <ConfluenceCard c={c?.confluence} jiraConnected={!!c?.jira.connected} loaded={!!c} />
     </>
   )
 }
@@ -130,6 +131,61 @@ function JiraCard({ c, loaded }: { c?: { connected: boolean; source: Source; sit
         />
       )}
       <DisconnectModal kind="jira" name="Jira" open={confirming} pending={disconnect.isPending} error={disconnect.isError ? disconnect.error : null} extra="Tickets already made stay in Jira. Where this deployment has its own Jira, that applies again." onClose={() => setConfirming(false)} onConfirm={async () => { try { await disconnect.mutateAsync('jira'); setConfirming(false); setDone(false) } catch { /* shown */ } }} />
+    </section>
+  )
+}
+
+// Confluence has no token of its own: it uses the Jira sign-in above (same Atlassian site and API token) and needs only the space the requirements pages go to.
+function ConfluenceCard({ c, jiraConnected, loaded }: { c?: { connected: boolean; source: Source; spaceKey: string | null; parentPageId: string | null }; jiraConnected: boolean; loaded: boolean }) {
+  const connect = useConnectConfluence()
+  const disconnect = useDisconnect()
+  const [replacing, setReplacing] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [done, setDone] = useState(false)
+  const connected = !!c?.connected
+  const own = c?.source === 'own'
+  const showForm = loaded && jiraConnected && (!connected || replacing)
+  const detail = c?.spaceKey ? `space ${c.spaceKey}${c.parentPageId ? ` · under page ${c.parentPageId}` : ''}` : null
+  return (
+    <section className={styles.card} aria-label="Confluence" data-testid="connect-confluence-card">
+      <h2 className={styles.head}>Confluence</h2>
+      <p className={styles.text}>
+        Where "Send requirements to Confluence" puts the published requirements, as one page that is updated each time you send again. It uses the Jira connection above (the same Atlassian site and API token), so you only choose the space. Without a connection, sending is a preview.
+      </p>
+      {loaded && <Status kind="confluence" connected={connected} source={c?.source ?? 'none'} detail={detail} />}
+      {loaded && !jiraConnected && <p className={styles.detail} data-testid="confluence-needs-jira">Connect Jira first. Confluence uses the same sign-in.</p>}
+      {done && <InlineNotification hideCloseButton lowContrast kind="success" title="Confluence is connected" subtitle="Confluence can see the space. Requirements are sent there from the requirements page." data-testid="connected-confluence" />}
+      {connected && (
+        <div className={styles.actions}>
+          <Button kind="ghost" size="sm" data-testid="replace-confluence" onClick={() => setReplacing((r) => !r)}>
+            {replacing ? 'Cancel' : own ? 'Change space' : 'Use its own space'}
+          </Button>
+          {own && (
+            <Button kind="ghost" size="sm" data-testid="disconnect-confluence" onClick={() => setConfirming(true)}>
+              Disconnect
+            </Button>
+          )}
+        </div>
+      )}
+      {showForm && (
+        <ConnectForm
+          kind="confluence"
+          intro={<>The space key is in the space address, after /spaces/. It is tried against Confluence first. Pages are put at the top of the space unless you give a parent page.</>}
+          fields={[
+            { key: 'spaceKey', label: 'Space key', placeholder: 'PRODUCT', initial: c?.spaceKey ?? '' },
+            { key: 'parentPageId', label: 'Parent page ID', placeholder: '123456789', helper: 'The optional number in a page address, after /pages/.', initial: c?.parentPageId ?? '' },
+          ]}
+          submitLabel={replacing ? 'Change space' : 'Connect Confluence'}
+          pending={connect.isPending}
+          error={connect.isError ? connect.error : null}
+          onSubmit={async (v) => {
+            await connect.mutateAsync({ spaceKey: v.spaceKey, parentPageId: v.parentPageId?.trim() ? v.parentPageId : null })
+            setReplacing(false)
+            setDone(true)
+          }}
+        />
+      )}
+      <DisconnectModal kind="confluence" name="Confluence" open={confirming} pending={disconnect.isPending} error={disconnect.isError ? disconnect.error : null} extra="Pages already sent stay in Confluence. Where this deployment has its own destination, that applies again." onClose={() => setConfirming(false)} onConfirm={async () => { try { await disconnect.mutateAsync('confluence'); setConfirming(false); setDone(false) } catch { /* shown */ } }} />
     </section>
   )
 }

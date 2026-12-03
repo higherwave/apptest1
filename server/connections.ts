@@ -6,7 +6,8 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { ApiError } from './errors.js'
 import { insertMany } from './sql.js'
-import { makeJira } from './jira.js'
+import { makeJira, type JiraConfig } from './jira.js'
+import { confluenceConfig, makeConfluence } from './confluence.js'
 import { cleanInstanceUrl, isFieldName, makeSalesforce, SalesforceError, type SalesforceFetch } from './salesforce.js'
 import { makeSlack, SlackError, slackProblem, type SlackFetch } from './slack.js'
 import { BadHubspotKey, NoEncryptionKey } from './hubspot-connect.js'
@@ -15,8 +16,8 @@ import { sealSecret } from '../shared/secret-box.mjs'
 
 /** A malformed field, or a service that refused what was pasted. The message is shown to the owner as it is. */
 export class BadConnection extends BadHubspotKey {}
-export type ConnectionKind = 'slack' | 'jira' | 'salesforce'
-const LABEL: Record<ConnectionKind, string> = { slack: 'Slack', jira: 'Jira', salesforce: 'Salesforce' }
+export type ConnectionKind = 'slack' | 'jira' | 'salesforce' | 'confluence'
+const LABEL: Record<ConnectionKind, string> = { slack: 'Slack', jira: 'Jira', salesforce: 'Salesforce', confluence: 'Confluence' }
 type Env = Record<string, string | undefined>
 
 async function save(db: Db, env: Env, ctx: RequestContext, kind: ConnectionKind, config: Record<string, unknown>, secret: string): Promise<void> {
@@ -86,6 +87,37 @@ export async function connectJira(db: Db, env: Env, ctx: RequestContext, input: 
   await save(db, env, ctx, 'jira', { baseUrl, email, projectKey }, token)
 }
 
+/**
+ * Where requirements are sent in Confluence: a space key and, if wanted, a parent page. There is no secret of its own: it uses the workspace's Jira sign-in (same Atlassian site, email and
+ * token), so Jira must be connected first. The space is tried before anything is stored.
+ */
+export async function connectConfluence(db: Db, ctx: RequestContext, jira: JiraConfig | null, input: { spaceKey: string; parentPageId?: string | null }, jiraFetch?: JiraFetch): Promise<void> {
+  if (!jira) throw new BadConnection('Connect Jira first: Confluence uses the same Atlassian site and API token.')
+  const spaceKey = input.spaceKey.trim()
+  const parentPageId = (input.parentPageId ?? '').trim()
+  if (!/^[~A-Za-z0-9][A-Za-z0-9_-]{0,254}$/.test(spaceKey)) throw new BadConnection('A Confluence space key is letters and numbers, like PRODUCT. It is in the space address, after /spaces/.')
+  if (parentPageId && !/^\d{1,19}$/.test(parentPageId)) throw new BadConnection('The parent page ID is the number in the page address, after /pages/. Leave it empty to put the page at the top of the space.')
+  const config = confluenceConfig(jira, { spaceKey, parentPageId })
+  if (!config) throw new BadConnection('That destination could not be used.')
+  try {
+    await makeConfluence(config, jiraFetch).check()
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'confluence_unreachable') throw new BadConnection('Confluence could not be reached. Try again in a moment.')
+    if (err instanceof ApiError && err.code === 'confluence_refused') throw new BadConnection('Confluence refused the sign-in. The Jira email and API token must belong to an account that can use Confluence.')
+    if (err instanceof ApiError && (err.code === 'confluence_no_space' || err.code === 'confluence_no_parent' || err.code === 'confluence_forbidden')) throw new BadConnection(err.message)
+    throw new BadConnection('Confluence could not be checked. Try again in a moment.')
+  }
+  await db.transaction(async (tx) => {
+    const had = (await tx.query(`select 1 from core.workspace_integrations where workspace_id = $1 and kind = 'confluence'`, [ctx.workspaceId])).rows.length > 0
+    await tx.query(
+      `insert into core.workspace_integrations (workspace_id, kind, config, secret_enc) values ($1, 'confluence', $2::jsonb, null)
+       on conflict (workspace_id, kind) do update set config = excluded.config, updated_at = now()`,
+      [ctx.workspaceId, JSON.stringify({ spaceKey, parentPageId: parentPageId || null })],
+    )
+    await insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity: 'core.workspace_integrations', entity_id: null, verb: had ? 'replaced key' : 'connected', after: { integration: 'Confluence', space: spaceKey } }])
+  })
+}
+
 export async function connectSalesforce(db: Db, env: Env, ctx: RequestContext, input: { instanceUrl: string; clientId: string; clientSecret: string; arrField: string }, salesforceFetch?: SalesforceFetch): Promise<void> {
   const instanceUrl = cleanInstanceUrl(withHttps(input.instanceUrl))
   const clientId = input.clientId.trim()
@@ -114,6 +146,7 @@ export async function disconnect(db: Db, ctx: RequestContext, kind: ConnectionKi
 export type ConnectionStatus = {
   slack: { connected: boolean; source: 'own' | 'deployment' | 'none' }
   jira: { connected: boolean; source: 'own' | 'deployment' | 'none'; siteUrl: string | null; projectKey: string | null; email: string | null }
+  confluence: { connected: boolean; source: 'own' | 'deployment' | 'none'; spaceKey: string | null; parentPageId: string | null }
   salesforce: { connected: boolean; instanceUrl: string | null; arrField: string | null }
   hubspot: { connected: boolean; portalId: string | null }
 }
@@ -122,17 +155,19 @@ export type ConnectionStatus = {
 export async function connectionStatus(
   db: Queryable,
   workspaceId: string,
-  integ: { slack: { live: boolean }; jira: unknown | null; salesforce: unknown | null; hubspot: unknown | null; source: { slack: 'own' | 'deployment' | 'none'; jira: 'own' | 'deployment' | 'none' } },
+  integ: { slack: { live: boolean }; jira: unknown | null; confluence: { config: { spaceKey: string; parentPageId: string | null } } | null; salesforce: unknown | null; hubspot: unknown | null; source: { slack: 'own' | 'deployment' | 'none'; jira: 'own' | 'deployment' | 'none' } },
 ): Promise<ConnectionStatus> {
   const rows = (await db.query(`select kind, config from core.workspace_integrations where workspace_id = $1`, [workspaceId])).rows as { kind: string; config: Record<string, any> | null }[]
   const cfg = (k: string) => rows.find((r) => r.kind === k)?.config ?? null
   const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
   const jira = cfg('jira')
+  const cf = cfg('confluence')
   const sf = cfg('salesforce')
   const hs = cfg('hubspot')
   return {
     slack: { connected: integ.slack.live, source: integ.source.slack },
     jira: { connected: !!integ.jira, source: integ.source.jira, siteUrl: str(jira?.baseUrl), projectKey: str(jira?.projectKey), email: str(jira?.email) },
+    confluence: { connected: !!integ.confluence, source: !integ.confluence ? 'none' : cf ? 'own' : 'deployment', spaceKey: integ.confluence?.config.spaceKey ?? null, parentPageId: integ.confluence?.config.parentPageId ?? null },
     salesforce: { connected: !!integ.salesforce, instanceUrl: str(sf?.instanceUrl), arrField: str(sf?.arrField) },
     hubspot: { connected: !!integ.hubspot, portalId: str(hs?.portalId) },
   }

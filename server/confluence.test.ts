@@ -173,3 +173,29 @@ test('what Confluence refuses is said plainly: bad sign-in, no such space, no pe
   await f.call('POST', `/specs/${f.specId}/confluence`)
   assert.equal((await f.pg.query<any>(`select count(*)::int as n from delivery.confluence_pages`)).rows[0].n, 0, 'a failed send records nothing')
 })
+
+test('an owner chooses the space in Settings: it is tried first, needs Jira, shows in the connections, and disconnecting falls back to the deployment', async () => {
+  const f = await fixture({ connected: false })
+  const status = async () => (await (await f.call('GET', '/connections')).json()).confluence
+  assert.deepEqual(await status(), { connected: false, source: 'none', spaceKey: null, parentPageId: null })
+  assert.equal((await f.call('PUT', '/connections/confluence', { spaceKey: 'bad key' })).status, 422)
+  assert.equal((await f.call('PUT', '/connections/confluence', { spaceKey: 'REQUIREMEN', parentPageId: 'abc' })).status, 422)
+  f.cf.s.noSpace = true
+  const none = await f.call('PUT', '/connections/confluence', { spaceKey: 'NOPE' })
+  assert.equal(none.status, 422)
+  assert.match((await none.json()).error.message, /no space with the key NOPE/)
+  f.cf.s.noSpace = false
+  assert.equal((await status()).connected, false, 'nothing stored after a refusal')
+
+  const ok = await f.call('PUT', '/connections/confluence', { spaceKey: 'REQUIREMEN', parentPageId: null })
+  assert.equal(ok.status, 200)
+  assert.deepEqual((await ok.json()).confluence, { connected: true, source: 'own', spaceKey: 'REQUIREMEN', parentPageId: null })
+  const sent = await f.call('POST', `/specs/${f.specId}/confluence`)
+  assert.equal(sent.status, 200, 'sending works at once')
+  assert.deepEqual((await f.pg.query<any>(`select verb, after from core.audit_log where entity = 'core.workspace_integrations' order by created_at`)).rows.map((r: any) => r.verb), ['connected'])
+
+  const gone = await (await f.call('DELETE', '/connections/confluence')).json()
+  assert.equal(gone.confluence.connected, false)
+  const again = await f.call('POST', `/specs/${f.specId}/confluence`)
+  assert.equal(again.status, 409)
+})

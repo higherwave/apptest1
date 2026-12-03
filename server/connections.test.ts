@@ -137,7 +137,7 @@ test('Salesforce: a wrong secret and a missing ARR field are refused, the right 
 
 test('only an owner can see or change connections, and a server with no encryption key says so instead of storing anything', async () => {
   const { call, owner, editor, pg } = await fixture()
-  assert.deepEqual(Object.keys(await (await call(owner, 'GET', '/connections')).json()), ['slack', 'jira', 'salesforce', 'hubspot'])
+  assert.deepEqual(Object.keys(await (await call(owner, 'GET', '/connections')).json()), ['slack', 'jira', 'confluence', 'salesforce', 'hubspot'])
   for (const [m, p, b] of [['GET', '/connections', undefined], ['PUT', '/connections/slack', { token: SLACK_TOKEN }], ['DELETE', '/connections/slack', undefined]] as const) assert.equal((await call(editor, m, p, b)).status, 403, `${m} ${p}`)
   const bare = await fixture(false)
   const refused = await bare.call(bare.owner, 'PUT', '/connections/slack', { token: SLACK_TOKEN })
