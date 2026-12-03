@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Button, Checkbox, ComboBox, InlineNotification } from '@carbon/react'
-import { useNotificationPreferences, useSaveNotificationPreferences, useSendReminderNow, useSendTestAlert } from '../../api/hooks'
+import { useNotificationPreferences, useSaveNotificationPreferences, useSendReminderNow, useSendTestAlert, useSendSampleDigest } from '../../api/hooks'
 import styles from './NotificationsPage.module.scss'
 
 const MESSAGE = {
@@ -18,6 +18,8 @@ const ALERT_MESSAGE = {
   failed: { kind: 'error', title: 'The test alert could not be sent', subtitle: 'The email service refused it. Try again in a minute.' },
 } as const
 
+const DIGEST_MESSAGE = { ...ALERT_MESSAGE, sent: { kind: 'success', title: 'Sample digest sent', subtitle: 'Check your inbox.' }, failed: { kind: 'error', title: 'The sample digest could not be sent', subtitle: 'The email service refused it. Try again in a minute.' } } as const
+
 // Your own reminder settings: the daily email that lists your projects with a step still to do, each with a link to the next step.
 // Owners and editors get it; the page is the same for both.
 export function NotificationsPage() {
@@ -25,6 +27,7 @@ export function NotificationsPage() {
   const save = useSaveNotificationPreferences()
   const test = useSendReminderNow()
   const testAlert = useSendTestAlert()
+  const sampleDigest = useSendSampleDigest()
   const zones = useMemo(() => (typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []), [])
   const p = prefs.data
   return (
@@ -65,6 +68,23 @@ export function NotificationsPage() {
               {testAlert.data && <InlineNotification hideCloseButton lowContrast data-testid="alert-result" data-outcome={testAlert.data.outcome} {...ALERT_MESSAGE[testAlert.data.outcome]} />}
               {testAlert.data?.error && <p className={styles.detail}>What the email service said: {testAlert.data.error}</p>}
               {testAlert.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Something went wrong" subtitle="The request did not go through." />}
+            </section>
+          )}
+          {p.receivesAlerts && (
+            <section className={styles.card} aria-label="Weekly digest" data-testid="weekly-card">
+              <h2 className={styles.head}>Weekly digest</h2>
+              <p className={styles.text}>
+                Every Monday between 6am and 6pm your time, we email {p.email} how the Conversational Intelligence topics moved since the last digest: the Top Priorities with how far each moved, new topics, topics that left the top, and how many signals were added. A week where nothing moved sends nothing.
+              </p>
+              <Checkbox id="weekly-on" data-testid="weekly-on" labelText="Email me the weekly digest" checked={p.weeklyDigestEnabled} onChange={(_, { checked }) => save.mutate({ weeklyDigestEnabled: checked })} />
+              <div>
+                <Button kind="tertiary" size="md" data-testid="digest-now" disabled={sampleDigest.isPending} onClick={() => sampleDigest.mutate()}>
+                  {sampleDigest.isPending ? 'Sending…' : 'Send me a sample digest'}
+                </Button>
+              </div>
+              {sampleDigest.data && <InlineNotification hideCloseButton lowContrast data-testid="digest-result" data-outcome={sampleDigest.data.outcome} {...DIGEST_MESSAGE[sampleDigest.data.outcome]} />}
+              {sampleDigest.data?.error && <p className={styles.detail}>What the email service said: {sampleDigest.data.error}</p>}
+              {sampleDigest.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Something went wrong" subtitle="The request did not go through." />}
             </section>
           )}
           <section className={styles.card} aria-label="Try it" data-testid="reminder-test-card">

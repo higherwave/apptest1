@@ -883,6 +883,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/pulse-digest/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends the signed-in person a sample of the weekly Conversational Intelligence digest as it stands now, marked as a sample, for checking the email and for demos. Only for those the digest goes to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured`, `held` or `failed` (with `error`). */
+        post: operations["sendSampleDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/unsubscribe": {
         parameters: {
             query?: never;
@@ -4762,6 +4779,8 @@ export interface components {
             receivesAlerts: boolean;
             /** @description Whether Conversational Intelligence alert emails are on for this person. */
             alertsEnabled: boolean;
+            /** @description Whether the weekly Conversational Intelligence digest is on for this person. */
+            weeklyDigestEnabled: boolean;
             /** @description True for owners and editors. */
             receives: boolean;
             digestEnabled: boolean;
@@ -7173,6 +7192,8 @@ export interface operations {
                     digestEnabled?: boolean;
                     /** @description Conversational Intelligence alerts. */
                     alertsEnabled?: boolean;
+                    /** @description The weekly Conversational Intelligence digest. */
+                    weeklyDigestEnabled?: boolean;
                     /** @description An IANA time zone such as Europe/London. */
                     timeZone?: string;
                 };
@@ -7242,13 +7263,39 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    sendSampleDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What happened. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        outcome: "sent" | "no_topics" | "not_configured" | "held" | "failed";
+                        error?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     unsubscribeFromReminders: {
         parameters: {
             query: {
                 u: string;
                 t: string;
                 /** @description Which message to switch off; the daily reminder when absent. */
-                k?: "digest.incomplete_work" | "pulse.alert";
+                k?: "digest.incomplete_work" | "pulse.alert" | "pulse.digest";
             };
             header?: never;
             path?: never;

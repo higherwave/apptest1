@@ -573,6 +573,11 @@ try {
   await click(page, 'alert-now')
   await page.waitForSelector('[data-testid="alert-result"]', { timeout: 8000 })
   ok('"Send me a test alert" answers plainly when this deployment has no email set up', await page.evaluate(() => document.querySelector('[data-testid="alert-result"]').dataset.outcome === 'not_configured'))
+  await page.waitForSelector('[data-testid="weekly-card"]', { timeout: 8000 })
+  ok('the weekly digest has its own card, on by default, with a sample button that answers plainly when no email is set up', await page.evaluate(() => document.querySelector('[data-testid="weekly-on"]')?.checked === true))
+  await click(page, 'digest-now')
+  await page.waitForSelector('[data-testid="digest-result"]', { timeout: 8000 })
+  ok('"Send me a sample digest" says email is not set up here', await page.evaluate(() => document.querySelector('[data-testid="digest-result"]').dataset.outcome === 'not_configured'))
   // Switched off again: gone for the owner too.
   await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
   await page.waitForFunction(() => document.querySelector('[data-testid="app-pulse"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })

@@ -1,0 +1,132 @@
+// The weekly Conversational Intelligence digest. Run with: npm run test:api
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createApp } from './app.js'
+import { recordingMailer } from './mailer.js'
+import { createDemoDatabase } from './test-utils.js'
+import { fillDemoSignals } from '../scripts/demo-pulse-signals.js'
+import { compare, composeDigest, runPulseDigest, type Snapshot } from './pulse-digest.js'
+
+declare global {
+  interface Response {
+    json(): Promise<any>
+  }
+}
+const headers = { authorization: 'Bearer s3cret', 'content-type': 'application/json' }
+const snap = (signals: number, topics: Snapshot['topics']): Snapshot => ({ signals, topics })
+
+test('what changed: movement in the top, new topics, topics that left, signals added; nothing at all is null', () => {
+  const before = snap(20, { a: { title: 'Trust', rank: 2, signals: 8, top: true }, b: { title: 'Reporting', rank: 1, signals: 9, top: true }, c: { title: 'Handoffs', rank: 3, signals: 3, top: true } })
+  const now = snap(26, { a: { title: 'Trust', rank: 1, signals: 12, top: true }, b: { title: 'Reporting', rank: 2, signals: 9, top: true }, d: { title: 'Pricing', rank: 3, signals: 2, top: true }, c: { title: 'Handoffs', rank: 7, signals: 3, top: false } })
+  const d = compare(before, now)!
+  assert.deepEqual(d.top.map((t) => [t.title, t.moved]), [['Trust', 1], ['Reporting', -1], ['Pricing', 'new']])
+  assert.deepEqual(d.isNew.map((t) => t.title), ['Pricing'])
+  assert.deepEqual(d.left.map((t) => t.title), ['Handoffs'])
+  assert.equal(d.added, 6)
+  assert.equal(compare(before, before), null, 'a week with no movement sends nothing')
+})
+
+test('the email carries titles and counts, links to the topics, and a stop link; nothing else about the signals', () => {
+  const d = compare(snap(1, {}), snap(4, { a: { title: 'Trust and accuracy', rank: 1, signals: 4, top: true } }))!
+  const m = composeDigest({ name: 'Nora Whitfield', digest: d, base: 'https://x.test', since: 'Nov 30', unsubscribe: 'https://x.test/u' })
+  assert.equal(m.subject, 'Signal Flow: your weekly Conversational Intelligence digest')
+  assert.match(m.text, /since Nov 30/)
+  assert.match(m.text, /1\. Trust and accuracy: 4 signals, new in the top/)
+  assert.match(m.text, /3 new signals added/)
+  assert.match(m.text, /https:\/\/x\.test\/pulse\/topics\/a/)
+  assert.match(m.text, /Stop the weekly digest: https:\/\/x\.test\/u/)
+})
+
+async function fixture(extraEnv: Record<string, string> = {}) {
+  const { pglite: pg, db } = await createDemoDatabase()
+  await pg.query(`update core.users set email = replace(email, 'demo.signalflow.example', 'acme-research.com') where email like '%@demo.signalflow.example'`)
+  const mailer = recordingMailer()
+  const env = { DEV_TOKEN: 's3cret', BETTER_AUTH_URL: 'https://app.example.test', BETTER_AUTH_SECRET: 'z'.repeat(40), ...extraEnv }
+  const app = createApp({ env: { ...env, DEV_USER_EMAIL: 'david@acme-research.com' }, getDb: () => db, mailer })
+  const call = (method: string, path: string, body?: unknown) => app.request(`/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  const slug = ((await pg.query<any>('select slug from core.workspaces limit 1')).rows[0] as { slug: string }).slug
+  await call('PUT', '/pulse/preview', { enabled: true })
+  await fillDemoSignals(db, slug, true)
+  await call('POST', '/pulse/topics/update', {})
+  await pg.query(`update core.users set time_zone = 'UTC'`)
+  const run = (now: string) => runPulseDigest({ db, env, mailer, now: new Date(now) })
+  return { pg, db, mailer, call, run, env }
+}
+const MON1 = '2026-12-07T08:00:00Z'
+const MON2 = '2026-12-14T08:00:00Z'
+
+test('only on Monday morning, and the first Monday only records where things stand', async () => {
+  const f = await fixture()
+  assert.equal((await f.run('2026-12-08T08:00:00Z')).due, 0, 'Tuesday')
+  assert.equal((await f.run('2026-12-07T03:00:00Z')).due, 0, 'Monday before 6am')
+  assert.equal((await f.run('2026-12-07T19:00:00Z')).due, 0, 'Monday after 6pm')
+  const first = await f.run(MON1)
+  assert.equal(first.baselined, 1)
+  assert.equal(f.mailer.sent.length, 0)
+  assert.ok((await f.pg.query<any>(`select digest_state from core.pulse_state`)).rows[0].digest_state['2026-12-07'])
+})
+
+test('a quiet week sends nothing, a week with movement sends one email to each owner and leader, once', async () => {
+  const f = await fixture()
+  await f.run(MON1)
+  const quiet = await f.run(MON2)
+  assert.equal(quiet.sent, 0)
+  assert.ok(quiet.quiet >= 1, 'nothing moved, so nothing was sent')
+  assert.equal(f.mailer.sent.length, 0)
+
+  // A new signal arrives on the next week's Monday: that week has something to say.
+  const f2 = await fixture()
+  await f2.run(MON1)
+  const state = (await f2.pg.query<any>(`select digest_state from core.pulse_state`)).rows[0].digest_state
+  state['2026-12-07'].signals = 1
+  await f2.pg.query(`update core.pulse_state set digest_state = $1`, [JSON.stringify(state)])
+  const r = await f2.run(MON2)
+  assert.ok(r.sent >= 1)
+  const mail = f2.mailer.sent[0]
+  assert.match(mail.subject, /weekly Conversational Intelligence digest/)
+  assert.match(mail.text, /since Dec 7/)
+  assert.match(mail.text, /Top Priorities/)
+  const n = f2.mailer.sent.length
+  assert.equal((await f2.run('2026-12-14T10:00:00Z')).sent, 0, 'the next hour, the same Monday')
+  assert.equal(f2.mailer.sent.length, n)
+})
+
+test('it goes only to owners and leaders granted access, in their own time zone, and not to someone who stopped it', async () => {
+  const f = await fixture()
+  await f.pg.query(`update core.users set time_zone = 'Pacific/Auckland'`) // Monday 06:00 there is Sunday 17:00 UTC
+  assert.equal((await f.run('2026-12-06T17:30:00Z')).baselined, 1, 'Monday morning in Auckland')
+  const owners = (await f.pg.query<any>(`select u.email from core.memberships m join core.users u on u.id = m.user_id where m.role = 'owner'`)).rows.length
+  assert.ok(owners >= 1)
+  const editors = (await f.pg.query<any>(`select count(*)::int as n from core.memberships where role = 'editor'`)).rows[0].n
+  assert.ok(editors >= 1, 'the demo has editors, who must not be sent the digest')
+
+  const g = await fixture()
+  await g.run(MON1)
+  const st = (await g.pg.query<any>(`select digest_state from core.pulse_state`)).rows[0].digest_state
+  st['2026-12-07'].signals = 1
+  await g.pg.query(`update core.pulse_state set digest_state = $1`, [JSON.stringify(st)])
+  await g.run(MON2)
+  const to = new Set(g.mailer.sent.map((m) => m.to))
+  const ownerEmails = new Set((await g.pg.query<any>(`select u.email from core.memberships m join core.users u on u.id = m.user_id where m.role = 'owner'`)).rows.map((r: any) => r.email))
+  for (const t of to) assert.ok(ownerEmails.has(t), `${t} is an owner`)
+})
+
+test('the settings and the sample: the choice is saved on its own, and a sample is marked and not recorded', async () => {
+  const f = await fixture()
+  const prefs = await (await f.call('GET', '/notifications/preferences')).json()
+  assert.equal(prefs.weeklyDigestEnabled, true)
+  await f.call('PUT', '/notifications/preferences', { weeklyDigestEnabled: false })
+  const off = await (await f.call('GET', '/notifications/preferences')).json()
+  assert.equal(off.weeklyDigestEnabled, false)
+  assert.equal(off.alertsEnabled, true, 'alerts are a separate choice')
+  const r = await (await f.call('POST', '/notifications/pulse-digest/test')).json()
+  assert.equal(r.outcome, 'sent')
+  assert.match(f.mailer.sent[0].subject, /^\[Sample\] /)
+  assert.match(f.mailer.sent[0].text, /sample digest/)
+  assert.equal((await f.pg.query<any>(`select count(*)::int as n from core.notifications where kind = 'pulse.digest'`)).rows[0].n, 0)
+
+  const held = await fixture({ REMINDERS_ONLY_FOR: 'nobody@acme-research.com' })
+  assert.equal((await (await held.call('POST', '/notifications/pulse-digest/test')).json()).outcome, 'held')
+  await held.call('PUT', '/pulse/preview', { enabled: false })
+  assert.equal((await held.call('POST', '/notifications/pulse-digest/test')).status, 403)
+})

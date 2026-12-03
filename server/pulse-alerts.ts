@@ -50,8 +50,8 @@ export function conditionsNow(topics: Topic[], arrAtLeast: number): Map<string, 
 
 export type Alert = { key: string; topicId: string; title: string; condition: Condition; rank: number; signals: number; accounts: number; arr: number | null }
 
-const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+export const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 /** One line: the title, what changed, and the counts. Never a quote. */
 export function alertLine(a: Alert): string {
   const counts = `${plural(a.signals, 'signal', 'signals')} from ${plural(a.accounts, 'account', 'accounts')}`
@@ -63,8 +63,8 @@ export function alertLine(a: Alert): string {
   }
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const first = (name: string) => name.split(' ')[0] || 'there'
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+export const first = (name: string) => name.split(' ')[0] || 'there'
 
 export function composeAlerts(o: { name: string; alerts: Alert[]; base: string; unsubscribe: string | null }) {
   const n = o.alerts.length
@@ -85,22 +85,22 @@ export function composeAlerts(o: { name: string; alerts: Alert[]; base: string; 
   return { subject, text, html }
 }
 
-type Recipient = { userId: string; email: string; name: string }
+export type Recipient = { userId: string; email: string; name: string; timeZone: string | null }
 
 /** Owners, and members an owner granted Conversational Intelligence to; never external members, never anyone who switched the alerts off. */
-async function recipientsOf(db: Db, workspaceId: string): Promise<Recipient[]> {
+export async function recipientsOf(db: Db, workspaceId: string, kind: string = PULSE_ALERT): Promise<Recipient[]> {
   const rows = (
     await db.query(
-      `select u.id, u.email, coalesce(u.display_name, split_part(u.email, '@', 1)) as name
+      `select u.id, u.email, coalesce(u.display_name, split_part(u.email, '@', 1)) as name, u.time_zone
          from core.memberships m join core.users u on u.id = m.user_id
          left join core.notification_preferences np on np.user_id = u.id and np.kind = $2 and np.channel = 'email'
         where m.workspace_id = $1 and m.is_external = false and coalesce(np.enabled, true)
           and (m.role = 'owner' or exists (select 1 from core.pulse_viewers v where v.workspace_id = $1 and v.user_id = u.id))
         order by u.email`,
-      [workspaceId, PULSE_ALERT],
+      [workspaceId, kind],
     )
-  ).rows as { id: string; email: string; name: string }[]
-  return rows.map((r) => ({ userId: r.id, email: r.email, name: r.name }))
+  ).rows as { id: string; email: string; name: string; time_zone: string | null }[]
+  return rows.map((r) => ({ userId: r.id, email: r.email, name: r.name, timeZone: r.time_zone }))
 }
 
 export type AlertResult = { workspaces: number; baselined: number; alerts: number; sent: number; held: number; failed: number }

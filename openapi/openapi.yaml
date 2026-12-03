@@ -1101,6 +1101,7 @@ paths:
               properties:
                 digestEnabled: { type: boolean }
                 alertsEnabled: { type: boolean, description: 'Conversational Intelligence alerts.' }
+                weeklyDigestEnabled: { type: boolean, description: 'The weekly Conversational Intelligence digest.' }
                 timeZone: { type: string, description: 'An IANA time zone such as Europe/London.' }
       responses:
         '204': { description: Saved. }
@@ -1146,6 +1147,25 @@ paths:
                   error: { type: string }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /notifications/pulse-digest/test:
+    post:
+      operationId: sendSampleDigest
+      summary: >
+        Sends the signed-in person a sample of the weekly Conversational Intelligence digest as it stands now, marked as a sample, for checking the email and for demos.
+        Only for those the digest goes to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured`, `held` or `failed` (with `error`).
+      responses:
+        '200':
+          description: What happened.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [outcome]
+                properties:
+                  outcome: { type: string, enum: [sent, no_topics, not_configured, held, failed] }
+                  error: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /notifications/unsubscribe:
     get:
       operationId: unsubscribeFromReminders
@@ -1155,7 +1175,7 @@ paths:
       parameters:
         - { name: u, in: query, required: true, schema: { type: string } }
         - { name: t, in: query, required: true, schema: { type: string } }
-        - { name: k, in: query, required: false, schema: { type: string, enum: [digest.incomplete_work, pulse.alert] }, description: 'Which message to switch off; the daily reminder when absent.' }
+        - { name: k, in: query, required: false, schema: { type: string, enum: [digest.incomplete_work, pulse.alert, pulse.digest] }, description: 'Which message to switch off; the daily reminder when absent.' }
       responses:
         '200': { description: Unsubscribed (an HTML page). }
         '400': { description: The link is not valid (an HTML page). }
@@ -6050,11 +6070,12 @@ components:
               detail: { type: [string, 'null'], description: 'What was wrong with the reply, or what the app did instead. Never research text.' }
     NotificationPreferences:
       type: object
-      required: [email, receives, digestEnabled, receivesAlerts, alertsEnabled, timeZone, mailConfigured]
+      required: [email, receives, digestEnabled, receivesAlerts, alertsEnabled, weeklyDigestEnabled, timeZone, mailConfigured]
       properties:
         email: { type: string, description: 'Where the reminder is sent.' }
         receivesAlerts: { type: boolean, description: 'True for owners and members granted Conversational Intelligence, while it is on.' }
         alertsEnabled: { type: boolean, description: 'Whether Conversational Intelligence alert emails are on for this person.' }
+        weeklyDigestEnabled: { type: boolean, description: 'Whether the weekly Conversational Intelligence digest is on for this person.' }
         receives: { type: boolean, description: 'True for owners and editors.' }
         digestEnabled: { type: boolean }
         timeZone: { type: [string, 'null'] }
