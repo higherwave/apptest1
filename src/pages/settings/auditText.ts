@@ -11,6 +11,7 @@ export const GROUP_LABEL: Record<AuditGroup, string> = {
   projects: 'Projects',
   workflows: 'Journeys',
   jira: 'Jira hand-offs',
+  confluence: 'Confluence pages',
   data: 'Data downloads',
   apps: 'Apps and connections',
 }
@@ -38,6 +39,7 @@ const ENTITY_LABEL: Record<string, string> = {
   'core.pulse_topics': 'Conversational Intelligence topic',
   'insights.workflows': 'Journey',
   'delivery.story_tickets': 'Jira ticket',
+  'delivery.confluence_pages': 'Confluence page',
 }
 export const entityLabel = (entity: string) => ENTITY_LABEL[entity] ?? entity
 

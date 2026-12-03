@@ -4,6 +4,7 @@
 // the database, and a slow or failing outside service is never waited on here.
 import type { Db, Env } from './db.js'
 import { jiraConfig, makeJira, type JiraConfig, type JiraFetch } from './jira.js'
+import { confluenceConfig, homeDestination, makeConfluence, type Confluence } from './confluence.js'
 import { cleanInstanceUrl, isFieldName, makeSalesforce, type SalesforceClient, type SalesforceFetch } from './salesforce.js'
 import { cleanPortalId, makeHubspot, type HubspotClient, type HubspotFetch } from './hubspot.js'
 import { makeSlack, type SlackClient, type SlackFetch } from './slack.js'
@@ -11,7 +12,7 @@ import { fallbackSlug } from './workspace-host.js'
 import { openSecret } from '../shared/secret-box.mjs'
 
 export type JiraClient = ReturnType<typeof makeJira>
-export type Integrations = { slack: SlackClient; jira: JiraClient | null; salesforce: SalesforceClient | null; hubspot: HubspotClient | null; source: { slack: 'own' | 'deployment' | 'none'; jira: 'own' | 'deployment' | 'none' } }
+export type Integrations = { slack: SlackClient; jira: JiraClient | null; confluence: Confluence | null; salesforce: SalesforceClient | null; hubspot: HubspotClient | null; source: { slack: 'own' | 'deployment' | 'none'; jira: 'own' | 'deployment' | 'none' } }
 
 export function makeIntegrations(deps: { env: Env; platformDb: () => Db; slack?: SlackClient; slackFetch?: SlackFetch; jiraFetch?: JiraFetch; salesforceFetch?: SalesforceFetch; hubspotFetch?: HubspotFetch }) {
   const { env } = deps
@@ -44,6 +45,11 @@ export function makeIntegrations(deps: { env: Env; platformDb: () => Db; slack?:
       jira = cfg ? makeJira(cfg, deps.jiraFetch) : null
       source.jira = cfg ? 'own' : 'none'
     }
+    // Confluence borrows the workspace's Jira sign-in (the same Atlassian site and token) and adds where the pages go: the connection row's space (and parent page), or for the
+    // home workspace on the deployment's own Jira, CONFLUENCE_SPACE_KEY and CONFLUENCE_PARENT_PAGE_ID.
+    const cf = own('confluence')
+    const cfCfg = jira ? confluenceConfig(jira.config, cf ? { spaceKey: cf.config?.spaceKey, parentPageId: cf.config?.parentPageId } : isHome ? homeDestination(env) : {}) : null
+    const confluence = cfCfg ? makeConfluence(cfCfg, deps.jiraFetch) : null
     // Salesforce (read only, for Pulse) has no deployment-wide setting: a workspace connects its own, or has none.
     let salesforce: SalesforceClient | null = null
     const sf = own('salesforce')
@@ -60,7 +66,7 @@ export function makeIntegrations(deps: { env: Env; platformDb: () => Db; slack?:
       const token = openSecret(env, hs.secret_enc)
       if (token) hubspot = makeHubspot({ token, portalId: cleanPortalId(hs.config?.portalId) }, deps.hubspotFetch)
     }
-    return { slack, jira, salesforce, hubspot, source }
+    return { slack, jira, confluence, salesforce, hubspot, source }
   }
 
   const get = async (workspaceId: string): Promise<Integrations> => {

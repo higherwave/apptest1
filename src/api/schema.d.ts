@@ -2915,6 +2915,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/specs/{id}/confluence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether requirements can be sent to Confluence from here, and where the page went last time. `connected` is false when the workspace has no Jira sign-in to share or no space chosen: the dialog is then a preview that writes nothing. No call is made to Confluence. */
+        get: operations["getConfluence"];
+        put?: never;
+        /** Owners and editors. Publishes the published requirements document as one Confluence page: made the first time, updated each time after (changes made in Confluence are replaced). 409 not_published while the document is a draft; 409 not_connected when the workspace has no destination; 502 confluence_* with what Confluence said. Recorded in the audit log. */
+        post: operations["sendToConfluence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/specs/{id}/undo": {
         parameters: {
             query?: never;
@@ -4806,6 +4824,31 @@ export interface components {
                 detail: string | null;
             }[];
         };
+        ConfluencePage: {
+            title: string;
+            url: string;
+            spaceKey: string;
+            /** @description The page version in Confluence after the last send. */
+            version: number;
+            sends: number;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedBy: null | {
+                id: string;
+                name: string;
+            };
+        };
+        ConfluenceState: {
+            connected: boolean;
+            siteUrl: string | null;
+            spaceKey: string | null;
+            parentPageId: string | null;
+            page: null | components["schemas"]["ConfluencePage"];
+        };
+        ConfluenceSent: components["schemas"]["ConfluencePage"] & {
+            /** @description True when the page was made now, false when the existing page was updated. */
+            created: boolean;
+        };
         Inbox: {
             unread: number;
             items: {
@@ -5159,7 +5202,7 @@ export interface components {
                 name: string;
             } | null;
             /** @enum {string} */
-            group: "members" | "teams" | "reviewers" | "launches" | "categories" | "projects" | "workflows" | "jira" | "data" | "apps";
+            group: "members" | "teams" | "reviewers" | "launches" | "categories" | "projects" | "workflows" | "jira" | "confluence" | "data" | "apps";
             /** @description What changed, for example insights.feature_areas. */
             entity: string;
             entityId: string | null;
@@ -7472,7 +7515,7 @@ export interface operations {
     listAudit: {
         parameters: {
             query?: {
-                group?: "members" | "teams" | "reviewers" | "launches" | "categories" | "projects" | "workflows" | "jira" | "data" | "apps";
+                group?: "members" | "teams" | "reviewers" | "launches" | "categories" | "projects" | "workflows" | "jira" | "confluence" | "data" | "apps";
                 /** @description Only changes about this team: its people, its projects and the team itself. */
                 teamId?: string;
                 /** @description Only changes made at or after this moment (the date filter). 422 when it is not a date and time. */
@@ -11298,6 +11341,58 @@ export interface operations {
             422: components["responses"]["Error"];
             428: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    getConfluence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The destination and the last page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfluenceState"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    sendToConfluence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page, and whether it was made now or updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfluenceSent"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            502: components["responses"]["Error"];
         };
     };
     undoMove: {

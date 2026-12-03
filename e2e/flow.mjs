@@ -318,9 +318,10 @@ try {
   await page.waitForSelector('[data-testid="bell"]', { timeout: 8000 })
   await page.click('[data-testid="bell"]')
   await page.waitForSelector('[data-testid="bell-panel"]', { visible: true, timeout: 5000 })
+  await new Promise((r) => setTimeout(r, 700)) // the panel slides in; wait for it to stop before clicking inside it
   ok('the bell opens a right-hand panel with Unread and History tabs; with nothing to act on it says so, and Mark all read is off', await page.evaluate(() => { const p = document.querySelector('[data-testid="bell-panel"]'); return /caught up/.test(p.innerText) && document.querySelector('[data-testid="bell-read-all"]').disabled === true && !document.querySelector('[data-testid="bell-count"]') && !!document.querySelector('[data-testid="bell-tab-history"]') }))
   ok('only the open tab’s list is shown: on Unread the History message is not on screen', await page.evaluate(() => { const h = document.querySelector('[data-testid="bell-history-empty"]'); return !h || h.getClientRects().length === 0 }))
-  await page.click('[data-testid="bell-tab-history"]')
+  await page.evaluate(() => document.querySelector('[data-testid="bell-tab-history"]').click())
   await page.waitForFunction(() => document.querySelector('[data-testid="bell-history-empty"]'), { timeout: 5000 })
   ok('History says a notification moves there once opened, and the Unread message is then not on screen', await page.evaluate(() => /moves here once you open it/.test(document.querySelector('[data-testid="bell-history-empty"]').innerText) && (document.querySelector('[data-testid="bell-unread-empty"]')?.getClientRects().length ?? 0) === 0))
   await page.keyboard.press('Escape')

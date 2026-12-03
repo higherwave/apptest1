@@ -1264,7 +1264,7 @@ paths:
         Owners only (403 otherwise). What changed in the workspace and who changed it, newest first: people and roles, experience categories,
         projects, workflows and Jira hand-offs. Pass `nextCursor` back as `cursor` for the next page.
       parameters:
-        - { name: group, in: query, required: false, schema: { type: string, enum: [members, teams, reviewers, launches, categories, projects, workflows, jira, data, apps] } }
+        - { name: group, in: query, required: false, schema: { type: string, enum: [members, teams, reviewers, launches, categories, projects, workflows, jira, confluence, data, apps] } }
         - { name: teamId, in: query, required: false, schema: { type: string }, description: 'Only changes about this team: its people, its projects and the team itself.' }
         - { name: since, in: query, required: false, schema: { type: string, format: date-time }, description: 'Only changes made at or after this moment (the date filter). 422 when it is not a date and time.' }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
@@ -3875,6 +3875,41 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
         '428': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /specs/{id}/confluence:
+    get:
+      operationId: getConfluence
+      summary: >
+        Whether requirements can be sent to Confluence from here, and where the page went last time. `connected` is false when the workspace has no Jira sign-in to share or no
+        space chosen: the dialog is then a preview that writes nothing. No call is made to Confluence.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: The destination and the last page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfluenceState' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: sendToConfluence
+      summary: >
+        Owners and editors. Publishes the published requirements document as one Confluence page: made the first time, updated each time after (changes made in Confluence are replaced). 409
+        not_published while the document is a draft; 409 not_connected when the workspace has no destination; 502 confluence_* with what Confluence said. Recorded in the audit log.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: The page, and whether it was made now or updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfluenceSent' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
   /specs/{id}/undo:
     post:
       operationId: undoMove
@@ -6099,6 +6134,39 @@ components:
               code: { type: string, description: 'For example ai_output_unusable, ai_credit_exhausted or ai_budget_reached.' }
               message: { type: string }
               detail: { type: [string, 'null'], description: 'What was wrong with the reply, or what the app did instead. Never research text.' }
+    ConfluencePage:
+      type: object
+      required: [title, url, spaceKey, version, sends, updatedAt, updatedBy]
+      properties:
+        title: { type: string }
+        url: { type: string }
+        spaceKey: { type: string }
+        version: { type: integer, description: 'The page version in Confluence after the last send.' }
+        sends: { type: integer }
+        updatedAt: { type: string, format: date-time }
+        updatedBy:
+          oneOf:
+            - { type: 'null' }
+            - { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }
+    ConfluenceState:
+      type: object
+      required: [connected, siteUrl, spaceKey, parentPageId, page]
+      properties:
+        connected: { type: boolean }
+        siteUrl: { type: [string, 'null'] }
+        spaceKey: { type: [string, 'null'] }
+        parentPageId: { type: [string, 'null'] }
+        page:
+          oneOf:
+            - { type: 'null' }
+            - { $ref: '#/components/schemas/ConfluencePage' }
+    ConfluenceSent:
+      allOf:
+        - { $ref: '#/components/schemas/ConfluencePage' }
+        - type: object
+          required: [created]
+          properties:
+            created: { type: boolean, description: 'True when the page was made now, false when the existing page was updated.' }
     Inbox:
       type: object
       required: [unread, items]
@@ -6528,7 +6596,7 @@ components:
           properties:
             id: { type: string }
             name: { type: string }
-        group: { type: string, enum: [members, teams, reviewers, launches, categories, projects, workflows, jira, data, apps] }
+        group: { type: string, enum: [members, teams, reviewers, launches, categories, projects, workflows, jira, confluence, data, apps] }
         entity: { type: string, description: 'What changed, for example insights.feature_areas.' }
         entityId: { type: [string, 'null'] }
         verb: { type: string, description: 'For example created, edited, merged, retired.' }

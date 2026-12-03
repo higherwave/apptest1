@@ -65,6 +65,8 @@ import { runDemoFeed } from './pulse-demo-feed.js'
 import { receivesAlerts, runPulseAlerts, sendTestAlert } from './pulse-alerts.js'
 import { runPulseDigest, sendSampleDigest } from './pulse-digest.js'
 import { demoInbox, listInbox, markRead } from './inbox.js'
+import { lastSent, sendRequirements } from './confluence-pages.js'
+import { baseUrlFor } from './workspace-urls.js'
 import { addSignal, BadSplit, dismissTopic, pulseDemoEnabled, setPulseDemo, getWeights, importNotes, listSignals, listTopics, listViewers, mergeTopic, NotGrantable, isOrigin, pulseAccess, pulseEnabled, setViewer, renameTopic, runPulseUpdates, setPulsePreview, setWeights, SignalNotFound, splitTopic, TopicNotFound, updateSignal, updateTopics } from './pulse.js'
 import { BadSetupStep, getSetup, markSetup, NotOptional, SetupLocked, SetupNotReady } from './setup.js'
 import { afterFirstTicket, afterRequirements, afterReopen, afterStoryboard } from './launch-updates.js'
@@ -2317,6 +2319,28 @@ export function createApp(options: AppOptions = {}) {
       if (err instanceof RecordFailed) throw new ApiError(502, 'ticket_not_recorded', err.message)
       throw err
     }
+  })
+
+  // Send requirements to Confluence: the destination and the page it became last time (no call to Confluence), and sending (a page made the first time, updated after).
+  app.get('/specs/:id/confluence', withReadContext, async (c) => {
+    const ctx = c.get('ctx')
+    const id = specId(c)
+    const spec = await getSpec(getDb(), ctx.workspaceId, id)
+    if (!spec) throw new ApiError(404, 'not_found', 'No such document.')
+    const cf = (await integrations(ctx.workspaceId)).confluence
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ connected: !!cf && !ctx.anonymous, siteUrl: cf?.config.baseUrl ?? null, spaceKey: cf?.config.spaceKey ?? null, parentPageId: cf?.config.parentPageId ?? null, page: ctx.anonymous ? null : await lastSent(getDb(), ctx.workspaceId, id) })
+  })
+
+  app.post('/specs/:id/confluence', withContext, limited('confluence', 20), async (c) => {
+    requireEditor(c)
+    const ctx = c.get('ctx')
+    const id = specId(c)
+    const cf = (await integrations(ctx.workspaceId)).confluence
+    if (!cf) throw new ApiError(409, 'not_connected', 'Confluence is not connected for this workspace.')
+    const base = await baseUrlFor(getDb(), env, ctx.workspaceId)
+    c.header('Cache-Control', 'no-store')
+    return c.json(await sendRequirements(getDb(), ctx, id, cf, { appName: 'Signal Flow', sourceUrl: (projectId) => (base ? `${base}/projects/${projectId}/requirements` : null) }))
   })
 
   app.post('/specs/:id/undo', withContext, async (c) => {
