@@ -132,3 +132,39 @@ test('the recipient limit holds the message, an unsubscribe link switches it off
   await g.run()
   assert.ok(!g.mailer.sent.slice(count).some((m) => m.to === g.mailer.sent[0].to), 'the person who stopped them gets no more')
 })
+
+test('the settings: alerts are on for an owner, the choice is saved, and the person who stopped them by link sees it off', async () => {
+  const f = await fixture()
+  const prefs = await (await f.call('GET', '/notifications/preferences')).json()
+  assert.equal(prefs.receivesAlerts, true)
+  assert.equal(prefs.alertsEnabled, true)
+  assert.equal((await f.call('PUT', '/notifications/preferences', { alertsEnabled: false })).status, 204)
+  const off = await (await f.call('GET', '/notifications/preferences')).json()
+  assert.equal(off.alertsEnabled, false)
+  assert.equal(off.digestEnabled, true, 'the daily reminder is a separate choice')
+  await f.call('PUT', '/notifications/preferences', { alertsEnabled: true })
+  assert.equal((await (await f.call('GET', '/notifications/preferences')).json()).alertsEnabled, true)
+})
+
+test('"Send me a test alert" sends one marked sample, even when alerts are off, and records nothing as an alert', async () => {
+  const f = await fixture()
+  await f.call('PUT', '/notifications/preferences', { alertsEnabled: false })
+  const r = await (await f.call('POST', '/notifications/alerts/test')).json()
+  assert.equal(r.outcome, 'sent')
+  const mail = f.mailer.sent[0]
+  assert.match(mail.subject, /^\[Test\] Signal Flow: 1 alert/)
+  assert.match(mail.text, /This is a test alert\. Nothing has changed\./)
+  assert.match(mail.text, /\/pulse\/topics\//)
+  assert.equal((await f.pg.query<any>(`select count(*)::int as n from core.notifications where kind = 'pulse.alert'`)).rows[0].n, 0)
+})
+
+test('the test alert is for those the alerts go to, and says so when a recipient limit holds it or Conversational Intelligence is off', async () => {
+  const held = await fixture({ REMINDERS_ONLY_FOR: 'nobody@acme-research.com' })
+  assert.equal((await (await held.call('POST', '/notifications/alerts/test')).json()).outcome, 'held')
+  assert.equal(held.mailer.sent.length, 0)
+
+  const off = await fixture()
+  await off.call('PUT', '/pulse/preview', { enabled: false })
+  assert.equal((await off.call('POST', '/notifications/alerts/test')).status, 403)
+  assert.equal((await (await off.call('GET', '/notifications/preferences')).json()).receivesAlerts, false)
+})

@@ -18,7 +18,7 @@ import { startThread } from './launch-slack.js'
 import { handleCommand, handleInteraction } from './slack-interact.js'
 import { createConnectCode, disconnectSlack, rememberRequest, slackStatus } from './slack-link.js'
 import { cleanChannel, makeSlack, verifySlackSignature, type SlackClient, type SlackFetch } from './slack.js'
-import { DIGEST, runDigest, UNSUBSCRIBE_KINDS, unsubscribeValid, validTimeZone } from './notifications.js'
+import { DIGEST, PULSE_ALERT, runDigest, UNSUBSCRIBE_KINDS, unsubscribeValid, validTimeZone } from './notifications.js'
 import { timingSafeEqual } from 'node:crypto'
 import {
   createProject, deleteProject, getProjectDetail, getProjectStage, getProjectSummary, listProjects, listTemplates, ProjectNotFound, savePlan, saveTasks,
@@ -62,7 +62,7 @@ import { connectJira, connectionStatus, connectSalesforce, connectSlack, disconn
 import type { SalesforceFetch } from './salesforce.js'
 import { addOpportunitySource, addSource, addTicketSource, BadSource, checkSource, listSources, removeSource, SourceNotFound, updateSource } from './pulse-sources.js'
 import { runDemoFeed } from './pulse-demo-feed.js'
-import { runPulseAlerts } from './pulse-alerts.js'
+import { receivesAlerts, runPulseAlerts, sendTestAlert } from './pulse-alerts.js'
 import { addSignal, BadSplit, dismissTopic, pulseDemoEnabled, setPulseDemo, getWeights, importNotes, listSignals, listTopics, listViewers, mergeTopic, NotGrantable, isOrigin, pulseAccess, pulseEnabled, setViewer, renameTopic, runPulseUpdates, setPulsePreview, setWeights, SignalNotFound, splitTopic, TopicNotFound, updateSignal, updateTopics } from './pulse.js'
 import { BadSetupStep, getSetup, markSetup, NotOptional, SetupLocked, SetupNotReady } from './setup.js'
 import { afterFirstTicket, afterRequirements, afterReopen, afterStoryboard } from './launch-updates.js'
@@ -2338,13 +2338,14 @@ export function createApp(options: AppOptions = {}) {
     const ctx = c.get('ctx')
     const row = (
       await getDb().query(
-        `select u.time_zone, coalesce(np.enabled, true) as enabled from core.users u
-           left join core.notification_preferences np on np.user_id = u.id and np.kind = $2 and np.channel = 'email' where u.id = $1`,
-        [ctx.userId, DIGEST],
+        `select u.time_zone, coalesce(np.enabled, true) as enabled, coalesce(na.enabled, true) as alerts from core.users u
+           left join core.notification_preferences np on np.user_id = u.id and np.kind = $2 and np.channel = 'email'
+           left join core.notification_preferences na on na.user_id = u.id and na.kind = $3 and na.channel = 'email' where u.id = $1`,
+        [ctx.userId, DIGEST, PULSE_ALERT],
       )
     ).rows[0]
     c.header('Cache-Control', 'private, no-store')
-    return c.json({ email: ctx.email, receives: canBeReminded(c), digestEnabled: !!row?.enabled, timeZone: row?.time_zone ?? null, mailConfigured: mailer.live })
+    return c.json({ email: ctx.email, receives: canBeReminded(c), digestEnabled: !!row?.enabled, receivesAlerts: await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }), alertsEnabled: !!row?.alerts, timeZone: row?.time_zone ?? null, mailConfigured: mailer.live })
   })
 
   app.put('/notifications/preferences', withContext, async (c) => {
@@ -2359,6 +2360,13 @@ export function createApp(options: AppOptions = {}) {
         [ctx.userId, DIGEST, input.digestEnabled],
       )
     }
+    if (input.alertsEnabled !== undefined) {
+      await platformDb().query(
+        `insert into core.notification_preferences (user_id, kind, enabled) values ($1, $2, $3)
+         on conflict (user_id, kind, channel) do update set enabled = excluded.enabled, updated_at = now()`,
+        [ctx.userId, PULSE_ALERT, input.alertsEnabled],
+      )
+    }
     c.header('Cache-Control', 'no-store')
     return c.body(null, 204)
   })
@@ -2370,6 +2378,14 @@ export function createApp(options: AppOptions = {}) {
     if (!mailer.live) return c.json({ outcome: 'not_configured' })
     const r = await runDigest({ db: getDb(), env, mailer }, { userId: c.get('ctx').userId })
     return c.json({ outcome: r.outcome ?? 'nothing_left', ...(r.error ? { error: r.error } : {}) })
+  })
+
+  // "Send me a test alert": one sample Conversational Intelligence alert to the caller, for checking the email and for demos. Only those the alerts go to.
+  app.post('/notifications/alerts/test', withContext, async (c) => {
+    const ctx = c.get('ctx')
+    if (!(await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }))) throw new ApiError(403, 'forbidden', 'Alerts go to owners and to people granted Conversational Intelligence.')
+    c.header('Cache-Control', 'no-store')
+    return c.json(await sendTestAlert({ db: getDb(), env, mailer }, { workspaceId: ctx.workspaceId, userId: ctx.userId, email: ctx.email, name: ctx.displayName ?? ctx.email.split('@')[0] }))
   })
 
   // The one-click link in every reminder. Public (it is opened from an email, signed in or not) and it can only switch the reminder off.

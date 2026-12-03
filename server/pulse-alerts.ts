@@ -18,7 +18,7 @@ import type { Db, Env } from './db.js'
 import type { Mailer } from './mailer.js'
 import { holdReason } from './launch-notices.js'
 import { PULSE_ALERT, unsubscribeLink } from './notifications.js'
-import { listTopics, type Topic } from './pulse.js'
+import { listTopics, pulseEnabled, type Topic } from './pulse.js'
 import { baseUrlFor } from './workspace-urls.js'
 import type { RequestContext } from './context.js'
 
@@ -179,5 +179,36 @@ async function send(deps: Deps, workspaceId: string, alerts: Alert[], result: Al
       console.error('pulse alert email failed', err instanceof Error ? err.name : 'error', err instanceof Error ? err.message : err)
       result.failed++
     }
+  }
+}
+
+/** Whether this person is among those the alerts go to: an owner, or a member an owner granted Conversational Intelligence to, while it is on and they are not external. */
+export async function receivesAlerts(db: Db, who: { workspaceId: string; userId: string; role: string; external: boolean }): Promise<boolean> {
+  if (who.external || !(await pulseEnabled(db, who.workspaceId))) return false
+  if (who.role === 'owner') return true
+  return !!(await db.query(`select 1 from core.pulse_viewers where workspace_id = $1 and user_id = $2`, [who.workspaceId, who.userId])).rows[0]
+}
+
+export type TestOutcome = 'sent' | 'no_topics' | 'not_configured' | 'held' | 'failed'
+/**
+ * "Send me a test alert": one sample alert, built from the topic that now ranks first, to the person who asked. For checking the email and for demos. It is marked as a test, is not
+ * recorded as an alert, ignores the person's on/off choice (they asked), and still respects the recipient limit and placeholder addresses.
+ */
+export async function sendTestAlert(deps: Deps, who: { workspaceId: string; userId: string; email: string; name: string }): Promise<{ outcome: TestOutcome; error?: string }> {
+  if (!deps.mailer.live) return { outcome: 'not_configured' }
+  const topics = (await listTopics(deps.db.inWorkspace(who.workspaceId), { workspaceId: who.workspaceId } as RequestContext, deps.now ?? new Date())).topics
+  const t = topics.find((x) => !x.quiet)
+  if (!t) return { outcome: 'no_topics' }
+  if (holdReason(deps.env, who.email)) return { outcome: 'held' }
+  const base = await baseUrlFor(deps.db, deps.env, who.workspaceId)
+  if (!base) return { outcome: 'failed', error: 'APP_URL or BETTER_AUTH_URL is needed to build the links in the email.' }
+  const alert: Alert = { key: 'test', topicId: t.id, title: t.title, condition: 'top', rank: t.rank, signals: t.signals, accounts: t.reach, arr: t.arr }
+  const m = composeAlerts({ name: who.name, alerts: [alert], base, unsubscribe: unsubscribeLink(deps.env, base, who.userId, PULSE_ALERT) })
+  try {
+    await deps.mailer.send({ to: who.email, ...m, subject: `[Test] ${m.subject}`, text: `This is a test alert. Nothing has changed.\n\n${m.text}`, html: `<p><strong>This is a test alert. Nothing has changed.</strong></p>\n${m.html}` })
+    return { outcome: 'sent' }
+  } catch (err) {
+    console.error('pulse test alert failed', err instanceof Error ? err.name : 'error')
+    return { outcome: 'failed', error: err instanceof Error ? err.message.slice(0, 200) : 'The email service refused it.' }
   }
 }

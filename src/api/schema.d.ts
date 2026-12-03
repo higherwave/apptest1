@@ -866,6 +866,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/alerts/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends the signed-in person one sample Conversational Intelligence alert, built from the topic that ranks first and marked as a test, for checking the email and for demos. Only for those the alerts go to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured` (no email sender), `held` (the temporary recipient limit excludes this address) or `failed` (with `error`). */
+        post: operations["sendTestAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/unsubscribe": {
         parameters: {
             query?: never;
@@ -4741,6 +4758,10 @@ export interface components {
         NotificationPreferences: {
             /** @description Where the reminder is sent. */
             email: string;
+            /** @description True for owners and members granted Conversational Intelligence, while it is on. */
+            receivesAlerts: boolean;
+            /** @description Whether Conversational Intelligence alert emails are on for this person. */
+            alertsEnabled: boolean;
             /** @description True for owners and editors. */
             receives: boolean;
             digestEnabled: boolean;
@@ -7150,6 +7171,8 @@ export interface operations {
             content: {
                 "application/json": {
                     digestEnabled?: boolean;
+                    /** @description Conversational Intelligence alerts. */
+                    alertsEnabled?: boolean;
                     /** @description An IANA time zone such as Europe/London. */
                     timeZone?: string;
                 };
@@ -7193,11 +7216,39 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    sendTestAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What happened. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        outcome: "sent" | "no_topics" | "not_configured" | "held" | "failed";
+                        error?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     unsubscribeFromReminders: {
         parameters: {
             query: {
                 u: string;
                 t: string;
+                /** @description Which message to switch off; the daily reminder when absent. */
+                k?: "digest.incomplete_work" | "pulse.alert";
             };
             header?: never;
             path?: never;

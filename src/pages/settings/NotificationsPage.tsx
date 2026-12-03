@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Button, Checkbox, ComboBox, InlineNotification } from '@carbon/react'
-import { useNotificationPreferences, useSaveNotificationPreferences, useSendReminderNow } from '../../api/hooks'
+import { useNotificationPreferences, useSaveNotificationPreferences, useSendReminderNow, useSendTestAlert } from '../../api/hooks'
 import styles from './NotificationsPage.module.scss'
 
 const MESSAGE = {
@@ -10,12 +10,21 @@ const MESSAGE = {
   failed: { kind: 'error', title: 'The reminder could not be sent', subtitle: 'The email service refused it. Try again in a minute.' },
 } as const
 
+const ALERT_MESSAGE = {
+  sent: { kind: 'success', title: 'Test alert sent', subtitle: 'Check your inbox.' },
+  no_topics: { kind: 'info', title: 'No topics to show yet', subtitle: 'Conversational Intelligence has no ranked topic, so there is nothing to base a sample on.' },
+  not_configured: { kind: 'warning', title: 'Email is not set up here', subtitle: 'This deployment has no email sender configured yet.' },
+  held: { kind: 'info', title: 'Held back', subtitle: 'A temporary recipient limit is on, and it does not include your address.' },
+  failed: { kind: 'error', title: 'The test alert could not be sent', subtitle: 'The email service refused it. Try again in a minute.' },
+} as const
+
 // Your own reminder settings: the daily email that lists your projects with a step still to do, each with a link to the next step.
 // Owners and editors get it; the page is the same for both.
 export function NotificationsPage() {
   const prefs = useNotificationPreferences()
   const save = useSaveNotificationPreferences()
   const test = useSendReminderNow()
+  const testAlert = useSendTestAlert()
   const zones = useMemo(() => (typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []), [])
   const p = prefs.data
   return (
@@ -41,6 +50,23 @@ export function NotificationsPage() {
               shouldFilterItem={({ item, inputValue }: { item: string; inputValue: string | null }) => !inputValue || item.toLowerCase().includes(inputValue.toLowerCase().replace(/ /g, '_'))}
             />
           </section>
+          {p.receivesAlerts && (
+            <section className={styles.card} aria-label="Conversational Intelligence alerts" data-testid="alerts-card">
+              <h2 className={styles.head}>Conversational Intelligence alerts</h2>
+              <p className={styles.text}>
+                We email {p.email} when a topic moves into Top Priorities, starts rising fast, has a large amount of ARR behind it, or ranks high with no research yet. Each alert has the topic title and a few counts, with a link to the topic. Nothing is sent while a topic stays where it is.
+              </p>
+              <Checkbox id="alerts-on" data-testid="alerts-on" labelText="Email me these alerts" checked={p.alertsEnabled} onChange={(_, { checked }) => save.mutate({ alertsEnabled: checked })} />
+              <div>
+                <Button kind="tertiary" size="md" data-testid="alert-now" disabled={testAlert.isPending} onClick={() => testAlert.mutate()}>
+                  {testAlert.isPending ? 'Sending…' : 'Send me a test alert'}
+                </Button>
+              </div>
+              {testAlert.data && <InlineNotification hideCloseButton lowContrast data-testid="alert-result" data-outcome={testAlert.data.outcome} {...ALERT_MESSAGE[testAlert.data.outcome]} />}
+              {testAlert.data?.error && <p className={styles.detail}>What the email service said: {testAlert.data.error}</p>}
+              {testAlert.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Something went wrong" subtitle="The request did not go through." />}
+            </section>
+          )}
           <section className={styles.card} aria-label="Try it" data-testid="reminder-test-card">
             <h2 className={styles.head}>Try it now</h2>
             <p className={styles.text}>Sends you the reminder right away, whatever the time and whether or not the daily reminder is on. Handy for checking the email or showing it in a demo.</p>

@@ -561,6 +561,18 @@ try {
   await page.goto(`${BASE}/pulse?tab=all`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="topics-grid"]', { timeout: 8000 })
   ok('the note no longer sits at the bottom of the page on All Topics', !(await page.$('[data-testid="topics-unsorted"]')))
+  // The alerts have their own card on Notifications: on by default, a choice that is kept, and a test button that answers plainly when no email is set up.
+  await page.goto(`${BASE}/settings/notifications`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="alerts-card"]', { timeout: 8000 })
+  ok('Notifications has the alerts card with the alerts on', await page.evaluate(() => document.querySelector('[data-testid="alerts-on"]')?.checked === true))
+  await page.evaluate(() => document.querySelector('[data-testid="alerts-on"]').click())
+  await page.reload({ waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="alerts-card"]', { timeout: 8000 })
+  ok('turning them off is remembered, and the daily reminder stays on', await page.evaluate(() => document.querySelector('[data-testid="alerts-on"]')?.checked === false && document.querySelector('[data-testid="reminder-on"]')?.checked === true))
+  await page.evaluate(() => document.querySelector('[data-testid="alerts-on"]').click())
+  await click(page, 'alert-now')
+  await page.waitForSelector('[data-testid="alert-result"]', { timeout: 8000 })
+  ok('"Send me a test alert" answers plainly when this deployment has no email set up', await page.evaluate(() => document.querySelector('[data-testid="alert-result"]').dataset.outcome === 'not_configured'))
   // Switched off again: gone for the owner too.
   await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
   await page.waitForFunction(() => document.querySelector('[data-testid="app-pulse"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })
