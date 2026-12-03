@@ -120,7 +120,7 @@ export async function runRetention(db: Queryable, now: Date = new Date()): Promi
   // Records of messages keep no content after a year; the row stays as the marker that it was sent, so nothing is ever sent twice.
   const notes = await db.query(
     `with done as (update core.notifications X set payload = '{}'::jsonb, error = null
-                    where X.created_at < $1 and X.status in ('sent', 'failed') and (X.payload <> '{}'::jsonb or X.error is not null) and ${noHold} returning 1)
+                    where X.created_at < $1 and X.status in ('sent', 'failed', 'skipped') and (X.payload <> '{}'::jsonb or X.error is not null) and ${noHold} returning 1)
      select count(*)::int as n from done`,
     [cutoff],
   )

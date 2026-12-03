@@ -7,6 +7,7 @@ import { AccessBar } from '../auth/AccessBar'
 import { AiBadge } from '../auth/AiBadge'
 import { useTour } from '../tour/tourContext'
 import { AppMark, LauncherDots } from './AppIcons'
+import { NotificationBell } from './NotificationBell'
 import { APPS, SHOW_APP_SWITCHER, appFor, type AppDef } from './apps'
 import styles from './AppHeader.module.scss'
 import brand from '../../brand/brand.json'
@@ -132,6 +133,7 @@ export function AppHeader() {
             <span className={styles.tourText}>Take a tour</span>
           </Button>
         )}
+        <NotificationBell />
         <div className={styles.access}>
           <AccessBar />
         </div>

@@ -241,6 +241,7 @@ export const inviteMemberSchema = z.object({
   teams: z.record(z.uuid(), z.enum(['owner', 'editor', 'viewer'])).optional(),
 })
 export const notificationPrefsSchema = z.object({ digestEnabled: z.boolean().optional(), alertsEnabled: z.boolean().optional(), weeklyDigestEnabled: z.boolean().optional(), timeZone: z.string().min(1).max(64).optional() })
+export const notificationsReadSchema = z.object({ all: z.boolean().optional(), ids: z.array(z.uuid()).max(100).optional() })
 export const teamMemberRoleSchema = z.object({ role: z.enum(['owner', 'editor', 'viewer']) })
 // A person as the People panel saves it: their workspace role and/or their places in teams (team id -> role there). Whether someone is external is set when they are invited and never changed.
 export const changeRoleSchema = z

@@ -831,6 +831,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The in-app bell: the signed-in person's newest messages (launch events, Conversational Intelligence alerts and digests; last 60 days, at most 30), newest first, with how many are unread. Each carries a title, a short detail (titles and counts only) and the page it leads to. The read-only demo visitor gets a few samples. Open to external members too. */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks the signed-in person's messages read, either the listed ids or all of them. Another person's ids do nothing. */
+        post: operations["markNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/preferences": {
         parameters: {
             query?: never;
@@ -4772,6 +4806,20 @@ export interface components {
                 detail: string | null;
             }[];
         };
+        Inbox: {
+            unread: number;
+            items: {
+                id: string;
+                kind: string;
+                title: string;
+                detail: string | null;
+                /** @description An address inside the app. */
+                path: string;
+                /** Format: date-time */
+                at: string;
+                read: boolean;
+            }[];
+        };
         NotificationPreferences: {
             /** @description Where the reminder is sent. */
             email: string;
@@ -7156,6 +7204,54 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    markNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    all?: boolean;
+                    ids?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     getNotificationPreferences: {

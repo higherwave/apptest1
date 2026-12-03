@@ -98,6 +98,9 @@ export const saveNotificationPreferences = (body: { digestEnabled?: boolean; ale
 export const sendReminderNow = () => request<{ outcome: 'sent' | 'nothing_left' | 'not_configured' | 'failed'; error?: string }>('/notifications/digest/test', { method: 'POST' })
 export const sendTestAlert = () => request<{ outcome: 'sent' | 'no_topics' | 'not_configured' | 'held' | 'failed'; error?: string }>('/notifications/alerts/test', { method: 'POST' })
 export const sendSampleDigest = () => request<{ outcome: 'sent' | 'no_topics' | 'not_configured' | 'held' | 'failed'; error?: string }>('/notifications/pulse-digest/test', { method: 'POST' })
+export type Inbox = components['schemas']['Inbox']
+export const listNotifications = () => request<Inbox>('/notifications')
+export const markNotificationsRead = (body: { all?: boolean; ids?: string[] }) => request<null>('/notifications/read', { method: 'POST', body })
 export const getAiStatus = () => request<AiStatus>('/ai/status')
 export const getMe = (token?: string | null) => request<Me>('/me', { token })
 export type SignInOption = components['schemas']['SignInOptionList']['data'][number]

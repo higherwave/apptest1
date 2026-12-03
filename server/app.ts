@@ -25,7 +25,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, reviewerAwaySchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, reviewerAwaySchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   CannotUndo, getBoard, getStory, moveStory, NoBoard, NothingToUndo, patchStory, saveChecklist, StoryNotFound, StoryVersionConflict, undoMove, UnknownChecklistItem,
 } from './stories.js'
@@ -64,6 +64,7 @@ import { addOpportunitySource, addSource, addTicketSource, BadSource, checkSourc
 import { runDemoFeed } from './pulse-demo-feed.js'
 import { receivesAlerts, runPulseAlerts, sendTestAlert } from './pulse-alerts.js'
 import { runPulseDigest, sendSampleDigest } from './pulse-digest.js'
+import { demoInbox, listInbox, markRead } from './inbox.js'
 import { addSignal, BadSplit, dismissTopic, pulseDemoEnabled, setPulseDemo, getWeights, importNotes, listSignals, listTopics, listViewers, mergeTopic, NotGrantable, isOrigin, pulseAccess, pulseEnabled, setViewer, renameTopic, runPulseUpdates, setPulsePreview, setWeights, SignalNotFound, splitTopic, TopicNotFound, updateSignal, updateTopics } from './pulse.js'
 import { BadSetupStep, getSetup, markSetup, NotOptional, SetupLocked, SetupNotReady } from './setup.js'
 import { afterFirstTicket, afterRequirements, afterReopen, afterStoryboard } from './launch-updates.js'
@@ -128,7 +129,7 @@ export function createApp(options: AppOptions = {}) {
 
   // The request's identity, then the team check: a route that names a project (or a theme, document, story or step of one) is refused as
   // not found when the project is another team's, and refused as forbidden for a write when the caller may only read in that team.
-  const EXTERNAL_MAY_CALL = /^\/(me(\/slack(\/code)?)?|launches(\/.*)?)$/
+  const EXTERNAL_MAY_CALL = /^\/(me(\/slack(\/code)?)?|launches(\/.*)?|notifications(\/read)?)$/
   const inTeams = (identity: MiddlewareHandler): MiddlewareHandler => async (c, next) => {
     await identity(c, async () => {})
     // An external member (outside counsel, a partner) may use only what is made for them: their own details and the launches they are asked to review
@@ -2335,6 +2336,21 @@ export function createApp(options: AppOptions = {}) {
 
   // Notifications. A person's own settings for the daily reminder email (owners and editors receive it; viewers have nothing to be reminded of).
   const canBeReminded = (c: Context) => ['owner', 'editor'].includes(c.get('ctx').role)
+  // The bell: the newest messages for the signed-in person (launch events, Conversational Intelligence alerts and digests) and how many are unread. The read-only demo visitor gets a few samples.
+  app.get('/notifications', withContext, async (c) => {
+    const ctx = c.get('ctx')
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(ctx.anonymous || ctx.via === 'open' ? demoInbox() : await listInbox(getDb(), ctx.userId))
+  })
+
+  app.post('/notifications/read', withContext, async (c) => {
+    const ctx = c.get('ctx')
+    const input = parseBody(notificationsReadSchema, await readJson(c))
+    if (!ctx.anonymous && ctx.via !== 'open') await markRead(getDb(), ctx.userId, input)
+    c.header('Cache-Control', 'no-store')
+    return c.body(null, 204)
+  })
+
   app.get('/notifications/preferences', withContext, async (c) => {
     const ctx = c.get('ctx')
     const row = (

@@ -1076,6 +1076,37 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /notifications:
+    get:
+      operationId: listNotifications
+      summary: >
+        The in-app bell: the signed-in person's newest messages (launch events, Conversational Intelligence alerts and digests; last 60 days, at most 30), newest first, with how many are unread.
+        Each carries a title, a short detail (titles and counts only) and the page it leads to. The read-only demo visitor gets a few samples. Open to external members too.
+      responses:
+        '200':
+          description: The messages.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Inbox' }
+        '401': { $ref: '#/components/responses/Error' }
+  /notifications/read:
+    post:
+      operationId: markNotificationsRead
+      summary: >
+        Marks the signed-in person's messages read, either the listed ids or all of them. Another person's ids do nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                all: { type: boolean }
+                ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
+      responses:
+        '204': { description: Marked. }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /notifications/preferences:
     get:
       operationId: getNotificationPreferences
@@ -6068,6 +6099,24 @@ components:
               code: { type: string, description: 'For example ai_output_unusable, ai_credit_exhausted or ai_budget_reached.' }
               message: { type: string }
               detail: { type: [string, 'null'], description: 'What was wrong with the reply, or what the app did instead. Never research text.' }
+    Inbox:
+      type: object
+      required: [unread, items]
+      properties:
+        unread: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, kind, title, detail, path, at, read]
+            properties:
+              id: { type: string }
+              kind: { type: string }
+              title: { type: string }
+              detail: { type: [string, 'null'] }
+              path: { type: string, description: 'An address inside the app.' }
+              at: { type: string, format: date-time }
+              read: { type: boolean }
     NotificationPreferences:
       type: object
       required: [email, receives, digestEnabled, receivesAlerts, alertsEnabled, weeklyDigestEnabled, timeZone, mailConfigured]

@@ -1,0 +1,74 @@
+@use '../tokens' as tokens;
+
+// The bell at the right of the dark app bar, and its list. The header's own rules colour the quiet button for the dark bar (AppHeader.module.scss).
+.wrap { position: relative; display: flex; align-items: center; margin-inline-end: var(--at-space-xs); }
+
+.button { min-inline-size: 0; }
+.open { background: var(--at-rail-active); color: var(--at-on-primary); }
+
+.count {
+  @include tokens.role('caption');
+  position: absolute;
+  inset-block-start: var(--at-space-xxs);
+  inset-inline-end: var(--at-space-xxs);
+  box-sizing: border-box;
+  min-inline-size: 1rem;
+  padding-inline: var(--at-space-xxs);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-signature-coral);
+  color: var(--at-on-primary);
+  text-align: center;
+  pointer-events: none;
+}
+
+.panel {
+  inline-size: 26rem;
+  max-inline-size: calc(100vw - 2rem);
+  max-block-size: 70vh;
+  overflow-y: auto;
+  padding: var(--at-space-md);
+  background: var(--at-canvas);
+  color: var(--at-ink);
+}
+
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--at-space-sm); margin-block-end: var(--at-space-sm); }
+.title {
+  // not-a-heading: the panel's name
+  @include tokens.role('title-sm');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.empty { @include tokens.role('meta'); margin: 0; color: var(--at-muted); }
+
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-block-start: 1px solid var(--at-hairline); }
+.list li { border-block-end: 1px solid var(--at-hairline); }
+
+.item {
+  display: flex;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-sm) var(--at-space-xs);
+  color: var(--at-ink);
+  text-decoration: none;
+
+  &:hover { background: var(--at-surface-hover); }
+  &:focus-visible { outline: 0.125rem solid var(--at-link); outline-offset: -0.125rem; }
+}
+
+.dot { flex: none; inline-size: 0.5rem; block-size: 0.5rem; margin-block-start: var(--at-space-xs); border-radius: 50%; background: transparent; }
+.unread .dot { background: var(--at-signature-coral); }
+.unread .itemTitle { font-weight: 600; }
+
+.body { display: flex; flex-direction: column; gap: var(--at-space-xxs); min-inline-size: 0; }
+.itemTitle { @include tokens.role('body-md'); overflow-wrap: anywhere; }
+.detail { @include tokens.role('meta'); color: var(--at-muted); overflow-wrap: anywhere; }
+.when { @include tokens.role('caption'); color: var(--at-muted); }
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

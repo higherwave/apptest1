@@ -1,0 +1,83 @@
+// The in-app bell: what the app has told this person lately, read from the messages it already keeps (core.notifications), so an email and its bell entry are one record. Launch
+// events and Conversational Intelligence alerts and digests are shown; the daily reminder is not (it is about the person's own unfinished work, and the Projects page says that).
+// A line is built from the stored kind and payload (titles and counts only, as in the email) and says where it leads. Held and skipped messages show too: a message the email
+// did not send (a recipient limit, emails switched off) is still news in the app. The read-only demo visitor sees a few sample lines (Anchor CX's story) and nothing is stored.
+import type { Queryable } from './db.js'
+import { T } from '../shared/terms.mjs'
+
+export const INBOX_DAYS = 60
+export const INBOX_LIMIT = 30
+export type InboxItem = { id: string; kind: string; title: string; detail: string | null; path: string; at: string; read: boolean }
+
+const LAUNCH_KINDS = ['launch.requested', 'launch.answered', 'launch.decided', 'launch.ready_for_signoff', 'launch.reopened', 'launch.escalated', 'launch.approver_missing', 'launch.readings_due', 'launch.reviewer_away', 'launch.storyboard', 'launch.requirements_locked', 'launch.requirements_reopened']
+export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest']
+
+type Row = { id: string; kind: string; payload: Record<string, any>; created_at: string | Date; read_at: string | Date | null; launch_name: string | null }
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** The words and the place for one stored message. Pure, so the tests can read every kind. */
+export function describe(kind: string, payload: Record<string, any>, launchName: string | null): { title: string; detail: string | null; path: string } {
+  const name = launchName ?? 'A launch'
+  const launchId = typeof payload.launchId === 'string' ? payload.launchId : null
+  const steps: string[] = Array.isArray(payload.steps) ? payload.steps : typeof payload.step === 'string' ? [payload.step] : []
+  const at = launchId ? `/launches/${launchId}${steps.length === 1 ? `?step=${steps[0]}` : ''}` : '/launches'
+  const brief = launchId ? `/launches/${launchId}?tab=brief` : '/launches'
+  switch (kind) {
+    case 'launch.requested': return { title: `${name}: your answer is needed`, detail: steps.length ? `${plural(steps.length, 'step', 'steps')} waiting for you` : null, path: at }
+    case 'launch.answered': return { title: `${name}: a step was answered`, detail: null, path: at }
+    case 'launch.decided': return { title: `${name}: the decision was made`, detail: null, path: at }
+    case 'launch.ready_for_signoff': return { title: `${name}: ready for the final decision`, detail: null, path: at }
+    case 'launch.reopened': return { title: `${name}: changed, please confirm your answer`, detail: null, path: at }
+    case 'launch.escalated': return { title: `${name}: a request is still waiting`, detail: null, path: at }
+    case 'launch.approver_missing': return { title: `${name}: a step has no ${T.approver}`, detail: null, path: at }
+    case 'launch.readings_due': return { title: `${name}: record what the measures show`, detail: null, path: at }
+    case 'launch.reviewer_away': return { title: typeof payload.away === 'string' ? `You are covering for ${payload.away}` : 'You are covering for someone who is away', detail: Array.isArray(payload.steps) ? payload.steps.join(', ') : null, path: '/launches' }
+    case 'launch.storyboard': return { title: `${name}: the storyboard is written`, detail: null, path: brief }
+    case 'launch.requirements_locked': return { title: `${name}: the requirements are locked`, detail: null, path: brief }
+    case 'launch.requirements_reopened': return { title: `${name}: the requirements were reopened`, detail: null, path: brief }
+    case 'pulse.alert': {
+      const lines: string[] = Array.isArray(payload.items) ? payload.items.map((i: any) => i?.line).filter((l: unknown): l is string => typeof l === 'string') : []
+      // The topic's own page when every alert in the message is about the same topic, else the topics list.
+      const topics = Array.isArray(payload.items) ? [...new Set(payload.items.map((i: any) => i?.topicId).filter((t: unknown): t is string => typeof t === 'string'))] : []
+      const first = topics.length === 1 ? { topicId: topics[0] } : null
+      const one = !!first
+      return { title: lines.length === 1 ? lines[0] : `${plural(Array.isArray(payload.items) ? payload.items.length : lines.length || 1, 'alert', 'alerts')} in Conversational Intelligence`, detail: lines.length > 1 ? lines.join('. ') : null, path: one && first ? `/pulse/topics/${first.topicId}` : '/pulse' }
+    }
+    case 'pulse.digest': return { title: 'Your weekly Conversational Intelligence digest', detail: typeof payload.added === 'number' ? `${plural(payload.added, 'new signal', 'new signals')}, ${plural(Number(payload.topics ?? 0), 'topic', 'topics')} in Top Priorities` : null, path: '/pulse' }
+    default: return { title: 'Signal Flow', detail: null, path: '/' }
+  }
+}
+
+/** The newest messages for this person, and how many are unread. */
+export async function listInbox(db: Queryable, userId: string, now: Date = new Date()): Promise<{ unread: number; items: InboxItem[] }> {
+  const since = new Date(now.getTime() - INBOX_DAYS * 86_400_000).toISOString()
+  const rows = (
+    await db.query(
+      `select n.id, n.kind, n.payload, n.created_at, n.read_at, l.name as launch_name
+         from core.notifications n left join delivery.launches l on n.payload->>'launchId' is not null and l.id::text = n.payload->>'launchId'
+        where n.recipient_id = $1 and n.kind = any($2::text[]) and n.created_at > $3
+        order by n.created_at desc limit $4`,
+      [userId, INBOX_KINDS, since, INBOX_LIMIT],
+    )
+  ).rows as Row[]
+  const items = rows.map((r) => ({ id: r.id, kind: r.kind, ...describe(r.kind, r.payload ?? {}, r.launch_name), at: new Date(r.created_at).toISOString(), read: !!r.read_at }))
+  return { unread: items.filter((i) => !i.read).length, items }
+}
+
+/** Marks some (or all) of this person's messages read. Another person's ids do nothing. */
+export async function markRead(db: Queryable, userId: string, what: { all?: boolean; ids?: string[] }): Promise<void> {
+  if (what.all) await db.query(`update core.notifications set read_at = now() where recipient_id = $1 and read_at is null and kind = any($2::text[])`, [userId, INBOX_KINDS])
+  else if (what.ids?.length) await db.query(`update core.notifications set read_at = now() where recipient_id = $1 and read_at is null and id = any($2::uuid[])`, [userId, what.ids])
+}
+
+/** What the read-only demo visitor sees: a few lines from Anchor CX's story, so the bell is not empty. Nothing is stored and nothing leads out of the demo's own pages. */
+export function demoInbox(now: Date = new Date()): { unread: number; items: InboxItem[] } {
+  const ago = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString()
+  const items: InboxItem[] = [
+    { id: 'demo-1', kind: 'pulse.alert', title: 'Trust and accuracy: now number 1 in Top Priorities (14 signals from 6 accounts)', detail: null, path: '/pulse', at: ago(3), read: false },
+    { id: 'demo-2', kind: 'launch.requested', title: 'Health score explainer: your answer is needed', detail: '2 steps waiting for you', path: '/launches', at: ago(20), read: false },
+    { id: 'demo-3', kind: 'launch.answered', title: 'Health score explainer: a step was answered', detail: null, path: '/launches', at: ago(46), read: true },
+    { id: 'demo-4', kind: 'pulse.digest', title: 'Your weekly Conversational Intelligence digest', detail: '9 new signals, 6 topics in Top Priorities', path: '/pulse', at: ago(120), read: true },
+  ]
+  return { unread: items.filter((i) => !i.read).length, items }
+}

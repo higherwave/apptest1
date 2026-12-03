@@ -85,22 +85,23 @@ export function composeAlerts(o: { name: string; alerts: Alert[]; base: string; 
   return { subject, text, html }
 }
 
-export type Recipient = { userId: string; email: string; name: string; timeZone: string | null }
+export type Recipient = { userId: string; email: string; name: string; timeZone: string | null; emailOn: boolean }
 
 /** Owners, and members an owner granted Conversational Intelligence to; never external members, never anyone who switched the alerts off. */
-export async function recipientsOf(db: Db, workspaceId: string, kind: string = PULSE_ALERT): Promise<Recipient[]> {
+/** With `includeOptedOut`, people who switched the emails off are listed too (emailOn false), so the bell can still show them the news. */
+export async function recipientsOf(db: Db, workspaceId: string, kind: string = PULSE_ALERT, includeOptedOut = false): Promise<Recipient[]> {
   const rows = (
     await db.query(
-      `select u.id, u.email, coalesce(u.display_name, split_part(u.email, '@', 1)) as name, u.time_zone
+      `select u.id, u.email, coalesce(u.display_name, split_part(u.email, '@', 1)) as name, u.time_zone, coalesce(np.enabled, true) as email_on
          from core.memberships m join core.users u on u.id = m.user_id
          left join core.notification_preferences np on np.user_id = u.id and np.kind = $2 and np.channel = 'email'
-        where m.workspace_id = $1 and m.is_external = false and coalesce(np.enabled, true)
+        where m.workspace_id = $1 and m.is_external = false and ($3 or coalesce(np.enabled, true))
           and (m.role = 'owner' or exists (select 1 from core.pulse_viewers v where v.workspace_id = $1 and v.user_id = u.id))
         order by u.email`,
-      [workspaceId, kind],
+      [workspaceId, kind, includeOptedOut],
     )
-  ).rows as { id: string; email: string; name: string; time_zone: string | null }[]
-  return rows.map((r) => ({ userId: r.id, email: r.email, name: r.name, timeZone: r.time_zone }))
+  ).rows as { id: string; email: string; name: string; time_zone: string | null; email_on: boolean }[]
+  return rows.map((r) => ({ userId: r.id, email: r.email, name: r.name, timeZone: r.time_zone, emailOn: !!r.email_on }))
 }
 
 export type AlertResult = { workspaces: number; baselined: number; alerts: number; sent: number; held: number; failed: number }
@@ -158,18 +159,19 @@ async function checkWorkspace(deps: Deps, workspaceId: string, result: AlertResu
 async function send(deps: Deps, workspaceId: string, alerts: Alert[], result: AlertResult): Promise<void> {
   const base = await baseUrlFor(deps.db, deps.env, workspaceId)
   const dedupe = `pulse-alert:${createHash('sha1').update(alerts.map((a) => a.key).sort().join('|')).digest('hex').slice(0, 20)}`
-  const payload = JSON.stringify({ items: alerts.map((a) => ({ topicId: a.topicId, condition: a.condition })) })
-  for (const to of await recipientsOf(deps.db, workspaceId)) {
-    const hold = holdReason(deps.env, to.email)
+  const payload = JSON.stringify({ items: alerts.map((a) => ({ topicId: a.topicId, condition: a.condition, line: alertLine(a) })) })
+  for (const to of await recipientsOf(deps.db, workspaceId, PULSE_ALERT, true)) {
+    const hold = to.emailOn ? holdReason(deps.env, to.email) : 'emails switched off'
     try {
       const claimed = (
         await deps.db.query(
           `insert into core.notifications (workspace_id, recipient_id, kind, dedupe_key, project_id, payload, status, error) values ($1, $2, $3, $4, null, $5, $6, $7)
            on conflict (recipient_id, dedupe_key) do nothing returning id`,
-          [workspaceId, to.userId, PULSE_ALERT, dedupe, payload, hold ? 'held' : 'pending', hold],
+          [workspaceId, to.userId, PULSE_ALERT, dedupe, payload, !to.emailOn ? 'skipped' : hold ? 'held' : 'pending', hold],
         )
       ).rows[0]
       if (!claimed) continue
+      if (!to.emailOn) continue // kept for the bell only
       if (hold) { result.held++; continue }
       if (!base) throw new Error('APP_URL or BETTER_AUTH_URL is needed to build the links in the email.')
       await deps.mailer.send({ to: to.email, ...composeAlerts({ name: to.name, alerts, base, unsubscribe: unsubscribeLink(deps.env, base, to.userId, PULSE_ALERT) }) })

@@ -107,7 +107,7 @@ export async function runPulseDigest(deps: Deps): Promise<DigestRun> {
 }
 
 async function forWorkspace(deps: Deps, now: Date, workspaceId: string, out: DigestRun): Promise<void> {
-  const people = (await recipientsOf(deps.db, workspaceId, PULSE_DIGEST)).filter((p) => {
+  const people = (await recipientsOf(deps.db, workspaceId, PULSE_DIGEST, true)).filter((p) => {
     if (!p.timeZone || /\.(example|test|invalid)$/i.test(p.email)) return false
     const l = localParts(now, p.timeZone)
     return !!l && isMonday(l.date) && l.hour >= SEND_HOUR && l.hour < SEND_HOUR + CATCH_UP_HOURS
@@ -139,16 +139,17 @@ async function forWorkspace(deps: Deps, now: Date, workspaceId: string, out: Dig
 }
 
 async function sendOne(deps: Deps, workspaceId: string, to: Recipient, date: string, digest: Digest, base: string, since: string, out: DigestRun): Promise<void> {
-  const hold = holdReason(deps.env, to.email)
+  const hold = to.emailOn ? holdReason(deps.env, to.email) : 'emails switched off'
   try {
     const claimed = (
       await deps.db.query(
         `insert into core.notifications (workspace_id, recipient_id, kind, dedupe_key, project_id, payload, status, error) values ($1, $2, $3, $4, null, $5, $6, $7)
          on conflict (recipient_id, dedupe_key) do nothing returning id`,
-        [workspaceId, to.userId, PULSE_DIGEST, `pulse-digest:${createHash('sha1').update(`${workspaceId}:${date}`).digest('hex').slice(0, 16)}`, JSON.stringify({ week: date, topics: digest.top.length, added: digest.added }), hold ? 'held' : 'pending', hold],
+        [workspaceId, to.userId, PULSE_DIGEST, `pulse-digest:${createHash('sha1').update(`${workspaceId}:${date}`).digest('hex').slice(0, 16)}`, JSON.stringify({ week: date, topics: digest.top.length, added: digest.added }), !to.emailOn ? 'skipped' : hold ? 'held' : 'pending', hold],
       )
     ).rows[0]
     if (!claimed) return
+    if (!to.emailOn) return // kept for the bell only
     if (hold) { out.held++; return }
     await deps.mailer.send({ to: to.email, ...composeDigest({ name: to.name, digest, base, since: sinceText(since), unsubscribe: unsubscribeLink(deps.env, base, to.userId, PULSE_DIGEST) }) })
     await deps.db.query(`update core.notifications set status = 'sent', sent_at = now() where id = $1`, [claimed.id])
