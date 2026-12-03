@@ -49,6 +49,17 @@ h1 span{color:#41454d;font-size:42px}
 .btn{font-size:16px;font-weight:500;padding:16px 24px;border-radius:12px;border:1px solid transparent}
 .btn.primary{background:#2a2d34;color:#fff}.btn.primary:hover{background:#333840;color:#fff}
 .btn.secondary{background:#fff;color:#181d26;border-color:#ddd}.btn.secondary:hover{background:#f8fafc;color:#181d26}
+button.btn{font-family:inherit;line-height:inherit;cursor:pointer}
+/* The walkthrough video opens in a native dialog (it traps focus and closes on Esc). The video loads only when it is opened. */
+.vid{border:0;padding:0;background:#161a2e;border-radius:16px;width:min(960px,calc(100% - 48px));overflow:visible;box-shadow:0 24px 64px rgba(0,0,0,.4)}
+.vid::backdrop{background:rgba(22,26,46,.72)}
+.vid-top{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 12px 20px;color:#fff;font-size:16px;font-weight:500}
+.vid-x{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;font:inherit;font-size:14px;padding:6px 12px;cursor:pointer}
+.vid-x:hover{background:rgba(255,255,255,.14)}
+.vid-frame{aspect-ratio:16/9;background:#000;border-radius:0 0 16px 16px;overflow:hidden}
+.vid-frame iframe{width:100%;height:100%;border:0;display:block}
+.vid-note{margin:0;padding:10px 20px 14px;color:#c9cee6;font-size:13px}
+
 footer .brand{font-size:18px}
 /* Integrations: the tools {{appName}} connects to. A dark forest-green band that sets the section apart from the content above and below it (2026-11-28): the heading and note at the left, one hairline row per tool at the right. */
 .integ{background:#1c2e1a;color:#fff;padding:104px 48px}
@@ -105,6 +116,7 @@ footer{background:#e4e5e8;padding:48px}.foot{max-width:960px;margin:0 auto}
 <p>{{appName}} helps teams plan a research study, upload interview transcripts, and leverage AI to turn those customer themes into requirements, stories, and insights.</p>
 <div class="actions">
 <a class="btn primary" href="/sign-in">Sign in</a>
+<button type="button" class="btn secondary" data-video-open aria-haspopup="dialog">Watch the video</button>
 <a class="btn secondary" href="/insights/themes">Explore the read-only demo</a>
 </div>
 </div>
@@ -167,6 +179,12 @@ footer{background:#e4e5e8;padding:48px}.foot{max-width:960px;margin:0 auto}
 <p>Because this is a testing environment, please do not use real personal data, sensitive information, or production credentials when interacting with this site.</p>
 <p>Slack, Jira, Salesforce and HubSpot are trademarks of their respective owners. They are named here only to say what {{appName}} connects to. {{appName}} is not affiliated with or endorsed by them.</p>
 <p><a href="/privacy">Privacy policy</a> · <a href="/about">About</a> · {{appName}} is run by {{orgName}} ({{orgDomain}}).</p></div></div></footer>
+<dialog class="vid" id="video-dialog" aria-labelledby="video-title" data-video-id="p5C4OWCERtk">
+<div class="vid-top"><span id="video-title">{{appName}} walkthrough</span><button type="button" class="vid-x" data-video-close>Close</button></div>
+<div class="vid-frame" data-video-frame></div>
+<p class="vid-note">About 4 minutes. Narrated with an AI voice; captions are available in the player.</p>
+</dialog>
 <script src="/landing-motion.js"></script>
+<script src="/landing-video.js"></script>
 </body>
 </html>

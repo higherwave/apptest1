@@ -309,7 +309,7 @@ test('finishBuild makes the landing page the root file and the app app.html', as
   assert.equal(rewrites.at(-1).destination, '/app.html')
   const catchAll = new RegExp('^' + rewrites.at(-1).source + '$')
   for (const path of ['/projects', '/sign-in', '/members', '/projects/abc/themes']) assert.ok(catchAll.test(path), path)
-  for (const path of ['/landing.html', '/landing-icon.png', '/landing-motion.js', '/privacy.html', '/about.html', '/logo.png', '/favicon.ico', '/robots.txt', '/assets/index-abc.js', '/app.html']) assert.ok(!catchAll.test(path), path)
+  for (const path of ['/landing.html', '/landing-icon.png', '/landing-motion.js', '/landing-video.js', '/privacy.html', '/about.html', '/logo.png', '/favicon.ico', '/robots.txt', '/assets/index-abc.js', '/app.html']) assert.ok(!catchAll.test(path), path)
 })
 
 test('the sign-in picture is reported by /me, and a changed one is picked up at the next sign-in', async () => {

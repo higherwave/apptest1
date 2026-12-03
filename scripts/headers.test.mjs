@@ -26,6 +26,7 @@ test('the content security policy refuses everything it does not need', () => {
   assert.deepEqual(policy['object-src'], ["'none'"])
   assert.deepEqual(policy['frame-ancestors'], ["'none'"])
   assert.deepEqual(policy['connect-src'], ["'self'"], 'the app talks only to itself')
+  assert.deepEqual(policy['frame-src'], ['https://www.youtube-nocookie.com'], 'only the privacy-enhanced YouTube player may be embedded (the landing page video)')
   assert.deepEqual(policy['base-uri'], ["'self'"])
 })
 
