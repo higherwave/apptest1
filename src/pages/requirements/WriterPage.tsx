@@ -201,6 +201,7 @@ export function WriterPage() {
       state={spec.isError ? 'error' : spec.isPending ? 'loading' : 'ready'}
       spec={doc}
       canEdit={canEdit && !(doc && !doc.standalone && lock?.locked)}
+      canSend={canEdit}
       busy={busy}
       errorText={spec.isError ? friendlyMessage(spec.error) : error}
       notice={notice}

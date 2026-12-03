@@ -18,6 +18,8 @@ export type WriterViewProps = {
   state: 'loading' | 'error' | 'ready'
   spec?: SpecDetail
   canEdit: boolean
+  /** May send to Confluence: an owner or editor, even once the project is locked (publishing locks it, and sending is the step after publishing). */
+  canSend: boolean
   busy: boolean
   errorText?: string
   notice?: string
@@ -358,7 +360,7 @@ export function WriterView(p: WriterViewProps) {
         </aside>
       </div>
 
-      <ConfluencePreview open={confluenceOpen} spec={spec} state={confluence.data} canSend={p.canEdit} onClose={() => setConfluenceOpen(false)} />
+      <ConfluencePreview open={confluenceOpen} spec={spec} state={confluence.data} canSend={p.canSend} onClose={() => setConfluenceOpen(false)} />
       <Modal
         open={p.redoing !== null}
         size="sm"
