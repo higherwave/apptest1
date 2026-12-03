@@ -33,10 +33,13 @@
 }
 
 .tabPanel {
-  display: flex;
   flex-direction: column;
   min-block-size: 0;
   padding: 0;
+
+  // Carbon hides the other tab with the hidden attribute: a display set here must not undo it, or both lists show at once.
+  &:not([hidden]) { display: flex; }
+  &[hidden] { display: none; }
 }
 
 .actions { display: flex; justify-content: flex-end; padding-block: var(--at-space-xs); }
