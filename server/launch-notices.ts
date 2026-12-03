@@ -82,7 +82,7 @@ function compose(o: { name: string; subject: string; lines: string[]; link: stri
 }
 
 /** Why a message to this address is kept rather than sent (the temporary recipient limit, a placeholder address), or null when it may go. */
-function holdReason(env: Env, email: string): string | null {
+export function holdReason(env: Env, email: string): string | null {
   const limited = remindersOnlyFor(env)
   return limited && !limited.has(email.toLowerCase()) ? 'held by the recipient limit' : /\.(example|test|invalid)$/i.test(email) ? 'placeholder address' : null
 }

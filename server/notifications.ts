@@ -85,13 +85,16 @@ export const validTimeZone = (tz: string): boolean => localParts(new Date(), tz)
 // Unsubscribe links ------------------------------------------------------------------------------------
 
 // A link in the email turns the reminder off without signing in. It is signed with the sign-in secret, so only this app can make one.
-const sign = (env: Env, userId: string) => (env.BETTER_AUTH_SECRET ? createHmac('sha256', env.BETTER_AUTH_SECRET).update(`unsubscribe:${DIGEST}:${userId}`).digest('hex') : null)
-export function unsubscribeLink(env: Env, base: string, userId: string): string | null {
-  const t = sign(env, userId)
-  return t ? `${base}/api/v1/notifications/unsubscribe?u=${encodeURIComponent(userId)}&t=${t}` : null
+export const PULSE_ALERT = 'pulse.alert'
+/** The kinds a one-click link can switch off. The daily reminder's links carry no kind, so every link already sent keeps working. */
+export const UNSUBSCRIBE_KINDS = [DIGEST, PULSE_ALERT]
+const sign = (env: Env, userId: string, kind: string = DIGEST) => (env.BETTER_AUTH_SECRET ? createHmac('sha256', env.BETTER_AUTH_SECRET).update(`unsubscribe:${kind}:${userId}`).digest('hex') : null)
+export function unsubscribeLink(env: Env, base: string, userId: string, kind: string = DIGEST): string | null {
+  const t = sign(env, userId, kind)
+  return t ? `${base}/api/v1/notifications/unsubscribe?u=${encodeURIComponent(userId)}&t=${t}${kind === DIGEST ? '' : `&k=${encodeURIComponent(kind)}`}` : null
 }
-export function unsubscribeValid(env: Env, userId: string, token: string): boolean {
-  const want = sign(env, userId)
+export function unsubscribeValid(env: Env, userId: string, token: string, kind: string = DIGEST): boolean {
+  const want = sign(env, userId, kind)
   if (!want || want.length !== token.length) return false
   return timingSafeEqual(Buffer.from(want), Buffer.from(token))
 }

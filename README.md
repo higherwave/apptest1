@@ -165,6 +165,11 @@ Anchor CX sample signal (from a pool of 30, so a month before one repeats) to ea
 simulation. No model is called and no source is read, so it costs nothing; real workspaces are never touched; the hourly job runs it many times a day but a day's signal is keyed on the date, so it is added once
 (its answer says `demoFeed: { workspaces, added }`).
 
+**Alerts** (`server/pulse-alerts.ts`, run last in the hourly job; its answer says `pulseAlerts`): an email when a topic ENTERS a state: Top Priorities, rising fast (3+ signals, more in the last two weeks than the two before),
+ARR at stake of `PULSE_ALERT_ARR` or more (default 250000, needs Salesforce accounts), or high-ranked with no research. Titles and counts only, linked to the topic; owners and members granted Conversational Intelligence
+receive it; the link in the email switches off kind `pulse.alert`. The first check of a workspace only records the starting point (`core.pulse_state.alert_state`). A topic that leaves and re-enters within 14 days is not repeated.
+`REMINDERS_ONLY_FOR` holds messages for everyone else, as for launch messages.
+
 Theme matching (`server/ai-matching.ts`, prompt `theme-match-v3`, model `claude-haiku-5-5`, `AI_MATCH_MODEL` to change it) runs after each
 analysis. Only current themes that have no platform theme yet are sent (tags already given stay put, so the numbers do not shuffle and
 each call stays small). The model puts each one under an existing platform theme or names a new one; matches below 0.6 confidence are

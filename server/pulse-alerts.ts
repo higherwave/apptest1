@@ -1,0 +1,183 @@
+// Conversational Intelligence alerts, by email. EVENT-DRIVEN: a message goes out when a topic ENTERS one of these states, not while it stays there.
+//
+//   top           the topic is among the Top Priorities (the page's list: not quiet, first TOP_N by rank)
+//   rising        more signals in the last two weeks than in the two before, with at least RISING_MIN signals in all
+//   arr           the ARR of the accounts behind the topic reaches PULSE_ALERT_ARR (default 250,000); only where Salesforce accounts have been copied
+//   unresearched  the topic is in the Top Priorities and nothing in Signal Flow covers it (no project started from it, no platform theme)
+//
+// What an email says: topic titles and counts, and a link to the topic's page. No quotes, no signal text, no priority score, no channel names. Recipients: workspace
+// owners and the leaders an owner has granted Conversational Intelligence to (people who can only look). External members never get one. A person can switch them off with
+// the link in the email (core.notification_preferences, kind 'pulse.alert').
+//
+// Topic identity is the topic's row id, which the daily regrouping keeps whenever the same group comes back, so a regroup does not read as a new topic. The first check of a
+// workspace only records where things stand (core.pulse_state.alert_state) and sends nothing. A topic that leaves a state and comes back within ALERT_COOLDOWN_DAYS does not repeat the alert.
+// Messages follow the launch messages' rules: kept in core.notifications with a dedupe key, held (not sent) while REMINDERS_ONLY_FOR excludes the recipient or for a placeholder address,
+// and a failure is logged and never fails the hourly job.
+import { createHash } from 'node:crypto'
+import type { Db, Env } from './db.js'
+import type { Mailer } from './mailer.js'
+import { holdReason } from './launch-notices.js'
+import { PULSE_ALERT, unsubscribeLink } from './notifications.js'
+import { listTopics, type Topic } from './pulse.js'
+import { baseUrlFor } from './workspace-urls.js'
+import type { RequestContext } from './context.js'
+
+export type Condition = 'top' | 'rising' | 'arr' | 'unresearched'
+export const TOP_N = 6
+export const RISING_MIN = 3
+export const DEFAULT_ARR = 250_000
+export const ALERT_COOLDOWN_DAYS = 14
+
+export const arrThreshold = (env: Env): number => {
+  const n = Number(env.PULSE_ALERT_ARR)
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_ARR
+}
+
+/** Which states each topic is in now. The Top Priorities list is built the way the page builds it, so an alert never names a topic the page does not show there. */
+export function conditionsNow(topics: Topic[], arrAtLeast: number): Map<string, Condition[]> {
+  const top = new Set(topics.filter((t) => !t.quiet).slice(0, TOP_N).map((t) => t.id))
+  const out = new Map<string, Condition[]>()
+  for (const t of topics) {
+    const c: Condition[] = []
+    if (top.has(t.id)) c.push('top')
+    if (t.trend === 'rising' && t.signals >= RISING_MIN) c.push('rising')
+    if (t.arr !== null && t.arr >= arrAtLeast) c.push('arr')
+    if (top.has(t.id) && t.projects.length === 0 && t.researched.length === 0) c.push('unresearched')
+    out.set(t.id, c)
+  }
+  return out
+}
+
+export type Alert = { key: string; topicId: string; title: string; condition: Condition; rank: number; signals: number; accounts: number; arr: number | null }
+
+const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+/** One line: the title, what changed, and the counts. Never a quote. */
+export function alertLine(a: Alert): string {
+  const counts = `${plural(a.signals, 'signal', 'signals')} from ${plural(a.accounts, 'account', 'accounts')}`
+  switch (a.condition) {
+    case 'top': return `${a.title}: now number ${a.rank} in Top Priorities (${counts})`
+    case 'rising': return `${a.title}: rising fast (${counts})`
+    case 'arr': return `${a.title}: ${money(a.arr ?? 0)} ARR at stake (${counts})`
+    case 'unresearched': return `${a.title}: number ${a.rank} in Top Priorities with no research yet (${counts})`
+  }
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const first = (name: string) => name.split(' ')[0] || 'there'
+
+export function composeAlerts(o: { name: string; alerts: Alert[]; base: string; unsubscribe: string | null }) {
+  const n = o.alerts.length
+  const subject = `Signal Flow: ${plural(n, 'alert', 'alerts')} in Conversational Intelligence`
+  const link = (a: Alert) => `${o.base}/pulse/topics/${a.topicId}`
+  const text = [
+    `Hi ${first(o.name)},`, '', 'Something changed in Conversational Intelligence:', '',
+    ...o.alerts.map((a) => `- ${alertLine(a)}\n  ${link(a)}`), '',
+    `All topics: ${o.base}/pulse`,
+    ...(o.unsubscribe ? ['', `Stop these alerts: ${o.unsubscribe}`] : []),
+  ].join('\n')
+  const html = [
+    `<p>Hi ${esc(first(o.name))},</p>`, '<p>Something changed in Conversational Intelligence:</p>',
+    `<ul>${o.alerts.map((a) => `<li><a href="${esc(link(a))}">${esc(alertLine(a))}</a></li>`).join('')}</ul>`,
+    `<p><a href="${esc(`${o.base}/pulse`)}">All topics</a></p>`,
+    ...(o.unsubscribe ? [`<p><small><a href="${esc(o.unsubscribe)}">Stop these alerts</a></small></p>`] : []),
+  ].join('\n')
+  return { subject, text, html }
+}
+
+type Recipient = { userId: string; email: string; name: string }
+
+/** Owners, and members an owner granted Conversational Intelligence to; never external members, never anyone who switched the alerts off. */
+async function recipientsOf(db: Db, workspaceId: string): Promise<Recipient[]> {
+  const rows = (
+    await db.query(
+      `select u.id, u.email, coalesce(u.display_name, split_part(u.email, '@', 1)) as name
+         from core.memberships m join core.users u on u.id = m.user_id
+         left join core.notification_preferences np on np.user_id = u.id and np.kind = $2 and np.channel = 'email'
+        where m.workspace_id = $1 and m.is_external = false and coalesce(np.enabled, true)
+          and (m.role = 'owner' or exists (select 1 from core.pulse_viewers v where v.workspace_id = $1 and v.user_id = u.id))
+        order by u.email`,
+      [workspaceId, PULSE_ALERT],
+    )
+  ).rows as { id: string; email: string; name: string }[]
+  return rows.map((r) => ({ userId: r.id, email: r.email, name: r.name }))
+}
+
+export type AlertResult = { workspaces: number; baselined: number; alerts: number; sent: number; held: number; failed: number }
+type Deps = { db: Db; env: Env; mailer: Mailer; now?: Date }
+
+/** Checks every workspace that has Conversational Intelligence on and sends what is new. Safe to run every hour. */
+export async function runPulseAlerts(deps: Deps): Promise<AlertResult> {
+  const result: AlertResult = { workspaces: 0, baselined: 0, alerts: 0, sent: 0, held: 0, failed: 0 }
+  const on = (await deps.db.query(`select workspace_id from core.workspace_features where feature = 'pulse' and enabled`)).rows as { workspace_id: string }[]
+  for (const { workspace_id } of on) {
+    result.workspaces++
+    try {
+      await checkWorkspace(deps, workspace_id, result)
+    } catch (err) {
+      console.error('pulse alerts failed', err instanceof Error ? err.message : err)
+    }
+  }
+  return result
+}
+
+async function checkWorkspace(deps: Deps, workspaceId: string, result: AlertResult): Promise<void> {
+  const now = deps.now ?? new Date()
+  const db = deps.db.inWorkspace(workspaceId)
+  const topics = (await listTopics(db, { workspaceId } as RequestContext, now)).topics
+  const current = conditionsNow(topics, arrThreshold(deps.env))
+  const stored = (await db.query(`select alert_state from core.pulse_state where workspace_id = $1`, [workspaceId])).rows[0]?.alert_state as Record<string, Condition[]> | null | undefined
+  const snapshot = Object.fromEntries([...current].map(([id, c]) => [id, c]))
+  const save = () => db.query(`insert into core.pulse_state (workspace_id, alert_state) values ($1, $2) on conflict (workspace_id) do update set alert_state = excluded.alert_state`, [workspaceId, JSON.stringify(snapshot)])
+  // The first check only learns where things stand: otherwise turning alerts on would announce every topic that already exists.
+  if (!stored) {
+    await save()
+    result.baselined++
+    return
+  }
+  const window = Math.floor(now.getTime() / 86_400_000 / ALERT_COOLDOWN_DAYS)
+  const fresh: Alert[] = []
+  for (const t of topics) {
+    const before = new Set(stored[t.id] ?? [])
+    for (const condition of current.get(t.id) ?? []) {
+      if (before.has(condition)) continue
+      fresh.push({ key: `${t.id}:${condition}:${window}`, topicId: t.id, title: t.title, condition, rank: t.rank, signals: t.signals, accounts: t.reach, arr: t.arr })
+    }
+  }
+  // A topic that left a state and came back inside the cooldown has been said already.
+  const said = new Set(
+    ((await db.query(`select payload from core.notifications where workspace_id = $1 and kind = $2 and created_at > $3`, [workspaceId, PULSE_ALERT, new Date(now.getTime() - ALERT_COOLDOWN_DAYS * 86_400_000).toISOString()])).rows as { payload: { items?: { topicId: string; condition: string }[] } }[])
+      .flatMap((r) => (r.payload.items ?? []).map((i) => `${i.topicId}:${i.condition}`)),
+  )
+  const alerts = fresh.filter((a) => !said.has(`${a.topicId}:${a.condition}`))
+  result.alerts += alerts.length
+  if (alerts.length) await send(deps, workspaceId, alerts, result)
+  await save()
+}
+
+async function send(deps: Deps, workspaceId: string, alerts: Alert[], result: AlertResult): Promise<void> {
+  const base = await baseUrlFor(deps.db, deps.env, workspaceId)
+  const dedupe = `pulse-alert:${createHash('sha1').update(alerts.map((a) => a.key).sort().join('|')).digest('hex').slice(0, 20)}`
+  const payload = JSON.stringify({ items: alerts.map((a) => ({ topicId: a.topicId, condition: a.condition })) })
+  for (const to of await recipientsOf(deps.db, workspaceId)) {
+    const hold = holdReason(deps.env, to.email)
+    try {
+      const claimed = (
+        await deps.db.query(
+          `insert into core.notifications (workspace_id, recipient_id, kind, dedupe_key, project_id, payload, status, error) values ($1, $2, $3, $4, null, $5, $6, $7)
+           on conflict (recipient_id, dedupe_key) do nothing returning id`,
+          [workspaceId, to.userId, PULSE_ALERT, dedupe, payload, hold ? 'held' : 'pending', hold],
+        )
+      ).rows[0]
+      if (!claimed) continue
+      if (hold) { result.held++; continue }
+      if (!base) throw new Error('APP_URL or BETTER_AUTH_URL is needed to build the links in the email.')
+      await deps.mailer.send({ to: to.email, ...composeAlerts({ name: to.name, alerts, base, unsubscribe: unsubscribeLink(deps.env, base, to.userId, PULSE_ALERT) }) })
+      await deps.db.query(`update core.notifications set status = 'sent', sent_at = now() where id = $1`, [claimed.id])
+      result.sent++
+    } catch (err) {
+      console.error('pulse alert email failed', err instanceof Error ? err.name : 'error', err instanceof Error ? err.message : err)
+      result.failed++
+    }
+  }
+}

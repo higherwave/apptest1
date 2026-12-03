@@ -18,7 +18,7 @@ import { startThread } from './launch-slack.js'
 import { handleCommand, handleInteraction } from './slack-interact.js'
 import { createConnectCode, disconnectSlack, rememberRequest, slackStatus } from './slack-link.js'
 import { cleanChannel, makeSlack, verifySlackSignature, type SlackClient, type SlackFetch } from './slack.js'
-import { DIGEST, runDigest, unsubscribeValid, validTimeZone } from './notifications.js'
+import { DIGEST, runDigest, UNSUBSCRIBE_KINDS, unsubscribeValid, validTimeZone } from './notifications.js'
 import { timingSafeEqual } from 'node:crypto'
 import {
   createProject, deleteProject, getProjectDetail, getProjectStage, getProjectSummary, listProjects, listTemplates, ProjectNotFound, savePlan, saveTasks,
@@ -62,6 +62,7 @@ import { connectJira, connectionStatus, connectSalesforce, connectSlack, disconn
 import type { SalesforceFetch } from './salesforce.js'
 import { addOpportunitySource, addSource, addTicketSource, BadSource, checkSource, listSources, removeSource, SourceNotFound, updateSource } from './pulse-sources.js'
 import { runDemoFeed } from './pulse-demo-feed.js'
+import { runPulseAlerts } from './pulse-alerts.js'
 import { addSignal, BadSplit, dismissTopic, pulseDemoEnabled, setPulseDemo, getWeights, importNotes, listSignals, listTopics, listViewers, mergeTopic, NotGrantable, isOrigin, pulseAccess, pulseEnabled, setViewer, renameTopic, runPulseUpdates, setPulsePreview, setWeights, SignalNotFound, splitTopic, TopicNotFound, updateSignal, updateTopics } from './pulse.js'
 import { BadSetupStep, getSetup, markSetup, NotOptional, SetupLocked, SetupNotReady } from './setup.js'
 import { afterFirstTicket, afterRequirements, afterReopen, afterStoryboard } from './launch-updates.js'
@@ -2374,17 +2375,18 @@ export function createApp(options: AppOptions = {}) {
   // The one-click link in every reminder. Public (it is opened from an email, signed in or not) and it can only switch the reminder off.
   app.get('/notifications/unsubscribe', async (c) => {
     const u = c.req.query('u') ?? ''
-    const ok = UUID.test(u) && unsubscribeValid(env, u, c.req.query('t') ?? '')
+    const kind = c.req.query('k') ?? DIGEST
+    const ok = UUID.test(u) && UNSUBSCRIBE_KINDS.includes(kind) && unsubscribeValid(env, u, c.req.query('t') ?? '', kind)
     if (ok) {
       await platformDb().query(
         `insert into core.notification_preferences (user_id, kind, enabled) values ($1, $2, false)
          on conflict (user_id, kind, channel) do update set enabled = false, updated_at = now()`,
-        [u, DIGEST],
+        [u, kind],
       )
     }
     c.header('Cache-Control', 'no-store')
     c.header('Content-Type', 'text/html; charset=utf-8')
-    return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reminders</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${ok ? 'You are unsubscribed' : 'That link did not work'}</h1><p>${ok ? 'You will not get the daily reminder any more. You can turn it back on under Settings, Notifications.' : 'Open Settings, Notifications in the app to change your reminders.'}</p></body>`, ok ? 200 : 400)
+    return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reminders</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${ok ? 'You are unsubscribed' : 'That link did not work'}</h1><p>${ok ? kind === DIGEST ? 'You will not get the daily reminder any more. You can turn it back on under Settings, Notifications.' : 'You will not get Conversational Intelligence alerts any more.' : 'Open Settings, Notifications in the app to change your reminders.'}</p></body>`, ok ? 200 : 400)
   })
 
   // Connecting Slack: a member asks for a one-time code here and enters it in Slack as /signalflow connect <code>. That link is how a click in Slack is known to be them.
@@ -2465,7 +2467,12 @@ export function createApp(options: AppOptions = {}) {
       console.error('demo feed failed', err instanceof Error ? err.message : err)
       return null
     })
-    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}) })
+    // Last, so what the feed and the updates just changed is what gets checked: event-driven Conversational Intelligence alerts (a topic entering Top Priorities, rising fast, large ARR, no research). Never fails the reminders.
+    const pulseAlerts = await runPulseAlerts({ db: platformDb(), env, mailer }).catch((err) => {
+      console.error('pulse alerts failed', err instanceof Error ? err.message : err)
+      return null
+    })
+    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(pulseAlerts ? { pulseAlerts } : {}) })
   })
 
   return app
