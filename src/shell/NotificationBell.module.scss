@@ -1,6 +1,6 @@
 @use '../tokens' as tokens;
 
-// The bell at the right of the dark app bar, and its list. The header's own rules colour the quiet button for the dark bar (AppHeader.module.scss).
+// The bell at the right of the dark app bar, and the panel it opens (RightPanel). The header's own rules colour the quiet button for the dark bar (AppHeader.module.scss).
 .wrap { position: relative; display: flex; align-items: center; margin-inline-end: var(--at-space-xs); }
 
 .button { min-inline-size: 0; }
@@ -21,25 +21,36 @@
   pointer-events: none;
 }
 
-.panel {
-  inline-size: 26rem;
-  max-inline-size: calc(100vw - 2rem);
-  max-block-size: 70vh;
+// The panel's body fills what the header leaves; each list scrolls by itself, so the tabs stay in view however many messages there are.
+.panelBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+
+  :global(.cds--tabs),
+  :global(.cds--tab-content) { flex: none; }
+}
+
+.tabPanel {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  padding: 0;
+}
+
+.actions { display: flex; justify-content: flex-end; padding-block: var(--at-space-xs); }
+
+.scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  max-block-size: calc(100vh - 16rem);
   overflow-y: auto;
-  padding: var(--at-space-md);
-  background: var(--at-canvas);
-  color: var(--at-ink);
+  padding-block-end: var(--at-space-lg);
 }
 
-.head { display: flex; align-items: center; justify-content: space-between; gap: var(--at-space-sm); margin-block-end: var(--at-space-sm); }
-.title {
-  // not-a-heading: the panel's name
-  @include tokens.role('title-sm');
-  margin: 0;
-  color: var(--at-ink);
-}
-
-.empty { @include tokens.role('meta'); margin: 0; color: var(--at-muted); }
+.empty { @include tokens.role('meta'); margin: var(--at-space-md) 0; color: var(--at-muted); }
+.more { @include tokens.role('meta'); margin: var(--at-space-sm) 0 0; color: var(--at-muted); }
 
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-block-start: 1px solid var(--at-hairline); }
 .list li { border-block-end: 1px solid var(--at-hairline); }
@@ -57,18 +68,9 @@
 
 .dot { flex: none; inline-size: 0.5rem; block-size: 0.5rem; margin-block-start: var(--at-space-xs); border-radius: 50%; background: transparent; }
 .unread .dot { background: var(--at-signature-coral); }
-.unread .itemTitle { font-weight: 600; }
 
 .body { display: flex; flex-direction: column; gap: var(--at-space-xxs); min-inline-size: 0; }
 .itemTitle { @include tokens.role('body-md'); overflow-wrap: anywhere; }
+.unread .itemTitle { font-weight: 600; }
 .detail { @include tokens.role('meta'); color: var(--at-muted); overflow-wrap: anywhere; }
 .when { @include tokens.role('caption'); color: var(--at-muted); }
-
-.srOnly {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}

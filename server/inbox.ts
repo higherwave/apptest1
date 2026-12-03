@@ -3,9 +3,11 @@
 // A line is built from the stored kind and payload (titles and counts only, as in the email) and says where it leads. Held and skipped messages show too: a message the email
 // did not send (a recipient limit, emails switched off) is still news in the app. The read-only demo visitor sees a few sample lines (Anchor CX's story) and nothing is stored.
 import type { Queryable } from './db.js'
+import { stepLabel } from '../shared/launch.mjs'
 import { T } from '../shared/terms.mjs'
 
 export const INBOX_DAYS = 60
+/** The bell has two lists, Unread and History; each shows up to this many of the newest. */
 export const INBOX_LIMIT = 30
 export type InboxItem = { id: string; kind: string; title: string; detail: string | null; path: string; at: string; read: boolean }
 
@@ -20,15 +22,16 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
   const name = launchName ?? 'A launch'
   const launchId = typeof payload.launchId === 'string' ? payload.launchId : null
   const steps: string[] = Array.isArray(payload.steps) ? payload.steps : typeof payload.step === 'string' ? [payload.step] : []
+  const labels = steps.map((k) => stepLabel(k)).join(', ')
   const at = launchId ? `/launches/${launchId}${steps.length === 1 ? `?step=${steps[0]}` : ''}` : '/launches'
   const brief = launchId ? `/launches/${launchId}?tab=brief` : '/launches'
   switch (kind) {
-    case 'launch.requested': return { title: `${name}: your answer is needed`, detail: steps.length ? `${plural(steps.length, 'step', 'steps')} waiting for you` : null, path: at }
-    case 'launch.answered': return { title: `${name}: a step was answered`, detail: null, path: at }
+    case 'launch.requested': return { title: `${name}: your answer is needed`, detail: steps.length ? `Waiting on you: ${labels}` : null, path: at }
+    case 'launch.answered': return { title: `${name}: a step was answered`, detail: labels || null, path: at }
     case 'launch.decided': return { title: `${name}: the decision was made`, detail: null, path: at }
     case 'launch.ready_for_signoff': return { title: `${name}: ready for the final decision`, detail: null, path: at }
-    case 'launch.reopened': return { title: `${name}: changed, please confirm your answer`, detail: null, path: at }
-    case 'launch.escalated': return { title: `${name}: a request is still waiting`, detail: null, path: at }
+    case 'launch.reopened': return { title: `${name}: changed, please confirm your answer`, detail: labels || null, path: at }
+    case 'launch.escalated': return { title: `${name}: a request is still waiting`, detail: labels || null, path: at }
     case 'launch.approver_missing': return { title: `${name}: a step has no ${T.approver}`, detail: null, path: at }
     case 'launch.readings_due': return { title: `${name}: record what the measures show`, detail: null, path: at }
     case 'launch.reviewer_away': return { title: typeof payload.away === 'string' ? `You are covering for ${payload.away}` : 'You are covering for someone who is away', detail: Array.isArray(payload.steps) ? payload.steps.join(', ') : null, path: '/launches' }
@@ -48,20 +51,25 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
   }
 }
 
-/** The newest messages for this person, and how many are unread. */
+/**
+ * This person's messages for the bell: the newest unread ones and the newest read ones (History), each list capped, and the number unread over the whole window, so a message that does
+ * not fit is still counted. A message moves from Unread to History when it is read.
+ */
 export async function listInbox(db: Queryable, userId: string, now: Date = new Date()): Promise<{ unread: number; items: InboxItem[] }> {
   const since = new Date(now.getTime() - INBOX_DAYS * 86_400_000).toISOString()
-  const rows = (
-    await db.query(
-      `select n.id, n.kind, n.payload, n.created_at, n.read_at, l.name as launch_name
-         from core.notifications n left join delivery.launches l on n.payload->>'launchId' is not null and l.id::text = n.payload->>'launchId'
-        where n.recipient_id = $1 and n.kind = any($2::text[]) and n.created_at > $3
-        order by n.created_at desc limit $4`,
-      [userId, INBOX_KINDS, since, INBOX_LIMIT],
-    )
-  ).rows as Row[]
-  const items = rows.map((r) => ({ id: r.id, kind: r.kind, ...describe(r.kind, r.payload ?? {}, r.launch_name), at: new Date(r.created_at).toISOString(), read: !!r.read_at }))
-  return { unread: items.filter((i) => !i.read).length, items }
+  const pick = async (read: boolean) =>
+    (
+      await db.query(
+        `select n.id, n.kind, n.payload, n.created_at, n.read_at, l.name as launch_name
+           from core.notifications n left join delivery.launches l on n.payload->>'launchId' is not null and l.id::text = n.payload->>'launchId'
+          where n.recipient_id = $1 and n.kind = any($2::text[]) and n.created_at > $3 and (n.read_at is not null) = $4
+          order by n.created_at desc limit $5`,
+        [userId, INBOX_KINDS, since, read, INBOX_LIMIT],
+      )
+    ).rows as Row[]
+  const rows = [...(await pick(false)), ...(await pick(true))].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at))
+  const unread = Number((await db.query(`select count(*)::int as n from core.notifications where recipient_id = $1 and kind = any($2::text[]) and created_at > $3 and read_at is null`, [userId, INBOX_KINDS, since])).rows[0].n)
+  return { unread, items: rows.map((r) => ({ id: r.id, kind: r.kind, ...describe(r.kind, r.payload ?? {}, r.launch_name), at: new Date(r.created_at).toISOString(), read: !!r.read_at })) }
 }
 
 /** Marks some (or all) of this person's messages read. Another person's ids do nothing. */

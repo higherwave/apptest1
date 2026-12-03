@@ -1,7 +1,8 @@
 import { Notification } from '@carbon/icons-react'
-import { Button, Popover, PopoverContent } from '@carbon/react'
+import { Button, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react'
 import { useState, type MouseEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { RightPanel } from '../components/RightPanel'
 import { useMarkNotificationsRead, useMe, useNotifications } from '../api/hooks'
 import styles from './NotificationBell.module.scss'
 
@@ -15,8 +16,9 @@ const ago = (iso: string, now = Date.now()) => {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`
 }
 
-// The bell in the app header: what has happened lately that concerns this person (a launch asking for an answer, a decision, a Conversational Intelligence alert or digest),
-// newest first, with a count of what is new. Opening one marks it read and goes to the page it is about. Hidden until there is a signed-in person or a demo visitor to show it to.
+// The bell in the app header: what has happened lately that concerns this person (a launch asking for an answer, a decision, a Conversational Intelligence alert or digest). It opens
+// a right-hand panel with two lists: Unread, the ones to act on, and History, the ones already opened. Opening one moves it to History and goes to the page it is about, so Unread
+// stays short. Each list shows the newest 30 of the last 60 days and scrolls; the count on the bell covers every unread one.
 export function NotificationBell() {
   const me = useMe()
   const inbox = useNotifications()
@@ -26,9 +28,13 @@ export function NotificationBell() {
   // The demo visitor's samples are not stored, so reading them is only remembered until the page is reloaded.
   const [seen, setSeen] = useState<Set<string>>(new Set())
   if (!me.data || !inbox.data) return null
-  const demo = me.data.via === 'anonymous' || !me.data.userId
+  const demo = me.data.via === 'anonymous' || me.data.via === 'open' || !me.data.userId
   const items = inbox.data.items.map((i) => ({ ...i, read: i.read || seen.has(i.id) }))
-  const unread = items.filter((i) => !i.read).length
+  const unreadItems = items.filter((i) => !i.read)
+  const history = items.filter((i) => i.read)
+  // What the server counted may be more than the list holds (it keeps the newest 30).
+  const unread = demo ? unreadItems.length : inbox.data.unread
+  const more = Math.max(0, unread - unreadItems.length)
 
   const read = (ids: string[] | 'all') => {
     setSeen((s) => new Set([...s, ...(ids === 'all' ? items.map((i) => i.id) : ids)]))
@@ -40,57 +46,75 @@ export function NotificationBell() {
     setOpen(false)
     navigate(path)
   }
+  const list = (rows: typeof items, empty: string, testid: string) =>
+    rows.length === 0 ? (
+      <p className={styles.empty} data-testid={`${testid}-empty`}>{empty}</p>
+    ) : (
+      <ul className={styles.list} data-testid={testid}>
+        {rows.map((i) => (
+          <li key={i.id}>
+            <a href={i.path} data-testid="bell-item" data-read={i.read ? 'true' : 'false'} className={cx(styles.item, !i.read && styles.unread)} onClick={go(i.id, i.path)}>
+              <span className={styles.dot} aria-hidden />
+              <span className={styles.body}>
+                <span className={styles.itemTitle}>{i.title}</span>
+                {i.detail && <span className={styles.detail}>{i.detail}</span>}
+                <span className={styles.when}>{ago(i.at)}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )
 
   return (
-    <div className={styles.wrap} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
-      <Popover open={open} align="bottom-end" dropShadow onRequestClose={() => setOpen(false)}>
-        <Button
-          kind="ghost"
-          size="md"
-          hasIconOnly
-          renderIcon={Notification}
-          iconDescription={unread ? `Notifications, ${unread} new` : 'Notifications'}
-          tooltipPosition="bottom"
-          className={cx(styles.button, open && styles.open)}
-          aria-haspopup="true"
-          aria-expanded={open}
-          data-testid="bell"
-          onClick={() => setOpen((o) => !o)}
-        />
-        {unread > 0 && (
-          <span className={styles.count} data-testid="bell-count" aria-hidden>
-            {unread > 9 ? '9+' : unread}
-          </span>
+    <div className={styles.wrap}>
+      <Button
+        kind="ghost"
+        size="md"
+        hasIconOnly
+        renderIcon={Notification}
+        iconDescription={unread ? `Notifications, ${unread} new` : 'Notifications'}
+        tooltipPosition="bottom"
+        className={cx(styles.button, open && styles.open)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-testid="bell"
+        onClick={() => setOpen(true)}
+      />
+      {unread > 0 && (
+        <span className={styles.count} data-testid="bell-count" aria-hidden>
+          {unread > 9 ? '9+' : unread}
+        </span>
+      )}
+      <RightPanel open={open} heading="Notifications" onClose={() => setOpen(false)}>
+        {/* Drawn only while open: a closed Carbon dialog keeps its content in the page, and its tabs would be counted as the page's own. */}
+        {open && (
+        <div className={styles.panelBody} data-testid="bell-panel">
+          <Tabs>
+            <TabList aria-label="Notification lists">
+              <Tab data-testid="bell-tab-unread">{unread > 0 ? `Unread (${unread})` : 'Unread'}</Tab>
+              <Tab data-testid="bell-tab-history">History</Tab>
+            </TabList>
+            <TabPanels>
+              <TabPanel className={styles.tabPanel}>
+                <div className={styles.actions}>
+                  <Button kind="ghost" size="sm" disabled={unread === 0} data-testid="bell-read-all" onClick={() => read('all')}>
+                    Mark all read
+                  </Button>
+                </div>
+                <div className={styles.scroll}>
+                  {list(unreadItems, 'You are all caught up. Launch requests, decisions and Conversational Intelligence alerts that need you will appear here.', 'bell-unread')}
+                  {more > 0 && <p className={styles.more} data-testid="bell-more">and {more} more unread, older than these. Mark all read to clear them.</p>}
+                </div>
+              </TabPanel>
+              <TabPanel className={styles.tabPanel}>
+                <div className={styles.scroll}>{list(history, 'Nothing here yet. A notification moves here once you open it.', 'bell-history')}</div>
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
+        </div>
         )}
-        <PopoverContent className={styles.panel}>
-          <div data-testid="bell-panel">
-            <div className={styles.head}>
-              <p className={styles.title}>Notifications</p>
-              <Button kind="ghost" size="sm" disabled={unread === 0} data-testid="bell-read-all" onClick={() => read('all')}>
-                Mark all read
-              </Button>
-            </div>
-            {items.length === 0 ? (
-              <p className={styles.empty} data-testid="bell-empty">Nothing yet. Launch requests, decisions and Conversational Intelligence alerts will appear here.</p>
-            ) : (
-              <ul className={styles.list}>
-                {items.map((i) => (
-                  <li key={i.id}>
-                    <a href={i.path} data-testid="bell-item" data-read={i.read ? 'true' : 'false'} className={cx(styles.item, !i.read && styles.unread)} onClick={go(i.id, i.path)}>
-                      <span className={styles.dot} aria-hidden />
-                      <span className={styles.body}>
-                        <span className={styles.itemTitle}>{!i.read && <span className={styles.srOnly}>New: </span>}{i.title}</span>
-                        {i.detail && <span className={styles.detail}>{i.detail}</span>}
-                        <span className={styles.when}>{ago(i.at)}</span>
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </PopoverContent>
-      </Popover>
+      </RightPanel>
     </div>
   )
 }
