@@ -6,6 +6,7 @@ import { getWeights, listTopics, opportunityOf, ORIGIN_SOURCES, type Opportunity
 import { suggestQuestions, type Channel, type Suggested } from './pulse-topics.js'
 import { createProjectIn } from './projects.js'
 import { insertMany } from './sql.js'
+import { topicLifecycle, type LifecycleEntry } from './topic-links.js'
 
 export class UnknownTopic extends Error {}
 
@@ -13,6 +14,8 @@ export type Quote = { id: string; body: string; kind: string; channel: Channel; 
 export type TopicDetail = Topic & {
   quotes: Quote[]
   people: { name: string; signals: number }[]
+  /** The projects linked to the topic and how far each has come. */
+  lifecycle: LifecycleEntry[]
 }
 
 const QUOTES = `select s.id, s.body, s.kind, s.channel, s.source_label, s.source_url, s.said_by, s.account, to_char(s.occurred_on, 'YYYY-MM-DD') as occurred_on, s.created_at,
@@ -38,7 +41,7 @@ export async function topicDetail(db: Queryable, ctx: RequestContext, id: string
   const topic = (await listTopics(db, ctx, new Date(), origin)).topics.find((t) => t.id === id)
   if (!topic) return null
   const rows = (await db.query(QUOTES, [ctx.workspaceId, [id], origin ? ORIGIN_SOURCES[origin] : null])).rows
-  return { ...topic, quotes: rows.map(toQuote), people: tally(rows.map((r) => r.said_by)) }
+  return { ...topic, quotes: rows.map(toQuote), people: tally(rows.map((r) => r.said_by)), lifecycle: await topicLifecycle(db, ctx.workspaceId, id) }
 }
 
 /** Suggested questions for the chosen topics (in the order given), worked out from their own signals. */
@@ -80,7 +83,7 @@ export type Origin = { topics: { id: string | null; title: string }[]; signals: 
 
 /** Where a project came from, if it was started from Pulse topics; null otherwise. */
 export async function originOf(db: Queryable, ctx: RequestContext, projectId: string): Promise<Origin | null> {
-  const rows = (await db.query(`select topic_id, topic_title, signal_count from core.pulse_project_links where workspace_id = $1 and project_id = $2 order by created_at, topic_title`, [ctx.workspaceId, projectId])).rows
+  const rows = (await db.query(`select topic_id, topic_title, signal_count from core.pulse_project_links where workspace_id = $1 and project_id = $2 and origin = 'started_from' and state <> 'removed' order by created_at, topic_title`, [ctx.workspaceId, projectId])).rows
   if (!rows.length) return null
   return { topics: rows.map((r) => ({ id: r.topic_id ?? null, title: r.topic_title })), signals: rows.reduce((a, r) => a + Number(r.signal_count), 0) }
 }

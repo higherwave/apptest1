@@ -130,7 +130,7 @@ async function recordAutomatic(db: Queryable, workspaceId: string, watch: Watch,
 export async function checkWatch(db: Queryable, workspaceId: string, watch: Watch, today: string): Promise<Check> {
   const days = Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${watch.startedOn}T00:00:00Z`)) / 86_400_000))
   // The topics are followed to where they are now (a merged topic's signals live in the one it became).
-  const after = await countsBetween(db, workspaceId, watch.topics.map((t) => t.id), watch.cohort, watch.startedOn, addDays(today, 1))
+  const after = await countsBetween(db, workspaceId, watch.topics.map((t) => t.id), watch.cohort, watch.startedOn, addDays(today, 1), watch.scope === 'words' ? watch.words : null)
   const j = judge(watch.baseline, { ...after, days })
   const prior = (await db.query(`select verdict from delivery.launch_watch_checks where watch_id = $1 and checked_on < $2::date order by checked_on desc limit 1`, [watch.id, today])).rows[0]
   const changed = !prior || prior.verdict !== j.verdict

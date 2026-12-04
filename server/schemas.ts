@@ -266,6 +266,7 @@ export const setUpLaunchSchema = z.object({
   briefNotes: z.string().max(8000).optional(),
 })
 export const launchAnswerSchema = z.object({ answer: z.enum(LAUNCH_ANSWERS), rationale: z.string().trim().max(4000).default('') })
+export const topicLinkSchema = z.object({ topicId: z.string().uuid(), state: z.enum(['confirmed', 'removed']) })
 export const launchLinkSchema = z.object({ title: z.string().trim().max(120).optional(), url: z.string().trim().min(1, 'Enter a link.').max(2000) })
 
 // Launch approvers (Settings, Approvals): one step as the panel shows it. Approver and backup are people (user ids); each team uses the workspace's, its own, or not the step.

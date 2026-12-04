@@ -1,0 +1,36 @@
+@use '../tokens' as tokens;
+
+// Five steps in a row that wrap on a narrow window; the step the project is at is marked, the steps before it are filled.
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+  min-inline-size: 0;
+  padding: var(--at-space-sm) var(--at-space-md);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-md);
+  background: var(--at-canvas);
+
+  &[data-state='done'] { background: var(--at-tint-mint); }
+  &[data-state='current'] { border-color: var(--at-primary); background: var(--at-surface-soft); }
+  &[data-state='next'] { color: var(--at-muted); }
+}
+
+.name {
+  @include tokens.role('label-md');
+}
+
+.detail {
+  @include tokens.role('meta');
+  color: var(--at-muted);
+}

@@ -25,7 +25,7 @@ export type LaunchSuccess = {
   /** What customers say about the topics the launch came from (rules, no model); null when it did not come from Pulse topics or has no go. */
   watch: LaunchWatchView | null
 }
-export type LaunchWatchView = { startedOn: string; topics: WatchedTopic[]; cohortAccounts: number; baseline: Counts; latest: Check | null; history: Check[] }
+export type LaunchWatchView = { startedOn: string; topics: WatchedTopic[]; cohortAccounts: number; baseline: Counts; latest: Check | null; history: Check[]; /** What is watched: the whole topic, or only the signals that use the words of the release's requirements (and those words). */ scope: 'topic' | 'words'; words: string[]; /** Other launches watching one of the same topics: what customers say is then shared between them. */ others: { launchId: string; launchName: string; startedOn: string }[] }
 
 const POINTS = [
   { key: 'd30', label: '30 days', days: 30 },
@@ -50,7 +50,16 @@ export async function launchSuccess(db: Queryable, workspaceId: string, launchId
   const { version, items } = await getLaunchMeasures(db, launchId)
   const w = await getWatch(db, workspaceId, launchId)
   const history = w ? await getChecks(db, workspaceId, w.id) : []
-  const watch: LaunchWatchView | null = w ? { startedOn: w.startedOn, topics: w.topics, cohortAccounts: w.cohort.length, baseline: w.baseline, latest: history[history.length - 1] ?? null, history } : null
+  const others = w
+    ? (
+        await db.query(
+          `select w2.launch_id, l.name, to_char(w2.started_on, 'YYYY-MM-DD') as started_on from delivery.launch_watches w2 join delivery.launches l on l.id = w2.launch_id
+            where w2.workspace_id = $1 and w2.launch_id <> $2 and exists (select 1 from jsonb_array_elements(w2.topics) t where t->>'id' = any($3::text[])) order by w2.started_on`,
+          [workspaceId, launchId, w.topics.map((t) => t.id)],
+        )
+      ).rows.map((r) => ({ launchId: r.launch_id as string, launchName: r.name as string, startedOn: r.started_on as string }))
+    : []
+  const watch: LaunchWatchView | null = w ? { startedOn: w.startedOn, topics: w.topics, cohortAccounts: w.cohort.length, baseline: w.baseline, latest: history[history.length - 1] ?? null, history, scope: w.scope, words: w.scope === 'words' ? w.words.slice(0, 12) : [], others } : null
   return {
     published: launch.brief.published,
     projectId: launch.projectId,

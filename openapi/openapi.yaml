@@ -2029,6 +2029,45 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /projects/{id}/topic-links:
+    get:
+      operationId: getTopicLinks
+      summary: >
+        The Conversational Intelligence topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share (a suggestion
+        counts only when strong, or once a person confirms it). Anyone who may see the project reads it; an editor also brings the suggestions up to date. Fixed once the launch's watch has started.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: The links and the topics that could be added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TopicLinks' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setTopicLink
+      summary: Confirms a link (adding it when there was none) or removes it. Editors of the project's team only. 409 `watch_started` once the launch's watch has started.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TopicLinkRequest' }
+      responses:
+        '200':
+          description: The links as they are now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TopicLinks' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /connections:
     get:
       operationId: getConnections
@@ -5553,8 +5592,24 @@ components:
       allOf:
         - { $ref: '#/components/schemas/PulseTopic' }
         - type: object
-          required: [quotes, people]
+          required: [quotes, people, lifecycle]
           properties:
+            lifecycle:
+              type: array
+              description: The projects linked to the topic and how far each has come, launched first.
+              items:
+                type: object
+                required: [projectId, projectName, origin, counts, stage, launchId, launchName, goOn, verdict]
+                properties:
+                  projectId: { type: string }
+                  projectName: { type: string }
+                  origin: { type: string, enum: [started_from, inferred, added] }
+                  counts: { type: boolean, description: False for a suggestion not yet strong enough or confirmed. }
+                  stage: { type: string, enum: [research, requirements, launch, launched] }
+                  launchId: { type: [string, 'null'] }
+                  launchName: { type: [string, 'null'] }
+                  goOn: { type: [string, 'null'], description: The day of the final go. }
+                  verdict: { type: [string, 'null'], enum: [improving, no_change, worse, too_early, not_enough_signal, null] }
             quotes: { type: array, items: { $ref: '#/components/schemas/PulseQuote' } }
             people:
               type: array
@@ -5679,6 +5734,36 @@ components:
                             confidence: { type: string, enum: [high, medium, low] }
                             checkedOn: { type: string }
                             reason: { type: string }
+    TopicLinkRequest:
+      type: object
+      required: [topicId, state]
+      properties:
+        topicId: { type: string }
+        state: { type: string, enum: [confirmed, removed] }
+    TopicLinks:
+      type: object
+      required: [links, available, locked]
+      properties:
+        links:
+          type: array
+          items:
+            type: object
+            required: [id, topicId, title, origin, state, strength, reason, signals, counts]
+            properties:
+              id: { type: string }
+              topicId: { type: string }
+              title: { type: string }
+              origin: { type: string, enum: [started_from, inferred, added] }
+              state: { type: string, enum: [confirmed, suggested] }
+              strength: { type: [number, 'null'], description: How well an inferred link matches, 0 to 1. Null for a link a person made. }
+              reason: { type: [string, 'null'], description: The words they share, for an inferred link. }
+              signals: { type: integer, description: Signals in the topic now. }
+              counts: { type: boolean, description: True when the link counts (confirmed, or a suggestion strong enough). }
+        available:
+          type: array
+          description: Topics a person could add.
+          items: { type: object, required: [id, title, signals], properties: { id: { type: string }, title: { type: string }, signals: { type: integer } } }
+        locked: { type: boolean, description: True once the launch's watch has started; the topics are then fixed. }
     LaunchReadingRequest:
       type: object
       required: [on, value, verdict]
@@ -5717,7 +5802,7 @@ components:
             expected: { type: number, description: What the cohort would have said by now at its pace before launch. }
     LaunchWatch:
       type: object
-      required: [startedOn, topics, cohortAccounts, baseline, latest, history]
+      required: [startedOn, topics, cohortAccounts, baseline, latest, history, scope, words, others]
       description: What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Conversational Intelligence topics.
       properties:
         startedOn: { type: string }
@@ -5734,6 +5819,12 @@ components:
             cohortAccounts: { type: integer }
         latest: { oneOf: [{ $ref: '#/components/schemas/LaunchWatchCheck' }, { type: 'null' }] }
         history: { type: array, items: { $ref: '#/components/schemas/LaunchWatchCheck' }, description: Readings, oldest first. }
+        scope: { type: string, enum: [topic, words], description: "What is watched: the whole topic, or only the signals that use at least two of the release's requirement words." }
+        words: { type: array, items: { type: string }, description: The first of those words, when the scope is words. }
+        others:
+          type: array
+          description: Other launches watching one of the same topics, earliest first; what customers say is then shared between them.
+          items: { type: object, required: [launchId, launchName, startedOn], properties: { launchId: { type: string }, launchName: { type: string }, startedOn: { type: string } } }
     LaunchMeasure:
       type: object
       required: [id, metricKind, detail, comparison, valueA, valueB, unit, requirementKeys, checkins, result]

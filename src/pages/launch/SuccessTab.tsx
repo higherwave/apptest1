@@ -6,6 +6,7 @@ import { useLaunchSuccess, useSaveLaunchMeasures, useSaveLaunchReading } from '.
 import { MEASURE_COMPARISONS, MEASURE_KINDS, readingText, sentenceText } from '../../../shared/measure.mjs'
 import { dayText } from './launchText'
 import { WatchSection } from './WatchSection'
+import { WatchTopics } from './WatchTopics'
 import measureStyles from '../measure/MeasurePanel.module.scss'
 import styles from './SuccessTab.module.scss'
 
@@ -235,6 +236,8 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
         )}
         {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={error} data-testid="expectation-error" />}
       </section>
+
+      <WatchTopics projectId={data.projectId} canEdit={canEdit} launched={data.locked} goOn={data.approvedOn} verdict={data.watch?.latest?.verdict ?? null} />
 
       {data.watch && <WatchSection watch={data.watch} />}
     </div>

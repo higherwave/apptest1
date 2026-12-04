@@ -10,13 +10,20 @@ import type { Db, Env, Queryable } from './db.js'
 import type { Mailer } from './mailer.js'
 import { noticeVerdict } from './launch-notices.js'
 import { normalizeAccount } from './pulse-accounts.js'
+import { COUNTS_SQL, inferTopicLinks } from './topic-links.js'
+import { terms } from './pulse-topics.js'
+import { RULES } from './closed-loop-verdict.js'
 import { checkWatches, worthTelling } from './closed-loop-verdict.js'
 
 export const BASELINE_DAYS = 60
 
 export type WatchedTopic = { id: string; title: string }
 export type Counts = { days: number; from: string; to: string; cohort: number; topic: number; all: number; cohortAccounts: number }
-export type Watch = { id: string; launchId: string; projectId: string; startedOn: string; topics: WatchedTopic[]; cohort: string[]; baseline: Counts }
+export type Scope = 'topic' | 'words'
+export type Watch = { id: string; launchId: string; projectId: string; startedOn: string; topics: WatchedTopic[]; cohort: string[]; baseline: Counts; /** 'words': only signals that use at least MIN_SHARED of `words` count; 'topic': the whole topic. */ scope: Scope; words: string[] }
+
+/** A signal is about the release when it uses at least this many of its words. */
+export const MIN_SHARED = 2
 export type StartResult = 'created' | 'exists' | 'not_launched' | 'not_from_pulse'
 
 const day = (d: Date) => d.toISOString().slice(0, 10)
@@ -26,26 +33,43 @@ export const addDays = (d: string, n: number) => {
   return day(x)
 }
 
-type SignalRow = { id: string; on: string; account: string | null; topicId: string | null }
+type SignalRow = { id: string; on: string; account: string | null; topicId: string | null; body: string }
 
 /** Problem signals (kept, not praise) dated from `from` up to but not including `to`, each with the topic it is in. */
 async function problemSignals(db: Queryable, workspaceId: string, from: string, to: string): Promise<SignalRow[]> {
   const rows = (
     await db.query(
-      `select s.id, to_char(coalesce(s.occurred_on, s.created_at::date), 'YYYY-MM-DD') as day, s.account, ts.topic_id
+      `select s.id, to_char(coalesce(s.occurred_on, s.created_at::date), 'YYYY-MM-DD') as day, s.account, s.body, ts.topic_id
          from core.pulse_signals s left join core.pulse_topic_signals ts on ts.signal_id = s.id
         where s.workspace_id = $1 and s.status = 'kept' and s.kind <> 'praise' and coalesce(s.occurred_on, s.created_at::date) >= $2::date and coalesce(s.occurred_on, s.created_at::date) < $3::date`,
       [workspaceId, from, to],
     )
   ).rows
-  return rows.map((r) => ({ id: r.id as string, on: r.day as string, account: r.account ? normalizeAccount(String(r.account)) || null : null, topicId: (r.topic_id as string | null) ?? null }))
+  return rows.map((r) => ({ id: r.id as string, on: r.day as string, account: r.account ? normalizeAccount(String(r.account)) || null : null, topicId: (r.topic_id as string | null) ?? null, body: r.body as string }))
+}
+
+/** Whether a signal uses at least MIN_SHARED of the release's words. */
+export const aboutWords = (body: string, words: string[]): boolean => {
+  const set = new Set(words)
+  let n = 0
+  for (const w of new Set(terms(body))) if (set.has(w) && ++n >= MIN_SHARED) return true
+  return false
+}
+
+/** The words of a project's published requirements (titles and summaries), the vocabulary of what the release is about. At most 60, the ones used most first. */
+export async function releaseWords(db: Queryable, workspaceId: string, projectId: string): Promise<string[]> {
+  const spec = (await db.query(`select id from delivery.specs where project_id = $1 and workspace_id = $2 and status = 'published' order by published_at desc limit 1`, [projectId, workspaceId])).rows[0]
+  if (!spec) return []
+  const used = new Map<string, number>()
+  for (const r of (await db.query(`select title, summary from delivery.stories where spec_id = $1 and kind = 'requirement'`, [spec.id])).rows) for (const w of terms(`${r.title} ${r.summary ?? ''}`)) used.set(w, (used.get(w) ?? 0) + 1)
+  return [...used.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 60).map(([w]) => w)
 }
 
 /** The counts for the days from `from` up to but not including `to`, for these topics and this cohort. */
-export async function countsBetween(db: Queryable, workspaceId: string, topicIds: string[], cohort: string[], from: string, to: string): Promise<Counts> {
+export async function countsBetween(db: Queryable, workspaceId: string, topicIds: string[], cohort: string[], from: string, to: string, words: string[] | null = null): Promise<Counts> {
   const rows = await problemSignals(db, workspaceId, from, to)
   const topic = new Set(topicIds)
-  const mine = rows.filter((r) => r.topicId && topic.has(r.topicId))
+  const mine = rows.filter((r) => r.topicId && topic.has(r.topicId) && (!words || aboutWords(r.body, words)))
   const inCohort = new Set(cohort)
   const cohortRows = mine.filter((r) => r.account && inCohort.has(r.account))
   const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
@@ -54,7 +78,7 @@ export async function countsBetween(db: Queryable, workspaceId: string, topicIds
 
 /** The live topics a project was started from: a topic that was merged is followed to the one it became; one that is gone is left out. */
 export async function watchedTopics(db: Queryable, workspaceId: string, projectId: string): Promise<WatchedTopic[]> {
-  const links = (await db.query(`select topic_id from core.pulse_project_links where workspace_id = $1 and project_id = $2 and topic_id is not null`, [workspaceId, projectId])).rows as { topic_id: string }[]
+  const links = (await db.query(`select k.topic_id from core.pulse_project_links k where k.workspace_id = $1 and k.project_id = $2 and k.topic_id is not null and ${COUNTS_SQL}`, [workspaceId, projectId])).rows as { topic_id: string }[]
   const out = new Map<string, WatchedTopic>()
   for (const l of links) {
     let id: string | null = l.topic_id
@@ -77,10 +101,10 @@ export async function goDay(db: Queryable, launchId: string): Promise<string | n
   return r && (r.answer === 'go' || r.answer === 'go_with_conditions') ? (r.day as string) : null
 }
 
-const toWatch = (r: Record<string, any>): Watch => ({ id: r.id, launchId: r.launch_id, projectId: r.project_id, startedOn: r.started_on, topics: r.topics ?? [], cohort: r.cohort ?? [], baseline: r.baseline ?? {} })
+const toWatch = (r: Record<string, any>): Watch => ({ id: r.id, launchId: r.launch_id, projectId: r.project_id, startedOn: r.started_on, topics: r.topics ?? [], cohort: r.cohort ?? [], baseline: r.baseline ?? {}, scope: r.scope ?? 'topic', words: r.words ?? [] })
 
 export async function getWatch(db: Queryable, workspaceId: string, launchId: string): Promise<Watch | null> {
-  const r = (await db.query(`select id, launch_id, project_id, to_char(started_on, 'YYYY-MM-DD') as started_on, topics, cohort, baseline from delivery.launch_watches where workspace_id = $1 and launch_id = $2`, [workspaceId, launchId])).rows[0]
+  const r = (await db.query(`select id, launch_id, project_id, to_char(started_on, 'YYYY-MM-DD') as started_on, topics, cohort, baseline, scope, words from delivery.launch_watches where workspace_id = $1 and launch_id = $2`, [workspaceId, launchId])).rows[0]
   return r ? toWatch(r) : null
 }
 
@@ -94,17 +118,33 @@ export async function startWatch(db: Queryable, workspaceId: string, launchId: s
   const started = await goDay(db, launchId)
   if (!started) return 'not_launched'
   if ((await db.query(`select 1 from delivery.launch_watches where launch_id = $1`, [launchId])).rows.length) return 'exists'
+  // Topics the project is about but was not started from are found now, so the watch includes the strong ones.
+  await inferTopicLinks(db, workspaceId, launch.project_id)
   const topics = await watchedTopics(db, workspaceId, launch.project_id)
   if (!topics.length) return 'not_from_pulse'
   const topicIds = topics.map((t) => t.id)
-  // The cohort: every account that raised these topics before the go, however long ago.
+  // The cohort: every account that raised these topics before the go, however long ago. First by the words of the release (a broad topic may be split over several projects); when too little
+  // matches to compare with, the whole topic is watched instead.
   const before = await problemSignals(db, workspaceId, '1970-01-01', started)
-  const cohort = [...new Set(before.filter((r) => r.topicId && topicIds.includes(r.topicId) && r.account).map((r) => r.account as string))].sort()
-  const baseline = await countsBetween(db, workspaceId, topicIds, cohort, addDays(started, -BASELINE_DAYS), started)
+  const inTopic = before.filter((r) => r.topicId && topicIds.includes(r.topicId) && r.account)
+  const words = await releaseWords(db, workspaceId, launch.project_id)
+  const cohortOf = (rows: SignalRow[]) => [...new Set(rows.map((r) => r.account as string))].sort()
+  let scope: Scope = 'topic'
+  let cohort = cohortOf(inTopic)
+  let baseline = await countsBetween(db, workspaceId, topicIds, cohort, addDays(started, -BASELINE_DAYS), started)
+  if (words.length >= 4) {
+    const narrow = cohortOf(inTopic.filter((r) => aboutWords(r.body, words)))
+    const counts = await countsBetween(db, workspaceId, topicIds, narrow, addDays(started, -BASELINE_DAYS), started, words)
+    if (counts.cohort >= RULES.MIN_BASELINE_SIGNALS && counts.cohortAccounts >= RULES.MIN_BASELINE_ACCOUNTS) {
+      scope = 'words'
+      cohort = narrow
+      baseline = counts
+    }
+  }
   const made = await db.query(
-    `insert into delivery.launch_watches (workspace_id, launch_id, project_id, started_on, topics, cohort, baseline) values ($1, $2, $3, $4::date, $5::jsonb, $6::jsonb, $7::jsonb)
+    `insert into delivery.launch_watches (workspace_id, launch_id, project_id, started_on, topics, cohort, baseline, scope, words) values ($1, $2, $3, $4::date, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9::jsonb)
      on conflict (launch_id) do nothing returning id`,
-    [workspaceId, launchId, launch.project_id, started, JSON.stringify(topics), JSON.stringify(cohort), JSON.stringify(baseline)],
+    [workspaceId, launchId, launch.project_id, started, JSON.stringify(topics), JSON.stringify(cohort), JSON.stringify(baseline), scope, JSON.stringify(scope === 'words' ? words : [])],
   )
   return made.rows.length ? 'created' : 'exists'
 }
@@ -115,7 +155,7 @@ export async function startMissingWatches(db: Queryable, workspaceId: string): P
     await db.query(
       `select l.id from delivery.launches l
         where l.workspace_id = $1 and not exists (select 1 from delivery.launch_watches w where w.launch_id = l.id)
-          and exists (select 1 from core.pulse_project_links k where k.project_id = l.project_id)`,
+          and exists (select 1 from delivery.launch_answers a where a.launch_id = l.id and a.step = 'final_decision' and a.answered_at > now() - interval '200 days')`,
       [workspaceId],
     )
   ).rows as { id: string }[]

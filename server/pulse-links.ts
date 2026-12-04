@@ -40,7 +40,7 @@ export async function linksFor(db: Queryable, workspaceId: string, topics: { id:
   const made = (
     await db.query(
       `select l.topic_id, p.id, p.name from core.pulse_project_links l join core.projects p on p.id = l.project_id
-        where l.workspace_id = $1 and l.topic_id = any($2::uuid[]) order by p.created_at, p.name`,
+        where l.workspace_id = $1 and l.topic_id = any($2::uuid[]) and (l.state = 'confirmed' or (l.state = 'suggested' and l.strength >= 0.7)) order by p.created_at, p.name`,
       [workspaceId, topics.map((t) => t.id)],
     )
   ).rows

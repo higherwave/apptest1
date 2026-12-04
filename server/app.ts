@@ -25,7 +25,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, reviewerAwaySchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   CannotUndo, getBoard, getStory, moveStory, NoBoard, NothingToUndo, patchStory, saveChecklist, StoryNotFound, StoryVersionConflict, undoMove, UnknownChecklistItem,
 } from './stories.js'
@@ -65,6 +65,7 @@ import { runDemoFeed } from './pulse-demo-feed.js'
 import { receivesAlerts, runPulseAlerts, sendTestAlert } from './pulse-alerts.js'
 import { runPulseDigest, sendSampleDigest } from './pulse-digest.js'
 import { runClosedLoop, startWatch } from './closed-loop.js'
+import { listTopicLinks, setLinkState, UnknownTopic as UnknownLinkTopic, WatchStarted } from './topic-links.js'
 import { demoInbox, listInbox, markRead } from './inbox.js'
 import { lastSent, sendRequirements } from './confluence-pages.js'
 import { baseUrlFor } from './workspace-urls.js'
@@ -1200,6 +1201,31 @@ export function createApp(options: AppOptions = {}) {
     const lock = await projectLock(getDb(), id)
     c.header('Cache-Control', 'no-store')
     return c.json({ ...lock, canReopen: lock.locked && !lock.permanent && !c.get('ctx').anonymous && (await mayReopen(getDb(), c.get('ctx'), id)) })
+  })
+
+  // The Conversational Intelligence topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share. Anyone who may
+  // see the project reads them; someone who may edit also brings the suggestions up to date. They are fixed once the launch's watch has started.
+  app.get('/projects/:id/topic-links', withReadContext, async (c) => {
+    const id = projectId(c)
+    const ctx = c.get('ctx')
+    if (!(await getProjectDetail(getDb(), ctx.workspaceId, id))) throw new ApiError(404, 'not_found', 'No such project.')
+    c.header('Cache-Control', 'no-store')
+    return c.json(await listTopicLinks(getDb(), ctx.workspaceId, id, !ctx.anonymous && (ctx.role === 'owner' || ctx.role === 'editor')))
+  })
+  app.put('/projects/:id/topic-links', withContext, async (c) => {
+    const id = projectId(c)
+    requireEditor(c)
+    const input = parseBody(topicLinkSchema, await readJson(c))
+    const ctx = c.get('ctx')
+    try {
+      await setLinkState(getDb(), ctx, id, input.topicId, input.state)
+    } catch (err) {
+      if (err instanceof WatchStarted) throw new ApiError(409, 'watch_started', 'The launch is already being watched, so the topics it watches are fixed.')
+      if (err instanceof UnknownLinkTopic) throw new ApiError(404, 'not_found', 'No such topic.')
+      throw err
+    }
+    c.header('Cache-Control', 'no-store')
+    return c.json(await listTopicLinks(getDb(), ctx.workspaceId, id, false))
   })
 
   // Returns published requirements to draft (a workspace owner, or the launch's final approver; never once a Jira ticket exists). A reason is required and is audited.

@@ -1,4 +1,5 @@
 import { addressedNote } from './addressed'
+import { LifecycleStrip } from '../../components/LifecycleStrip'
 import { useState } from 'react'
 import { ArrowLeft } from '@carbon/icons-react'
 import { Select, SelectItem, Tag } from '@carbon/react'
@@ -106,6 +107,24 @@ export function TopicDetailPage() {
               </p>
             )}
           </section>
+
+          {t.lifecycle.length > 0 && (
+            <section className={styles.card} aria-label="Projects and launches" data-testid="topic-lifecycle">
+              <h2 className={styles.head}>Projects and launches</h2>
+              <p className={styles.note}>Every project linked to this topic, whether it was started from here or matched by the words it shares, and how far each has come. A launch stays here so signals that keep arriving are read against it.</p>
+              <ul className={styles.list}>
+                {t.lifecycle.map((e) => (
+                  <li key={e.projectId} data-testid={`lifecycle-${e.projectId}`}>
+                    <p className={styles.note}>
+                      <PeekLink target={{ kind: 'project', id: e.projectId }}>{e.projectName}</PeekLink>
+                      {e.origin === 'started_from' ? ' · started from this topic' : e.origin === 'added' ? ' · added by a person' : e.counts ? ' · matched by shared words' : ' · possibly related, not counted yet'}
+                    </p>
+                    <LifecycleStrip label={`Where ${e.projectName} is`} stage={e.stage} signals={t.signals} goOn={e.goOn} verdict={e.verdict} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className={styles.cols}>
             <div className={styles.card} data-testid="topic-accounts">

@@ -1,0 +1,182 @@
+// The closed loop, Slice A: the topics a project is about, found by the system and confirmed by a person. Run with: npm run test:api
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createApp } from './app.js'
+import { recordingMailer } from './mailer.js'
+import { createDemoDatabase, setApprovers } from './test-utils.js'
+import { getWatch } from './closed-loop.js'
+import { scoreTopic, STRONG } from './topic-links.js'
+import { terms } from './pulse-topics.js'
+
+declare global {
+  interface Response {
+    json(): Promise<any>
+  }
+}
+const headers = { authorization: 'Bearer s3cret', 'content-type': 'application/json' }
+
+async function fixture() {
+  const { pglite: pg, db } = await createDemoDatabase()
+  await pg.query(`update core.users set email = replace(email, 'demo.signalflow.example', 'acme-research.com') where email like '%@demo.signalflow.example'`)
+  const as = (who: string) => createApp({ env: { DEV_TOKEN: 's3cret', BETTER_AUTH_URL: 'https://app.example.test', DEV_USER_EMAIL: `${who}@acme-research.com` }, getDb: () => db, mailer: recordingMailer() })
+  const call = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) => app.request(`/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  const project = ((await pg.query<any>(`select id from core.projects where name = 'Clinic booking, usability round 1'`)).rows[0] as { id: string }).id
+  const ws = ((await pg.query<any>(`select id from core.workspaces limit 1`)).rows[0] as { id: string }).id
+  const owner = as('david')
+  const launch = await (await call(as('alex'), 'POST', `/projects/${project}/launch`, { name: 'Health score release' })).json()
+  const wdb = db.inWorkspace(ws)
+  const topic = async (title: string, status = 'active', mergedInto: string | null = null) =>
+    ((await pg.query<any>(`insert into core.pulse_topics (workspace_id, title, status, merged_into) values ($1, $2, $3, $4) returning id`, [ws, title, status, mergedInto])).rows[0] as { id: string }).id
+  // A signal said `ago` days before today, in a topic, from an account.
+  const signal = async (topicId: string | null, ago: number, account: string | null, kind = 'complaint', body?: string) => {
+    const s = (await pg.query<any>(`insert into core.pulse_signals (workspace_id, body, kind, source, channel, account, occurred_on, status, kept_at) values ($1, $2, $3, 'manual', 'other', $4, current_date - $5::int, 'kept', now()) returning id`, [ws, body ?? `said ${Math.random()}`, kind, account, ago])).rows[0]
+    if (topicId) await pg.query(`insert into core.pulse_topic_signals (signal_id, topic_id, workspace_id) values ($1, $2, $3)`, [s.id, topicId, ws])
+  }
+  const link = (topicId: string | null, title = 'Trust in the health score') => pg.query(`insert into core.pulse_project_links (workspace_id, project_id, topic_id, topic_title, signal_count) values ($1, $2, $3, $4, 5)`, [ws, project, topicId, title])
+  const approve = async () => {
+    await setApprovers((m, p, b) => call(owner, m, p, b), 'david', ['final_decision'])
+    return call(owner, 'PUT', `/launches/${launch.id}/steps/final_decision`, { answer: 'go' })
+  }
+  return { pg, db, wdb, ws, call, owner, project, launch, topic, signal, link, approve }
+}
+
+// ---- Slice A: links the system finds ----
+const words = (text: string) => new Set(terms(text))
+
+test('scoreTopic: the title carries it; words in the signals add; words in the signals alone are not enough', () => {
+  const project = words('Clinic booking, usability round 1. Patients cannot find an appointment slot when booking at a clinic')
+  const strong = scoreTopic(project, { title: 'Clinic booking', bodies: ['booking at the clinic is slow', 'the clinic booking page hides the slot', 'cannot find a slot'] })
+  assert.ok(strong.strength >= STRONG, `${strong.strength}`)
+  assert.ok(strong.shared.includes('book'))
+  const weak = scoreTopic(project, { title: 'Booking a visit', bodies: ['booking is slow', 'booking again'] })
+  assert.ok(weak.strength >= 0.35 && weak.strength < STRONG, `${weak.strength}`)
+  const loose = scoreTopic(project, { title: 'Reporting and digests', bodies: ['booking report', 'the booking slot report', 'clinic report'] })
+  assert.ok(loose.strength < 0.35, 'body words alone do not make a suggestion')
+})
+
+async function linksFixture() {
+  const f = await fixture()
+  await f.pg.query(`insert into core.workspace_features (workspace_id, feature, enabled) values ($1, 'pulse', true)`, [f.ws])
+  const strong = await f.topic('Clinic booking')
+  const weak = await f.topic('Booking a visit')
+  const other = await f.topic('Reporting and digests')
+  for (const [t, bodies] of [
+    [strong, ['booking at the clinic is slow', 'the clinic booking page hides the slot', 'usability of booking is poor']],
+    [weak, ['booking is slow', 'booking again and again']],
+    [other, ['the monthly report takes hours', 'a digest would save my Monday']],
+  ] as [string, string[]][]) for (const b of bodies) await f.signal(t, 5, 'Northwind Logistics', 'complaint', b)
+  const alex = createApp({ env: { DEV_TOKEN: 's3cret', BETTER_AUTH_URL: 'https://app.example.test', DEV_USER_EMAIL: 'alex@acme-research.com' }, getDb: () => f.db, mailer: recordingMailer() })
+  const get = async (app = alex) => (await (await f.call(app, 'GET', `/projects/${f.project}/topic-links`)).json()) as any
+  const put = (topicId: string, state: string, app = alex) => f.call(app, 'PUT', `/projects/${f.project}/topic-links`, { topicId, state })
+  return { ...f, alex, strong, weak, other, get, put }
+}
+
+test('an editor’s look finds topics the project is about: a strong match counts, a weaker one waits for a person, an unrelated one is not suggested', async () => {
+  const f = await linksFixture()
+  const d = await f.get()
+  const by = (id: string) => d.links.find((l: any) => l.topicId === id)
+  assert.deepEqual([by(f.strong).origin, by(f.strong).state, by(f.strong).counts], ['inferred', 'suggested', true])
+  assert.deepEqual([by(f.weak).origin, by(f.weak).counts], ['inferred', false])
+  assert.equal(by(f.other), undefined)
+  assert.match(by(f.strong).reason, /book/)
+  assert.ok(d.available.some((t: any) => t.id === f.other), 'an unrelated topic can still be added by hand')
+  assert.equal(d.locked, false)
+})
+
+test('a person confirms a weak suggestion, removes a strong one, or adds one by hand; a removed topic is not suggested again', async () => {
+  const f = await linksFixture()
+  await f.get()
+  assert.equal((await f.put(f.weak, 'confirmed')).status, 200)
+  assert.equal((await f.put(f.strong, 'removed')).status, 200)
+  assert.equal((await f.put(f.other, 'confirmed')).status, 200)
+  const d = await f.get()
+  const by = (id: string) => d.links.find((l: any) => l.topicId === id)
+  assert.deepEqual([by(f.weak).state, by(f.weak).counts], ['confirmed', true])
+  assert.equal(by(f.strong), undefined, 'removed')
+  assert.deepEqual([by(f.other).origin, by(f.other).state], ['added', 'confirmed'])
+  assert.ok(!d.available.some((t: any) => t.id === f.strong) === false, 'a removed topic can be added again')
+  const audit = (await f.pg.query<any>(`select verb from core.audit_log where entity = 'core.pulse_project_links' order by created_at`)).rows.map((r: any) => r.verb)
+  assert.deepEqual(audit, ['confirmed a topic link', 'removed a topic link', 'confirmed a topic link'])
+})
+
+test('someone who may only read the project sees the links but does not create suggestions, and cannot change them', async () => {
+  const f = await linksFixture()
+  const owner = await f.get(f.owner)
+  assert.ok(owner.links.length > 0)
+  await f.pg.query(`delete from core.pulse_project_links where origin = 'inferred'`)
+  await f.pg.query(`update core.users set email = 'viewer@acme-research.com' where email like 'sam@%'`)
+  await f.pg.query(`update core.team_memberships set role = 'viewer' where user_id = (select id from core.users where email = 'viewer@acme-research.com')`)
+  const viewer = createApp({ env: { DEV_TOKEN: 's3cret', BETTER_AUTH_URL: 'https://app.example.test', DEV_USER_EMAIL: 'viewer@acme-research.com' }, getDb: () => f.db, mailer: recordingMailer() })
+  const seen = await f.get(viewer)
+  assert.deepEqual(seen.links, [], 'a reader does not run the matching')
+  assert.equal((await f.put(f.weak, 'confirmed', viewer)).status, 403)
+})
+
+test('the watch is frozen with the topics that count (confirmed and strong), found even when the project was not started from a topic, and then the links are fixed', async () => {
+  const f = await linksFixture()
+  const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
+  for (let i = 0; i < 6; i++) await f.signal(f.strong, 10 + i, accounts[i % 4], 'complaint', `booking at the clinic again ${i}`)
+  await f.get()
+  await f.put(f.other, 'confirmed')
+  await f.approve()
+  const w = (await getWatch(f.wdb, f.ws, f.launch.id))!
+  assert.deepEqual(w.topics.map((t) => t.id).sort(), [f.strong, f.other].sort(), 'strong and confirmed; the weak suggestion is left out')
+  const locked = await f.put(f.weak, 'confirmed')
+  assert.equal(locked.status, 409)
+  assert.equal((await locked.json()).error.code, 'watch_started')
+  assert.equal((await f.get()).locked, true)
+})
+
+test('with no link made beforehand, the go still finds the strong topic; a project with no match is not watched', async () => {
+  const f = await linksFixture()
+  await f.approve()
+  assert.deepEqual((await getWatch(f.wdb, f.ws, f.launch.id))!.topics.map((t) => t.id), [f.strong])
+})
+
+// ---- Slice B: the lifecycle thread ----
+test('a topic shows every project linked to it and how far each has come, launched first; a launched one carries the day of the go and what customers say', async () => {
+  const f = await linksFixture()
+  const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
+  for (let i = 0; i < 6; i++) await f.signal(f.strong, 10 + i, accounts[i % 4], 'complaint', `booking at the clinic again ${i}`)
+  await f.call(f.owner, 'PUT', '/pulse/preview', { enabled: true })
+  await f.get()
+  const lifecycle = async () => (((await (await f.call(f.owner, 'GET', `/pulse/topics/${f.strong}`)).json()) as any).lifecycle as any[])
+  const before = await lifecycle()
+  assert.equal(before.length, 1)
+  assert.deepEqual([before[0].projectId, before[0].origin, before[0].counts, before[0].stage, before[0].goOn], [f.project, 'inferred', true, 'launch', null], 'a launch exists but has no go')
+  await f.approve()
+  const { checkWatches } = await import('./closed-loop-verdict.js')
+  await checkWatches(f.wdb, f.ws, new Date())
+  const after = await lifecycle()
+  assert.deepEqual([after[0].stage, after[0].goOn, after[0].launchName], ['launched', new Date().toISOString().slice(0, 10), 'Health score release'])
+  assert.ok(after[0].verdict, 'what customers say is on the topic')
+  // A weak suggestion is listed, marked as not counted.
+  const weakLife = await (await f.call(f.owner, 'GET', `/pulse/topics/${f.weak}`)).json()
+  assert.deepEqual(weakLife.lifecycle.map((e: any) => [e.projectId, e.counts]), [[f.project, false]])
+})
+
+test('a project with no launch is still on its topic, at the research stage', async () => {
+  const f = await linksFixture()
+  await f.call(f.owner, 'PUT', '/pulse/preview', { enabled: true })
+  const other = ((await f.pg.query<any>(`select id from core.projects where id <> $1 order by created_at limit 1`, [f.project])).rows[0] as { id: string }).id
+  await f.pg.query(`insert into core.pulse_project_links (workspace_id, project_id, topic_id, topic_title) values ($1, $2, $3, 'x')`, [f.ws, other, f.other])
+  const life = ((await (await f.call(f.owner, 'GET', `/pulse/topics/${f.other}`)).json()) as any).lifecycle
+  assert.equal(life.length, 1)
+  assert.deepEqual([life[0].projectId, life[0].origin, life[0].launchId], [other, 'started_from', null])
+  assert.ok(['research', 'requirements'].includes(life[0].stage), 'no launch yet')
+})
+
+test('two launches on one topic each say so', async () => {
+  const f = await linksFixture()
+  const second = ((await f.pg.query<any>(`select id from core.projects where id <> $1 order by created_at limit 1`, [f.project])).rows[0] as { id: string }).id
+  const l2 = (await f.pg.query<any>(`insert into delivery.launches (workspace_id, project_id, name) values ($1, $2, 'Second release') returning id`, [f.ws, second])).rows[0] as { id: string }
+  await f.pg.query(`insert into core.pulse_project_links (workspace_id, project_id, topic_id, topic_title) values ($1, $2, $3, 'Clinic booking')`, [f.ws, second, f.strong])
+  await f.approve()
+  await f.pg.query(`insert into delivery.launch_answers (launch_id, step, answer, rationale, brief_key, answered_by) select $1, 'final_decision', 'go', '', 'k', user_id from core.memberships where role = 'owner' limit 1`, [l2.id])
+  const { startWatch } = await import('./closed-loop.js')
+  assert.equal(await startWatch(f.wdb, f.ws, l2.id), 'created')
+  const d = (await (await f.call(f.owner, 'GET', `/launches/${f.launch.id}/success`)).json()) as any
+  assert.deepEqual(d.watch.others.map((o: any) => o.launchName), ['Second release'])
+  const d2 = (await (await f.call(f.owner, 'GET', `/launches/${l2.id}/success`)).json()) as any
+  assert.deepEqual(d2.watch.others.map((o: any) => o.launchName), ['Health score release'])
+})

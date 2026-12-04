@@ -276,6 +276,9 @@ export const removePulseSource = (id: string) => request<null>(`/pulse/sources/$
 export const checkPulseSource = (id: string) => request<{ added: number; error: string | null; duplicates: number }>(`/pulse/sources/${id}/check`, { method: 'POST' })
 export const updatePulseSignal = (id: string, body: { status?: PulseStatus; kind?: PulseSignal['kind']; channel?: PulseChannel }) => request<PulseSignal>(`/pulse/signals/${id}`, { method: 'PATCH', body })
 export type LaunchSuccess = components['schemas']['LaunchSuccess']
+export type TopicLinks = components['schemas']['TopicLinks']
+export const getTopicLinks = (projectId: string) => request<TopicLinks>(`/projects/${projectId}/topic-links`)
+export const setTopicLink = (projectId: string, body: components['schemas']['TopicLinkRequest']) => request<TopicLinks>(`/projects/${projectId}/topic-links`, { method: 'PUT', body })
 export const getLaunchSuccess = (id: string) => request<LaunchSuccess>(`/launches/${id}/success`)
 export type LaunchMeasure = components['schemas']['LaunchMeasure']
 export type LaunchMeasuresRequest = components['schemas']['LaunchMeasuresRequest']

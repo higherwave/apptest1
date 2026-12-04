@@ -1551,6 +1551,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{id}/topic-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Conversational Intelligence topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share (a suggestion counts only when strong, or once a person confirms it). Anyone who may see the project reads it; an editor also brings the suggestions up to date. Fixed once the launch's watch has started. */
+        get: operations["getTopicLinks"];
+        /** Confirms a link (adding it when there was none) or removes it. Editors of the project's team only. 409 `watch_started` once the launch's watch has started. */
+        put: operations["setTopicLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connections": {
         parameters: {
             query?: never;
@@ -4293,6 +4311,23 @@ export interface components {
             opportunity: null | components["schemas"]["PulseOpportunity"];
         };
         PulseTopicDetail: components["schemas"]["PulseTopic"] & {
+            /** @description The projects linked to the topic and how far each has come, launched first. */
+            lifecycle: {
+                projectId: string;
+                projectName: string;
+                /** @enum {string} */
+                origin: "started_from" | "inferred" | "added";
+                /** @description False for a suggestion not yet strong enough or confirmed. */
+                counts: boolean;
+                /** @enum {string} */
+                stage: "research" | "requirements" | "launch" | "launched";
+                launchId: string | null;
+                launchName: string | null;
+                /** @description The day of the final go. */
+                goOn: string | null;
+                /** @enum {string|null} */
+                verdict: "improving" | "no_change" | "worse" | "too_early" | "not_enough_signal" | null;
+            }[];
             quotes: components["schemas"]["PulseQuote"][];
             people: {
                 name: string;
@@ -4393,6 +4428,38 @@ export interface components {
                 }[];
             }[];
         };
+        TopicLinkRequest: {
+            topicId: string;
+            /** @enum {string} */
+            state: "confirmed" | "removed";
+        };
+        TopicLinks: {
+            links: {
+                id: string;
+                topicId: string;
+                title: string;
+                /** @enum {string} */
+                origin: "started_from" | "inferred" | "added";
+                /** @enum {string} */
+                state: "confirmed" | "suggested";
+                /** @description How well an inferred link matches */
+                strength: number | null;
+                /** @description The words they share */
+                reason: string | null;
+                /** @description Signals in the topic now. */
+                signals: number;
+                /** @description True when the link counts (confirmed */
+                counts: boolean;
+            }[];
+            /** @description Topics a person could add. */
+            available: {
+                id: string;
+                title: string;
+                signals: number;
+            }[];
+            /** @description True once the launch's watch has started; the topics are then fixed. */
+            locked: boolean;
+        };
         LaunchReadingRequest: {
             /** @description The day the reading is as of */
             on: string;
@@ -4451,6 +4518,19 @@ export interface components {
             latest: components["schemas"]["LaunchWatchCheck"] | null;
             /** @description Readings */
             history: components["schemas"]["LaunchWatchCheck"][];
+            /**
+             * @description What is watched: the whole topic, or only the signals that use at least two of the release's requirement words.
+             * @enum {string}
+             */
+            scope: "topic" | "words";
+            /** @description The first of those words */
+            words: string[];
+            /** @description Other launches watching one of the same topics, earliest first; what customers say is then shared between them. */
+            others: {
+                launchId: string;
+                launchName: string;
+                startedOn: string;
+            }[];
         };
         LaunchMeasure: {
             /** @description The readings since launch */
@@ -8704,6 +8784,63 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    getTopicLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links and the topics that could be added. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicLinks"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setTopicLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description The links as they are now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicLinks"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     getConnections: {

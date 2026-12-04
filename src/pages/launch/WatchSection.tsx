@@ -29,6 +29,11 @@ export function WatchSection({ watch }: { watch: Watch }) {
       <p className={styles.meta}>
         Watching {watch.topics.map((t) => t.title).join(', ')} since the final go on {dayText(watch.startedOn)}. It is read automatically every week and at 30, 60 and 90 days from what customers say in Conversational Intelligence.
       </p>
+      <p className={styles.meta} data-testid="watch-scope" data-scope={watch.scope}>
+        {watch.scope === 'words'
+          ? `Only signals about what this release changes are counted: those that use at least two of its words (${watch.words.join(', ')}), so the rest of a broad topic does not blur the reading.`
+          : 'The whole topic is counted: too few signals matched this release’s own words to read them apart.'}
+      </p>
       {latest && v ? (
         <div className={styles.verdict} data-testid="watch-verdict" data-verdict={latest.verdict}>
           <div className={styles.head}>
@@ -59,6 +64,11 @@ export function WatchSection({ watch }: { watch: Watch }) {
       <p className={styles.meta}>
         Silence is not counted as success: “improving” needs enough signal before launch for the quiet to mean something. It assumes the release reached all of these accounts.
       </p>
+      {watch.others.length > 0 && (
+        <p className={styles.meta} data-testid="watch-others">
+          Another launch is watching the same {watch.others.length === 1 ? 'topic' : 'topics'}: {watch.others.map((o) => `${o.launchName} (from ${dayText(o.startedOn)})`).join(', ')}. What customers say is shared between them, so each reading may reflect both.
+        </p>
+      )}
       {watch.history.length > 1 && (
         <ol className={styles.history} aria-label="Earlier readings" data-testid="watch-history">
           {[...watch.history].reverse().map((c) => (
