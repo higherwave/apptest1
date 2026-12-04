@@ -4,6 +4,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { watchConsole } from './console-watch.mjs'
 const BASE = process.env.E2E_BASE || 'http://localhost:5199'
 const TOKEN = process.env.E2E_TOKEN || 'abc123'
 const API = process.env.E2E_API || 'http://localhost:8787'
@@ -17,6 +18,7 @@ const selectAll = async (sel) => { await page.click(sel); await page.$eval(sel, 
 await page.evaluateOnNewDocument(() => { try { localStorage.setItem('signal-flow-tour', JSON.stringify({ welcomed: true, finished: [] })) } catch { /* ignore */ } }) // the welcome screen is tested in tour.mjs; here it would only be in the way
 await page.setViewport({ width: 1400, height: 900 })
 page.on('pageerror', (e) => ok('no page errors', false, e.message + ' ' + String(e.stack).split('\n').slice(1, 12).join(' | ')))
+watchConsole(page, 'flow')
 const text = async () => page.evaluate(() => document.body.innerText)
 // A link that opens the quick-reference drawer: wait for its content, then follow "View details" to the full page.
 const throughDrawer = async (kind, ready, during) => {
@@ -335,6 +337,7 @@ try {
     const zone = document.querySelector('#reminder-zone')
     return tab?.getAttribute('aria-current') === 'page' && box?.checked === true && (zone?.value || '').length > 0 && /6am/.test(document.querySelector('[data-testid="reminder-card"]').innerText)
   }))
+  ok('Notifications has a Launch results card with the emails on', await page.evaluate(() => document.querySelector('[data-testid="launch-results-on"]')?.checked === true))
   await page.click('[data-testid="reminder-now"]')
   await page.waitForSelector('[data-testid="reminder-result"]', { timeout: 8000 })
   ok('"Send me a reminder now" answers plainly when this deployment has no email set up', await page.evaluate(() => document.querySelector('[data-testid="reminder-result"]').dataset.outcome === 'not_configured' && /not set up/i.test(document.querySelector('[data-testid="reminder-result"]').innerText)))

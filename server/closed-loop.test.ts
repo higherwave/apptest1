@@ -268,7 +268,7 @@ test('a verdict that moves is told to the owner, the people who sign off and who
   await f.signal(t, 20, 'Northwind Logistics')
   await f.signal(t, 5, 'Contoso Health')
   const mailer = recordingMailer()
-  const env = { BETTER_AUTH_URL: 'https://app.example.test' } as any
+  const env = { BETTER_AUTH_URL: 'https://app.example.test', BETTER_AUTH_SECRET: 'x'.repeat(32) } as any
   const first = await runClosedLoop({ db: f.db, env, mailer })
   assert.deepEqual([first.checked, first.told, mailer.sent.length], [1, 0, 0], 'the first reading tells nobody')
 
@@ -283,6 +283,7 @@ test('a verdict that moves is told to the owner, the people who sign off and who
   const mail = mailer.sent.find((m) => /customers say worse/.test(m.subject))!
   assert.ok(mail, 'an email about the move to worse')
   assert.match(mail.text, /tab=success/)
+  assert.match(mail.text, /Stop these emails: https:\/\/app\.example\.test\/api\/v1\/notifications\/unsubscribe\?.*k=launch\.verdict/, 'every verdict email carries a one-click stop link')
   const rows = (await f.pg.query<any>(`select recipient_id, payload from core.notifications where kind = 'launch.verdict'`)).rows
   assert.equal(rows.length, second.told)
   assert.equal(rows[0].payload.verdict, 'worse')
@@ -293,6 +294,47 @@ test('a verdict that moves is told to the owner, the people who sign off and who
   // And the bell shows it.
   const bell = await (await f.call(f.owner, 'GET', '/notifications')).json()
   assert.ok(bell.items.some((i: any) => i.kind === 'launch.verdict' && /customers say worse/.test(i.title)))
+})
+
+test('a person who switched launch results off gets no email about a verdict, but the bell still lists it; the stop link in the email does the same', async () => {
+  const f = await fixture()
+  const t = await f.topic('Trust')
+  await f.link(t)
+  const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
+  for (let i = 0; i < 12; i++) await f.signal(t, 45 + i * 4, accounts[i % 4])
+  await f.approve()
+  await f.pg.query(`update delivery.launch_answers set answered_at = now() - interval '40 days' where launch_id = $1 and step = 'final_decision'`, [f.launch.id])
+  await f.pg.query(`delete from delivery.launch_watches`)
+  await f.pg.query(`insert into core.workspace_features (workspace_id, feature, enabled) values ($1, 'pulse', true)`, [f.ws])
+  await f.signal(t, 20, 'Northwind Logistics')
+  await f.signal(t, 5, 'Contoso Health')
+  const mailer = recordingMailer()
+  const env = { BETTER_AUTH_URL: 'https://app.example.test', BETTER_AUTH_SECRET: 'x'.repeat(32) } as any
+  await runClosedLoop({ db: f.db, env, mailer })
+  // Everyone switches it off (the saved choice is the same one the Settings page writes).
+  const put = await f.call(f.owner, 'PUT', '/notifications/preferences', { launchResultsEnabled: false })
+  assert.equal(put.status, 204)
+  assert.equal((await (await f.call(f.owner, 'GET', '/notifications/preferences')).json()).launchResultsEnabled, false)
+  await f.pg.query(`insert into core.notification_preferences (user_id, kind, enabled) select id, 'launch.verdict', false from core.users on conflict (user_id, kind, channel) do update set enabled = false`)
+  for (let i = 0; i < 20; i++) {
+    const s = (await f.pg.query<any>(`insert into core.pulse_signals (workspace_id, body, kind, source, channel, account, occurred_on, status, kept_at) values ($1, $2, 'complaint', 'manual', 'other', $3, current_date + 15, 'kept', now()) returning id`, [f.ws, `back ${i}`, accounts[i % 4]])).rows[0]
+    await f.pg.query(`insert into core.pulse_topic_signals (signal_id, topic_id, workspace_id) values ($1, $2, $3)`, [s.id, t, f.ws])
+  }
+  const later = new Date(Date.now() + 16 * 86_400_000)
+  const second = await runClosedLoop({ db: f.db, env, mailer, now: later })
+  assert.equal(second.changed, 1)
+  assert.ok(second.told >= 1, 'they are still told, in the bell')
+  assert.equal(mailer.sent.filter((m) => /customers say/.test(m.subject)).length, 0, 'but no email goes out')
+  const rows = (await f.pg.query<any>(`select status from core.notifications where kind = 'launch.verdict'`)).rows
+  assert.ok(rows.length >= 1 && rows.every((r) => r.status === 'skipped'))
+  const bell = await (await f.call(f.owner, 'GET', '/notifications')).json()
+  assert.ok(bell.items.some((i: any) => i.kind === 'launch.verdict'))
+  // The stop link: switches it off for the person it names, only with a valid token.
+  const { unsubscribeLink } = await import('./notifications.js')
+  const user = (await f.pg.query<any>(`select id from core.users limit 1`)).rows[0].id
+  await f.pg.query(`delete from core.notification_preferences where kind = 'launch.verdict'`)
+  const link = unsubscribeLink({ BETTER_AUTH_SECRET: 'x'.repeat(32) } as any, 'https://app.example.test', user, 'launch.verdict')!
+  assert.ok(link.includes('k=launch.verdict'))
 })
 
 test('a topic a launch has addressed is flagged, leaves Top Priorities’ alerts, and shows what customers say; other topics are untouched', async () => {

@@ -100,6 +100,7 @@ export function App() {
         <Route path="insights/case-studies" element={<CaseStudiesPage />} />
         <Route path="insights/journey" element={<PlatformJourneyPage />} />
         <Route path="insights/areas" element={<Navigate to="/settings/categories" replace />} />
+        <Route path="notifications" element={<NotificationsPage standalone />} />
         <Route path="setup" element={<SetupPage />} />
         <Route path="settings" element={<SettingsGate />}>
           <Route index element={<Navigate to="/settings/categories" replace />} />

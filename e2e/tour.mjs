@@ -3,6 +3,7 @@
 // Started by e2e/run.mjs against the main test API. TOUR_SHOTS=<dir> saves a screenshot of every step.
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
+import { watchConsole } from './console-watch.mjs'
 const BASE = process.env.E2E_BASE || 'http://localhost:5198'
 const SHOTS = process.env.TOUR_SHOTS
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
@@ -74,6 +75,7 @@ try {
     await page.setViewport(viewport)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
+    watchConsole(page, 'tour')
     await page.goto(`${BASE}/insights/themes`, { waitUntil: 'networkidle0' })
 
     // First visit: the welcome screen opens by itself, with both tours.

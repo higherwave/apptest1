@@ -5047,6 +5047,8 @@ export interface components {
             alertsEnabled: boolean;
             /** @description Whether the weekly Conversational Intelligence digest is on for this person. */
             weeklyDigestEnabled: boolean;
+            /** @description Whether emails about what customers say after a launch are on for this person (on unless switched off). */
+            launchResultsEnabled: boolean;
             /** @description True for owners and editors. */
             receives: boolean;
             digestEnabled: boolean;
@@ -7508,6 +7510,8 @@ export interface operations {
                     alertsEnabled?: boolean;
                     /** @description The weekly Conversational Intelligence digest. */
                     weeklyDigestEnabled?: boolean;
+                    /** @description Emails when what customers say about a launch changes (the bell lists them either way). */
+                    launchResultsEnabled?: boolean;
                     /** @description An IANA time zone such as Europe/London. */
                     timeZone?: string;
                 };

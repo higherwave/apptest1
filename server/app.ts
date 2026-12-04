@@ -18,7 +18,7 @@ import { startThread } from './launch-slack.js'
 import { handleCommand, handleInteraction } from './slack-interact.js'
 import { createConnectCode, disconnectSlack, rememberRequest, slackStatus } from './slack-link.js'
 import { cleanChannel, makeSlack, verifySlackSignature, type SlackClient, type SlackFetch } from './slack.js'
-import { DIGEST, PULSE_ALERT, PULSE_DIGEST, runDigest, UNSUBSCRIBE_KINDS, unsubscribeValid, validTimeZone } from './notifications.js'
+import { DIGEST, LAUNCH_VERDICT, PULSE_ALERT, PULSE_DIGEST, runDigest, UNSUBSCRIBE_KINDS, unsubscribeValid, validTimeZone } from './notifications.js'
 import { timingSafeEqual } from 'node:crypto'
 import {
   createProject, deleteProject, getProjectDetail, getProjectStage, getProjectSummary, listProjects, listTemplates, ProjectNotFound, savePlan, saveTasks,
@@ -2421,15 +2421,16 @@ export function createApp(options: AppOptions = {}) {
     const ctx = c.get('ctx')
     const row = (
       await getDb().query(
-        `select u.time_zone, coalesce(np.enabled, true) as enabled, coalesce(na.enabled, true) as alerts, coalesce(nw.enabled, true) as weekly from core.users u
+        `select u.time_zone, coalesce(np.enabled, true) as enabled, coalesce(na.enabled, true) as alerts, coalesce(nw.enabled, true) as weekly, coalesce(nv.enabled, true) as verdict from core.users u
            left join core.notification_preferences np on np.user_id = u.id and np.kind = $2 and np.channel = 'email'
            left join core.notification_preferences na on na.user_id = u.id and na.kind = $3 and na.channel = 'email'
-           left join core.notification_preferences nw on nw.user_id = u.id and nw.kind = $4 and nw.channel = 'email' where u.id = $1`,
-        [ctx.userId, DIGEST, PULSE_ALERT, PULSE_DIGEST],
+           left join core.notification_preferences nw on nw.user_id = u.id and nw.kind = $4 and nw.channel = 'email'
+           left join core.notification_preferences nv on nv.user_id = u.id and nv.kind = $5 and nv.channel = 'email' where u.id = $1`,
+        [ctx.userId, DIGEST, PULSE_ALERT, PULSE_DIGEST, LAUNCH_VERDICT],
       )
     ).rows[0]
     c.header('Cache-Control', 'private, no-store')
-    return c.json({ email: ctx.email, receives: canBeReminded(c), digestEnabled: !!row?.enabled, receivesAlerts: await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }), alertsEnabled: !!row?.alerts, weeklyDigestEnabled: !!row?.weekly, timeZone: row?.time_zone ?? null, mailConfigured: mailer.live })
+    return c.json({ email: ctx.email, receives: canBeReminded(c), digestEnabled: !!row?.enabled, receivesAlerts: await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }), alertsEnabled: !!row?.alerts, weeklyDigestEnabled: !!row?.weekly, launchResultsEnabled: !!row?.verdict, timeZone: row?.time_zone ?? null, mailConfigured: mailer.live })
   })
 
   app.put('/notifications/preferences', withContext, async (c) => {
@@ -2456,6 +2457,13 @@ export function createApp(options: AppOptions = {}) {
         `insert into core.notification_preferences (user_id, kind, enabled) values ($1, $2, $3)
          on conflict (user_id, kind, channel) do update set enabled = excluded.enabled, updated_at = now()`,
         [ctx.userId, PULSE_DIGEST, input.weeklyDigestEnabled],
+      )
+    }
+    if (input.launchResultsEnabled !== undefined) {
+      await platformDb().query(
+        `insert into core.notification_preferences (user_id, kind, enabled) values ($1, $2, $3)
+         on conflict (user_id, kind, channel) do update set enabled = excluded.enabled, updated_at = now()`,
+        [ctx.userId, LAUNCH_VERDICT, input.launchResultsEnabled],
       )
     }
     c.header('Cache-Control', 'no-store')
@@ -2501,7 +2509,7 @@ export function createApp(options: AppOptions = {}) {
     }
     c.header('Cache-Control', 'no-store')
     c.header('Content-Type', 'text/html; charset=utf-8')
-    return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reminders</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${ok ? 'You are unsubscribed' : 'That link did not work'}</h1><p>${ok ? kind === DIGEST ? 'You will not get the daily reminder any more. You can turn it back on under Settings, Notifications.' : kind === PULSE_DIGEST ? 'You will not get the weekly Conversational Intelligence digest any more.' : 'You will not get Conversational Intelligence alerts any more.' : 'Open Settings, Notifications in the app to change your reminders.'}</p></body>`, ok ? 200 : 400)
+    return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reminders</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${ok ? 'You are unsubscribed' : 'That link did not work'}</h1><p>${ok ? kind === DIGEST ? 'You will not get the daily reminder any more. You can turn it back on under Settings, Notifications.' : kind === PULSE_DIGEST ? 'You will not get the weekly Conversational Intelligence digest any more.' : kind === LAUNCH_VERDICT ? 'You will not get emails when what customers say about a launch changes. They still show in the bell.' : 'You will not get Conversational Intelligence alerts any more.' : 'Open Settings, Notifications in the app to change your reminders.'}</p></body>`, ok ? 200 : 400)
   })
 
   // Connecting Slack: a member asks for a one-time code here and enters it in Slack as /signalflow connect <code>. That link is how a click in Slack is known to be them.

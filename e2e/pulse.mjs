@@ -1,6 +1,7 @@
 // Pulse: invisible until an owner switches it on in Settings, Apps; then an owner sees it in the menu and can add signals and notes, keep and dismiss them;
 // a read-only visitor never sees it, and switching it off hides it again. Started by e2e/run.mjs against the main test API.
 import puppeteer from 'puppeteer-core'
+import { watchConsole } from './console-watch.mjs'
 const BASE = process.env.E2E_BASE || 'http://localhost:5198'
 const TOKEN = process.env.E2E_TOKEN || 'e2e-token'
 const API = process.env.E2E_API || 'http://localhost:8791'
@@ -48,6 +49,7 @@ const open = async (token, path) => {
     if (t) { try { sessionStorage.setItem('signalflow.editToken', t) } catch { /* ignore */ } }
   }, token)
   page.on('pageerror', (e) => ok('no page errors', false, e.message))
+  watchConsole(page, 'pulse')
   retryOnTimeout(page)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' })
   return page

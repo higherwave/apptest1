@@ -88,7 +88,9 @@ export const validTimeZone = (tz: string): boolean => localParts(new Date(), tz)
 export const PULSE_ALERT = 'pulse.alert'
 export const PULSE_DIGEST = 'pulse.digest'
 /** The kinds a one-click link can switch off. The daily reminder's links carry no kind, so every link already sent keeps working. */
-export const UNSUBSCRIBE_KINDS = [DIGEST, PULSE_ALERT, PULSE_DIGEST]
+/** What customers say about a launch moved (the closed loop's verdict). Everyone a launch tells gets it unless they switch it off; the bell still lists it. */
+export const LAUNCH_VERDICT = 'launch.verdict'
+export const UNSUBSCRIBE_KINDS = [DIGEST, PULSE_ALERT, PULSE_DIGEST, LAUNCH_VERDICT]
 const sign = (env: Env, userId: string, kind: string = DIGEST) => (env.BETTER_AUTH_SECRET ? createHmac('sha256', env.BETTER_AUTH_SECRET).update(`unsubscribe:${kind}:${userId}`).digest('hex') : null)
 export function unsubscribeLink(env: Env, base: string, userId: string, kind: string = DIGEST): string | null {
   const t = sign(env, userId, kind)

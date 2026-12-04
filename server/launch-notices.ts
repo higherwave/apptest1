@@ -16,7 +16,7 @@ import { answerLabel } from '../shared/launch.mjs'
 import type { Db, Env } from './db.js'
 import { allLaunchIds, launchForSystem, type LaunchDetail, type LaunchStep, type Person } from './launches.js'
 import type { Mailer } from './mailer.js'
-import { remindersOnlyFor } from './notifications.js'
+import { LAUNCH_VERDICT, remindersOnlyFor, unsubscribeLink } from './notifications.js'
 import { launchSuccess } from './launch-success.js'
 import { VERDICT_LABEL, type Check } from './closed-loop-verdict.js'
 import { linkCard, reply, settleCards, slackLines, upsertMessage } from './launch-slack.js'
@@ -67,7 +67,7 @@ export async function refreshStatus(deps: Deps, workspaceId: string, launch: Lau
   const card = linkCard({ title: ':bar_chart: Where it stands', line: slackText(standingLine(launch, reopened)), url: `${base}/launches/${launch.id}`, button: 'Open the launch' })
   await upsertMessage(slackOf(deps), workspaceId, launch.id, 'status', 'status', card)
 }
-export type Outcome = 'sent' | 'held' | 'failed' | 'duplicate'
+export type Outcome = 'sent' | 'held' | 'failed' | 'duplicate' | 'skipped'
 
 export const ESCALATE_ALTERNATE_DAYS = 3
 export const ESCALATE_OWNER_DAYS = 6
@@ -77,9 +77,9 @@ const first = (name: string) => name.split(' ')[0] || 'there'
 const dayText = (day: string | null) => (day ? new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null)
 
 /** The page every launch message has: a greeting, a few lines, one link to the launch, and where all of a person's approvals are. */
-function compose(o: { name: string; subject: string; lines: string[]; link: string; linkText: string; allReviews: string }) {
-  const text = [`Hi ${first(o.name)},`, '', ...o.lines, '', `${o.linkText}: ${o.link}`, '', `All your ${T.approvals}: ${o.allReviews}`].join('\n')
-  const html = [`<p>Hi ${esc(first(o.name))},</p>`, ...o.lines.map((l) => `<p>${esc(l)}</p>`), `<p><a href="${esc(o.link)}">${esc(o.linkText)}</a></p>`, `<p><small><a href="${esc(o.allReviews)}">All your ${T.approvals}</a></small></p>`].join('\n')
+function compose(o: { name: string; subject: string; lines: string[]; link: string; linkText: string; allReviews: string; /** A one-click link that switches this kind of email off (only the optional ones carry it). */ stop?: string | null }) {
+  const text = [`Hi ${first(o.name)},`, '', ...o.lines, '', `${o.linkText}: ${o.link}`, '', `All your ${T.approvals}: ${o.allReviews}`, ...(o.stop ? ['', `Stop these emails: ${o.stop}`] : [])].join('\n')
+  const html = [`<p>Hi ${esc(first(o.name))},</p>`, ...o.lines.map((l) => `<p>${esc(l)}</p>`), `<p><a href="${esc(o.link)}">${esc(o.linkText)}</a></p>`, `<p><small><a href="${esc(o.allReviews)}">All your ${T.approvals}</a>${o.stop ? ` · <a href="${esc(o.stop)}">Stop these emails</a>` : ''}</small></p>`].join('\n')
   return { subject: o.subject, text, html }
 }
 
@@ -133,7 +133,7 @@ export async function tellAlternatesCover(deps: Deps, workspaceId: string, away:
 export async function deliver(
   deps: Deps,
   launch: Launch,
-  n: { to: Person; kind: string; key: string; payload: Record<string, unknown>; build: (link: string, allReviews: string) => { subject: string; text: string; html: string } },
+  n: { to: Person; kind: string; key: string; payload: Record<string, unknown>; /** False when the person switched this kind of email off: the row is kept (the bell lists it) and nothing is sent. */ emailOn?: boolean; build: (link: string, allReviews: string) => { subject: string; text: string; html: string } },
 ): Promise<Outcome> {
   const { db, env, mailer } = deps
   const hold = holdReason(env, n.to.email)
@@ -143,10 +143,11 @@ export async function deliver(
        on conflict (recipient_id, dedupe_key) do update set status = excluded.status, error = excluded.error, payload = excluded.payload
          where core.notifications.status in ('failed', 'held')
        returning id`,
-      [launch.workspaceId, n.to.userId, n.kind, n.key, launch.projectId, JSON.stringify({ launchId: launch.id, ...n.payload }), hold ? 'held' : 'pending', hold],
+      [launch.workspaceId, n.to.userId, n.kind, n.key, launch.projectId, JSON.stringify({ launchId: launch.id, ...n.payload }), n.emailOn === false ? 'skipped' : hold ? 'held' : 'pending', n.emailOn === false ? null : hold],
     )
   ).rows[0]
   if (!claimed) return 'duplicate'
+  if (n.emailOn === false) return 'skipped'
   if (hold) return 'held'
   try {
     const base = await baseUrlFor(db, env, launch.workspaceId)
@@ -517,10 +518,12 @@ export async function noticeVerdict(deps: Deps, workspaceId: string, launchId: s
   if (starter) people.set(starter.id, { userId: starter.id, name: starter.display_name, email: starter.email })
   const label = VERDICT_LABEL[check.verdict]
   let told = 0
+  const off = new Set((await deps.db.query(`select user_id from core.notification_preferences where kind = $1 and channel = 'email' and enabled = false`, [LAUNCH_VERDICT])).rows.map((r) => r.user_id as string))
   for (const p of people.values()) {
     const outcome = await deliver(deps, launch, {
       to: p,
-      kind: 'launch.verdict',
+      kind: LAUNCH_VERDICT,
+      emailOn: !off.has(p.userId),
       key: `verdict:${launch.id}:${check.checkedOn}:${check.verdict}`,
       payload: { verdict: check.verdict, previous: check.previous ?? null },
       build: (link, allReviews) =>
@@ -531,9 +534,10 @@ export async function noticeVerdict(deps: Deps, workspaceId: string, launchId: s
           link: `${link.split('?')[0]}?tab=success`,
           linkText: 'See what customers are saying',
           allReviews,
+          stop: unsubscribeLink(deps.env, allReviews.replace(/\/launches$/, ''), p.userId, LAUNCH_VERDICT),
         }),
     })
-    if (outcome === 'sent' || outcome === 'held') told++
+    if (outcome === 'sent' || outcome === 'held' || outcome === 'skipped') told++
   }
   return told
 }

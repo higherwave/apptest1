@@ -2,6 +2,7 @@
 // the page titled by that name with the same title graphic as the other screens, and one welcome screen that offers all three tours. Run by e2e/run.mjs against
 // the copy of the app without VITE_SHOW_APP_SWITCHER; it switches the app on in Settings, Apps and back off again.
 import puppeteer from 'puppeteer-core'
+import { watchConsole } from './console-watch.mjs'
 const BASE = process.env.E2E_BASE || 'http://localhost:5197'
 const TOKEN = process.env.E2E_TOKEN || 'e2e-token'
 let failed = 0
@@ -33,6 +34,7 @@ try {
     try { sessionStorage.setItem('signalflow.editToken', t) } catch { /* ignore */ }
   }, TOKEN)
   page.on('pageerror', (e) => ok('no page errors', false, e.message))
+  watchConsole(page, 'ci')
 
   await flip(page, false)
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })

@@ -1,4 +1,4 @@
-import { Logout, LogoSlack, Settings, TaskView, TrashCan } from '@carbon/icons-react'
+import { Logout, LogoSlack, Notification, Settings, TaskView, TrashCan } from '@carbon/icons-react'
 import { Button, Popover, PopoverContent, Tag } from '@carbon/react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -40,6 +40,14 @@ export function AccountPanel({ name, email, role, avatarUrl }: Props) {
             }}>
             My {T.approvals}
           </Button>
+          {role === 'viewer' && (
+            <Button kind="ghost" size="md" className={styles.link} renderIcon={Notification} data-testid="account-notifications" onClick={() => {
+                setOpen(false)
+                navigate('/notifications')
+              }}>
+              Notifications
+            </Button>
+          )}
           {(role === 'owner' || role === 'editor') && (
             <Button kind="ghost" size="md" className={styles.link} renderIcon={Settings} data-testid="account-settings" onClick={() => {
                 setOpen(false)

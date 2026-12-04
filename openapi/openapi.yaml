@@ -1133,6 +1133,7 @@ paths:
                 digestEnabled: { type: boolean }
                 alertsEnabled: { type: boolean, description: 'Conversational Intelligence alerts.' }
                 weeklyDigestEnabled: { type: boolean, description: 'The weekly Conversational Intelligence digest.' }
+                launchResultsEnabled: { type: boolean, description: 'Emails when what customers say about a launch changes (the bell lists them either way).' }
                 timeZone: { type: string, description: 'An IANA time zone such as Europe/London.' }
       responses:
         '204': { description: Saved. }
@@ -6384,12 +6385,13 @@ components:
               read: { type: boolean }
     NotificationPreferences:
       type: object
-      required: [email, receives, digestEnabled, receivesAlerts, alertsEnabled, weeklyDigestEnabled, timeZone, mailConfigured]
+      required: [email, receives, digestEnabled, receivesAlerts, alertsEnabled, weeklyDigestEnabled, launchResultsEnabled, timeZone, mailConfigured]
       properties:
         email: { type: string, description: 'Where the reminder is sent.' }
         receivesAlerts: { type: boolean, description: 'True for owners and members granted Conversational Intelligence, while it is on.' }
         alertsEnabled: { type: boolean, description: 'Whether Conversational Intelligence alert emails are on for this person.' }
         weeklyDigestEnabled: { type: boolean, description: 'Whether the weekly Conversational Intelligence digest is on for this person.' }
+        launchResultsEnabled: { type: boolean, description: 'Whether emails about what customers say after a launch are on for this person (on unless switched off).' }
         receives: { type: boolean, description: 'True for owners and editors.' }
         digestEnabled: { type: boolean }
         timeZone: { type: [string, 'null'] }

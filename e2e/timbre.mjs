@@ -1,6 +1,7 @@
 // Timbre: invisible until an owner opens /timbre and switches it on; then the owner changes the draft design system with a live preview, is stopped by a failed contrast pair, releases versions,
 // compares and restores them, and uses the gallery. Started by e2e/run.mjs against the main test API.
 import puppeteer from 'puppeteer-core'
+import { watchConsole } from './console-watch.mjs'
 const BASE = process.env.E2E_BASE || 'http://localhost:5198'
 const TOKEN = process.env.E2E_TOKEN || 'e2e-token'
 const API = process.env.E2E_API || 'http://localhost:8791'
@@ -41,6 +42,7 @@ const open = async (token, path) => {
     if (t) { try { sessionStorage.setItem('signalflow.editToken', t) } catch { /* ignore */ } }
   }, token)
   page.on('pageerror', (e) => ok('no page errors', false, e.message))
+  watchConsole(page, 'timbre')
   retryOnTimeout(page)
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' })
   return page

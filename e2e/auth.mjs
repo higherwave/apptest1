@@ -2,6 +2,7 @@
 // sign-in screen, an owner's header menu and Members page (invite, change role, remove), the not-invited screen, and what
 // a viewer sees. Started by e2e/run.mjs, after the main flow.
 import puppeteer from 'puppeteer-core'
+import { watchConsole } from './console-watch.mjs'
 const BASE = process.env.E2E_AUTH_BASE || 'http://localhost:5199'
 const API = process.env.E2E_AUTH_API || 'http://localhost:8792'
 const results = []
@@ -14,6 +15,7 @@ const selectAll = async (sel) => { await page.click(sel); await page.$eval(sel, 
 await page.evaluateOnNewDocument(() => { try { localStorage.setItem('signal-flow-tour', JSON.stringify({ welcomed: true, finished: [] })) } catch { /* ignore */ } }) // the welcome screen is tested in tour.mjs; here it would only be in the way
 await page.setViewport({ width: 1400, height: 900 })
 page.on('pageerror', (e) => ok('no page errors', false, e.message))
+watchConsole(page, 'auth')
 const text = () => page.evaluate(() => document.body.innerText)
 const waitText = (t, timeout = 8000) => page.waitForFunction((x) => document.body.innerText.toLowerCase().includes(x.toLowerCase()), { timeout }, t)
 const clickText = async (t, tag = 'button') => {
@@ -367,6 +369,17 @@ try {
     await page.waitForFunction(() => location.pathname === '/projects', { timeout: 8000 })
   }
   ok('a viewer who types an Settings address is sent back to the projects', true)
+  // A viewer (an approver, say) has no Settings but can still choose which launch emails they get: Notifications in the account panel.
+  await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
+  await page.click('[data-testid="account-button"]')
+  await page.waitForSelector('[data-testid="account-notifications"]', { visible: true, timeout: 5000 })
+  await page.click('[data-testid="account-notifications"]')
+  await page.waitForSelector('[data-testid="launch-results-card"]', { timeout: 8000 })
+  ok('a viewer\u2019s account panel opens Notifications: launch results only, no daily reminder', await page.evaluate(() => location.pathname === '/notifications' && document.querySelector('[data-testid="launch-results-on"]')?.checked === true && !document.querySelector('[data-testid="reminder-card"]') && !document.querySelector('[data-testid="reminder-now"]')))
+  await page.evaluate(() => document.querySelector('[data-testid="launch-results-on"]').click())
+  await page.reload({ waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="launch-results-card"]', { timeout: 8000 })
+  ok('and switching it off is remembered', await page.evaluate(() => document.querySelector('[data-testid="launch-results-on"]')?.checked === false))
   ok('the server refuses a viewer the member list, the audit log, system usage and the AI status details', await page.evaluate(async () => (await fetch('/api/v1/members')).status === 403 && (await fetch('/api/v1/audit')).status === 403 && (await fetch('/api/v1/export/workspace.zip')).status === 403 && (await fetch('/api/v1/export/audit.csv')).status === 403 && (await fetch('/api/v1/usage')).status === 403 && !('spentUsd' in (await (await fetch('/api/v1/ai/status')).json()))))
   ok('a person in another team does not see the project at all: not in their list, not found by address', await page.evaluate(async (id, name) => { const list = (await (await fetch('/api/v1/projects')).json()).data; return !list.some((p) => p.id === id) && list.length > 0 && (await fetch(`/api/v1/projects/${id}`)).status === 404 && (await fetch(`/api/v1/projects/${id}/themes`)).status === 404 }, movedId, moving))
   ok('and the first sign-in marked them as signed in', (await members()).some((m) => m.email === 'e2e.person@example.com' && m.status === 'active'))
