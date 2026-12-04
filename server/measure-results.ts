@@ -20,6 +20,8 @@ export type ResultProject = {
   /** True when the project is a case study (Platform Insights > Case studies): something worked and nothing needs attention. */
   caseStudy: boolean
   measures: LaunchMeasure[]
+  /** What customers say about the topics the launch came from (the closed-loop watch's latest reading); null when it did not come from topics or has no reading yet. */
+  watch: { verdict: string; confidence: string; checkedOn: string; reason: string } | null
 }
 export type ResultTheme = { id: string | null; title: string; projects: ResultProject[] }
 export type MeasureResults = { themes: ResultTheme[] }
@@ -48,7 +50,16 @@ export async function getMeasureResults(db: Queryable, workspaceId: string, visi
   const ids = launches.map((l) => l.launch_id as string)
   // Only measures that have been read.
   const withReadings = new Set((await db.query(`select id from delivery.launch_measures where launch_id = any($1::uuid[]) and jsonb_array_length(checkins) > 0`, [ids])).rows.map((r) => r.id as string))
-  if (!withReadings.size) return { themes: [] }
+  // The closed loop: the latest reading of each launch's watch. A launch with one belongs here even when none of its measures has been read.
+  const watchOf = new Map<string, NonNullable<ResultProject['watch']>>()
+  for (const r of (
+    await db.query(
+      `select distinct on (w.launch_id) w.launch_id, c.verdict, c.confidence, c.reason, to_char(c.checked_on, 'YYYY-MM-DD') as checked_on
+         from delivery.launch_watches w join delivery.launch_watch_checks c on c.watch_id = w.id where w.launch_id = any($1::uuid[]) order by w.launch_id, c.checked_on desc`,
+      [ids],
+    )
+  ).rows) watchOf.set(r.launch_id, { verdict: r.verdict, confidence: r.confidence, checkedOn: r.checked_on, reason: r.reason })
+  if (!withReadings.size && !watchOf.size) return { themes: [] }
   const measuresOf = new Map<string, LaunchMeasure[]>()
   for (const id of ids) measuresOf.set(id, (await getLaunchMeasures(db, id)).items.filter((m) => withReadings.has(m.id)))
 
@@ -80,6 +91,7 @@ export async function getMeasureResults(db: Queryable, workspaceId: string, visi
     return analysed.has(projectId) && results.includes('worked') && !results.includes('needs_attention')
   }
 
+  const entryOf = (l: Record<string, any>): ResultProject => ({ projectId: l.project_id, projectName: l.project_name, teamId: l.team_id ?? null, teamName: l.team_name ?? null, launchId: l.launch_id, launchName: l.launch_name, ownerId: l.owner_id ?? null, ownerName: l.owner_name ?? null, approvedOn: l.approved_on ?? null, caseStudy: isCase(l.project_id, l.launch_id), measures: [], watch: watchOf.get(l.launch_id) ?? null })
   const groups = new Map<string | null, Map<string, ResultProject>>()
   for (const l of launches) {
     const byKey = themesOfReq.get(l.project_id) ?? new Map<string, Set<string | null>>()
@@ -90,11 +102,24 @@ export async function getMeasureResults(db: Queryable, workspaceId: string, visi
       if (!themes.size) themes.add(null)
       for (const t of themes) {
         const projects = groups.get(t) ?? new Map<string, ResultProject>()
-        const entry: ResultProject = projects.get(l.launch_id) ?? { projectId: l.project_id, projectName: l.project_name, teamId: l.team_id ?? null, teamName: l.team_name ?? null, launchId: l.launch_id, launchName: l.launch_name, ownerId: l.owner_id ?? null, ownerName: l.owner_name ?? null, approvedOn: l.approved_on ?? null, caseStudy: isCase(l.project_id, l.launch_id), measures: [] }
+        const entry: ResultProject = projects.get(l.launch_id) ?? entryOf(l)
         entry.measures.push(m)
         projects.set(l.launch_id, entry)
         groups.set(t, projects)
       }
+    }
+  }
+  // A launch with a watch reading but no measure that has been read is in the themes of its requirements (the whole release), with no measures yet.
+  for (const l of launches) {
+    if (!watchOf.has(l.launch_id) || [...groups.values()].some((projects) => projects.has(l.launch_id))) continue
+    const byKey = themesOfReq.get(l.project_id) ?? new Map<string, Set<string | null>>()
+    const themes = new Set<string | null>()
+    for (const set of byKey.values()) for (const t of set) themes.add(t)
+    if (!themes.size) themes.add(null)
+    for (const t of themes) {
+      const projects = groups.get(t) ?? new Map<string, ResultProject>()
+      projects.set(l.launch_id, entryOf(l))
+      groups.set(t, projects)
     }
   }
   const themes: ResultTheme[] = [...groups.entries()].map(([id, projects]) => ({

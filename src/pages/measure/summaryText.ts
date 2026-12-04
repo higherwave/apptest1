@@ -11,10 +11,11 @@ type Measure = {
   result: Verdict | null
   checkins: { on: string; value: string; verdict: Verdict; note: string | null }[]
 }
-type Project = { projectName: string; teamName: string | null; ownerName: string | null; approvedOn: string | null; measures: Measure[] }
+type Project = { projectName: string; teamName: string | null; ownerName: string | null; approvedOn: string | null; measures: Measure[]; watch?: { verdict: string; reason: string } | null }
 type Theme = { title: string; projects: Project[] }
 
 const WORDS: Record<Verdict, string> = { worked: 'worked', needs_attention: 'needs attention', too_early: 'too early to tell' }
+const WATCH_WORDS: Record<string, string> = { improving: 'improving', no_change: 'no change', worse: 'worse', too_early: 'too early to tell', not_enough_signal: 'not enough signal' }
 const ORDER: Record<Verdict, number> = { worked: 0, needs_attention: 1, too_early: 2 }
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
@@ -22,6 +23,10 @@ const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en
 export function themeSummaryLine(theme: Theme): string {
   const count = (v: Verdict) => theme.projects.reduce((n, p) => n + p.measures.filter((m) => m.result === v).length, 0)
   const parts = (['worked', 'needs_attention', 'too_early'] as Verdict[]).filter((v) => count(v) > 0).map((v) => `${count(v)} ${WORDS[v]}`)
+  // What customers say (the closed loop), one phrase per verdict, after the measures.
+  const said = new Map<string, number>()
+  for (const p of theme.projects) if (p.watch) said.set(p.watch.verdict, (said.get(p.watch.verdict) ?? 0) + 1)
+  for (const [v, n] of said) parts.push(`${n} ${WATCH_WORDS[v] ?? v} in what customers say`)
   const projects = theme.projects.length
   return `${parts.join(', ')} across ${projects} ${projects === 1 ? 'project' : 'projects'}`
 }
@@ -31,6 +36,7 @@ export function themeSummaryText(theme: Theme): string {
   const lines = [theme.title, `${themeSummaryLine(theme)}.`]
   for (const p of theme.projects) {
     lines.push('', [p.projectName, [p.teamName, p.ownerName, p.approvedOn ? `signed off ${day(p.approvedOn)}` : null].filter(Boolean).join(', ')].filter(Boolean).join(' · '))
+    if (p.watch) lines.push(`- Customers say ${WATCH_WORDS[p.watch.verdict] ?? p.watch.verdict}: ${p.watch.reason}`)
     const sorted = [...p.measures].sort((a, b) => (a.result ? ORDER[a.result] : 3) - (b.result ? ORDER[b.result] : 3))
     for (const m of sorted) {
       const last = m.checkins[m.checkins.length - 1]

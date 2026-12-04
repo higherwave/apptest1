@@ -334,3 +334,25 @@ test('the demo script makes a launch with a go read as improving, and a dry run 
   const again = await fillDemoLoop(f.db, slug, 'Clinic booking, usability round 1', 'score', true)
   assert.ok(again.some((l) => /0 invented signals added/.test(l)), 'safe to run again')
 })
+
+test('Measure lists a launch that has a watch reading even when none of its measures has been read, with what customers say', async () => {
+  const f = await fixture()
+  const t = await f.topic('Trust')
+  await f.link(t)
+  const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
+  for (let i = 0; i < 12; i++) await f.signal(t, 45 + i * 4, accounts[i % 4])
+  const results = async () => (await (await f.call(f.owner, 'GET', '/measure/results')).json()) as any
+  await f.approve()
+  await f.pg.query(`update delivery.launch_answers set answered_at = now() - interval '40 days' where launch_id = $1 and step = 'final_decision'`, [f.launch.id])
+  await f.pg.query(`delete from delivery.launch_watches`)
+  await f.signal(t, 20, 'Northwind Logistics')
+  await f.signal(t, 5, 'Contoso Health')
+  assert.deepEqual((await results()).themes, [], 'nothing to show before the first reading')
+  await startMissingWatches(f.wdb, f.ws)
+  await checkWatches(f.wdb, f.ws, new Date())
+  const d = await results()
+  const projects = d.themes.flatMap((x: any) => x.projects).filter((p: any) => p.launchId === f.launch.id)
+  assert.ok(projects.length >= 1)
+  assert.equal(projects[0].watch.verdict, 'improving')
+  assert.deepEqual(projects[0].measures, [])
+})

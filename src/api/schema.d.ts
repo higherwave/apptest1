@@ -4381,6 +4381,15 @@ export interface components {
                     /** @description True when the project is a case study (something worked and nothing needs attention). */
                     caseStudy: boolean;
                     measures: components["schemas"]["LaunchMeasure"][];
+                    /** @description What customers say about the topics the launch came from, from the closed-loop watch's latest reading. Null when the launch did not come from topics or has no reading yet. */
+                    watch: null | {
+                        /** @enum {string} */
+                        verdict: "improving" | "no_change" | "worse" | "too_early" | "not_enough_signal";
+                        /** @enum {string} */
+                        confidence: "high" | "medium" | "low";
+                        checkedOn: string;
+                        reason: string;
+                    };
                 }[];
             }[];
         };

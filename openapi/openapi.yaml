@@ -5655,7 +5655,7 @@ components:
                 type: array
                 items:
                   type: object
-                  required: [projectId, projectName, teamId, teamName, launchId, launchName, ownerId, ownerName, approvedOn, caseStudy, measures]
+                  required: [projectId, projectName, teamId, teamName, launchId, launchName, ownerId, ownerName, approvedOn, caseStudy, measures, watch]
                   properties:
                     projectId: { type: string }
                     projectName: { type: string }
@@ -5668,6 +5668,17 @@ components:
                     approvedOn: { type: [string, 'null'], description: The day of the final go. }
                     caseStudy: { type: boolean, description: True when the project is a case study (something worked and nothing needs attention). }
                     measures: { type: array, items: { $ref: '#/components/schemas/LaunchMeasure' } }
+                    watch:
+                      description: What customers say about the topics the launch came from, from the closed-loop watch's latest reading. Null when the launch did not come from topics or has no reading yet.
+                      oneOf:
+                        - type: 'null'
+                        - type: object
+                          required: [verdict, confidence, checkedOn, reason]
+                          properties:
+                            verdict: { type: string, enum: [improving, no_change, worse, too_early, not_enough_signal] }
+                            confidence: { type: string, enum: [high, medium, low] }
+                            checkedOn: { type: string }
+                            reason: { type: string }
     LaunchReadingRequest:
       type: object
       required: [on, value, verdict]

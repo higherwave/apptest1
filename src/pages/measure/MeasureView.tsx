@@ -6,6 +6,7 @@ import type { LaunchMeasure, MeasureResults } from '../../api/client'
 import { MEASURE_KINDS, readingText, sentenceText } from '../../../shared/measure.mjs'
 import { PageHero } from '../../shell/PageHero'
 import { dayText } from '../launch/launchText'
+import { VERDICTS } from '../launch/WatchSection'
 import { themeSummaryLine, themeSummaryText } from './summaryText'
 import styles from './MeasureView.module.scss'
 
@@ -126,6 +127,12 @@ function ThemePanel({ theme, onCopy }: { theme: Theme; onCopy: MeasureViewProps[
               <PeekLink target={{ kind: 'case', id: p.projectId }}>View the case study</PeekLink>
             </p>
           )}
+          {p.watch && (
+            <p className={styles.caseLine} data-testid={`watch-${p.projectId}`} data-verdict={p.watch.verdict}>
+              <Tag size="sm" type={VERDICTS[p.watch.verdict as keyof typeof VERDICTS]?.tag ?? 'gray'}>Customers say: {(VERDICTS[p.watch.verdict as keyof typeof VERDICTS]?.label ?? p.watch.verdict).toLowerCase()}</Tag>
+              <span className={styles.projectMeta}>{p.watch.reason}</span>
+            </p>
+          )}
           <ul className={styles.results} aria-label={`Results for ${p.projectName}`}>
             {sortedMeasures(p.measures).map((m) => <ResultRow key={m.id} m={m} />)}
           </ul>
@@ -142,7 +149,7 @@ function ThemeCard({ theme, selected, onSelect, inlinePanel }: { theme: Theme; s
       <Button kind="ghost" size="md" className={styles.select} aria-pressed={selected} onClick={onSelect}>
         <span className={styles.selectText}>
           <span className={styles.reqTitle}>{theme.title}</span>
-          <span className={styles.signal}>{totalOf(theme)} {totalOf(theme) === 1 ? 'measure' : 'measures'} · {projects} {projects === 1 ? 'project' : 'projects'}</span>
+          <span className={styles.signal}>{totalOf(theme) > 0 ? `${totalOf(theme)} ${totalOf(theme) === 1 ? 'measure' : 'measures'} · ` : ''}{projects} {projects === 1 ? 'project' : 'projects'}</span>
           <span className={styles.counts}>
             {RESULTS.filter((r) => countOf(theme, r.key) > 0).map((r) => <Tag key={r.key} size="sm" type={r.tag}>{countOf(theme, r.key)} {r.short}</Tag>)}
           </span>
@@ -173,7 +180,7 @@ export function MeasureView(props: MeasureViewProps) {
   // A measure can sit under several themes; the dropdown counts each one once.
   const countAll = (r: Result) => new Set(scoped.flatMap((t) => t.projects.flatMap((p) => p.measures.filter((m) => m.result === r).map((m) => m.id)))).size
   const shown: Theme[] = scoped
-    .map((t) => ({ ...t, projects: t.projects.map((p) => ({ ...p, measures: result ? p.measures.filter((m) => m.result === result) : p.measures })).filter((p) => p.measures.length > 0) }))
+    .map((t) => ({ ...t, projects: t.projects.map((p) => ({ ...p, measures: result ? p.measures.filter((m) => m.result === result) : p.measures })).filter((p) => p.measures.length > 0 || (!result && p.watch)) }))
     .filter((t) => t.projects.length > 0)
     // The themes with the most that worked first, then alphabetical; the group that is not a theme stays last.
     .sort((a, b) => (a.id === null ? 1 : b.id === null ? -1 : countOf(b, 'worked') - countOf(a, 'worked') || a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })))
@@ -188,7 +195,7 @@ export function MeasureView(props: MeasureViewProps) {
 
   return (
     <div className={styles.page}>
-      <PageHero title="Measure" description="Did it work? What the measures across every project and launch showed once they were read, gathered by theme, so the next study starts from results. Only what has been read is here." glow="left" variant="wave" />
+      <PageHero title="Measure" description="Did it work? What the measures across every project and launch showed once they were read, gathered by theme, so the next study starts from results. Only what has been read, or watched in what customers say, is here." glow="left" variant="wave" />
       {state === 'loading' && <Loading small withOverlay={false} description="Loading the results" />}
       {state === 'error' && <p className={styles.muted}>{errorText ?? 'The results could not be loaded.'}</p>}
       {state === 'empty' && (

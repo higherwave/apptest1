@@ -31,3 +31,9 @@ test('the text version has the theme, the summary, then each project with its me
   assert.match(text, /as of Jan 5, 2027\. Falling\.$/m)
   assert.match(text, /Renewal workspace\n- Needs attention:/)
 })
+
+test('what customers say is part of the summary, and is in the text for a project that has no measure read yet', () => {
+  const watched = { title: 'Trust', projects: [{ projectName: 'Health score trust', teamName: null, ownerName: null, approvedOn: null, measures: [], watch: { verdict: 'improving', reason: 'It is quieter.' } }] }
+  assert.equal(themeSummaryLine(watched), '1 improving in what customers say across 1 project')
+  assert.match(themeSummaryText(watched), /- Customers say improving: It is quieter\./)
+})

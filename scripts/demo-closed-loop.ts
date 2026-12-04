@@ -5,7 +5,7 @@
 //   npx tsx scripts/demo-closed-loop.ts --project "Name" --topic "words in the topic title" --yes
 //
 // What it does: needs the project's launch to have its final go (it does not give one); moves the go back to 45 days ago if it is more recent; adds invented signals about the topic
-// (twelve before the go from four Anchor CX accounts, two since); links the project to the topic if it is not; then starts the watch and reads it. Safe to run again: a signal
+// (a fuller history of complaints in the 60 days before the go from six Anchor CX accounts, two since); links the project to the topic if it is not; then starts the watch and reads it. Safe to run again: a signal
 // already added (by its id) is left alone, and an existing watch is kept. Nothing is deleted. The accounts and quotes are invented (Anchor CX is a fictional company).
 // @ts-expect-error the migration helpers are plain .mjs with no types
 import { loadEnvFile } from '../db/migrate.mjs'
@@ -15,7 +15,7 @@ import { checkWatches, getChecks } from '../server/closed-loop-verdict.js'
 
 class DryRun extends Error {}
 
-const ACCOUNTS = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
+const ACCOUNTS = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel', 'Adventure Works', 'Wide World Importers']
 const BEFORE = [
   'The health score dropped overnight and nobody could tell me why.',
   'I do not trust the score anymore. It said green on an account that churned.',
@@ -29,6 +29,20 @@ const BEFORE = [
   'I need to know which factors moved the score. Right now it is a number with no story.',
   'The score was green but the customer was evaluating other vendors.',
   'Score changes are impossible to defend on a customer call.',
+  'A customer asked what the score is made of and I had nothing to show them.',
+  'The score fell again this week and the account owner learned about it from the customer.',
+  'I stopped quoting the health score in renewal reviews. Nobody believes it.',
+  'Why did Contoso go from green to red in a day? The product gives no hint.',
+  'Support sees a healthy account while the score says at risk. Which one is right?',
+  'We built our own spreadsheet because we cannot trust the score.',
+  'The score gives no reason, so my director asks me to justify it every Monday.',
+  'Another executive asked me to explain the score and I could not.',
+  'I need the score to show its factors. Without that I cannot use it on a call.',
+  'The score contradicted what the customer told us in the QBR. No explanation.',
+  'Nobody can say what moves the health score. It feels random.',
+  'We lost half an hour in the review arguing about why an account turned red.',
+  'The score alone is not enough. Tell me what changed and why.',
+  'My team treats the score as noise now. That is a problem for a core product.',
 ]
 const SINCE = ['The factor list helps, but one account still went amber without a clear reason.', 'The score is better explained now, though the history view is slow to load.']
 
@@ -59,7 +73,7 @@ export async function fillDemoLoop(db: Db, slug: string, projectName: string, to
       say(`topic: ${topic.title}`)
       if (!(await tx.query('select 1 from core.pulse_project_links where project_id = $1 and topic_id = $2', [project.id, topic.id])).rows.length) {
         say('linking the project to the topic')
-        await tx.query(`insert into core.pulse_project_links (workspace_id, project_id, topic_id, topic_title, signal_count) values ($1, $2, $3, $4, 12)`, [ws.id, project.id, topic.id, topic.title])
+        await tx.query(`insert into core.pulse_project_links (workspace_id, project_id, topic_id, topic_title, signal_count) values ($1, $2, $3, $4, 26)`, [ws.id, project.id, topic.id, topic.title])
       }
       let added = 0
       const put = async (id: string, body: string, account: string, on: string, kind: string) => {
@@ -73,8 +87,8 @@ export async function fillDemoLoop(db: Db, slug: string, projectName: string, to
           await tx.query(`insert into core.pulse_topic_signals (signal_id, topic_id, workspace_id) values ($1, $2, $3)`, [made.rows[0].id, topic.id, ws.id])
         }
       }
-      for (const [i, body] of BEFORE.entries()) await put(`demo-closed-loop-before-${i}`, body, ACCOUNTS[i % 4], addDays(started, -(4 + i * 4)), i % 3 === 0 ? 'request' : 'complaint')
-      for (const [i, body] of SINCE.entries()) await put(`demo-closed-loop-since-${i}`, body, ACCOUNTS[i % 4], addDays(started, 12 + i * 15), 'complaint')
+      for (const [i, body] of BEFORE.entries()) await put(`demo-closed-loop-before-${i}`, body, ACCOUNTS[i % 6], addDays(started, -(2 + Math.floor(i * 2.2))), i % 3 === 0 ? 'request' : 'complaint')
+      for (const [i, body] of SINCE.entries()) await put(`demo-closed-loop-since-${i}`, body, ACCOUNTS[i % 6], addDays(started, 12 + i * 15), 'complaint')
       say(`${added} invented signals added (${BEFORE.length + SINCE.length - added} were there already)`)
 
       say(`watch: ${await startWatch(tx, ws.id, launch.id)}`)
