@@ -13,7 +13,7 @@
 import type { Queryable } from './db.js'
 import type { Reading } from './launch-measures.js'
 import { rulesFor } from './watch-rules.js'
-import { addDays, countsBetween, getWatch, type Counts, type Watch } from './closed-loop.js'
+import { addDays, baselineOf, countsBetween, getWatch, reachedAccounts, type Counts, type Watch } from './closed-loop.js'
 
 export type Verdict = 'improving' | 'no_change' | 'worse' | 'too_early' | 'not_enough_signal'
 export type Confidence = 'high' | 'medium' | 'low'
@@ -135,8 +135,8 @@ async function recordAutomatic(db: Queryable, workspaceId: string, watch: Watch,
 export async function checkWatch(db: Queryable, workspaceId: string, watch: Watch, today: string): Promise<Check> {
   const days = Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${watch.startedOn}T00:00:00Z`)) / 86_400_000))
   // The topics are followed to where they are now (a merged topic's signals live in the one it became).
-  const after = await countsBetween(db, workspaceId, watch.topics.map((t) => t.id), watch.cohort, watch.startedOn, addDays(today, 1), watch.scope === 'words' ? watch.words : null)
-  const j = judge(watch.baseline, { ...after, days }, await rulesFor(db, workspaceId))
+  const after = await countsBetween(db, workspaceId, watch.topics.map((t) => t.id), reachedAccounts(watch), watch.startedOn, addDays(today, 1), watch.scope === 'words' ? watch.words : null)
+  const j = judge(await baselineOf(db, workspaceId, watch), { ...after, days }, await rulesFor(db, workspaceId))
   const prior = (await db.query(`select verdict from delivery.launch_watch_checks where watch_id = $1 and checked_on < $2::date order by checked_on desc limit 1`, [watch.id, today])).rows[0]
   const changed = !prior || prior.verdict !== j.verdict
   const row = (

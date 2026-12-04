@@ -350,6 +350,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/launches/{id}/watch/rollout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Says which of the accounts that raised the problem have the release: `accounts` is a list of the watch's account ids (see `watch.cohort` on the success view), or null for all of them. The verdict is then judged on those accounts alone and read again at once. Editors of the project's team. 404 when the launch has no watch; 422 when an account is not in the watch, or the list is empty. */
+        put: operations["setWatchRollout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/launches/{id}/measures": {
         parameters: {
             query?: never;
@@ -4524,8 +4541,15 @@ export interface components {
                 id: string;
                 title: string;
             }[];
-            /** @description How many accounts raised the topics before launch. */
+            /** @description How many accounts are counted: those that raised the topics before launch and have the release. */
             cohortAccounts: number;
+            /** @description Every account that raised the topics before launch, each with the name as people wrote it. */
+            cohort: {
+                id: string;
+                name: string;
+            }[];
+            /** @description The ids of the accounts that have the release when it did not reach all of them; null means everyone. */
+            reached: string[] | null;
             baseline: {
                 days: number;
                 cohort: number;
@@ -6548,6 +6572,38 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    setWatchRollout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    accounts: string[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The success view as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchSuccess"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     saveLaunchMeasures: {

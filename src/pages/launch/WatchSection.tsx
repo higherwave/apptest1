@@ -1,6 +1,7 @@
-import { Tag } from '@carbon/react'
-import type { LaunchSuccess } from '../../api/client'
-import { useLaunchSuccess } from '../../api/hooks'
+import { Button, Checkbox, InlineNotification, Modal, Tag } from '@carbon/react'
+import { useState } from 'react'
+import { friendlyMessage, type LaunchSuccess } from '../../api/client'
+import { useLaunchSuccess, useSetWatchRollout } from '../../api/hooks'
 import { dayText } from './launchText'
 import styles from './WatchSection.module.scss'
 
@@ -19,7 +20,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 // After a launch that came from Conversational Intelligence topics: what the accounts that raised the problem now say, judged by fixed rules (no model), read weekly and at
 // 30, 60 and 90 days. It sets the status of the launch's feedback and ticket measures itself, marked automatic; a person's own reading holds until the verdict changes.
-export function WatchSection({ watch }: { watch: Watch }) {
+export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watch; launchId: string; canEdit?: boolean }) {
   const latest = watch.latest
   const v = latest ? VERDICTS[latest.verdict] : null
   const b = watch.baseline
@@ -63,8 +64,10 @@ export function WatchSection({ watch }: { watch: Watch }) {
         )}
       </dl>
       <p className={styles.meta}>
-        Silence is not counted as success: “improving” needs enough signal before launch for the quiet to mean something. It assumes the release reached all of these accounts.
+        Silence is not counted as success: “improving” needs enough signal before launch for the quiet to mean something.{' '}
+        {watch.reached ? `Only the ${watch.reached.length} of ${watch.cohort.length} accounts that have the release are counted.` : 'It assumes the release reached all of these accounts.'}
       </p>
+      {canEdit && <RolloutControl watch={watch} launchId={launchId} />}
       {watch.others.length > 0 && (
         <p className={styles.meta} data-testid="watch-others">
           Another launch is watching the same {watch.others.length === 1 ? 'topic' : 'topics'}: {watch.others.map((o) => `${o.launchName} (from ${dayText(o.startedOn)})`).join(', ')}. What customers say is shared between them, so each reading may reflect both.
@@ -100,5 +103,47 @@ export function BriefVerdict({ launchId }: { launchId: string }) {
       <p className={styles.reason}>{latest.reason}</p>
       <p className={styles.meta}>The full reading, with the counts and the history, is on the How will we know it worked? tab.</p>
     </div>
+  )
+}
+
+// Who has the release. By default every account that raised the problem is counted; when only some have it (a staged rollout, a pilot group), naming them keeps the quiet of the
+// others from counting as success. The verdict is read again as soon as it is saved, judged on those accounts and what they said before launch.
+function RolloutControl({ watch, launchId }: { watch: Watch; launchId: string }) {
+  const [open, setOpen] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const save = useSetWatchRollout(launchId)
+  const start = () => {
+    setPicked(watch.reached ?? watch.cohort.map((a) => a.id))
+    save.reset()
+    setOpen(true)
+  }
+  const toggle = (id: string, on: boolean) => setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)))
+  return (
+    <>
+      <div>
+        <Button kind="tertiary" size="md" data-testid="rollout-open" onClick={start}>
+          {watch.reached ? 'Change who has the release' : 'Only some accounts have it?'}
+        </Button>
+      </div>
+      <Modal
+        open={open}
+        modalHeading="Who has the release?"
+        primaryButtonText={save.isPending ? 'Saving…' : 'Save'}
+        secondaryButtonText="Cancel"
+        primaryButtonDisabled={picked.length === 0 || save.isPending}
+        onRequestClose={() => setOpen(false)}
+        onRequestSubmit={() => save.mutate(picked.length === watch.cohort.length ? null : picked, { onSuccess: () => setOpen(false) })}
+        size="sm"
+      >
+        <p className={styles.meta}>Tick the accounts that have it. Only they are counted, against what they said before launch, so accounts it has not reached cannot make it look like it worked.</p>
+        <fieldset className={styles.accounts} data-testid="rollout-accounts">
+          <legend className={styles.meta}>Accounts that raised the problem before launch</legend>
+          {watch.cohort.map((a) => (
+            <Checkbox key={a.id} id={`rollout-${a.id}`} labelText={a.name} checked={picked.includes(a.id)} onChange={(_, { checked }) => toggle(a.id, checked)} />
+          ))}
+        </fieldset>
+        {save.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(save.error)} />}
+      </Modal>
+    </>
   )
 }

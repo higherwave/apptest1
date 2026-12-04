@@ -446,6 +446,34 @@ paths:
               schema: { $ref: '#/components/schemas/LaunchSuccess' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /launches/{id}/watch/rollout:
+    put:
+      operationId: setWatchRollout
+      summary: >
+        Says which of the accounts that raised the problem have the release: `accounts` is a list of the watch's account ids (see `watch.cohort` on the success view),
+        or null for all of them. The verdict is then judged on those accounts alone and read again at once. Editors of the project's team. 404 when the launch has no watch;
+        422 when an account is not in the watch, or the list is empty.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accounts]
+              properties:
+                accounts: { type: [array, 'null'], items: { type: string } }
+      responses:
+        '200':
+          description: The success view as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaunchSuccess' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /launches/{id}/measures:
     put:
       operationId: saveLaunchMeasures
@@ -5844,12 +5872,20 @@ components:
             expected: { type: number, description: What the cohort would have said by now at its pace before launch. }
     LaunchWatch:
       type: object
-      required: [startedOn, topics, cohortAccounts, baseline, latest, history, scope, words, others]
+      required: [startedOn, topics, cohortAccounts, cohort, reached, baseline, latest, history, scope, words, others]
       description: What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Conversational Intelligence topics.
       properties:
         startedOn: { type: string }
         topics: { type: array, items: { type: object, required: [id, title], properties: { id: { type: string }, title: { type: string } } } }
-        cohortAccounts: { type: integer, description: How many accounts raised the topics before launch. }
+        cohortAccounts: { type: integer, description: 'How many accounts are counted: those that raised the topics before launch and have the release.' }
+        cohort:
+          type: array
+          description: Every account that raised the topics before launch, each with the name as people wrote it.
+          items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }
+        reached:
+          type: [array, 'null']
+          description: The ids of the accounts that have the release when it did not reach all of them; null means everyone.
+          items: { type: string }
         baseline:
           type: object
           required: [days, cohort, topic, all, cohortAccounts]

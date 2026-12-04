@@ -239,7 +239,7 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
 
       <WatchTopics projectId={data.projectId} canEdit={canEdit} launched={data.locked} goOn={data.approvedOn} verdict={data.watch?.latest?.verdict ?? null} />
 
-      {data.watch && <WatchSection watch={data.watch} />}
+      {data.watch && <WatchSection watch={data.watch} launchId={launchId} canEdit={canEdit} />}
     </div>
   )
 }

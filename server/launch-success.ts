@@ -3,7 +3,8 @@
 // a measure may name the requirements it covers, as context.
 import type { Queryable } from './db.js'
 import { launchForSystem } from './launches.js'
-import { getWatch, type WatchedTopic, type Counts } from './closed-loop.js'
+import { baselineOf, getWatch, reachedAccounts, type WatchedTopic, type Counts } from './closed-loop.js'
+import { normalizeAccount } from './pulse-accounts.js'
 import { getChecks, type Check } from './closed-loop-verdict.js'
 import { getLaunchMeasures, measuresLocked, type LaunchMeasure } from './launch-measures.js'
 
@@ -25,7 +26,22 @@ export type LaunchSuccess = {
   /** What customers say about the topics the launch came from (rules, no model); null when it did not come from Pulse topics or has no go. */
   watch: LaunchWatchView | null
 }
-export type LaunchWatchView = { startedOn: string; topics: WatchedTopic[]; cohortAccounts: number; baseline: Counts; latest: Check | null; history: Check[]; /** What is watched: the whole topic, or only the signals that use the words of the release's requirements (and those words). */ scope: 'topic' | 'words'; words: string[]; /** Other launches watching one of the same topics: what customers say is then shared between them. */ others: { launchId: string; launchName: string; startedOn: string }[] }
+export type LaunchWatchView = { startedOn: string; topics: WatchedTopic[]; cohortAccounts: number; /** Every account that raised the problem before launch, each with the name as people wrote it. */ cohort: { id: string; name: string }[]; /** The ids of the accounts that have the release when it did not reach all of them; null: everyone. */ reached: string[] | null; baseline: Counts; latest: Check | null; history: Check[]; /** What is watched: the whole topic, or only the signals that use the words of the release's requirements (and those words). */ scope: 'topic' | 'words'; words: string[]; /** Other launches watching one of the same topics: what customers say is then shared between them. */ others: { launchId: string; launchName: string; startedOn: string }[] }
+
+/** Each normalised account name with the way people wrote it in the signals (the commonest spelling), for showing; sorted by name. */
+async function accountNames(db: Queryable, workspaceId: string, ids: string[]): Promise<{ id: string; name: string }[]> {
+  const seen = new Map<string, Map<string, number>>()
+  for (const r of (await db.query(`select account, count(*)::int as n from core.pulse_signals where workspace_id = $1 and account is not null group by account`, [workspaceId])).rows) {
+    const id = normalizeAccount(String(r.account))
+    if (!ids.includes(id)) continue
+    const m = seen.get(id) ?? new Map<string, number>()
+    m.set(String(r.account), (m.get(String(r.account)) ?? 0) + Number(r.n))
+    seen.set(id, m)
+  }
+  return ids
+    .map((id) => ({ id, name: [...(seen.get(id) ?? new Map([[id, 1]])).entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0] }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
 
 const POINTS = [
   { key: 'd30', label: '30 days', days: 30 },
@@ -59,7 +75,7 @@ export async function launchSuccess(db: Queryable, workspaceId: string, launchId
         )
       ).rows.map((r) => ({ launchId: r.launch_id as string, launchName: r.name as string, startedOn: r.started_on as string }))
     : []
-  const watch: LaunchWatchView | null = w ? { startedOn: w.startedOn, topics: w.topics, cohortAccounts: w.cohort.length, baseline: w.baseline, latest: history[history.length - 1] ?? null, history, scope: w.scope, words: w.scope === 'words' ? w.words.slice(0, 12) : [], others } : null
+  const watch: LaunchWatchView | null = w ? { startedOn: w.startedOn, topics: w.topics, cohortAccounts: reachedAccounts(w).length, cohort: await accountNames(db, workspaceId, w.cohort), reached: w.rollout ? reachedAccounts(w) : null, baseline: await baselineOf(db, workspaceId, w), latest: history[history.length - 1] ?? null, history, scope: w.scope, words: w.scope === 'words' ? w.words.slice(0, 12) : [], others } : null
   return {
     published: launch.brief.published,
     projectId: launch.projectId,

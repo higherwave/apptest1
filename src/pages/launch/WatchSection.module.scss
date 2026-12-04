@@ -84,3 +84,13 @@
   align-items: center;
   gap: var(--at-space-sm);
 }
+
+// The accounts to choose from in the "Who has the release?" dialog.
+.accounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  margin: var(--at-space-md) 0 0;
+  padding: 0;
+  border: 0;
+}

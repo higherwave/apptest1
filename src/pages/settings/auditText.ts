@@ -40,6 +40,8 @@ const ENTITY_LABEL: Record<string, string> = {
   'insights.workflows': 'Journey',
   'delivery.story_tickets': 'Jira ticket',
   'delivery.confluence_pages': 'Confluence page',
+  'delivery.launch_watches': 'Launch watch',
+  'core.workspace_watch_rules': 'Launch watch rules',
 }
 export const entityLabel = (entity: string) => ENTITY_LABEL[entity] ?? entity
 

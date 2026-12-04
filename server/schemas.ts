@@ -244,6 +244,7 @@ export const inviteMemberSchema = z.object({
   /** Team id -> the person's role in that team. Left out, they start in the default team. An external person joins none. */
   teams: z.record(z.uuid(), z.enum(['owner', 'editor', 'viewer'])).optional(),
 })
+export const watchRolloutSchema = z.object({ accounts: z.array(z.string().min(1).max(200)).max(500).nullable() })
 export const watchRulesSchema = z.object({ reset: z.literal(true).optional(), MIN_DAYS: z.number().optional(), MIN_BASELINE_SIGNALS: z.number().optional(), MIN_BASELINE_ACCOUNTS: z.number().optional(), IMPROVING_RATIO: z.number().optional(), WORSE_RATIO: z.number().optional() })
 export const notificationPrefsSchema = z.object({ digestEnabled: z.boolean().optional(), alertsEnabled: z.boolean().optional(), weeklyDigestEnabled: z.boolean().optional(), launchResultsEnabled: z.boolean().optional(), timeZone: z.string().min(1).max(64).optional() })
 export const notificationsReadSchema = z.object({ all: z.boolean().optional(), ids: z.array(z.uuid()).max(100).optional() })
