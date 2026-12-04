@@ -647,6 +647,7 @@ try {
   await page.goto(`${BASE}/projects/${projectId}/prio`, { waitUntil: 'networkidle0' })
   await page.evaluate(() => document.querySelector('[data-context] a[data-label="All projects"]').click())
   await page.waitForFunction(() => location.pathname === '/projects', { timeout: 8000 })
+  await page.waitForFunction(() => !document.querySelector('[data-context]'), { timeout: 5000 }).catch(() => {})
   ok('clicking All projects goes to the project list, where there is no project bar and so no back link', await page.evaluate(() => !document.querySelector('[data-context]')))
   await page.goto(`${BASE}/projects/${projectId}/prio`, { waitUntil: 'networkidle0' })
 

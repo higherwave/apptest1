@@ -1,5 +1,6 @@
 import { Close } from '@carbon/icons-react'
 import { Button, Dropdown, TextArea, TextInput } from '@carbon/react'
+import { useAccounts } from '../../api/hooks'
 import { blankParticipant, SESSION_LENGTHS, type FieldErrors, type PlanForm, type PlanParticipant } from './form'
 import styles from './TestPlanForm.module.scss'
 
@@ -17,6 +18,7 @@ type TestPlanFormProps = {
 // What to ask or observe panel beside it. New test plan shows all of it; a project's Test Plan tab and its Participants page each show their part.
 // Both parts save through the same request, so whatever one page does not show it sends back unchanged.
 export function TestPlanForm({ form, errors, methodOptions, readOnly = false, show = 'all', onChange }: TestPlanFormProps) {
+  const accounts = useAccounts()
   const plan = show !== 'participants'
   const participants = show !== 'test'
   const setParticipant = (i: number, patch: Partial<PlanParticipant>) => onChange({ ...form, participants: form.participants.map((p, j) => (j === i ? { ...p, ...patch } : p)) })
@@ -79,9 +81,10 @@ export function TestPlanForm({ form, errors, methodOptions, readOnly = false, sh
       <section className={styles.section} aria-labelledby="participants-label">
         {show === 'all' ? <h2 id="participants-label" className={styles.sectionHeading}>Participants</h2> : <h2 id="participants-label" className={styles.srOnly}>Participants</h2>}
         <div className={styles.tableWrap}>
+          <datalist id="known-accounts">{(accounts.data?.data ?? []).map((a) => <option key={a} value={a} />)}</datalist>
           <div className={styles.table} role="table" aria-label="Participants">
             <div className={styles.row} role="row">
-              {['Name', 'Role or segment', 'Email', 'Phone', 'Session length'].map((h) => (
+              {['Name', 'Role or segment', 'Account', 'Email', 'Phone', 'Session length'].map((h) => (
                 <div key={h} className={styles.head} role="columnheader">{h}</div>
               ))}
               <div className={styles.head} role="columnheader"><span className={styles.srOnly}>Remove</span></div>
@@ -93,6 +96,9 @@ export function TestPlanForm({ form, errors, methodOptions, readOnly = false, sh
                 </div>
                 <div role="cell">
                   <TextInput id={`p-role-${i}`} labelText={`Role or segment of participant ${i + 1}`} hideLabel placeholder="Role or segment" readOnly={readOnly} value={p.role} onChange={(e) => setParticipant(i, { role: e.target.value })} />
+                </div>
+                <div role="cell">
+                  <TextInput id={`p-account-${i}`} list="known-accounts" labelText={`Account of participant ${i + 1}`} hideLabel placeholder="Account (optional)" readOnly={readOnly} value={p.account} onChange={(e) => setParticipant(i, { account: e.target.value })} />
                 </div>
                 <div role="cell">
                   <TextInput id={`p-email-${i}`} labelText={`Email of participant ${i + 1}`} hideLabel placeholder="name@example.com" readOnly={readOnly} value={p.email} invalid={!!errors[`participants.${i}.email`]} invalidText={errors[`participants.${i}.email`]} onChange={(e) => setParticipant(i, { email: e.target.value })} />

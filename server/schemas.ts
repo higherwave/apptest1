@@ -19,6 +19,8 @@ export const participantSchema = z.object({
   role: optionalText(160),
   email: z.string().trim().min(1, 'Enter an email address.').pipe(z.email('Enter a valid email address.')),
   phone: optionalText(40),
+  /** The customer account or prospect the participant belongs to. Left out (undefined) keeps what is saved; an empty string clears it. */
+  account: text(160).transform((v) => (v === '' ? null : v)).nullish(),
   sessionMinutes: z.union([z.literal(30), z.literal(45), z.literal(60)], 'Choose 30 minutes, 45 minutes or 1 hour.').nullish().transform((v) => v ?? null),
 })
 

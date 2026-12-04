@@ -21,6 +21,7 @@ import { cleanChannel, makeSlack, verifySlackSignature, type SlackClient, type S
 import { DIGEST, LAUNCH_VERDICT, PULSE_ALERT, PULSE_DIGEST, runDigest, UNSUBSCRIBE_KINDS, unsubscribeValid, validTimeZone } from './notifications.js'
 import { timingSafeEqual } from 'node:crypto'
 import { getWatchRules, saveWatchRules } from './watch-rules.js'
+import { knownAccounts } from './accounts.js'
 import { getWatch, setRollout } from './closed-loop.js'
 import { checkWatch, worthTelling } from './closed-loop-verdict.js'
 import {
@@ -2498,6 +2499,11 @@ export function createApp(options: AppOptions = {}) {
     return c.body(null, 204)
   })
 
+  // The accounts the workspace knows by name, to suggest when a participant is entered. Names only; anyone who can open the app (not an external person) may read them.
+  app.get('/accounts', withReadContext, async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ data: await knownAccounts(getDb(), c.get('ctx').workspaceId) })
+  })
   // The numbers the closed loop's verdicts use for this workspace. Anyone who edits may read them; only an owner changes them (audited).
   app.get('/launch-watch-rules', withContext, async (c) => {
     if (!canBeReminded(c)) throw new ApiError(403, 'forbidden', 'Only an owner or editor can see these settings.')

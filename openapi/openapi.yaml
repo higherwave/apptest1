@@ -1187,6 +1187,23 @@ paths:
                   error: { type: string }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /accounts:
+    get:
+      operationId: listAccounts
+      summary: >
+        The customer and prospect accounts the workspace already knows by name (from the Salesforce copy, from participants, and from Conversational Intelligence signals), one entry
+        per account, for suggesting one when a participant is entered. Names only, never ARR. Anyone who can open the app (not an external person).
+      responses:
+        '200':
+          description: The names, sorted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Error' }
   /launch-watch-rules:
     get:
       operationId: getWatchRules
@@ -4234,13 +4251,14 @@ components:
           type: array
           items:
             type: object
-            required: [id, name, role, email, phone, sessionMinutes]
+            required: [id, name, role, email, phone, account, sessionMinutes]
             properties:
               id: { type: string }
               name: { type: string }
               role: { type: [string, 'null'] }
               email: { type: string }
               phone: { type: [string, 'null'] }
+              account: { type: [string, 'null'], description: The customer account or prospect the participant belongs to. }
               sessionMinutes: { type: [integer, 'null'], enum: [30, 45, 60, null], description: The planned length of the session in minutes. }
         tasks:
           type: array
@@ -4268,6 +4286,7 @@ components:
         role: { type: [string, 'null'] }
         email: { type: string }
         phone: { type: [string, 'null'] }
+        account: { type: [string, 'null'], description: 'The customer account or prospect the participant belongs to (optional). Left out, an existing participant keeps what is saved; an empty string clears it.' }
         sessionMinutes: { type: [integer, 'null'], enum: [30, 45, 60, null], description: The planned length of the session in minutes. }
     SavePlanRequest:
       type: object

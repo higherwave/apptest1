@@ -1,7 +1,7 @@
 import type { CreateProjectRequest, ProjectDetail } from '../../api/client'
 
 // Form state and rules for the test plan page (new and existing projects). No React in here, so it is easy to test.
-export type PlanParticipant = { id?: string; name: string; role: string; email: string; phone: string; sessionMinutes: string }
+export type PlanParticipant = { id?: string; name: string; role: string; account: string; email: string; phone: string; sessionMinutes: string }
 export type PlanForm = { name: string; description: string; methods: string[]; participants: PlanParticipant[] }
 // Keyed the way the API names fields, for example 'name' or 'participants.0.email'.
 export type FieldErrors = Record<string, string>
@@ -13,11 +13,11 @@ export const SESSION_LENGTHS = [
   { value: '60', label: '1 hour' },
 ] as const
 
-export const blankParticipant = (): PlanParticipant => ({ name: '', role: '', email: '', phone: '', sessionMinutes: '' })
+export const blankParticipant = (): PlanParticipant => ({ name: '', role: '', account: '', email: '', phone: '', sessionMinutes: '' })
 export const emptyForm = (): PlanForm => ({ name: '', description: '', methods: [], participants: [blankParticipant()] })
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const hasContent = (p: PlanParticipant) => [p.name, p.role, p.email, p.phone, p.sessionMinutes].some((v) => v.trim())
+const hasContent = (p: PlanParticipant) => [p.name, p.role, p.account, p.email, p.phone, p.sessionMinutes].some((v) => v.trim())
 
 export function validate(form: PlanForm, part: 'all' | 'test' | 'participants' = 'all'): FieldErrors {
   const errors: FieldErrors = {}
@@ -39,7 +39,7 @@ export function validate(form: PlanForm, part: 'all' | 'test' | 'participants' =
 
 const participantRequests = (form: PlanForm) =>
   form.participants.filter(hasContent).map((p) => ({
-    id: p.id ?? null, name: p.name.trim(), role: p.role.trim() || null, email: p.email.trim(), phone: p.phone.trim() || null, sessionMinutes: p.sessionMinutes ? (Number(p.sessionMinutes) as 30 | 45 | 60) : null,
+    id: p.id ?? null, name: p.name.trim(), role: p.role.trim() || null, account: p.account.trim() || null, email: p.email.trim(), phone: p.phone.trim() || null, sessionMinutes: p.sessionMinutes ? (Number(p.sessionMinutes) as 30 | 45 | 60) : null,
   }))
 const descriptionRequest = (form: PlanForm) => form.description.trim() || null
 
@@ -54,7 +54,7 @@ export const formFromProject = (p: ProjectDetail): PlanForm => ({
   description: p.description ?? '',
   methods: [...p.study.methods],
   participants: p.participants.length
-    ? p.participants.map((x) => ({ id: x.id, name: x.name, role: x.role ?? '', email: x.email, phone: x.phone ?? '', sessionMinutes: x.sessionMinutes ? String(x.sessionMinutes) : '' }))
+    ? p.participants.map((x) => ({ id: x.id, name: x.name, role: x.role ?? '', account: x.account ?? '', email: x.email, phone: x.phone ?? '', sessionMinutes: x.sessionMinutes ? String(x.sessionMinutes) : '' }))
     : [blankParticipant()],
 })
 

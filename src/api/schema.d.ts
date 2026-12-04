@@ -917,6 +917,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer and prospect accounts the workspace already knows by name (from the Salesforce copy, from participants, and from Conversational Intelligence signals), one entry per account, for suggesting one when a participant is entered. Names only, never ARR. Anyone who can open the app (not an external person). */
+        get: operations["listAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/launch-watch-rules": {
         parameters: {
             query?: never;
@@ -3131,6 +3148,8 @@ export interface components {
                 role: string | null;
                 email: string;
                 phone: string | null;
+                /** @description The customer account or prospect the participant belongs to. */
+                account: string | null;
                 /**
                  * @description The planned length of the session in minutes.
                  * @enum {integer|null}
@@ -3155,6 +3174,8 @@ export interface components {
             role?: string | null;
             email: string;
             phone?: string | null;
+            /** @description The customer account or prospect the participant belongs to (optional). Left out, an existing participant keeps what is saved; an empty string clears it. */
+            account?: string | null;
             /**
              * @description The planned length of the session in minutes.
              * @enum {integer|null}
@@ -7670,6 +7691,29 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    listAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The names, sorted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     getWatchRules: {

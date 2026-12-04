@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { blankParticipant, emptyForm, formFromProject, planChanged, taskFormFromProject, tasksChanged, toPlanRequest, toRequest, toTasksRequest, validate, type PlanForm } from './form.js'
 
-const ada = { name: 'Ada', role: 'Engineer', email: 'ada@example.com', phone: '(555) 010-0000', sessionMinutes: '45' }
+const ada = { name: 'Ada', role: 'Engineer', email: 'ada@example.com', phone: '(555) 010-0000', account: 'Acme', sessionMinutes: '45' }
 const filled = (over: Partial<PlanForm> = {}): PlanForm => ({ ...emptyForm(), name: 'Study', participants: [ada], ...over })
 
 test('a test plan needs a project name', () => {
@@ -41,14 +41,14 @@ test('toRequest trims, drops blank rows, and nulls empty text', () => {
       name: '  Study  ',
       description: '  Whether first-time patients can book  ',
       methods: ['Survey'],
-      participants: [{ name: ' Ada ', role: '', email: ' ada@example.com ', phone: ' ', sessionMinutes: '' }, blankParticipant()],
+      participants: [{ name: ' Ada ', role: '', email: ' ada@example.com ', phone: ' ', account: '  ', sessionMinutes: '' }, blankParticipant()],
     }),
   )
   assert.deepEqual(req, {
     name: 'Study',
     description: 'Whether first-time patients can book',
     methods: ['Survey'],
-    participants: [{ name: 'Ada', role: null, email: 'ada@example.com', phone: null, sessionMinutes: null }],
+    participants: [{ name: 'Ada', role: null, email: 'ada@example.com', phone: null, account: null, sessionMinutes: null }],
   })
 })
 
@@ -60,8 +60,8 @@ const detail = {
   description: 'Whether it works',
   stages: [],
   participants: [
-    { id: 'a1', name: 'Ada', role: null, email: 'ada@example.com', phone: '555', sessionMinutes: 60 },
-    { id: 'b2', name: 'Bo', role: 'PM', email: 'bo@example.com', phone: null, sessionMinutes: null },
+    { id: 'a1', name: 'Ada', role: null, email: 'ada@example.com', phone: '555', account: 'Acme', sessionMinutes: 60 },
+    { id: 'b2', name: 'Bo', role: 'PM', email: 'bo@example.com', phone: null, account: null, sessionMinutes: null },
   ],
   tasks: [{ id: 't1', prompt: 'Book', areaId: 'a1', followUps: [{ id: 'f1', prompt: 'Why?' }] }, { id: 't2', prompt: 'Cancel', areaId: null, followUps: [] }],
 } as const
@@ -69,7 +69,7 @@ const detail = {
 test('a project becomes form state: nulls become empty text', () => {
   const f = formFromProject(detail as never)
   assert.equal(f.description, 'Whether it works')
-  assert.deepEqual(f.participants[0], { id: 'a1', name: 'Ada', role: '', email: 'ada@example.com', phone: '555', sessionMinutes: '60' })
+  assert.deepEqual(f.participants[0], { id: 'a1', name: 'Ada', role: '', email: 'ada@example.com', phone: '555', account: 'Acme', sessionMinutes: '60' })
   assert.equal(formFromProject({ ...detail, description: null } as never).description, '', 'a project with no description gets an empty box')
 })
 
@@ -81,6 +81,7 @@ test('an untouched form is not changed; every part of the page notices its own e
   assert.equal(planChanged({ ...f, description: 'Whether it works well' }, detail as never), true)
   assert.equal(planChanged({ ...f, participants: [f.participants[1], f.participants[0]] }, detail as never), true, 'reordering participants is a change')
   assert.equal(planChanged({ ...f, participants: [{ ...f.participants[0], phone: '556' }, f.participants[1]] }, detail as never), true)
+  assert.equal(planChanged({ ...f, participants: [{ ...f.participants[0], account: 'Other' }, f.participants[1]] }, detail as never), true, 'changing the account is a change')
 })
 
 test('whitespace, empty extra rows and method order are not changes', () => {
