@@ -46,18 +46,14 @@ export function ConfluencePreview({ open, spec, state, canSend, onClose }: { ope
       {open && (
       <div data-testid="confluence-preview">
         {live && result && (
-          <InlineNotification
-            hideCloseButton
-            lowContrast
-            kind="success"
-            title={result.created ? 'Page created' : 'Page updated'}
-            subtitle="The requirements are in Confluence."
-            data-testid="confluence-result"
-          >
-            <a href={result.url} target="_blank" rel="noopener noreferrer">
-              View page
-            </a>
-          </InlineNotification>
+          <>
+            <InlineNotification hideCloseButton lowContrast kind="success" title={result.created ? 'Page created' : 'Page updated'} subtitle="The requirements are in Confluence." data-testid="confluence-result" />
+            <p className={styles.intro}>
+              <a href={result.url} target="_blank" rel="noopener noreferrer" data-testid="confluence-view-page">
+                View page in Confluence
+              </a>
+            </p>
+          </>
         )}
         {live && send.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not sent" subtitle={friendlyMessage(send.error)} data-testid="confluence-error" />}
         {live && !result && (
