@@ -93,7 +93,7 @@ export function AppShell() {
       <SpendBanner onHeight={onBanner} />
       <AppHeader />
 
-      <div className={styles.stage}>
+      <div className={styles.stage} data-column={hasPanel || undefined}>
         {hasPanel && (
           <>
             <TitleBar data-context>

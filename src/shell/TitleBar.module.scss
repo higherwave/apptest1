@@ -8,12 +8,12 @@ $medium: 56.25rem;
   display: flex;
   align-items: center;
   block-size: 3rem;
-  padding-inline: var(--at-space-lg);
+  padding-inline: var(--at-bar-inset, var(--at-space-lg));
   background: var(--at-surface-soft);
   border-block-end: 1px solid var(--at-hairline);
   overflow: hidden;
 
-  @media (max-width: $medium) { padding-inline: var(--at-space-md); }
+  @media (max-width: $medium) { padding-inline: var(--at-bar-inset, var(--at-space-md)); }
 }
 
 .inner {

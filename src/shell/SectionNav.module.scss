@@ -8,12 +8,14 @@ $medium: 56.25rem; // under this (a tablet in portrait) the group names drop awa
   align-items: flex-end;
   gap: var(--at-space-xxs) var(--at-space-lg);
   padding: var(--at-space-sm) var(--at-space-lg) 0;
+  padding-inline-start: var(--at-bar-inset, var(--at-space-lg));
   background: var(--at-canvas);
   border-block-end: 1px solid var(--at-hairline);
 
   @media (max-width: $medium) {
     gap: var(--at-space-xxs) 0;
     padding: var(--at-space-xxs) var(--at-space-sm) 0;
+    padding-inline-start: var(--at-bar-inset, var(--at-space-sm));
   }
 }
 

@@ -20,19 +20,23 @@ $narrow: 40rem;
   flex-direction: column;
   margin-block-start: calc(#{$header-height} + var(--at-banner, 0rem) + var(--at-error-banner, 0rem));
   background: var(--at-page);
+  // The page's padding, shared by the content and (in a project) the bars above it.
+  --at-content-pad: var(--at-space-xl);
+
+  @media (max-width: $medium) { --at-content-pad: var(--at-space-lg); }
+  @media (max-width: $narrow) { --at-content-pad: var(--at-space-md); }
+
+  // In a project the title bar and the step menu start where the page's column starts: the page's padding, or further in when the window is wider than the column.
+  &[data-column] { --at-bar-inset: max(var(--at-content-pad), calc((100% - #{$column-width}) / 2)); }
 }
 
 .content {
   display: flex;
   flex: 1;
   flex-direction: column;
-  // The page's padding, which the title area (PageHero) reaches back out through, so it follows the padding as the window narrows.
-  --at-content-pad: var(--at-space-xl);
+  // The page's padding (set on the stage), which the title area (PageHero) reaches back out through, so it follows the padding as the window narrows.
   min-inline-size: 0;
   padding: var(--at-content-pad);
-
-  @media (max-width: $medium) { --at-content-pad: var(--at-space-lg); }
-  @media (max-width: $narrow) { --at-content-pad: var(--at-space-md); }
 }
 
 .back {
