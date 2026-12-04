@@ -26,7 +26,7 @@ $narrow: 40rem;
   @media (max-width: $medium) { --at-content-pad: var(--at-space-lg); }
   @media (max-width: $narrow) { --at-content-pad: var(--at-space-md); }
 
-  // In a project the title bar and the step menu start where the page's column starts: the page's padding, or further in when the window is wider than the column.
+  // In a project, and in Settings, the title bar and the menu start where the page's column starts: the page's padding, or further in when the window is wider than the column.
   &[data-column] { --at-bar-inset: max(var(--at-content-pad), calc((100% - #{$column-width}) / 2)); }
 }
 
