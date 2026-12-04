@@ -212,6 +212,8 @@ export function TopicsPage() {
                                 </Link>
                                 <span className={styles.meta}>
                                   {plural(t.signals, 'signal')} · {plural(t.reach, 'account')}
+                                </span>
+                                <span className={styles.badges}>
                                   <Tag type={trendTag(t).type} size="sm" data-testid={`trend-${t.id}`}>
                                     {trendTag(t).label}
                                   </Tag>

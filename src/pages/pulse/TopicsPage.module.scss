@@ -150,6 +150,14 @@
   color: var(--at-muted);
 }
 
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-xs);
+  padding-block: var(--at-space-xxs);
+}
+
 .why { margin-inline-start: calc(-1 * var(--at-space-sm)); }
 
 // Shading only helps the eye: the number is always written in the cell.

@@ -128,7 +128,7 @@ export function TestPlanForm({ form, errors, methodOptions, readOnly = false, sh
                       size="lg"
                       hasIconOnly
                       renderIcon={Close}
-                      iconDescription="Remove participant"
+                      iconDescription="Remove participant" tooltipPosition="left"
                       disabled={form.participants.length === 1}
                       onClick={() => onChange({ ...form, participants: form.participants.filter((_, j) => j !== i) })}
                     />

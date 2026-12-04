@@ -72,13 +72,13 @@
   padding: var(--at-space-md);
   border: 1px solid var(--at-hairline);
   border-radius: var(--at-radius-lg);
-  background: var(--at-canvas);
+  background: transparent; // lifts to white on hover and when picked
   color: var(--at-ink);
   text-align: start;
   white-space: normal;
 
-  &:hover { background: var(--at-surface-soft); border-color: var(--at-border-strong); }
-  &[aria-pressed='true'] { border: 0.125rem solid var(--at-link); padding: calc(var(--at-space-md) - 1px); }
+  &:hover { background: var(--at-canvas); border-color: var(--at-border-strong); }
+  &[aria-pressed='true'] { background: var(--at-canvas); border: 0.125rem solid var(--at-link); padding: calc(var(--at-space-md) - 1px); }
 }
 
 .recHead {
