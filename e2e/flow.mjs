@@ -1165,6 +1165,10 @@ try {
   await page.click(`[data-testid="rec-${picked.id}"]`)
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid^="platform-theme-"]').length === n, { timeout: 5000 }, insights.themes.length)
   ok('picking it again shows every theme', true)
+  // The card keeps focus after the click; with the pointer moved off it, it must look as it did before it was picked (not stuck on the focus border).
+  await page.mouse.move(2, 2)
+  await new Promise((r) => setTimeout(r, 600))
+  ok('a recommendation that is picked and then un-picked returns to its resting look', await page.evaluate((id) => { const c = getComputedStyle(document.querySelector(`[data-testid="rec-${id}"]`)); return c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.borderTopWidth === '1px' && c.borderTopColor === 'rgb(221, 221, 221)' }, picked.id))
   const scrolls = await page.evaluate(() => { const t = document.querySelector('ul[aria-label^="Recommendations"]'); return t.scrollWidth > t.clientWidth + 1 })
   if (scrolls) {
     await page.evaluate(() => document.querySelectorAll('section[aria-labelledby="recs-heading"] [class*="controls"] button')[1].click())

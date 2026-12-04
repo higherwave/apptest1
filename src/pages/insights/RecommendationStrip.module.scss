@@ -78,6 +78,14 @@
   white-space: normal;
 
   &:hover { background: var(--at-canvas); border-color: var(--at-border-strong); }
+  // After a click the card keeps focus, and Carbon's focus border would stay on it: a card that is not picked goes back to its resting look (a keyboard user still gets the focus ring).
+  &[aria-pressed='false']:focus:not(:focus-visible) {
+    background: transparent;
+    border-color: var(--at-hairline);
+    box-shadow: none;
+
+    &:hover { background: var(--at-canvas); border-color: var(--at-border-strong); }
+  }
   &[aria-pressed='true'] { background: var(--at-canvas); border: 0.125rem solid var(--at-link); padding: calc(var(--at-space-md) - 1px); }
 }
 
