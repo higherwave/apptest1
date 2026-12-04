@@ -4,6 +4,7 @@
 // did not send (a recipient limit, emails switched off) is still news in the app. The read-only demo visitor sees a few sample lines (Anchor CX's story) and nothing is stored.
 import type { Queryable } from './db.js'
 import { stepLabel } from '../shared/launch.mjs'
+import { VERDICT_LABEL } from './closed-loop-verdict.js'
 import { T } from '../shared/terms.mjs'
 
 export const INBOX_DAYS = 60
@@ -11,7 +12,7 @@ export const INBOX_DAYS = 60
 export const INBOX_LIMIT = 30
 export type InboxItem = { id: string; kind: string; title: string; detail: string | null; path: string; at: string; read: boolean }
 
-const LAUNCH_KINDS = ['launch.requested', 'launch.answered', 'launch.decided', 'launch.ready_for_signoff', 'launch.reopened', 'launch.escalated', 'launch.approver_missing', 'launch.readings_due', 'launch.reviewer_away', 'launch.storyboard', 'launch.requirements_locked', 'launch.requirements_reopened']
+const LAUNCH_KINDS = ['launch.requested', 'launch.answered', 'launch.decided', 'launch.ready_for_signoff', 'launch.reopened', 'launch.escalated', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'launch.reviewer_away', 'launch.storyboard', 'launch.requirements_locked', 'launch.requirements_reopened']
 export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest']
 
 type Row = { id: string; kind: string; payload: Record<string, any>; created_at: string | Date; read_at: string | Date | null; launch_name: string | null }
@@ -34,6 +35,7 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
     case 'launch.escalated': return { title: `${name}: a request is still waiting`, detail: labels || null, path: at }
     case 'launch.approver_missing': return { title: `${name}: a step has no ${T.approver}`, detail: null, path: at }
     case 'launch.readings_due': return { title: `${name}: record what the measures show`, detail: null, path: at }
+    case 'launch.verdict': return { title: `${name}: customers say ${typeof payload.verdict === 'string' ? (VERDICT_LABEL[payload.verdict as keyof typeof VERDICT_LABEL] ?? payload.verdict).toLowerCase() : 'it changed'}`, detail: null, path: `${at.split('?')[0]}?tab=success` }
     case 'launch.reviewer_away': return { title: typeof payload.away === 'string' ? `You are covering for ${payload.away}` : 'You are covering for someone who is away', detail: Array.isArray(payload.steps) ? payload.steps.join(', ') : null, path: '/launches' }
     case 'launch.storyboard': return { title: `${name}: the storyboard is written`, detail: null, path: brief }
     case 'launch.requirements_locked': return { title: `${name}: the requirements are locked`, detail: null, path: brief }

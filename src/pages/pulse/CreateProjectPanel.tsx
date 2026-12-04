@@ -5,6 +5,7 @@ import { friendlyMessage, type PulseQuestion, type PulseTopic } from '../../api/
 import { useCreatePulseProject, useSuggestPulseQuestions, useTemplates } from '../../api/hooks'
 import { RightPanel } from '../../components/RightPanel'
 import { CHANNEL_LABEL } from './channels'
+import { addressedNote } from './addressed'
 import panel from '../../components/PanelParts.module.scss'
 import styles from './CreateProjectPanel.module.scss'
 
@@ -73,6 +74,9 @@ export function CreateProjectPanel({ topics, open, onClose }: { topics: PulseTop
   return (
     <RightPanel open={open} heading="New Signal Flow project" label="From Conversational Intelligence" wide onClose={onClose} focus="#pp-name">
       <div className={panel.body} data-testid="create-project-panel">
+        {topics.filter((t) => t.addressed).map((t) => (
+          <InlineNotification key={t.id} kind="warning" lowContrast hideCloseButton title={`${t.title} was already addressed`} subtitle={addressedNote(t.addressed!)} data-testid={`addressed-warning-${t.id}`} />
+        ))}
        <div className={`${panel.scroll} ${styles.body}`}>
         <p className={styles.from} data-testid="pp-from">
           From {plural(topics.length, 'topic')} and {plural(signals, 'signal')}: {topics.map((t) => t.title).join(', ')}.

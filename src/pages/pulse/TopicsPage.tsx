@@ -1,3 +1,4 @@
+import { addressedLabel } from './addressed'
 import { Fragment, useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp, Information } from '@carbon/icons-react'
 import { Button, Checkbox, Tab, TabList, TabPanel, TabPanels, Tabs, InlineNotification, Modal, OverflowMenu, RadioButton, OverflowMenuItem, Select, SelectItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextArea, TextInput } from '@carbon/react'
@@ -66,8 +67,8 @@ export function TopicsPage() {
         return by || a.rank - b.rank
       })
     : []
-  // Top Priorities leaves out quiet topics (nothing heard for about two months); they stay in All Topics.
-  const topPriorities = orderedTopics.filter((t) => !t.quiet).slice(0, TOP_N)
+  // Top Priorities leaves out quiet topics (nothing heard for about two months) and topics a launch has addressed (they are watched, not new work); both stay in All Topics.
+  const topPriorities = orderedTopics.filter((t) => !t.quiet && !t.addressed).slice(0, TOP_N)
   // Owners and editors change things; a member who was only given view sees the topics, quotes and numbers.
   const canStart = me.data.features.pulseEdit
   // Anyone who can see Pulse can pick topics and look at what a project would start from; only an editor can create it, add notes, rename, merge or dismiss.
@@ -217,6 +218,11 @@ export function TopicsPage() {
                                   {t.researched.length > 0 && (
                                     <Tag type="teal" size="sm" data-testid={`researched-${t.id}`}>
                                       Signal Flow Match
+                                    </Tag>
+                                  )}
+                                  {t.addressed && (
+                                    <Tag type="green" size="sm" data-testid={`addressed-${t.id}`}>
+                                      {addressedLabel(t.addressed)}
                                     </Tag>
                                   )}
                                   {t.projects.length > 0 && (

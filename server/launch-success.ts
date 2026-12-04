@@ -3,6 +3,8 @@
 // a measure may name the requirements it covers, as context.
 import type { Queryable } from './db.js'
 import { launchForSystem } from './launches.js'
+import { getWatch, type WatchedTopic, type Counts } from './closed-loop.js'
+import { getChecks, type Check } from './closed-loop-verdict.js'
 import { getLaunchMeasures, measuresLocked, type LaunchMeasure } from './launch-measures.js'
 
 export type ReviewPoint = { key: string; label: string; days: number; on: string | null }
@@ -20,7 +22,10 @@ export type LaunchSuccess = {
   approvedOn: string | null
   reviewPoints: ReviewPoint[]
   reviewer: string | null
+  /** What customers say about the topics the launch came from (rules, no model); null when it did not come from Pulse topics or has no go. */
+  watch: LaunchWatchView | null
 }
+export type LaunchWatchView = { startedOn: string; topics: WatchedTopic[]; cohortAccounts: number; baseline: Counts; latest: Check | null; history: Check[] }
 
 const POINTS = [
   { key: 'd30', label: '30 days', days: 30 },
@@ -43,6 +48,9 @@ export async function launchSuccess(db: Queryable, workspaceId: string, launchId
     ? ((await db.query(`select to_char(answered_at at time zone 'UTC', 'YYYY-MM-DD') as day from delivery.launch_answers where launch_id = $1 and step = 'final_decision' order by answered_at desc limit 1`, [launchId])).rows[0]?.day ?? null)
     : null
   const { version, items } = await getLaunchMeasures(db, launchId)
+  const w = await getWatch(db, workspaceId, launchId)
+  const history = w ? await getChecks(db, workspaceId, w.id) : []
+  const watch: LaunchWatchView | null = w ? { startedOn: w.startedOn, topics: w.topics, cohortAccounts: w.cohort.length, baseline: w.baseline, latest: history[history.length - 1] ?? null, history } : null
   return {
     published: launch.brief.published,
     projectId: launch.projectId,
@@ -54,5 +62,6 @@ export async function launchSuccess(db: Queryable, workspaceId: string, launchId
     approvedOn,
     reviewPoints: POINTS.map((p) => ({ ...p, on: approvedOn ? addDays(approvedOn, p.days) : null })),
     reviewer: launch.createdBy?.name ?? null,
+    watch,
   }
 }

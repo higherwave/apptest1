@@ -1,0 +1,86 @@
+@use '../../tokens' as tokens;
+
+// What customers say after launch: the verdict, the numbers behind it, and the earlier readings.
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-lg);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-canvas);
+  min-inline-size: 0;
+}
+
+.group {
+  @include tokens.role('eyebrow');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.heading {
+  @include tokens.role('heading-2');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.meta {
+  @include tokens.role('meta');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.empty {
+  @include tokens.role('body-md');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.verdict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-sm);
+}
+
+.reason {
+  @include tokens.role('reading-lg');
+  margin: 0;
+  color: var(--at-ink);
+  max-inline-size: 60ch;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-lg);
+  margin: 0;
+}
+
+.value {
+  @include tokens.role('body-md');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-sm);
+}

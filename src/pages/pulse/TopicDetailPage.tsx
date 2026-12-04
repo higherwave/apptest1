@@ -1,3 +1,4 @@
+import { addressedNote } from './addressed'
 import { useState } from 'react'
 import { ArrowLeft } from '@carbon/icons-react'
 import { Select, SelectItem, Tag } from '@carbon/react'
@@ -84,6 +85,11 @@ export function TopicDetailPage() {
               </p>
             ) : (
               <p className={styles.note}>No Signal Flow match: no theme in Platform Insights covers this.</p>
+            )}
+            {t.addressed && (
+              <p className={styles.note} data-testid="topic-addressed">
+                {addressedNote(t.addressed)}
+              </p>
             )}
             {t.projects.length > 0 && (
               <p className={styles.note}>

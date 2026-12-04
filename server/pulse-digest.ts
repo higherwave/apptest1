@@ -12,7 +12,7 @@ import { holdReason } from './launch-notices.js'
 import type { Mailer } from './mailer.js'
 import { localParts, PULSE_DIGEST, unsubscribeLink } from './notifications.js'
 import { esc, first, plural, recipientsOf, TOP_N, type Recipient } from './pulse-alerts.js'
-import { listTopics, type Topic } from './pulse.js'
+import { competing, listTopics, type Topic } from './pulse.js'
 import { baseUrlFor } from './workspace-urls.js'
 
 export const SEND_HOUR = 6
@@ -24,7 +24,7 @@ type Weeks = Record<string, Snapshot>
 
 /** How the topics stand now, small enough to keep: titles, ranks and counts. */
 export function snapshotOf(topics: Topic[]): Snapshot {
-  const top = new Set(topics.filter((t) => !t.quiet).slice(0, TOP_N).map((t) => t.id))
+  const top = new Set(topics.filter(competing).slice(0, TOP_N).map((t) => t.id))
   return { signals: topics.reduce((a, t) => a + t.signals, 0), topics: Object.fromEntries(topics.map((t) => [t.id, { title: t.title, rank: t.rank, signals: t.signals, top: top.has(t.id) }])) }
 }
 
@@ -171,7 +171,7 @@ export async function sendSampleDigest(deps: Deps, who: { workspaceId: string; u
   const now = deps.now ?? new Date()
   const db = deps.db.inWorkspace(who.workspaceId)
   const topics = (await listTopics(db, { workspaceId: who.workspaceId } as RequestContext, now)).topics
-  if (!topics.some((t) => !t.quiet)) return { outcome: 'no_topics' }
+  if (!topics.some(competing)) return { outcome: 'no_topics' }
   if (holdReason(deps.env, who.email)) return { outcome: 'held' }
   const base = await baseUrlFor(deps.db, deps.env, who.workspaceId)
   if (!base) return { outcome: 'failed', error: 'APP_URL or BETTER_AUTH_URL is needed to build the links in the email.' }

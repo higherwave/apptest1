@@ -18,7 +18,7 @@ import type { Db, Env } from './db.js'
 import type { Mailer } from './mailer.js'
 import { holdReason } from './launch-notices.js'
 import { PULSE_ALERT, unsubscribeLink } from './notifications.js'
-import { listTopics, pulseEnabled, type Topic } from './pulse.js'
+import { competing, listTopics, pulseEnabled, type Topic } from './pulse.js'
 import { baseUrlFor } from './workspace-urls.js'
 import type { RequestContext } from './context.js'
 
@@ -35,10 +35,12 @@ export const arrThreshold = (env: Env): number => {
 
 /** Which states each topic is in now. The Top Priorities list is built the way the page builds it, so an alert never names a topic the page does not show there. */
 export function conditionsNow(topics: Topic[], arrAtLeast: number): Map<string, Condition[]> {
-  const top = new Set(topics.filter((t) => !t.quiet).slice(0, TOP_N).map((t) => t.id))
+  const top = new Set(topics.filter(competing).slice(0, TOP_N).map((t) => t.id))
   const out = new Map<string, Condition[]>()
   for (const t of topics) {
     const c: Condition[] = []
+    // A topic a launch has addressed raises no alert: what customers say about it is watched, and a worse verdict is announced with the launch.
+    if (t.addressed) { out.set(t.id, c); continue }
     if (top.has(t.id)) c.push('top')
     if (t.trend === 'rising' && t.signals >= RISING_MIN) c.push('rising')
     if (t.arr !== null && t.arr >= arrAtLeast) c.push('arr')
@@ -199,7 +201,7 @@ export type TestOutcome = 'sent' | 'no_topics' | 'not_configured' | 'held' | 'fa
 export async function sendTestAlert(deps: Deps, who: { workspaceId: string; userId: string; email: string; name: string }): Promise<{ outcome: TestOutcome; error?: string }> {
   if (!deps.mailer.live) return { outcome: 'not_configured' }
   const topics = (await listTopics(deps.db.inWorkspace(who.workspaceId), { workspaceId: who.workspaceId } as RequestContext, deps.now ?? new Date())).topics
-  const t = topics.find((x) => !x.quiet)
+  const t = topics.find(competing)
   if (!t) return { outcome: 'no_topics' }
   if (holdReason(deps.env, who.email)) return { outcome: 'held' }
   const base = await baseUrlFor(deps.db, deps.env, who.workspaceId)

@@ -22,7 +22,7 @@ export type LaunchMeasure = {
   /** The newest reading's verdict, or null before the first. */
   result: Reading['verdict'] | null
 }
-export type Reading = { on: string; value: string; verdict: 'worked' | 'needs_attention' | 'too_early'; note: string | null }
+export type Reading = { on: string; value: string; verdict: 'worked' | 'needs_attention' | 'too_early'; note: string | null; /** Set by the closed-loop watch (server/closed-loop-verdict.ts), not a person. */ auto?: boolean }
 export type LaunchMeasureInput = Omit<LaunchMeasure, 'id' | 'checkins' | 'result'> & { id?: string | null }
 
 export class MeasuresLocked extends Error {}
@@ -43,7 +43,7 @@ export async function getLaunchMeasures(db: Queryable, launchId: string): Promis
   return {
     version,
     items: rows.map((r) => {
-      const checkins: Reading[] = (Array.isArray(r.checkins) ? r.checkins : []).map((c: any) => ({ on: c.on, value: c.value ?? '', verdict: c.verdict, note: c.note ?? null }))
+      const checkins: Reading[] = (Array.isArray(r.checkins) ? r.checkins : []).map((c: any) => ({ on: c.on, value: c.value ?? '', verdict: c.verdict, note: c.note ?? null, ...(c.auto ? { auto: true } : {}) }))
       return { id: r.id, metricKind: r.metric_kind, detail: r.detail ?? null, comparison: r.comparison, valueA: r.value_a ?? null, valueB: r.value_b ?? null, unit: r.unit ?? null, requirementKeys: r.requirement_keys ?? [], checkins, result: checkins.length ? checkins[checkins.length - 1].verdict : null }
     }),
   }

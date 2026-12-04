@@ -5,6 +5,7 @@ import { ApiRequestError, friendlyMessage, type LaunchMeasure } from '../../api/
 import { useLaunchSuccess, useSaveLaunchMeasures, useSaveLaunchReading } from '../../api/hooks'
 import { MEASURE_COMPARISONS, MEASURE_KINDS, readingText, sentenceText } from '../../../shared/measure.mjs'
 import { dayText } from './launchText'
+import { WatchSection } from './WatchSection'
 import measureStyles from '../measure/MeasurePanel.module.scss'
 import styles from './SuccessTab.module.scss'
 
@@ -55,10 +56,12 @@ function ReadingBlock({ launchId, m, index, canEdit, nextDue }: { launchId: stri
     <div className={styles.reading} data-testid={`reading-${index}`}>
       <div className={styles.readingHead}>
         <p className={styles.key}>{latest ? `Latest reading · ${dayText(latest.on)}` : nextDue ? `No reading yet · next look ${dayText(nextDue)}` : 'No reading yet'}</p>
+        {latest?.auto && <Tag size="sm" type="outline" data-testid={`reading-auto-${index}`}>Automatic</Tag>}
         {v ? <Tag size="sm" type={v.tag}>{v.label}</Tag> : <Tag size="sm" type="outline">Awaiting a reading</Tag>}
       </div>
       {latest && <p className={styles.readingValue}>{readingText(latest.value, m.unit) || '–'}</p>}
       {latest?.note && <p className={styles.meta}>{latest.note}</p>}
+      {latest?.auto && canEdit && <p className={styles.meta}>Set automatically from what customers say. A reading you save here holds until the automatic verdict changes.</p>}
       {canEdit && (
         <div className={styles.readingForm}>
           <TextInput id={`reading-${index}-value`} size="sm" labelText="Reading" placeholder="for example 38" value={value} onChange={(e) => setValue(e.target.value)} />
@@ -232,6 +235,8 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
         )}
         {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={error} data-testid="expectation-error" />}
       </section>
+
+      {data.watch && <WatchSection watch={data.watch} />}
     </div>
   )
 }

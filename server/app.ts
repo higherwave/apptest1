@@ -64,6 +64,7 @@ import { addOpportunitySource, addSource, addTicketSource, BadSource, checkSourc
 import { runDemoFeed } from './pulse-demo-feed.js'
 import { receivesAlerts, runPulseAlerts, sendTestAlert } from './pulse-alerts.js'
 import { runPulseDigest, sendSampleDigest } from './pulse-digest.js'
+import { runClosedLoop, startWatch } from './closed-loop.js'
 import { demoInbox, listInbox, markRead } from './inbox.js'
 import { lastSent, sendRequirements } from './confluence-pages.js'
 import { baseUrlFor } from './workspace-urls.js'
@@ -535,6 +536,8 @@ export function createApp(options: AppOptions = {}) {
     } catch (err) {
       return launchErrors(err)
     }
+    // A launch that came from Conversational Intelligence topics starts being watched at its go (the baseline is frozen now). A failure never fails the answer; the hourly run starts a missing one.
+    if (step === 'final_decision') await startWatch(getDb(), c.get('ctx').workspaceId, id).catch((err) => console.error('watch start failed', err instanceof Error ? err.message : err))
     // The owner is told (the whole launch, for the final decision). A failed email never fails the answer.
     await noticeAnswered({ db: getDb(), env, mailer, slack: await slackOf(c) }, c.get('ctx').workspaceId, id, step, c.get('ctx').userId).catch((err) => console.error('launch notice failed', err instanceof Error ? err.message : err))
     c.header('Cache-Control', 'no-store')
@@ -2553,6 +2556,11 @@ export function createApp(options: AppOptions = {}) {
       console.error('demo feed failed', err instanceof Error ? err.message : err)
       return null
     })
+    // The closed loop: launches that came from Conversational Intelligence topics are watched from their go. Never fails the reminders.
+    const closedLoop = await runClosedLoop({ db: platformDb(), env, mailer }).catch((err) => {
+      console.error('closed loop failed', err instanceof Error ? err.message : err)
+      return null
+    })
     // Last, so what the feed and the updates just changed is what gets checked: event-driven Conversational Intelligence alerts (a topic entering Top Priorities, rising fast, large ARR, no research). Never fails the reminders.
     const pulseAlerts = await runPulseAlerts({ db: platformDb(), env, mailer }).catch((err) => {
       console.error('pulse alerts failed', err instanceof Error ? err.message : err)
@@ -2563,7 +2571,7 @@ export function createApp(options: AppOptions = {}) {
       console.error('pulse digest failed', err instanceof Error ? err.message : err)
       return null
     })
-    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(pulseAlerts ? { pulseAlerts } : {}), ...(pulseDigest ? { pulseDigest } : {}) })
+    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(closedLoop ? { closedLoop } : {}), ...(pulseAlerts ? { pulseAlerts } : {}), ...(pulseDigest ? { pulseDigest } : {}) })
   })
 
   return app

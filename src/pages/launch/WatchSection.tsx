@@ -1,0 +1,75 @@
+import { Tag } from '@carbon/react'
+import type { LaunchSuccess } from '../../api/client'
+import { dayText } from './launchText'
+import styles from './WatchSection.module.scss'
+
+type Watch = NonNullable<LaunchSuccess['watch']>
+type Check = Watch['history'][number]
+
+export const VERDICTS: Record<Check['verdict'], { label: string; tag: 'green' | 'red' | 'gray' | 'outline' }> = {
+  improving: { label: 'Improving', tag: 'green' },
+  no_change: { label: 'No change', tag: 'gray' },
+  worse: { label: 'Worse', tag: 'red' },
+  too_early: { label: 'Too early to tell', tag: 'outline' },
+  not_enough_signal: { label: 'Not enough signal', tag: 'outline' },
+}
+const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' } as const
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+// After a launch that came from Conversational Intelligence topics: what the accounts that raised the problem now say, judged by fixed rules (no model), read weekly and at
+// 30, 60 and 90 days. It sets the status of the launch's feedback and ticket measures itself, marked automatic; a person's own reading holds until the verdict changes.
+export function WatchSection({ watch }: { watch: Watch }) {
+  const latest = watch.latest
+  const v = latest ? VERDICTS[latest.verdict] : null
+  const b = watch.baseline
+  return (
+    <section className={styles.section} aria-labelledby="watch-heading" data-testid="watch-section">
+      <p className={styles.group}>What customers are saying</p>
+      <h2 id="watch-heading" className={styles.heading}>Is it working for the people who asked?</h2>
+      <p className={styles.meta}>
+        Watching {watch.topics.map((t) => t.title).join(', ')} since the final go on {dayText(watch.startedOn)}. It is read automatically every week and at 30, 60 and 90 days from what customers say in Conversational Intelligence.
+      </p>
+      {latest && v ? (
+        <div className={styles.verdict} data-testid="watch-verdict" data-verdict={latest.verdict}>
+          <div className={styles.head}>
+            <Tag size="md" type={v.tag}>{v.label}</Tag>
+            <span className={styles.meta}>{CONFIDENCE[latest.confidence]} · read {dayText(latest.checkedOn)}</span>
+          </div>
+          <p className={styles.reason}>{latest.reason}</p>
+        </div>
+      ) : (
+        <p className={styles.empty} data-testid="watch-pending">The first reading is made within the hour.</p>
+      )}
+      <dl className={styles.facts}>
+        <div>
+          <dt className={styles.meta}>Before launch</dt>
+          <dd className={styles.value}>{plural(b.cohort, 'signal', 'signals')} from {plural(b.cohortAccounts, 'account', 'accounts')} in {b.days} days</dd>
+        </div>
+        <div>
+          <dt className={styles.meta}>Accounts watched</dt>
+          <dd className={styles.value}>{watch.cohortAccounts}</dd>
+        </div>
+        {latest && (
+          <div>
+            <dt className={styles.meta}>Since the go</dt>
+            <dd className={styles.value}>{latest.counts.cohort} heard, about {latest.counts.expected} expected, in {plural(latest.counts.days, 'day', 'days')}</dd>
+          </div>
+        )}
+      </dl>
+      <p className={styles.meta}>
+        Silence is not counted as success: “improving” needs enough signal before launch for the quiet to mean something. It assumes the release reached all of these accounts.
+      </p>
+      {watch.history.length > 1 && (
+        <ol className={styles.history} aria-label="Earlier readings" data-testid="watch-history">
+          {[...watch.history].reverse().map((c) => (
+            <li key={c.checkedOn} className={styles.row}>
+              <span className={styles.meta}>{dayText(c.checkedOn)}</span>
+              <Tag size="sm" type={VERDICTS[c.verdict].tag}>{VERDICTS[c.verdict].label}</Tag>
+              <span className={styles.meta}>{c.counts.cohort} heard, about {c.counts.expected} expected</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}

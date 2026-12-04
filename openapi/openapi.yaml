@@ -5426,8 +5426,20 @@ components:
             support_tickets: { type: number }
     PulseTopic:
       type: object
-      required: [id, title, edited, rank, signals, channels, channelCount, reach, score, breakdown, trend, lastHeardOn, quiet, arr, arrMatched, arrUnmatched, inPlay, accounts, projects, researched]
+      required: [id, title, edited, rank, signals, channels, channelCount, reach, score, breakdown, trend, lastHeardOn, quiet, arr, arrMatched, arrUnmatched, inPlay, accounts, projects, researched, addressed]
       properties:
+        addressed:
+          description: Set once a launch that came from this topic has its final go. The topic then leaves Top Priorities, the alerts and the digest, and what customers say about it is watched (the launch's verdict), not treated as new work.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [launchId, launchName, projectId, startedOn, verdict]
+              properties:
+                launchId: { type: string }
+                launchName: { type: string }
+                projectId: { type: string }
+                startedOn: { type: string }
+                verdict: { type: [string, 'null'], enum: [improving, no_change, worse, too_early, not_enough_signal, null] }
         id: { type: string }
         title: { type: string }
         edited: { type: boolean, description: 'A person renamed, merged or split it: the daily regrouping leaves it alone.' }
@@ -5672,6 +5684,45 @@ components:
         value: { type: string }
         verdict: { type: string, enum: [worked, needs_attention, too_early] }
         note: { type: [string, 'null'] }
+        auto: { type: boolean, description: True when the closed-loop watch made this reading, not a person. A person's reading holds until the watch's verdict changes. }
+    LaunchWatchCheck:
+      type: object
+      required: [checkedOn, verdict, confidence, changed, reason, counts]
+      properties:
+        checkedOn: { type: string }
+        verdict: { type: string, enum: [improving, no_change, worse, too_early, not_enough_signal] }
+        confidence: { type: string, enum: [high, medium, low] }
+        changed: { type: boolean, description: The verdict differs from the reading before it. }
+        reason: { type: string, description: The verdict in a sentence, with the numbers. }
+        counts:
+          type: object
+          required: [days, cohort, topic, all, cohortAccounts, expected]
+          properties:
+            days: { type: integer, description: Days since the final go. }
+            cohort: { type: integer, description: Problem signals from the accounts that raised the topic before launch, since the go. }
+            topic: { type: integer }
+            all: { type: integer }
+            cohortAccounts: { type: integer }
+            expected: { type: number, description: What the cohort would have said by now at its pace before launch. }
+    LaunchWatch:
+      type: object
+      required: [startedOn, topics, cohortAccounts, baseline, latest, history]
+      description: What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Conversational Intelligence topics.
+      properties:
+        startedOn: { type: string }
+        topics: { type: array, items: { type: object, required: [id, title], properties: { id: { type: string }, title: { type: string } } } }
+        cohortAccounts: { type: integer, description: How many accounts raised the topics before launch. }
+        baseline:
+          type: object
+          required: [days, cohort, topic, all, cohortAccounts]
+          properties:
+            days: { type: integer }
+            cohort: { type: integer }
+            topic: { type: integer }
+            all: { type: integer }
+            cohortAccounts: { type: integer }
+        latest: { oneOf: [{ $ref: '#/components/schemas/LaunchWatchCheck' }, { type: 'null' }] }
+        history: { type: array, items: { $ref: '#/components/schemas/LaunchWatchCheck' }, description: Readings, oldest first. }
     LaunchMeasure:
       type: object
       required: [id, metricKind, detail, comparison, valueA, valueB, unit, requirementKeys, checkins, result]
@@ -5707,7 +5758,7 @@ components:
               requirementKeys: { type: array, items: { type: string } }
     LaunchSuccess:
       type: object
-      required: [published, projectId, problem, goals, measures, measuresVersion, locked, approvedOn, reviewPoints, reviewer]
+      required: [published, projectId, problem, goals, measures, measuresVersion, locked, approvedOn, reviewPoints, reviewer, watch]
       properties:
         published: { type: boolean, description: False until the requirements are published; the measures are set once there is a brief to measure. }
         projectId: { type: string }
@@ -5728,6 +5779,7 @@ components:
               days: { type: integer }
               on: { type: [string, 'null'], description: The day, counted from the final approval; null until there is one. }
         reviewer: { type: [string, 'null'], description: The launch's owner. }
+        watch: { oneOf: [{ $ref: '#/components/schemas/LaunchWatch' }, { type: 'null' }], description: What customers say about the topics the launch came from; null when it did not come from Conversational Intelligence topics or has no go yet. }
     ProjectLock:
       type: object
       required: [locked, permanent, specId, publishedAt, canReopen]

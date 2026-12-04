@@ -4183,6 +4183,15 @@ export interface components {
             };
         };
         PulseTopic: {
+            /** @description Set once a launch that came from this topic has its final go. The topic then leaves Top Priorities, the alerts and the digest, and what customers say about it is watched (the launch's verdict), not treated as new work. */
+            addressed: null | {
+                launchId: string;
+                launchName: string;
+                projectId: string;
+                startedOn: string;
+                /** @enum {string|null} */
+                verdict: "improving" | "no_change" | "worse" | "too_early" | "not_enough_signal" | null;
+            };
             id: string;
             title: string;
             /** @description A person renamed, merged or split it: the daily regrouping leaves it alone. */
@@ -4389,6 +4398,50 @@ export interface components {
             /** @enum {string} */
             verdict: "worked" | "needs_attention" | "too_early";
             note: string | null;
+            /** @description True when the closed-loop watch made this reading */
+            auto?: boolean;
+        };
+        LaunchWatchCheck: {
+            checkedOn: string;
+            /** @enum {string} */
+            verdict: "improving" | "no_change" | "worse" | "too_early" | "not_enough_signal";
+            /** @enum {string} */
+            confidence: "high" | "medium" | "low";
+            /** @description The verdict differs from the reading before it. */
+            changed: boolean;
+            /** @description The verdict in a sentence */
+            reason: string;
+            counts: {
+                /** @description Days since the final go. */
+                days: number;
+                /** @description Problem signals from the accounts that raised the topic before launch */
+                cohort: number;
+                topic: number;
+                all: number;
+                cohortAccounts: number;
+                /** @description What the cohort would have said by now at its pace before launch. */
+                expected: number;
+            };
+        };
+        /** @description What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Conversational Intelligence topics. */
+        LaunchWatch: {
+            startedOn: string;
+            topics: {
+                id: string;
+                title: string;
+            }[];
+            /** @description How many accounts raised the topics before launch. */
+            cohortAccounts: number;
+            baseline: {
+                days: number;
+                cohort: number;
+                topic: number;
+                all: number;
+                cohortAccounts: number;
+            };
+            latest: components["schemas"]["LaunchWatchCheck"] | null;
+            /** @description Readings */
+            history: components["schemas"]["LaunchWatchCheck"][];
         };
         LaunchMeasure: {
             /** @description The readings since launch */
@@ -4447,6 +4500,8 @@ export interface components {
             }[];
             /** @description The launch's owner. */
             reviewer: string | null;
+            /** @description What customers say about the topics the launch came from; null when it did not come from Conversational Intelligence topics or has no go yet. */
+            watch: components["schemas"]["LaunchWatch"] | null;
         };
         ProjectLock: {
             /** @description True when the project's requirements are published. Its transcripts */

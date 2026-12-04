@@ -278,9 +278,15 @@ export type Topic = TopicStats & {
   inPlay: InPlay | null
   projects: { id: string; name: string }[]
   researched: { id: string; title: string }[]
+  /** Set once a launch that came from this topic has its final go: the topic is addressed, and new signals about it are watched (server/closed-loop.ts), not new work. */
+  addressed: Addressed | null
   /** The accounts behind the topic's signals, each once, with how many signals named it and its ARR when found in Salesforce. */
   accounts: { name: string; signals: number; arr: number | null }[]
 }
+export type Addressed = { launchId: string; launchName: string; projectId: string; startedOn: string; /** What customers say now (the watch's latest verdict), or null before the first reading. */ verdict: string | null }
+/** A topic that competes for attention: not quiet and not already addressed by a launch. What Top Priorities, the alerts and the digest are built from. */
+export const competing = (t: Pick<Topic, 'quiet' | 'addressed'>) => !t.quiet && !t.addressed
+
 export type TopicList = {
   topics: Topic[]
   weights: Weights
@@ -459,6 +465,7 @@ export async function listTopics(db: Queryable, ctx: RequestContext, today: Date
         inPlay: playStats(rows.map((r) => ({ oppId: r.opp_id ?? null, amount: r.opp_amount === null || r.opp_amount === undefined ? null : Number(r.opp_amount), state: r.opp_state ?? null, closeDate: r.opp_close_date ?? null })), today),
         projects: [] as Topic['projects'],
         researched: [] as Topic['researched'],
+        addressed: null as Topic['addressed'],
         accounts: accountRows(rows.map((r) => ({ account: r.account as string | null, sfId: (r.account_sf_id as string | null) ?? null })), known),
         bodies: rows.map((r) => r.body as string),
       }
@@ -466,7 +473,18 @@ export async function listTopics(db: Queryable, ctx: RequestContext, today: Date
     .filter((t) => t.signals > 0)
     .sort((a, b) => b.score - a.score || b.signals - a.signals || a.title.localeCompare(b.title))
   const links = await linksFor(db, ws, topics)
-  const ranked: Topic[] = topics.map(({ bodies: _bodies, ...t }, i) => ({ ...t, rank: i + 1, projects: links.get(t.id)?.projects ?? [], researched: links.get(t.id)?.researched ?? [] }))
+  // A topic a launch came from, once that launch has its final go, is addressed. The watch holds the topic ids as they were at the go.
+  const watches = (
+    await db.query(
+      `select w.launch_id, w.project_id, w.topics, to_char(w.started_on, 'YYYY-MM-DD') as started_on, l.name,
+              (select c.verdict from delivery.launch_watch_checks c where c.watch_id = w.id order by c.checked_on desc limit 1) as verdict
+         from delivery.launch_watches w join delivery.launches l on l.id = w.launch_id where w.workspace_id = $1 order by w.started_on`,
+      [ws],
+    )
+  ).rows
+  const addressed = new Map<string, Addressed>()
+  for (const w of watches) for (const t of (w.topics ?? []) as { id: string }[]) addressed.set(t.id, { launchId: w.launch_id, launchName: w.name, projectId: w.project_id, startedOn: w.started_on, verdict: w.verdict ?? null })
+  const ranked: Topic[] = topics.map(({ bodies: _bodies, ...t }, i) => ({ ...t, rank: i + 1, projects: links.get(t.id)?.projects ?? [], researched: links.get(t.id)?.researched ?? [], addressed: addressed.get(t.id) ?? null }))
   const state = (await db.query(`select updated_at, grouped_by, grouped_model, grouped_fallback, grouped_at from core.pulse_state where workspace_id = $1`, [ws])).rows[0]
   const counts = (
     await db.query(

@@ -9,6 +9,7 @@
 //   launch.reopened         the brief changed after an answer: that step's approver is asked to confirm it
 //   launch.escalated        a request has waited: backups are asked to cover after 3 days, the owner is told after 6 (or 3 when there is no backup)
 //   launch.approver_missing a launch that was asked for has a step nobody covers: the owner is told, once a week
+//   launch.verdict          what customers say after launch moved (improving, no change, worse...): the owner, the approvers and whoever started the project from the topic hear it (server/closed-loop.ts)
 //   launch.readings_due     30, 60 or 90 days after the final go: the launch's owner is asked to record what the measures show (skipped when a reading was recorded since the last point)
 import { baseUrlFor } from './workspace-urls.js'
 import { answerLabel } from '../shared/launch.mjs'
@@ -17,6 +18,7 @@ import { allLaunchIds, launchForSystem, type LaunchDetail, type LaunchStep, type
 import type { Mailer } from './mailer.js'
 import { remindersOnlyFor } from './notifications.js'
 import { launchSuccess } from './launch-success.js'
+import { VERDICT_LABEL, type Check } from './closed-loop-verdict.js'
 import { linkCard, reply, settleCards, slackLines, upsertMessage } from './launch-slack.js'
 import { slackText, type SlackClient } from './slack.js'
 import { T } from '../shared/terms.mjs'
@@ -499,4 +501,39 @@ export async function sweepLaunches(deps: Deps): Promise<SweepResult> {
   const result: SweepResult = { sent: 0, held: 0, failed: 0 }
   for (const l of await allLaunchIds(deps.db)) await sweepLaunch({ ...deps, slack: (await deps.slackFor?.(l.workspaceId)) ?? deps.slack }, l.workspaceId, l.id, result)
   return result
+}
+
+/**
+ * The closed loop's verdict moved: the launch's owner, every step's approver and the person who started the project from the Conversational Intelligence topic are told, once per
+ * reading (the bell and an email). It says only the verdict and the sentence behind it, with a link to the launch's "How will we know it worked?" tab. Returns how many were told.
+ */
+export async function noticeVerdict(deps: Deps, workspaceId: string, launchId: string, check: Check): Promise<number> {
+  const launch = await load(deps, workspaceId, launchId)
+  if (!launch) return 0
+  const people = new Map<string, Person>()
+  if (launch.createdBy) people.set(launch.createdBy.userId, launch.createdBy)
+  for (const s of launch.steps.filter((x) => x.used)) for (const p of s.reviewers.active) people.set(p.userId, p)
+  const starter = (await deps.db.query(`select u.id, u.display_name, u.email from core.pulse_project_links k join core.users u on u.id = k.created_by where k.workspace_id = $1 and k.project_id = $2 limit 1`, [workspaceId, launch.projectId])).rows[0]
+  if (starter) people.set(starter.id, { userId: starter.id, name: starter.display_name, email: starter.email })
+  const label = VERDICT_LABEL[check.verdict]
+  let told = 0
+  for (const p of people.values()) {
+    const outcome = await deliver(deps, launch, {
+      to: p,
+      kind: 'launch.verdict',
+      key: `verdict:${launch.id}:${check.checkedOn}:${check.verdict}`,
+      payload: { verdict: check.verdict, previous: check.previous ?? null },
+      build: (link, allReviews) =>
+        compose({
+          name: p.name,
+          subject: `Signal Flow: ${launch.name}: customers say ${label.toLowerCase()}`,
+          lines: [`What customers say about ${launch.name} has moved: ${label.toLowerCase()}.`, check.reason],
+          link: `${link.split('?')[0]}?tab=success`,
+          linkText: 'See what customers are saying',
+          allReviews,
+        }),
+    })
+    if (outcome === 'sent' || outcome === 'held') told++
+  }
+  return told
 }
