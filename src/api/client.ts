@@ -173,6 +173,9 @@ export type PulseQuestion = components['schemas']['PulseQuestion']
 export type PulseOrigin = components['schemas']['PulseOrigin']
 export type PulseWeights = components['schemas']['PulseWeights']['weights']
 export const getPulseDemo = () => request<PulsePreview>('/pulse/demo')
+export type WatchRules = components['schemas']['WatchRules']
+export const getWatchRules = () => request<WatchRules>('/launch-watch-rules')
+export const saveWatchRules = (body: Record<string, number | boolean>) => request<WatchRules>('/launch-watch-rules', { method: 'PUT', body })
 export const setPulseDemo = (enabled: boolean) => request<PulsePreview>('/pulse/demo', { method: 'PUT', body: { enabled } })
 export const getPulsePreview = () => request<PulsePreview>('/pulse/preview')
 export const setPulsePreview = (enabled: boolean) => request<PulsePreview>('/pulse/preview', { method: 'PUT', body: { enabled } })

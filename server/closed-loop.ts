@@ -12,7 +12,7 @@ import { noticeVerdict } from './launch-notices.js'
 import { normalizeAccount } from './pulse-accounts.js'
 import { COUNTS_SQL, inferTopicLinks } from './topic-links.js'
 import { terms } from './pulse-topics.js'
-import { RULES } from './closed-loop-verdict.js'
+import { rulesFor } from './watch-rules.js'
 import { checkWatches, worthTelling } from './closed-loop-verdict.js'
 
 export const BASELINE_DAYS = 60
@@ -135,7 +135,8 @@ export async function startWatch(db: Queryable, workspaceId: string, launchId: s
   if (words.length >= 4) {
     const narrow = cohortOf(inTopic.filter((r) => aboutWords(r.body, words)))
     const counts = await countsBetween(db, workspaceId, topicIds, narrow, addDays(started, -BASELINE_DAYS), started, words)
-    if (counts.cohort >= RULES.MIN_BASELINE_SIGNALS && counts.cohortAccounts >= RULES.MIN_BASELINE_ACCOUNTS) {
+    const rules = await rulesFor(db, workspaceId)
+    if (counts.cohort >= rules.MIN_BASELINE_SIGNALS && counts.cohortAccounts >= rules.MIN_BASELINE_ACCOUNTS) {
       scope = 'words'
       cohort = narrow
       baseline = counts

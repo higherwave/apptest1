@@ -12,6 +12,7 @@
 // The cohort (accounts that raised the topic before launch) leads; the topic's share of everything said is the second view and sets the confidence.
 import type { Queryable } from './db.js'
 import type { Reading } from './launch-measures.js'
+import { rulesFor } from './watch-rules.js'
 import { addDays, countsBetween, getWatch, type Counts, type Watch } from './closed-loop.js'
 
 export type Verdict = 'improving' | 'no_change' | 'worse' | 'too_early' | 'not_enough_signal'
@@ -37,6 +38,9 @@ export const RULES = {
   YOUNG_DAYS: 45,
 } as const
 
+/** The numbers the rules use (the defaults are RULES; a workspace may change some of them, see watch-rules.ts). */
+export type Rules = { -readonly [K in keyof typeof RULES]: number }
+
 export type Judgement = { verdict: Verdict; confidence: Confidence; reason: string; counts: AfterCounts }
 export type AfterCounts = { days: number; cohort: number; topic: number; all: number; cohortAccounts: number; expected: number }
 
@@ -46,19 +50,20 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const round1 = (n: number) => Math.round(n * 10) / 10
 
 /** The verdict for a watch, from the counts before and the counts since. Pure: the same numbers always give the same answer. */
-export function judge(baseline: Counts, after: Counts): Judgement {
+export function judge(baseline: Counts, after: Counts, rules: Rules = RULES): Judgement {
+  const R = rules
   const days = after.days
   const expected = round1(per30(baseline.cohort, baseline.days) * (days / 30))
   const counts: AfterCounts = { days, cohort: after.cohort, topic: after.topic, all: after.all, cohortAccounts: after.cohortAccounts, expected }
   const out = (verdict: Verdict, confidence: Confidence, reason: string): Judgement => ({ verdict, confidence, reason, counts })
 
-  if (days < RULES.MIN_DAYS) return out('too_early', 'low', `The launch is ${plural(days, 'day', 'days')} old. A verdict waits until it is at least ${RULES.MIN_DAYS} days old.`)
-  if (baseline.cohort < RULES.MIN_BASELINE_SIGNALS || baseline.cohortAccounts < RULES.MIN_BASELINE_ACCOUNTS) {
-    return out('not_enough_signal', 'low', `Before launch, ${plural(baseline.cohortAccounts, 'account', 'accounts')} raised this ${plural(baseline.cohort, 'time', 'times')} in ${baseline.days} days. That is too little to compare with (it takes ${RULES.MIN_BASELINE_SIGNALS} signals from ${RULES.MIN_BASELINE_ACCOUNTS} accounts).`)
+  if (days < R.MIN_DAYS) return out('too_early', 'low', `The launch is ${plural(days, 'day', 'days')} old. A verdict waits until it is at least ${R.MIN_DAYS} days old.`)
+  if (baseline.cohort < R.MIN_BASELINE_SIGNALS || baseline.cohortAccounts < R.MIN_BASELINE_ACCOUNTS) {
+    return out('not_enough_signal', 'low', `Before launch, ${plural(baseline.cohortAccounts, 'account', 'accounts')} raised this ${plural(baseline.cohort, 'time', 'times')} in ${baseline.days} days. That is too little to compare with (it takes ${R.MIN_BASELINE_SIGNALS} signals from ${R.MIN_BASELINE_ACCOUNTS} accounts).`)
   }
   const volume = Math.max(expected, after.cohort)
-  if (volume < RULES.MIN_VOLUME) {
-    return days < RULES.YOUNG_DAYS
+  if (volume < R.MIN_VOLUME) {
+    return days < R.YOUNG_DAYS
       ? out('too_early', 'low', `At the earlier pace only about ${expected} signals would be heard by now, too few to tell quiet from improvement. It is ${days} days in.`)
       : out('not_enough_signal', 'low', `Even ${days} days in, the earlier pace would give only about ${expected} signals. There is too little to say whether it worked.`)
   }
@@ -75,10 +80,10 @@ export function judge(baseline: Counts, after: Counts): Judgement {
   }
   const said = `Accounts that raised this before launch have said ${plural(after.cohort, 'thing', 'things')} in ${days} days, against about ${expected} at the earlier pace.`
 
-  if (ratio >= RULES.WORSE_RATIO && after.cohort >= RULES.MIN_VOLUME) return out('worse', level(shareRose || now >= before), `${said} It is more than before.`)
-  if (ratio <= RULES.IMPROVING_RATIO) {
-    if (expected < RULES.IMPROVING_EXPECTED) {
-      return days < RULES.YOUNG_DAYS
+  if (ratio >= R.WORSE_RATIO && after.cohort >= R.MIN_VOLUME) return out('worse', level(shareRose || now >= before), `${said} It is more than before.`)
+  if (ratio <= R.IMPROVING_RATIO) {
+    if (expected < R.IMPROVING_EXPECTED) {
+      return days < R.YOUNG_DAYS
         ? out('too_early', 'low', `${said} It is quieter, but only about ${expected} signals were expected by now, too few to call it improving. It is ${days} days in.`)
         : out('not_enough_signal', 'low', `${said} It is quieter, but at the earlier pace so few signals were expected that the quiet does not prove it worked.`)
     }
@@ -131,7 +136,7 @@ export async function checkWatch(db: Queryable, workspaceId: string, watch: Watc
   const days = Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${watch.startedOn}T00:00:00Z`)) / 86_400_000))
   // The topics are followed to where they are now (a merged topic's signals live in the one it became).
   const after = await countsBetween(db, workspaceId, watch.topics.map((t) => t.id), watch.cohort, watch.startedOn, addDays(today, 1), watch.scope === 'words' ? watch.words : null)
-  const j = judge(watch.baseline, { ...after, days })
+  const j = judge(watch.baseline, { ...after, days }, await rulesFor(db, workspaceId))
   const prior = (await db.query(`select verdict from delivery.launch_watch_checks where watch_id = $1 and checked_on < $2::date order by checked_on desc limit 1`, [watch.id, today])).rows[0]
   const changed = !prior || prior.verdict !== j.verdict
   const row = (

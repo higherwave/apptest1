@@ -35,11 +35,11 @@ console.log('Signal Flow schema tests');
 
 await test('migrations apply', async () => { await up(db); });
 
-await test('table counts: 45 core, 12 research, 19 delivery, 15 insights (91)', async () => {
+await test('table counts: 46 core, 12 research, 19 delivery, 15 insights (92)', async () => {
   const { rows } = await db.query(`select table_schema s, count(*)::int n from information_schema.tables
     where table_type = 'BASE TABLE' and table_schema in ('core','research','delivery','insights') group by 1`);
   const got = Object.fromEntries(rows.map((r) => [r.s, r.n]));
-  eq(got.core, 45, 'core'); eq(got.research, 12, 'research'); eq(got.delivery, 19, 'delivery'); eq(got.insights, 15, 'insights');
+  eq(got.core, 46, 'core'); eq(got.research, 12, 'research'); eq(got.delivery, 19, 'delivery'); eq(got.insights, 15, 'insights');
 });
 
 await test('dependency rule holds', async () => {

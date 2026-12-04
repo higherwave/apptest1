@@ -7,7 +7,7 @@ import {
   changeMember, getApprovals, saveApprovalStep, setApproverAway, inviteMember, listAudit, listUsage, listMembers, removeMember, listTeams, createTeam, saveTeam, deleteTeam,
   createProject, listAreaProposals, acceptAreaProposal, dismissAreaProposal, deleteProject, listHolds, placeHold, releaseHold, listTrash, restoreFromTrash, deleteFromTrash, listAreas, createArea, updateArea, mergeArea, retireArea, getMe, getSignInOptions, getProject, getSpec, listSpecs, getProjectStage, getTranscripts, listProjects, listTemplates, saveStudy, saveTasks, saveTranscripts, startAnalysis,
   type AuditGroup, type DismissReason, type LaunchAnswerInput, type LaunchDetail, type SetUpLaunchInput, type WorkflowRequest, type DesignRequest, type MemberRole, type Board, type BoardStory, type ChecklistInput, type CreateProjectRequest, type Priority, type ProjectDetail, type StoryStatus,
-  getConfluence, sendToConfluence, connectConfluence, getPulsePreview, setPulsePreview, getPulseDemo, setPulseDemo, listPulseSignals, addPulseSignal, importPulseNotes, updatePulseSignal, listPulseTopics, updatePulseTopics, renamePulseTopic, mergePulseTopic, dismissPulseTopic, getPulseWeights, setPulseWeights, getPulseSalesforce, syncPulseSalesforce, getConnections, type Connections, connectSlack, connectJira, connectSalesforce, disconnectConnection, getPulseHubspot, checkPulseHubspot, connectPulseHubspot, disconnectPulseHubspot, addPulseTicketSource, listPulseViewers, setPulseViewer, listPulseSources, addPulseSource, addPulseOpportunitySource, updatePulseSource, removePulseSource, checkPulseSource, getPulseTopic, suggestPulseQuestions, createPulseProject, getPulseOrigin, type PulseWeights, type SignalOrigin, type NewPulseSignal, type PulseSignal, type PulseStatus,
+  getConfluence, sendToConfluence, getWatchRules, saveWatchRules, connectConfluence, getPulsePreview, setPulsePreview, getPulseDemo, setPulseDemo, listPulseSignals, addPulseSignal, importPulseNotes, updatePulseSignal, listPulseTopics, updatePulseTopics, renamePulseTopic, mergePulseTopic, dismissPulseTopic, getPulseWeights, setPulseWeights, getPulseSalesforce, syncPulseSalesforce, getConnections, type Connections, connectSlack, connectJira, connectSalesforce, disconnectConnection, getPulseHubspot, checkPulseHubspot, connectPulseHubspot, disconnectPulseHubspot, addPulseTicketSource, listPulseViewers, setPulseViewer, listPulseSources, addPulseSource, addPulseOpportunitySource, updatePulseSource, removePulseSource, checkPulseSource, getPulseTopic, suggestPulseQuestions, createPulseProject, getPulseOrigin, type PulseWeights, type SignalOrigin, type NewPulseSignal, type PulseSignal, type PulseStatus,
   createTimbreRule, updateTimbreRule, deleteTimbreRule, dryRunTimbreRule, createTimbreException, deleteTimbreException, timbreCheckImage, getTimbreRules, checkTimbrePrototype, listTimbreChecks, getTimbrePreview, setTimbrePreview, getTimbreDesignSystem, setTimbreItem, clearTimbreItem, discardTimbreDraft, releaseTimbre, listTimbreVersions, compareTimbreVersions, restoreTimbreVersion, listTimbrePrototypes, getTimbrePrototype, createTimbrePrototype, updateTimbrePrototype, deleteTimbrePrototype, type TimbreFilter,
 } from './client'
 import { moved } from '../../shared/board.mjs'
@@ -409,6 +409,11 @@ export const useReleaseHold = () => {
 }
 
 /** Pulse (preview, owners only). The switch is read in Settings; the signals only load where the menu already showed Pulse. */
+export const useWatchRules = (enabled = true) => useQuery({ queryKey: ['watch-rules'], queryFn: getWatchRules, enabled })
+export const useSaveWatchRules = () => {
+  const queryClient = useQueryClient()
+  return useMutation({ mutationFn: (body: Record<string, number | boolean>) => saveWatchRules(body), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['watch-rules'] }) })
+}
 export const usePulseDemo = (enabled = true) => useQuery({ queryKey: ['pulse', 'demo'], queryFn: getPulseDemo, enabled })
 export const useSetPulseDemo = () => {
   const queryClient = useQueryClient()

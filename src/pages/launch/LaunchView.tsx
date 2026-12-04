@@ -6,6 +6,7 @@ import { answersFor, rationaleRequired } from '../../../shared/launch.mjs'
 import { ProjectHeader } from '../project/ProjectHeader'
 import { dayText, KIND_LABEL, momentText, reviewersLine, stateLabel, stateTag } from './launchText'
 import { SuccessTab } from './SuccessTab'
+import { BriefVerdict } from './WatchSection'
 import styles from './LaunchView.module.scss'
 import { T } from '../../../shared/terms.mjs'
 
@@ -290,6 +291,7 @@ function Brief({ launch }: { launch: LaunchDetail }) {
   const external = launch.you.kind === 'external'
   return (
     <div className={styles.brief} data-testid="launch-brief">
+      {!external && <BriefVerdict launchId={launch.id} />}
       {launch.briefNotes ? (
         <div>
           <p className={styles.eyebrow}>{external ? 'What you need to know' : `Notes for ${T.approvers}`}</p>

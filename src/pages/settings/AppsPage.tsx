@@ -5,6 +5,7 @@ import { usePulseDemo, usePulsePreview, useSetPulseDemo, useSetPulsePreview, use
 import { T } from '../../../shared/terms.mjs'
 import { ConnectionsSection } from './ConnectionsSection'
 import { PulseSettings } from './PulseSettings'
+import { WatchRulesCard } from './WatchRulesCard'
 import styles from './NotificationsPage.module.scss'
 
 // Settings, Apps: which apps of the suite this workspace uses, and the owner setup flow so it can be shown any time. An owner switches Pulse on or off for the whole workspace; while it is off nobody sees it,
@@ -52,6 +53,7 @@ export function AppsPage() {
         {(demo.isError || setDemo.isError) && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(setDemo.error ?? demo.error)} />}
       </section>
       {pulse.data?.enabled && <PulseSettings />}
+      {pulse.data?.enabled && <WatchRulesCard />}
       <ConnectionsSection />
       <section className={styles.card} aria-label="Workspace setup" data-testid="apps-setup-card">
         <h2 className={styles.head}>Workspace setup</h2>

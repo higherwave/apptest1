@@ -900,6 +900,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/launch-watch-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The numbers the closed loop's verdicts use in this workspace: the current values, the built-in defaults, which differ, and the limits each may take. For owners and editors. */
+        get: operations["getWatchRules"];
+        /** Changes the numbers sent (the others keep what they were), or with `reset` puts them all back to the defaults. Owners only; audited. Each number has limits (422 `validation_failed` names the one that is out), and improving must stay below 1 and worse above 1. */
+        put: operations["saveWatchRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/alerts/test": {
         parameters: {
             query?: never;
@@ -5038,6 +5056,24 @@ export interface components {
                 read: boolean;
             }[];
         };
+        WatchRules: {
+            /** @description The number each rule uses now: MIN_DAYS (days before any verdict), MIN_BASELINE_SIGNALS and MIN_BASELINE_ACCOUNTS (signal needed before launch), IMPROVING_RATIO and WORSE_RATIO (pace after against before). */
+            values: {
+                [key: string]: number;
+            };
+            defaults: {
+                [key: string]: number;
+            };
+            /** @description The rules whose value is not the default. */
+            changed: string[];
+            limits: {
+                [key: string]: {
+                    min: number;
+                    max: number;
+                    integer: boolean;
+                };
+            };
+        };
         NotificationPreferences: {
             /** @description Where the reminder is sent. */
             email: string;
@@ -7553,6 +7589,63 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    getWatchRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchRules"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    saveWatchRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {boolean} */
+                    reset?: true;
+                    MIN_DAYS?: number;
+                    MIN_BASELINE_SIGNALS?: number;
+                    MIN_BASELINE_ACCOUNTS?: number;
+                    IMPROVING_RATIO?: number;
+                    WORSE_RATIO?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The rules now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchRules"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     sendTestAlert: {

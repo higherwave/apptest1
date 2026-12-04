@@ -1,5 +1,6 @@
 import { Tag } from '@carbon/react'
 import type { LaunchSuccess } from '../../api/client'
+import { useLaunchSuccess } from '../../api/hooks'
 import { dayText } from './launchText'
 import styles from './WatchSection.module.scss'
 
@@ -81,5 +82,23 @@ export function WatchSection({ watch }: { watch: Watch }) {
         </ol>
       )}
     </section>
+  )
+}
+
+// The top of the Product Brief: the latest reading in one line, so someone reading the brief after launch sees whether it worked without opening another tab. Shows nothing until there is a reading.
+export function BriefVerdict({ launchId }: { launchId: string }) {
+  const q = useLaunchSuccess(launchId)
+  const latest = q.data?.watch?.latest
+  if (!q.data?.watch || !latest) return null
+  const v = VERDICTS[latest.verdict]
+  return (
+    <div className={styles.verdict} data-testid="brief-verdict" data-verdict={latest.verdict}>
+      <div className={styles.head}>
+        <Tag size="md" type={v.tag}>{v.label}</Tag>
+        <span className={styles.meta}>What customers say after launch · {CONFIDENCE[latest.confidence]} · read {dayText(latest.checkedOn)}</span>
+      </div>
+      <p className={styles.reason}>{latest.reason}</p>
+      <p className={styles.meta}>The full reading, with the counts and the history, is on the How will we know it worked? tab.</p>
+    </div>
   )
 }

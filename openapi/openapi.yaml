@@ -1159,6 +1159,47 @@ paths:
                   error: { type: string }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /launch-watch-rules:
+    get:
+      operationId: getWatchRules
+      summary: >
+        The numbers the closed loop's verdicts use in this workspace: the current values, the built-in defaults, which differ, and the limits each may take.
+        For owners and editors.
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WatchRules' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: saveWatchRules
+      summary: >
+        Changes the numbers sent (the others keep what they were), or with `reset` puts them all back to the defaults. Owners only; audited. Each number has limits
+        (422 `validation_failed` names the one that is out), and improving must stay below 1 and worse above 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reset: { type: boolean, enum: [true] }
+                MIN_DAYS: { type: number }
+                MIN_BASELINE_SIGNALS: { type: number }
+                MIN_BASELINE_ACCOUNTS: { type: number }
+                IMPROVING_RATIO: { type: number }
+                WORSE_RATIO: { type: number }
+      responses:
+        '200':
+          description: The rules now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WatchRules' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /notifications/alerts/test:
     post:
       operationId: sendTestAlert
@@ -6383,6 +6424,22 @@ components:
               path: { type: string, description: 'An address inside the app.' }
               at: { type: string, format: date-time }
               read: { type: boolean }
+    WatchRules:
+      type: object
+      required: [values, defaults, changed, limits]
+      properties:
+        values:
+          type: object
+          description: 'The number each rule uses now: MIN_DAYS (days before any verdict), MIN_BASELINE_SIGNALS and MIN_BASELINE_ACCOUNTS (signal needed before launch), IMPROVING_RATIO and WORSE_RATIO (pace after against before).'
+          additionalProperties: { type: number }
+        defaults: { type: object, additionalProperties: { type: number } }
+        changed: { type: array, items: { type: string }, description: 'The rules whose value is not the default.' }
+        limits:
+          type: object
+          additionalProperties:
+            type: object
+            required: [min, max, integer]
+            properties: { min: { type: number }, max: { type: number }, integer: { type: boolean } }
     NotificationPreferences:
       type: object
       required: [email, receives, digestEnabled, receivesAlerts, alertsEnabled, weeklyDigestEnabled, launchResultsEnabled, timeZone, mailConfigured]
