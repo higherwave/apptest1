@@ -4,7 +4,7 @@
 .wrap { position: relative; display: flex; align-items: center; margin-inline-end: var(--at-space-xs); }
 
 .button { min-inline-size: 0; }
-.open { background: var(--at-rail-active); color: var(--at-on-primary); }
+.open { background: var(--at-rail-active); color: var(--at-on-dark); }
 
 .count {
   @include tokens.role('caption');
@@ -16,7 +16,7 @@
   padding-inline: var(--at-space-xxs);
   border-radius: var(--at-radius-lg);
   background: var(--at-signature-coral);
-  color: var(--at-on-primary);
+  color: var(--at-on-dark);
   text-align: center;
   pointer-events: none;
 }

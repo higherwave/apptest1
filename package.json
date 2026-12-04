@@ -29,7 +29,7 @@
     "brand:apply": "node scripts/brand-pack.mjs apply",
     "doctor": "node scripts/doctor.mjs",
     "bootstrap": "node scripts/bootstrap.mjs",
-    "check:contrast": "node vendor/design-rules/check-contrast.mjs src/theme.scss vendor/design-rules/tokens.json"
+    "check:contrast": "node vendor/design-rules/check-contrast.mjs src/theme.scss vendor/design-rules/tokens.json && node scripts/check-dark-contrast.mjs"
   },
   "dependencies": {
     "@carbon/icons-react": "^11.89.0",

@@ -8,6 +8,10 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{{appName}}</title>
+    <script>
+      // Dark mode is chosen in the account panel and kept in this browser; set before the first paint so a dark page does not flash light.
+      try { var d = localStorage.getItem('signal-flow-theme') === 'dark' ? 'dark' : 'light'; document.documentElement.setAttribute('data-theme', d); document.documentElement.style.colorScheme = d } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

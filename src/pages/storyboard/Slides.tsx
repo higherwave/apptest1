@@ -44,7 +44,7 @@ export function Slide({ n, deck, author, onAllThemes }: { n: number; deck: Deck;
 
   if (spec.kind === 'title') {
     return (
-      <section className={styles.slide} data-dark="true">
+      <section data-theme="light" className={styles.slide} data-dark="true">
         <div className={styles.titleTop}>
           <p className={styles.titleKicker}>{facts.projectName} · Research storyboard</p>
           <span className={styles.status}>Draft for review</span>
@@ -60,7 +60,7 @@ export function Slide({ n, deck, author, onAllThemes }: { n: number; deck: Deck;
 
   if (spec.kind === 'problem') {
     return (
-      <section className={styles.slide}>
+      <section data-theme="light" className={styles.slide}>
         <Band n={n} name={name} title={draft.problem} />
         <div className={styles.problemBody}>
           <div className={styles.problemLeft}>
@@ -112,7 +112,7 @@ export function Slide({ n, deck, author, onAllThemes }: { n: number; deck: Deck;
 
   if (spec.kind === 'heard') {
     return (
-      <section className={styles.slide}>
+      <section data-theme="light" className={styles.slide}>
         <Band n={n} name={name} title={heardTitle(shown.length, facts.participants)}>
           {onAllThemes && facts.themeCount > shown.length && (
             <Button kind="ghost" size="sm" className={styles.bandLink} renderIcon={ArrowRight} onClick={onAllThemes}>
@@ -142,7 +142,7 @@ export function Slide({ n, deck, author, onAllThemes }: { n: number; deck: Deck;
 
   if (spec.kind === 'solutions') {
     return (
-      <section className={styles.slide}>
+      <section data-theme="light" className={styles.slide}>
         <Band n={n} name={name} title={draft.solutions.length === 1 ? 'One solution addresses the themes' : `${draft.solutions.length} solutions address the themes`}>
           <DraftLabel source={draft.source} />
         </Band>
@@ -183,7 +183,7 @@ export function Slide({ n, deck, author, onAllThemes }: { n: number; deck: Deck;
 
   if (spec.kind === 'tradeoffs') {
     return (
-      <section className={styles.slide}>
+      <section data-theme="light" className={styles.slide}>
         <Band n={n} name={name} title={(spec.part ?? 1) > 1 ? `Cost and risk, continued (${spec.part} of ${spec.parts})` : spec.parts && spec.parts > 1 ? `Cost and risk differ across the solutions (1 of ${spec.parts})` : 'Cost and risk differ across the solutions'}>
           <DraftLabel source={draft.source} />
         </Band>
@@ -212,7 +212,7 @@ export function Slide({ n, deck, author, onAllThemes }: { n: number; deck: Deck;
   }
 
   return (
-    <section className={styles.slide} data-dark="true">
+    <section data-theme="light" className={styles.slide} data-dark="true">
       <div className={styles.closeTop}>
         <p className={styles.titleKicker}>
           {n} · {name}
@@ -253,7 +253,7 @@ export function ScaledSlide({ thumb = false, ...slide }: { n: number; deck: Deck
     return () => observer.disconnect()
   }, [])
   return (
-    <div ref={frame} className={styles.frame} aria-hidden={thumb || undefined} {...(thumb ? { inert: true } : {})}>
+    <div ref={frame} data-theme="light" className={styles.frame} aria-hidden={thumb || undefined} {...(thumb ? { inert: true } : {})}>
       <div ref={canvas} className={styles.canvas}>
         <Slide {...slide} onAllThemes={thumb ? undefined : slide.onAllThemes} />
       </div>

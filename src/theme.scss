@@ -16,9 +16,10 @@
 //   Don'ts — this app uses `rounded.md`/`rounded.sm` for tags/tabs instead
 //   of Carbon's default pill shapes.
 
+@use './repoints';
 @use './tokens' as tokens;
 
-:root {
+:root, [data-theme='light'] {
   // -- Color ---------------------------------------------------------
   // The primary fill is the menu's gray (2026-11-17; it was the near-black #181d26, now only the text colour --at-ink). Buttons, active nav and dark surfaces share it.
   --at-primary: #2a2d34;
@@ -88,70 +89,7 @@
   --at-font-display: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --at-font-text: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
-  // -- Re-point Carbon's own tokens at the Airtable palette ------------
-  // Everything built from @carbon/react (Tile, Tag, DataTable, Tabs, Button,
-  // borders…) reads color through these --cds-* custom properties, so
-  // remapping them here is enough to reskin Carbon's internals too.
-  --cds-background: var(--at-canvas);
-  --cds-background-inverse: var(--at-surface-dark);
-  --cds-text-inverse: var(--at-on-dark);
-  --cds-text-primary: var(--at-ink);
-  --cds-text-secondary: var(--at-muted);
-  --cds-layer: var(--at-surface-soft);
-  --cds-border-subtle: var(--at-hairline);
-  --cds-border-subtle-00: var(--at-hairline);
-  --cds-border-subtle-01: var(--at-hairline);
-  --cds-border-strong: var(--at-border-strong);
-  --cds-border-strong-01: var(--at-border-strong);
-  --cds-link-primary: var(--at-link);
-  --cds-link-primary-hover: var(--at-link-active);
-  --cds-support-error: var(--at-signature-coral);
-  --cds-support-success: var(--at-success);
-  --cds-support-warning: var(--at-signature-mustard);
-  // Focus rings and the pressed/hover fills of Carbon's outlined buttons default to Carbon blue; keep them in the palette.
-  --cds-focus: var(--at-ink);
-  --cds-button-tertiary: var(--at-ink);
-  --cds-button-tertiary-hover: var(--at-surface-soft);
-  --cds-button-tertiary-active: var(--at-surface-strong);
-  --cds-button-secondary-hover: var(--at-surface-soft);
-  --cds-button-secondary-active: var(--at-surface-strong);
-
-  // Tags (badges): soft tints with dark text instead of Carbon's bright fills (2026-11-18). Green is for done and worked, red for needs attention, gray for neutral,
-  // warm gray for needs and cautions, and the cool colours for kinds of thing (a source, a type). Every pair is at least 6.4:1. Text colours that are not in the
-  // palette are written as rgb() so they are not registry colours.
-  --at-tag-purple-text: rgb(75 58 143);
-  --at-tag-teal-text: rgb(19 85 89);
-  --at-tag-magenta-text: rgb(122 31 66);
-  --cds-tag-background-green: var(--at-tint-mint);
-  --cds-tag-color-green: var(--at-success);
-  --cds-tag-hover-green: var(--at-tint-mint);
-  --cds-tag-background-red: var(--at-tint-coral);
-  --cds-tag-color-red: var(--at-on-tint-coral);
-  --cds-tag-hover-red: var(--at-tint-coral);
-  --cds-tag-background-gray: var(--at-surface-strong);
-  --cds-tag-color-gray: var(--at-body);
-  --cds-tag-hover-gray: var(--at-surface-strong);
-  --cds-tag-background-cool-gray: var(--at-surface-strong);
-  --cds-tag-color-cool-gray: var(--at-body);
-  --cds-tag-hover-cool-gray: var(--at-surface-strong);
-  --cds-tag-background-warm-gray: var(--at-tint-sand);
-  --cds-tag-color-warm-gray: var(--at-on-tint-cream);
-  --cds-tag-hover-warm-gray: var(--at-tint-sand);
-  --cds-tag-background-purple: var(--at-tint-lavender);
-  --cds-tag-color-purple: var(--at-tag-purple-text);
-  --cds-tag-hover-purple: var(--at-tint-lavender);
-  --cds-tag-background-teal: var(--at-tint-sky);
-  --cds-tag-color-teal: var(--at-tag-teal-text);
-  --cds-tag-hover-teal: var(--at-tint-sky);
-  --cds-tag-background-blue: var(--at-tint-blue);
-  --cds-tag-color-blue: var(--at-info);
-  --cds-tag-hover-blue: var(--at-tint-blue);
-  --cds-tag-background-cyan: var(--at-tint-sky);
-  --cds-tag-color-cyan: var(--at-info);
-  --cds-tag-hover-cyan: var(--at-tint-sky);
-  --cds-tag-background-magenta: var(--at-tint-rose);
-  --cds-tag-color-magenta: var(--at-tag-magenta-text);
-  --cds-tag-hover-magenta: var(--at-tint-rose);
+  @include repoints.carbon-repoints;
 }
 
 // -- Signal Flow additions -------------------------------------------------
@@ -159,7 +97,7 @@
 // every hex lives here once; components and pages use only var(--at-*). The registry in
 // design-system-mcp (registry/tokens.json) documents these names and maps the prototype's
 // raw hex values to them; `scripts/check-tokens.mjs` keeps the two in step.
-:root {
+:root, [data-theme='light'] {
   // Pastel fills: project cards, theme chips, recommendation panels, board columns.
   --at-tint-cream: #faf3e6;
   --at-tint-mint: #e4f3ec;

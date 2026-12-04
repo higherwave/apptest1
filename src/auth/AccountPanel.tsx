@@ -6,6 +6,7 @@ import { useMySlack, useTrash } from '../api/hooks'
 import { Avatar } from './Avatar'
 import { SlackConnectModal } from './SlackConnectModal'
 import { signOut } from './authClient'
+import { ThemeToggle } from '../theme/ThemeToggle'
 import styles from './AccountPanel.module.scss'
 import { T } from '../../shared/terms.mjs'
 
@@ -72,6 +73,7 @@ export function AccountPanel({ name, email, role, avatarUrl }: Props) {
               {slack.data.connected ? 'Slack connected' : 'Connect Slack'}
             </Button>
           )}
+          <ThemeToggle />
           <Button kind="ghost" size="md" className={styles.link} renderIcon={Logout} onClick={() => {
               setOpen(false)
               void signOut()

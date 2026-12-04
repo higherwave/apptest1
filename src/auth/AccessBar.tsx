@@ -1,4 +1,5 @@
 import { Locked, Login, Unlocked } from '@carbon/icons-react'
+import { ThemeToggle } from '../theme/ThemeToggle'
 import { Button, InlineNotification, Modal, Popover, PopoverContent, Tag, TextInput } from '@carbon/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -92,6 +93,7 @@ export function AccessBar() {
                     Unlock editing
                   </Button>
                 ))}
+              <ThemeToggle />
             </div>
           </PopoverContent>
         </Popover>

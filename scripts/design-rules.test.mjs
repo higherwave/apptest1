@@ -45,13 +45,13 @@ test('the type roles in the registry are exactly the roles the role() mixin know
 
 // A mistyped token inside var() with a fallback never fails: the fallback quietly wins. Every --at-* a page uses must be defined,
 // except those the page sets itself while it runs.
-const SET_BY_SCRIPT = new Set(['--at-banner', '--at-error-banner', '--at-content-pad']) // --at-error-banner: the problem bar (ProblemBanner) sets it to its height, 0 when it is not showing. --at-banner: AppShell sets it to the height of the spend alert, 0 when there is none. --at-content-pad: the page's padding, set in AppShell.module.scss and reached back through by the title area
-test('every --at-* token used in src is defined in theme.scss or tokens.scss (or set by a script on purpose)', () => {
+const SET_BY_SCRIPT = new Set(['--at-banner', '--at-error-banner', '--at-content-pad', '--at-bar-inset']) // --at-error-banner: the problem bar (ProblemBanner) sets it to its height, 0 when it is not showing. --at-banner: AppShell sets it to the height of the spend alert, 0 when there is none. --at-content-pad: the page's padding, set in AppShell.module.scss and reached back through by the title area. --at-bar-inset: where the page's column starts, set on the stage in AppShell.module.scss for a project and for Settings, so the title bar and the step menu start in line with it
+test('every --at-* token used in src is defined in theme.scss, _repoints.scss or tokens.scss (or set by a script on purpose)', () => {
   const src = join(import.meta.dirname, '..', 'src')
   const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]))
   const files = walk(src).filter((f) => /\.(scss|tsx)$/.test(f))
   const defined = new Set()
-  for (const f of ['theme.scss', 'tokens.scss']) for (const m of readFileSync(join(src, f), 'utf8').matchAll(/(--at-[a-z0-9-]+)\s*:/g)) defined.add(m[1])
+  for (const f of ['theme.scss', '_repoints.scss', 'tokens.scss']) for (const m of readFileSync(join(src, f), 'utf8').matchAll(/(--at-[a-z0-9-]+)\s*:/g)) defined.add(m[1])
   const undefinedUses = []
   for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(/var\((--at-[a-z0-9-]+)/g)) if (!defined.has(m[1]) && !SET_BY_SCRIPT.has(m[1])) undefinedUses.push(`${f.slice(src.length + 1)}: ${m[1]}`)
   assert.deepEqual(undefinedUses, [], 'these tokens do not exist: fix the name or add the token (theme.scss and the registry together)')

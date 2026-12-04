@@ -3,7 +3,7 @@
 //   npm run validate:pages            uses the pinned copy in vendor/design-rules/ (no other checkout needed)
 //   MCP_REPO=/path npm run validate:pages   uses that design-system-mcp checkout instead, to try a rule before publishing it
 //   npm run rules:sync                refreshes the pinned copy; npm run rules:check says whether it is behind
-// theme.scss and tokens.scss are excluded: they are the token definitions (hex values and type roles,
+// theme.scss, theme-dark.scss (the dark values of the same tokens), _repoints.scss (Carbon's tokens pointed at them) and tokens.scss are excluded: they are the token definitions (hex values and type roles,
 // including letter-spacing in px), written once so that every other file can use the tokens and the type mixin.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
@@ -25,7 +25,7 @@ else {
   console.log(`Rules from vendor/design-rules (${source.repo} @ ${String(source.commit).slice(0, 7)})\n`)
 }
 
-const EXCLUDE = new Set(['src/theme.scss', 'src/tokens.scss'])
+const EXCLUDE = new Set(['src/theme.scss', 'src/theme-dark.scss', 'src/_repoints.scss', 'src/tokens.scss'])
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name)

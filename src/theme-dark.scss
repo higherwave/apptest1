@@ -1,0 +1,86 @@
+@use '@carbon/react/scss/theme' as carbon-theme;
+@use '@carbon/react/scss/themes' as carbon-themes;
+@use './repoints';
+
+// -- Dark mode ---------------------------------------------------------------
+// Chosen in the account panel (src/theme/mode.ts sets data-theme on <html>); light is the default and nothing follows the system. Carbon's own dark theme (g100) is loaded first so every
+// component it draws has dark values, then the palette is put back on top of it (carbon-repoints). Only the colours that change are written here; spacing, radius and type are shared.
+// Light zones inside a dark page (a printed or exported view) carry data-theme="light" and get the light values back, since both blocks above are scoped by that attribute too.
+:root[data-theme='dark'] {
+  @include carbon-theme.theme(carbon-themes.$g100);
+  color-scheme: dark;
+  // The re-pointing comes first: it also sets the tag text colours, which the dark values below then replace.
+  @include repoints.carbon-repoints;
+
+  // Text and lines: a soft white on near-black, never pure white on pure black.
+  --at-primary: #e8eaee; // the main button's fill is light; its label (--at-on-primary) is dark
+  --at-primary-active: #ffffff;
+  --at-on-primary: #14161a;
+  --at-ink: #eceef2;
+  --at-body: #d0d4db;
+  --at-muted: #aab1bd;
+  --at-text-tertiary: #959ca8;
+  --at-hairline: #353b46;
+  --at-border-strong: #6b7380;
+  --at-canvas: #1b1e24; // cards, tables, the app bar's content
+  --at-page: #13151a;
+  --at-surface-soft: #21252c;
+  --at-surface-strong: #2e333c;
+  --at-surface-footer: #0f1115;
+  --at-surface-hover: #262a32;
+  --at-surface-hover-strong: #323741;
+  --at-surface-slate: #222a38;
+  --at-surface-dark: #2b2f37; // the dark panels (tour card, task panel) stay a step above the page
+  --at-surface-dark-elevated: #363b45;
+  --at-signature-coral: #ff9470;
+  --at-signature-forest: #8fd9a0;
+  --at-signature-cream: #3a3426;
+  --at-link: #7eb0ff;
+  --at-link-active: #b3d0ff;
+  --at-info: #9bbcff;
+  --at-info-border: #458fff;
+  --at-success: #78d884;
+  --at-success-border: #39bf45;
+
+  // Tints: deep, quiet versions of the pastel fills, with light text on them.
+  --at-tint-cream: #2f2a1f;
+  --at-tint-mint: #1b2f27;
+  --at-tint-yellow: #332e17;
+  --at-tint-coral: #3a2219;
+  --at-tint-lavender: #2a2740;
+  --at-tint-sky: #1c2e3b;
+  --at-tint-blue: #1f2838;
+  --at-tint-rose: #3a2230;
+  --at-tint-peach: #45301f;
+  --at-tint-sand: #342d1f;
+  --at-on-tint-coral: #ffb59a;
+  --at-on-tint-cream: #f0d19a;
+  --at-on-tint-yellow: #e8cf6a;
+  --at-tag-purple-text: rgb(197 184 255);
+  --at-tag-teal-text: rgb(143 219 224);
+  --at-tag-magenta-text: rgb(255 173 201);
+  --at-analyzed: #3f8f70;
+
+  // Title region, ribbons and rail.
+  --at-title-wash-top: #1b2230;
+  --at-rail: #181a1f;
+  --at-rail-active: #343842;
+  --at-toggle-knob-on: #14161a;
+  --at-status-todo: #444a55;
+  --at-status-todo-strong: #8a919c;
+
+  // Carbon's fills that the palette does not name: a card on a card is a step lighter, a field sits on the card.
+  --cds-layer-01: var(--at-surface-soft);
+  --cds-layer-02: var(--at-surface-strong);
+  --cds-field: var(--at-canvas);
+  --cds-field-01: var(--at-canvas);
+  --cds-field-02: var(--at-surface-soft);
+  --cds-layer-hover: var(--at-surface-hover);
+  --cds-layer-hover-01: var(--at-surface-hover);
+  --cds-background-hover: var(--at-surface-hover);
+  --cds-text-on-color: var(--at-on-primary);
+  --cds-icon-primary: var(--at-ink);
+  --cds-icon-secondary: var(--at-muted);
+  --cds-overlay: rgb(8 9 12 / 72%);
+}
+
