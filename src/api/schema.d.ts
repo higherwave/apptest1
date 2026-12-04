@@ -4534,6 +4534,29 @@ export interface components {
                 expected: number;
             };
         };
+        WatchArr: {
+            quiet: components["schemas"]["WatchArrGroup"];
+            still: components["schemas"]["WatchArrGroup"];
+            unclear: components["schemas"]["WatchArrGroup"];
+            notReached: components["schemas"]["WatchArrGroup"];
+            /** @description Accounts with no ARR in the copy from Salesforce. */
+            withoutArr: number;
+            accounts: {
+                /** @description The account id as in `cohort`. */
+                id: string;
+                /** @enum {string} */
+                state: "quiet" | "still" | "unclear" | "not_reached";
+                arr: number | null;
+                /** @description Problem signals in the 60 days before the go. */
+                before: number;
+                /** @description Problem signals since the go. */
+                since: number;
+            }[];
+        };
+        WatchArrGroup: {
+            accounts: number;
+            arr: number;
+        };
         /** @description What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Conversational Intelligence topics. */
         LaunchWatch: {
             startedOn: string;
@@ -4543,6 +4566,8 @@ export interface components {
             }[];
             /** @description How many accounts are counted: those that raised the topics before launch and have the release. */
             cohortAccounts: number;
+            /** @description The ARR (copied from Salesforce) behind the accounts, sorted by what each said since the go: `quiet` (said nothing, and at its earlier pace would have by now), `still` (still raising it), `unclear` (said nothing, but too little was expected for that to mean anything) and `notReached` (the release is not there yet). Null for anyone who may not see Conversational Intelligence's ARR, and when no ARR has been copied. It never changes the verdict. */
+            arr: null | components["schemas"]["WatchArr"];
             /** @description Every account that raised the topics before launch, each with the name as people wrote it. */
             cohort: {
                 id: string;

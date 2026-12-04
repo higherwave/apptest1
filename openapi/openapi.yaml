@@ -5870,14 +5870,48 @@ components:
             all: { type: integer }
             cohortAccounts: { type: integer }
             expected: { type: number, description: What the cohort would have said by now at its pace before launch. }
+    WatchArr:
+      type: object
+      required: [quiet, still, unclear, notReached, withoutArr, accounts]
+      properties:
+        quiet: { $ref: '#/components/schemas/WatchArrGroup' }
+        still: { $ref: '#/components/schemas/WatchArrGroup' }
+        unclear: { $ref: '#/components/schemas/WatchArrGroup' }
+        notReached: { $ref: '#/components/schemas/WatchArrGroup' }
+        withoutArr: { type: integer, description: Accounts with no ARR in the copy from Salesforce. }
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [id, state, arr, before, since]
+            properties:
+              id: { type: string, description: The account id as in `cohort`. }
+              state: { type: string, enum: [quiet, still, unclear, not_reached] }
+              arr: { type: [number, 'null'] }
+              before: { type: integer, description: Problem signals in the 60 days before the go. }
+              since: { type: integer, description: Problem signals since the go. }
+    WatchArrGroup:
+      type: object
+      required: [accounts, arr]
+      properties:
+        accounts: { type: integer }
+        arr: { type: number }
     LaunchWatch:
       type: object
-      required: [startedOn, topics, cohortAccounts, cohort, reached, baseline, latest, history, scope, words, others]
+      required: [startedOn, topics, cohortAccounts, arr, cohort, reached, baseline, latest, history, scope, words, others]
       description: What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Conversational Intelligence topics.
       properties:
         startedOn: { type: string }
         topics: { type: array, items: { type: object, required: [id, title], properties: { id: { type: string }, title: { type: string } } } }
         cohortAccounts: { type: integer, description: 'How many accounts are counted: those that raised the topics before launch and have the release.' }
+        arr:
+          description: >
+            The ARR (copied from Salesforce) behind the accounts, sorted by what each said since the go: `quiet` (said nothing, and at its earlier pace would have by now), `still` (still raising it),
+            `unclear` (said nothing, but too little was expected for that to mean anything) and `notReached` (the release is not there yet). Null for anyone who may not see Conversational
+            Intelligence's ARR, and when no ARR has been copied. It never changes the verdict.
+          oneOf:
+            - { type: 'null' }
+            - { $ref: '#/components/schemas/WatchArr' }
         cohort:
           type: array
           description: Every account that raised the topics before launch, each with the name as people wrote it.

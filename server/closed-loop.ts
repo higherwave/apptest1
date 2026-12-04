@@ -88,6 +88,17 @@ export async function baselineOf(db: Queryable, workspaceId: string, w: Watch): 
   return countsBetween(db, workspaceId, w.topics.map((t) => t.id), reachedAccounts(w), addDays(w.startedOn, -BASELINE_DAYS), w.startedOn, w.scope === 'words' ? w.words : null)
 }
 
+/** How many problem signals each account (normalised name) raised in these topics from `from` up to but not including `to`; accounts with none are absent. */
+export async function accountCountsBetween(db: Queryable, workspaceId: string, topicIds: string[], from: string, to: string, words: string[] | null = null): Promise<Map<string, number>> {
+  const topic = new Set(topicIds)
+  const out = new Map<string, number>()
+  for (const r of await problemSignals(db, workspaceId, from, to)) {
+    if (!r.account || !r.topicId || !topic.has(r.topicId) || (words && !aboutWords(r.body, words))) continue
+    out.set(r.account, (out.get(r.account) ?? 0) + 1)
+  }
+  return out
+}
+
 /** The live topics a project was started from: a topic that was merged is followed to the one it became; one that is gone is left out. */
 export async function watchedTopics(db: Queryable, workspaceId: string, projectId: string): Promise<WatchedTopic[]> {
   const links = (await db.query(`select k.topic_id from core.pulse_project_links k where k.workspace_id = $1 and k.project_id = $2 and k.topic_id is not null and ${COUNTS_SQL}`, [workspaceId, projectId])).rows as { topic_id: string }[]

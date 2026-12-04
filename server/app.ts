@@ -404,12 +404,18 @@ export function createApp(options: AppOptions = {}) {
     c.header('Cache-Control', 'private, no-store')
     return c.json(await oneLaunch(c, launchId(c)))
   })
+  // The success view, with the ARR behind the watched accounts only for those who may see Conversational Intelligence's ARR (owners, and members granted it; never an external person).
+  const successView = async (c: Context, id: string) => {
+    const ctx = c.get('ctx')
+    const arr = await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external })
+    return launchSuccess(getDb(), ctx.workspaceId, id, { arr })
+  }
   // How will we know it worked: the goals, each requirement's measure with its latest reading, and when to look. Read-only; not for an external approver.
   app.get('/launches/:id/success', withReadContext, async (c) => {
     const id = launchId(c)
     const launch = await oneLaunch(c, id)
     if (launch.you.kind === 'external') throw new ApiError(404, 'not_found', 'No such launch.')
-    const data = await launchSuccess(getDb(), c.get('ctx').workspaceId, id)
+    const data = await successView(c, id)
     if (!data) throw new ApiError(404, 'not_found', 'No such launch.')
     c.header('Cache-Control', 'private, no-store')
     return c.json(data)
@@ -429,7 +435,7 @@ export function createApp(options: AppOptions = {}) {
       throw err
     }
     c.header('Cache-Control', 'no-store')
-    return c.json((await launchSuccess(getDb(), c.get('ctx').workspaceId, id))!)
+    return c.json((await successView(c, id))!)
   })
   // Which of the accounts that raised the problem have the release (all of them, or a named few). Editors of the project's team; the verdict is read again at once.
   app.put('/launches/:id/watch/rollout', withContext, async (c) => {
@@ -448,7 +454,7 @@ export function createApp(options: AppOptions = {}) {
       console.error('rollout reading failed', err instanceof Error ? err.message : err)
     }
     c.header('Cache-Control', 'no-store')
-    return c.json((await launchSuccess(getDb(), ctx.workspaceId, id))!)
+    return c.json((await successView(c, id))!)
   })
   // A reading on one of the launch's measures: after the final go, by an editor of the project's team.
   app.put('/launches/:id/measures/:measureId/reading', withContext, async (c) => {
@@ -466,7 +472,7 @@ export function createApp(options: AppOptions = {}) {
       throw err
     }
     c.header('Cache-Control', 'no-store')
-    return c.json((await launchSuccess(getDb(), c.get('ctx').workspaceId, id))!)
+    return c.json((await successView(c, id))!)
   })
   app.patch('/launches/:id', withContext, async (c) => {
     const id = launchId(c)

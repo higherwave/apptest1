@@ -2,6 +2,7 @@ import { Button, Checkbox, InlineNotification, Modal, Tag } from '@carbon/react'
 import { useState } from 'react'
 import { friendlyMessage, type LaunchSuccess } from '../../api/client'
 import { useLaunchSuccess, useSetWatchRollout } from '../../api/hooks'
+import { money } from '../pulse/money'
 import { dayText } from './launchText'
 import styles from './WatchSection.module.scss'
 
@@ -68,6 +69,7 @@ export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watc
         {watch.reached ? `Only the ${watch.reached.length} of ${watch.cohort.length} accounts that have the release are counted.` : 'It assumes the release reached all of these accounts.'}
       </p>
       {canEdit && <RolloutControl watch={watch} launchId={launchId} />}
+      {watch.arr && <RevenueBehind arr={watch.arr} />}
       {watch.others.length > 0 && (
         <p className={styles.meta} data-testid="watch-others">
           Another launch is watching the same {watch.others.length === 1 ? 'topic' : 'topics'}: {watch.others.map((o) => `${o.launchName} (from ${dayText(o.startedOn)})`).join(', ')}. What customers say is shared between them, so each reading may reflect both.
@@ -145,5 +147,35 @@ function RolloutControl({ watch, launchId }: { watch: Watch; launchId: string })
         {save.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(save.error)} />}
       </Modal>
     </>
+  )
+}
+
+// The ARR behind the accounts, for people who may see Conversational Intelligence's ARR. It says what the verdict is worth and never changes it. Quiet is only counted when the account would
+// normally have raised the problem by now; accounts the release has not reached are kept apart so their revenue is never counted as won.
+function RevenueBehind({ arr }: { arr: NonNullable<Watch['arr']> }) {
+  const rows = [
+    { key: 'quiet', label: 'Gone quiet', note: 'said nothing since the go, when they would normally have by now', g: arr.quiet },
+    { key: 'still', label: 'Still raising it', note: 'have said it again since the go', g: arr.still },
+    { key: 'unclear', label: 'Too soon to say', note: 'said nothing, but too little was expected from them to mean anything', g: arr.unclear },
+    { key: 'not_reached', label: 'Not reached yet', note: 'do not have the release, so their quiet is not counted', g: arr.notReached },
+  ].filter((r) => r.g.accounts > 0)
+  if (rows.length === 0) return null
+  return (
+    <div className={styles.revenue} data-testid="watch-arr">
+      <p className={styles.group}>The revenue behind it</p>
+      <dl className={styles.facts}>
+        {rows.map((r) => (
+          <div key={r.key} data-testid={`watch-arr-${r.key}`}>
+            <dt className={styles.meta}>{r.label}</dt>
+            <dd className={styles.value}>{money(r.g.arr)} from {plural(r.g.accounts, 'account', 'accounts')}</dd>
+            <dd className={styles.meta}>{r.note}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className={styles.meta}>
+        ARR is copied from Salesforce and only shown to people who may see it in Conversational Intelligence. It shows what the reading is worth and never changes it.
+        {arr.withoutArr > 0 ? ` ${plural(arr.withoutArr, 'account has', 'accounts have')} no match in Salesforce, so no ARR is counted for ${arr.withoutArr === 1 ? 'it' : 'them'}.` : ''}
+      </p>
+    </div>
   )
 }

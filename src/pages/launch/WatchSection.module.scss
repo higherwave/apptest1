@@ -94,3 +94,12 @@
   padding: 0;
   border: 0;
 }
+
+// The revenue behind the watched accounts: a heading, the groups side by side, and a note.
+.revenue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding-block-start: var(--at-space-sm);
+  border-block-start: 1px solid var(--at-hairline);
+}
