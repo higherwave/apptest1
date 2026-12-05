@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button, InlineNotification, Modal, Select, SelectItem, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
 import { useSearchParams } from 'react-router-dom'
 import { checkTimbreChanges, friendlyMessage, type TimbreItem } from '../../api/client'
 import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
+import { ComponentsPanel } from './ComponentsPanel'
 import { LivePreview } from './LivePreview'
 import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
 import { VersionsPanel } from './VersionsPanel'
@@ -88,6 +89,12 @@ export function DesignSystemPage() {
   const [checking, setChecking] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const sys = system.data
+  // What the previews draw: the saved values with every edit that has no refusal on it, so the effect of a change shows as it is typed.
+  const previewValues = useMemo(() => {
+    const v: Record<string, string> = { ...(sys?.values ?? {}) }
+    for (const [id, value] of Object.entries(edits)) if (!errors[id]) v[id] = value.trim()
+    return v
+  }, [sys, edits, errors])
   const changes = useTimbreCompare(sys?.latest ?? 0, 'draft', releasing && !!sys)
 
   useEffect(() => {
@@ -212,7 +219,7 @@ export function DesignSystemPage() {
                 </div>
                 {saveError && <InlineNotification lowContrast kind="error" title="Not saved" subtitle={saveError} onCloseButtonClick={() => setSaveError(null)} />}
                 {!canEdit && <InlineNotification hideCloseButton lowContrast kind="info" title="Read only" subtitle="Designers and engineers change the design system. You can look at everything here." />}
-                <div className={styles.split}>
+                <div className={styles.split} data-wide={groups[groupIndex]?.category === 'Components'}>
                   <div className={styles.page}>
                     <Tabs selectedIndex={groupIndex} onChange={({ selectedIndex }) => setParams(selectedIndex === 0 ? {} : { group: slug(groups[selectedIndex].category) }, { replace: true })}>
                       <TabList aria-label="Design system categories">
@@ -221,19 +228,23 @@ export function DesignSystemPage() {
                       <TabPanels>
                         {groups.map((g) => (
                           <TabPanel key={g.category}>
+                            {g.category === 'Components' ? (
+                              <ComponentsPanel items={g.items} values={previewValues} selected={params.get('component')} onSelect={(id) => setParams({ group: 'components', component: id }, { replace: true })} />
+                            ) : (
                             <section className={styles.group} aria-label={g.category}>
                               <ul className={styles.changes}>
                                 {g.items.map((i) => <ItemRow key={i.id} item={i} canEdit={canEdit} busy={busy} draft={edits[i.id] ?? i.value ?? ''} error={errors[i.id] ?? null} onChange={edit} onReset={reset} />)}
                               </ul>
                             </section>
+                            )}
                           </TabPanel>
                         ))}
                       </TabPanels>
                     </Tabs>
                   </div>
-                  <aside className={styles.side} aria-label="Live preview">
+                  {groups[groupIndex]?.category !== 'Components' && <aside className={styles.side} aria-label="Live preview">
                     <h3 className={styles.groupTitle}>Live preview</h3>
-                    <LivePreview values={sys.values} />
+                    <LivePreview values={previewValues} />
                     {sys.contrast.some((c) => !c.pass) && <h3 className={styles.groupTitle}>Not readable together</h3>}
                     {sys.contrast.some((c) => !c.pass) && <ul className={styles.contrast} data-testid="timbre-contrast">
                       {sys.contrast.filter((c) => !c.pass).map((c) => (
@@ -243,7 +254,7 @@ export function DesignSystemPage() {
                         </li>
                       ))}
                     </ul>}
-                  </aside>
+                  </aside>}
                 </div>
               </div>
             )}

@@ -9,7 +9,8 @@ const num = (v: string | undefined, fallback: number) => {
 }
 const DENSITY: Record<string, number> = { compact: 0.75, comfortable: 1, spacious: 1.3 }
 
-export function previewDocument(values: Record<string, string>): string {
+/** The theme's CSS for a frame: the draft's values as variables, and the sample components drawn from them. Shared by the token preview and the component previews. */
+export function themeCss(values: Record<string, string>): string {
   const v = (k: string) => clean(values[k], 'inherit')
   const base = num(values['font-size-base'], 16)
   const ratio = num(values['type-scale'], 1.2)
@@ -19,7 +20,7 @@ export function previewDocument(values: Record<string, string>): string {
   const pad = space * 2 * d
   const colors = ['background', 'foreground', 'primary', 'primary-foreground', 'secondary', 'secondary-foreground', 'muted', 'muted-foreground', 'accent', 'accent-foreground', 'destructive', 'destructive-foreground', 'border', 'input-border', 'ring']
   const vars = colors.map((c) => `--${c}:${v(c)};`).join('')
-  const css = `
+  return `
 :root{${vars}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--background);color:var(--foreground);font-family:${clean(values['font-sans'], 'sans-serif')};font-size:${px(base)};line-height:1.5}
@@ -49,6 +50,10 @@ tr.stripe td{background:var(--muted)}
 .accent{background:var(--accent);color:var(--accent-foreground);border-radius:${px(radius)};padding:${px(pad)} ${px(pad * 1.5)}}
 .toast{display:flex;align-items:center;gap:${px(space * 3)};background:var(--foreground);color:var(--background);border-radius:${px(radius)};padding:${px(pad * 1.25)} ${px(pad * 2)};width:fit-content}
 `
+}
+
+export function previewDocument(values: Record<string, string>): string {
+  const css = themeCss(values)
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Preview</title><style>${css}</style></head><body><main>
 <section><h1>Account health</h1><p class="muted">Every customer, scored from what they do.</p></section>
 <section><h2>Next steps</h2><h3>Review the accounts that dropped this week</h3><p>Body text sits on the page background at the base size.</p><p class="muted">Supporting text is quieter but stays readable.</p></section>

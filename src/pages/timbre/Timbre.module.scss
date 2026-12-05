@@ -29,8 +29,18 @@
   gap: var(--at-space-lg);
   align-items: start;
 }
+.split[data-wide='true'] { grid-template-columns: minmax(0, 1fr); }
 .side { display: flex; flex-direction: column; gap: var(--at-space-md); }
 .preview { inline-size: 100%; block-size: 38rem; /* until the page has measured what it shows */ display: block; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
+
+// The Components view: a menu of components, and the chosen one described above a wide preview.
+.components { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--at-space-lg); align-items: start; }
+.componentMenu { display: flex; flex-direction: column; gap: var(--at-space-xxs); }
+.componentLink { inline-size: 100%; max-inline-size: none; justify-content: flex-start; }
+.componentLink[data-current='true'] { background: var(--at-surface-soft); font-weight: 600; }
+.componentMain { display: flex; flex-direction: column; gap: var(--at-space-md); min-inline-size: 0; }
+.spec { display: flex; flex-direction: column; gap: var(--at-space-xs); padding: var(--at-space-md); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-surface-soft); }
+.componentPreview { inline-size: 100%; block-size: 24rem; /* until the frame reports its height */ display: block; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
 
 .group { display: flex; flex-direction: column; gap: var(--at-space-sm); }
 .groupTitle { @include tokens.role('heading-section'); margin: 0; color: var(--at-ink); }

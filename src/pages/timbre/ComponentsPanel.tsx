@@ -1,0 +1,56 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { Button, Tag } from '@carbon/react'
+import type { TimbreItem } from '../../api/client'
+import { COMPONENT_TOKENS, componentDocument, hasComponentPreview } from './componentPreview'
+import styles from './Timbre.module.scss'
+
+// The Components view of the design system: review only. A menu of components on the left; for the chosen one, what it is and what is held in place above a wide, interactive preview
+// drawn with the draft's values (including edits not saved yet), so a change to a token shows its effect on the component at once.
+export function ComponentsPanel({ items, values, selected, onSelect }: { items: TimbreItem[]; values: Record<string, string>; selected: string | null; onSelect: (id: string) => void }) {
+  const ordered = useMemo(() => [...items].sort((a, b) => Number(b.id === 'table') - Number(a.id === 'table')), [items])
+  const current = ordered.find((i) => i.id === selected) ?? ordered[0]
+  const frame = useRef<HTMLIFrameElement>(null)
+  const drawn = !!current && hasComponentPreview(current.id)
+  const doc = useMemo(() => (current && drawn ? componentDocument(current.id, values) : ''), [current, drawn, values])
+
+  // The frame reports its own height, so it is as tall as the component and nothing scrolls inside it.
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || !e.data || e.data.timbre !== 'height') return
+      const h = Number(e.data.h)
+      if (Number.isFinite(h) && h > 0 && frame.current) frame.current.style.blockSize = `${Math.ceil(h) + 2}px`
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+
+  if (!current) return null
+  const reads = COMPONENT_TOKENS[current.id] ?? []
+  return (
+    <div className={styles.components} data-testid="timbre-components">
+      <nav className={styles.componentMenu} aria-label="Components">
+        {ordered.map((i) => (
+          <Button key={i.id} kind="ghost" size="md" className={styles.componentLink} data-current={i.id === current.id} aria-current={i.id === current.id ? 'true' : undefined} data-testid={`timbre-component-${i.id}`} onClick={() => onSelect(i.id)}>
+            {i.name}
+          </Button>
+        ))}
+      </nav>
+      <section className={styles.componentMain} aria-label={current.name}>
+        <div className={styles.spec}>
+          <div className={styles.itemHead}>
+            <h3 className={styles.groupTitle}>{current.name}</h3>
+            <Tag type="gray" size="sm">Locked</Tag>
+          </div>
+          <p className={styles.itemText}>{current.description}</p>
+          <p className={styles.itemText}><strong>Held in place:</strong> {current.locks}</p>
+          {reads.length > 0 && <p className={styles.itemText}><strong>Reads these tokens:</strong> {reads.join(', ')}. Change them on the other tabs and this preview follows.</p>}
+        </div>
+        {drawn ? (
+          <iframe ref={frame} key={current.id} className={styles.componentPreview} title={`Preview of the ${current.name} component`} srcDoc={doc} sandbox="allow-scripts" scrolling="no" data-testid="timbre-component-preview" />
+        ) : (
+          <p className={styles.empty}>The {current.name.toLowerCase()} preview is not drawn yet. Its description and what is held in place are above.</p>
+        )}
+      </section>
+    </div>
+  )
+}
