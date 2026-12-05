@@ -4,7 +4,7 @@ import { useState, type MouseEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMe } from '../api/hooks'
 import { AccessBar } from '../auth/AccessBar'
-import { AiBadge } from '../auth/AiBadge'
+import { ThemeSwitch } from '../theme/ThemeSwitch'
 import { useTour } from '../tour/tourContext'
 import { AppMark, LauncherDots } from './AppIcons'
 import { NotificationBell } from './NotificationBell'
@@ -125,15 +125,13 @@ export function AppHeader() {
       </div>
 
       <div className={styles.right}>
-        <span className={styles.aiBadge}>
-          <AiBadge />
-        </span>
         {app.hasTour && (
           <Button kind="ghost" size="sm" className={styles.tour} renderIcon={Help} aria-label="Take a tour" data-testid="take-a-tour" onClick={tour.openWelcome}>
             <span className={styles.tourText}>Take a tour</span>
           </Button>
         )}
         <NotificationBell />
+        <ThemeSwitch />
         <div className={styles.access}>
           <AccessBar />
         </div>

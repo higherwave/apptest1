@@ -1,0 +1,27 @@
+@use '../tokens' as tokens;
+
+// Sits on the dark app bar, so it uses the bar's own colours (the same in light and dark mode): a quiet outline, the chosen side filled.
+.switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: var(--at-space-xs);
+  padding: 0.125rem;
+  border: 1px solid var(--at-rail-active);
+  border-radius: var(--at-radius-md);
+}
+
+.switch button.option {
+  @include tokens.role('meta');
+  min-block-size: 0;
+  block-size: auto;
+  padding: var(--at-space-xxs) var(--at-space-xs);
+  border: 0;
+  border-radius: var(--at-radius-sm);
+  background: transparent;
+  color: var(--at-rail-text);
+
+  &:hover { background: transparent; color: var(--at-on-dark); }
+  &[aria-pressed='true'] { background: var(--at-rail-active); color: var(--at-on-dark); }
+  &:focus-visible { outline: 0.125rem solid var(--at-on-dark); outline-offset: 0.125rem; box-shadow: none; }
+}

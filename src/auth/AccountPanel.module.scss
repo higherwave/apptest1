@@ -25,6 +25,14 @@
   text-align: center;
 }
 
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--at-space-xs);
+}
+
 .name {
   @include tokens.role('heading-3');
   margin: 0;

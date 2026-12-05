@@ -178,13 +178,6 @@ $tight: 68rem; // below this the AI badge goes and the tour link keeps only its 
   min-inline-size: 0;
 }
 
-// The badge, "Take a tour" and Settings are evenly spaced: each of the last two has the same padding on both sides, and the badge keeps that much room after it.
-.aiBadge {
-  display: flex;
-  align-items: center;
-  margin-inline-end: var(--at-space-md);
-}
-
 .right button.tour.tour {
   padding-inline: var(--at-space-md); // (named twice, so it beats the library's own right padding, kept for an icon at the far right)
   gap: var(--at-space-xs);
@@ -241,9 +234,8 @@ $tight: 68rem; // below this the AI badge goes and the tour link keeps only its 
   white-space: nowrap;
 }
 
-// Smaller than a wide desktop: the AI badge goes and the tour link keeps only its icon, so the items and the account always fit.
+// Smaller than a wide desktop: the tour link keeps only its icon, so the items and the account always fit.
 @media (max-width: $tight) {
-  .aiBadge { display: none; }
   .tourText { display: none; }
 }
 

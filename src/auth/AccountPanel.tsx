@@ -3,10 +3,10 @@ import { Button, Popover, PopoverContent, Tag } from '@carbon/react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMySlack, useTrash } from '../api/hooks'
+import { AiBadge } from './AiBadge'
 import { Avatar } from './Avatar'
 import { SlackConnectModal } from './SlackConnectModal'
 import { signOut } from './authClient'
-import { ThemeToggle } from '../theme/ThemeToggle'
 import styles from './AccountPanel.module.scss'
 import { T } from '../../shared/terms.mjs'
 
@@ -30,9 +30,12 @@ export function AccountPanel({ name, email, role, avatarUrl }: Props) {
           <Avatar url={avatarUrl} name={name} size="lg" />
           <p className={styles.name}>{name}</p>
           <p className={styles.email}>{email}</p>
-          <Tag size="sm" type="gray">
-            {role}
-          </Tag>
+          <div className={styles.tags}>
+            <Tag size="sm" type="gray">
+              {role}
+            </Tag>
+            {role === 'owner' && <AiBadge />}
+          </div>
         </div>
         <div className={styles.links}>
           <Button kind="ghost" size="md" className={styles.link} renderIcon={TaskView} data-testid="my-reviews" onClick={() => {
@@ -73,7 +76,6 @@ export function AccountPanel({ name, email, role, avatarUrl }: Props) {
               {slack.data.connected ? 'Slack connected' : 'Connect Slack'}
             </Button>
           )}
-          <ThemeToggle />
           <Button kind="ghost" size="md" className={styles.link} renderIcon={Logout} onClick={() => {
               setOpen(false)
               void signOut()

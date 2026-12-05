@@ -115,12 +115,13 @@ try {
   page.on('request', canned)
   await page.reload({ waitUntil: 'networkidle0' })
   await waitText('Projects')
-  ok('the AI badge sits in the right-hand group of the header, with the account picture at the far right', await page.evaluate(() => {
+  const hdr = await page.evaluate(() => {
     const bar = document.querySelector('header').getBoundingClientRect()
-    const badge = [...document.querySelectorAll('header .cds--tag')].find((t) => t.innerText.startsWith('AI:'))?.getBoundingClientRect()
     const account = document.querySelector('[data-testid="account-button"]')?.getBoundingClientRect()
-    return !!badge && !!account && badge.left > bar.left + bar.width / 2 && account.right > bar.right - bar.width / 4 && !document.querySelector('header .cds--overflow-menu')
-  }))
+    const sw = document.querySelector('[data-testid="theme-switch"]')?.getBoundingClientRect()
+    return { switchBeforeAccount: !!account && !!sw && sw.right <= account.left, accountAtFarRight: !!account && account.right > bar.right - bar.width / 4, noAiTag: ![...document.querySelectorAll('header .cds--tag')].some((t) => !t.closest('.cds--popover-content') && t.textContent.startsWith('AI:')), noOverflowMenu: !document.querySelector('header .cds--overflow-menu') }
+  })
+  ok('the header has no AI badge, and the account picture is at the far right, after Dark | Light', Object.values(hdr).every(Boolean), JSON.stringify(hdr))
   ok('the header shows a picture (initials here) instead of the name', await page.evaluate(() => !!document.querySelector('[data-testid="account-button"] [data-testid="avatar"]') && !document.querySelector('header').innerText.includes('David')))
   await page.click('[aria-label="Account"]')
   await page.waitForFunction(() => document.querySelector('[data-testid="account-panel"]')?.innerText.includes('david@demo.signalflow.example'), { timeout: 5000 })
@@ -131,6 +132,7 @@ try {
     const links = [...document.querySelectorAll('.cds--popover-content button')].map((b) => b.innerText.trim())
     return big > small * 2 && panel.innerText.toLowerCase().includes('owner') && links.includes('Sign out') && !links.includes('Members') && !links.includes('AI status')
   }))
+  ok('an owner sees the AI badge in the account panel, under the email', await page.evaluate(() => { const panel = document.querySelector('[data-testid="account-panel"]'); const tag = [...panel.querySelectorAll('.cds--tag')].find((t) => t.innerText.startsWith('AI:')); const email = [...panel.querySelectorAll('p')].find((p) => p.innerText.includes('@')); return !!tag && !!email && tag.getBoundingClientRect().top > email.getBoundingClientRect().top }))
   ok('the account panel offers My approvals, the launches a person can see and where their answer waits', await page.evaluate(() => [...document.querySelectorAll('.cds--popover-content button')].some((b) => b.innerText.trim() === 'My approvals')))
   ok('an owner’s account panel has a Settings link, which opens Settings', await (async () => { const has = await page.evaluate(() => [...document.querySelectorAll('.cds--popover-content button')].some((b) => b.innerText.trim() === 'Settings')); await page.click('[data-testid="account-settings"]'); await page.waitForFunction(() => location.pathname.startsWith('/settings'), { timeout: 5000 }); return has })())
   await page.keyboard.press('Escape')
@@ -373,6 +375,7 @@ try {
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
   await page.click('[data-testid="account-button"]')
   await page.waitForSelector('[data-testid="account-notifications"]', { visible: true, timeout: 5000 })
+  ok('a viewer sees no AI badge in the account panel', await page.evaluate(() => ![...document.querySelectorAll('[data-testid="account-panel"] .cds--tag')].some((t) => t.innerText.startsWith('AI:'))))
   await page.click('[data-testid="account-notifications"]')
   await page.waitForSelector('[data-testid="launch-results-card"]', { timeout: 8000 })
   ok('a viewer\u2019s account panel opens Notifications: launch results only, no daily reminder', await page.evaluate(() => location.pathname === '/notifications' && document.querySelector('[data-testid="launch-results-on"]')?.checked === true && !document.querySelector('[data-testid="reminder-card"]') && !document.querySelector('[data-testid="reminder-now"]')))
