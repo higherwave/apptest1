@@ -108,3 +108,16 @@
 .history { margin: 0; padding-inline-start: var(--at-space-lg); @include tokens.role('meta'); color: var(--at-muted); }
 
 .off { display: flex; flex-direction: column; gap: var(--at-space-md); max-inline-size: 40rem; padding: var(--at-space-lg) 0; }
+
+// The two sections of the Design system page, as one rounded control in the title region (as on Platform Insights); the open one is dark.
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-xxs);
+  padding: var(--at-space-xxs);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-md);
+  background: var(--at-canvas);
+
+  :global(.cds--btn) { border-radius: var(--at-radius-sm); }
+}

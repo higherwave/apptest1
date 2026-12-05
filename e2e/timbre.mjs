@@ -129,7 +129,7 @@ try {
   ok('two releases make versions 1 and 2', true)
 
   // Versions: both listed, what changed, and a restore that makes a third version.
-  await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find((t) => t.innerText.trim() === 'Versions').click())
+  await page.evaluate(() => document.querySelector('[data-label="Versions"]').click())
   await page.waitForSelector('[data-testid="timbre-versions"]', { timeout: 8000 })
   ok('the Versions tab lists both, the newest first, with the note', await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid^="timbre-version-"][data-testid$="1"], [data-testid="timbre-version-2"]')]; const t = document.querySelector('[data-testid="timbre-versions"]').innerText; return t.indexOf('Version 2') < t.indexOf('Version 1') && t.includes('Brand blue') && rows.length >= 2 }))
   await click(page, 'timbre-changes-2')

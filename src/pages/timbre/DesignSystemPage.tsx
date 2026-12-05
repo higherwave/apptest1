@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, InlineNotification, Modal, Select, SelectItem, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
+import { Button, InlineNotification, Modal, Select, SelectItem, Tag, TextInput } from '@carbon/react'
 import { useSearchParams } from 'react-router-dom'
 import { friendlyMessage, type TimbreItem } from '../../api/client'
 import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItem, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
@@ -130,14 +130,17 @@ export function DesignSystemPage() {
 
   return (
     <div className={styles.page}>
-      <PageHero title="Design system" description="The core design system, made your own. Change what is safe to change, see it live, and release a version when it is ready. A release never changes a page that is already in use." variant="wave" />
-      <Tabs selectedIndex={tab} onChange={({ selectedIndex }) => setParams(selectedIndex === 1 ? { tab: 'versions' } : {}, { replace: true })}>
-        <TabList aria-label="Design system sections" contained>
-          <Tab>Design system</Tab>
-          <Tab>Versions</Tab>
-        </TabList>
-        <TabPanels>
-          <TabPanel>
+      <PageHero title="Design system" description="The core design system, made your own. Change what is safe to change, see it live, and release a version when it is ready. A release never changes a page that is already in use." variant="wave">
+        <nav className={styles.switch} aria-label="Design system sections">
+          {['Design system', 'Versions'].map((label, i) => (
+            <Button key={label} kind={i === tab ? 'primary' : 'ghost'} size="sm" data-label={label} data-current={i === tab} aria-current={i === tab ? 'page' : undefined} onClick={() => setParams(i === 1 ? { tab: 'versions' } : {}, { replace: true })}>
+              {label}
+            </Button>
+          ))}
+        </nav>
+      </PageHero>
+      {tab === 0 ? (
+        <>
             {system.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(system.error)} />}
             {!sys && !system.isError && (
               <SkeletonRegion label="Loading the design system">
@@ -185,12 +188,10 @@ export function DesignSystemPage() {
                 </div>
               </div>
             )}
-          </TabPanel>
-          <TabPanel>
+        </>
+      ) : (
             <VersionsPanel latest={sys?.latest ?? null} isOwner={access === 'owner'} />
-          </TabPanel>
-        </TabPanels>
-      </Tabs>
+      )}
 
       {access === 'owner' && <TimbreSwitch />}
 
