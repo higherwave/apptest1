@@ -102,6 +102,13 @@ export async function setOverride(db: Db, ctx: RequestContext, item: string, val
   const c = checkOverride(item, value)
   if (!c.ok) throw new TimbreRefused(c.reason, 'invalid_value', 'value')
   const core = itemById(item)!
+  // Refused until fixed: a change that leaves any color pair it touches unreadable is not saved, so a batch of edits can never pile up failures.
+  const next = resolve({ ...(await draftOverrides(db, ctx.workspaceId)), [item]: c.value })
+  const broken = contrastReport(next).filter((r) => !r.pass && (r.text === item || r.on === item))
+  if (broken.length) {
+    const say = (r: ContrastResult) => `${r.label}: ${r.ratio} to 1, needs ${r.needs}`
+    throw new TimbreRefused(`Not saved. ${broken.map(say).join('; ')}.`, 'contrast', 'value')
+  }
   await db.transaction(async (tx) => {
     if (c.value === core.default) await tx.query(`delete from core.timbre_overrides where workspace_id = $1 and item = $2`, [ctx.workspaceId, item])
     else

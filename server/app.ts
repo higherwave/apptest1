@@ -1352,7 +1352,7 @@ export function createApp(options: AppOptions = {}) {
       return await run()
     } catch (err) {
       if (err instanceof TimbreNotFound) throw new ApiError(404, 'not_found', 'Not found.')
-      if (err instanceof TimbreRefused) throw new ApiError(err.code === 'invalid_value' ? 422 : 409, err.code === 'invalid_value' ? 'validation_failed' : err.code, err.message, err.field, err.extra)
+      if (err instanceof TimbreRefused) throw new ApiError(err.code === 'invalid_value' || err.code === 'contrast' ? 422 : 409, err.code === 'invalid_value' ? 'validation_failed' : err.code, err.message, err.field, err.extra)
       throw err
     }
   }

@@ -86,8 +86,16 @@ test('a release writes an immutable numbered version; nothing new, a failed cont
   assert.equal((await rel()).status, 409, 'nothing to release')
   assert.equal((await (await rel()).json()).error.code, 'nothing_to_release')
 
-  // Contrast: white text on a pale primary fails, and the screen is told why.
-  await f.call(f.owner, 'PUT', '/timbre/design-system/items/primary', { value: '#93c5fd' })
+  // Contrast: white text on a pale primary is refused on save, in plain words, and nothing is stored.
+  const refused = await f.call(f.owner, 'PUT', '/timbre/design-system/items/primary', { value: '#93c5fd' })
+  assert.equal(refused.status, 422)
+  const rj = await refused.json()
+  assert.equal(rj.error.code, 'contrast')
+  assert.match(rj.error.message, /Text on a primary button: [\d.]+ to 1, needs 4\.5/)
+  assert.equal(Number((await f.pg.query<any>(`select count(*)::int n from core.timbre_overrides`)).rows[0].n), 0, 'nothing was saved')
+  // The release block stays as a safety net for a draft that already fails (seeded directly).
+  await f.call(f.owner, 'PUT', '/timbre/design-system/items/primary', { value: '#1d4ed8' })
+  await f.pg.query(`update core.timbre_overrides set value = '#93c5fd' where item = 'primary'`)
   const sys = await (await f.call(f.owner, 'GET', '/timbre/design-system')).json()
   assert.ok(sys.contrast.some((c: any) => !c.pass && c.text === 'primary-foreground'))
   assert.ok(sys.blockers.some((b: string) => /Text on a primary button/.test(b)))

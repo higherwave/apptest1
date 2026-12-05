@@ -27,7 +27,7 @@ function Swatch({ value }: { value: string }) {
 }
 
 // One item of the design system: what it is, its tier, and (for a token a person may change) a box to change it.
-function ItemRow({ item, canEdit, busy, onSave, onReset }: { item: TimbreItem; canEdit: boolean; busy: boolean; onSave: (id: string, value: string) => void; onReset: (id: string) => void }) {
+function ItemRow({ item, canEdit, busy, error, onSave, onReset }: { item: TimbreItem; canEdit: boolean; busy: boolean; error: string | null; onSave: (id: string, value: string) => void; onReset: (id: string) => void }) {
   const [draft, setDraft] = useState(item.value ?? '')
   const tier = TIER[item.tier]
   const editable = canEdit && item.kind === 'token' && item.tier !== 'locked'
@@ -49,11 +49,11 @@ function ItemRow({ item, canEdit, busy, onSave, onReset }: { item: TimbreItem; c
           {editable ? (
             <>
               {item.type === 'enum' ? (
-                <Select id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" value={draft} onChange={(e) => setDraft(e.target.value)}>
+                <Select id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" invalid={!!error} invalidText={error ?? ''} value={draft} onChange={(e) => setDraft(e.target.value)}>
                   {item.options?.map((o) => <SelectItem key={o} value={o} text={o} />)}
                 </Select>
               ) : (
-                <TextInput id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" value={draft} onChange={(e) => setDraft(e.target.value)} />
+                <TextInput id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" invalid={!!error} invalidText={error ?? ''} data-error-for={item.id} value={draft} onChange={(e) => setDraft(e.target.value)} />
               )}
               <div className={styles.controlActions}>
                 {changed && <Button size="sm" kind="primary" disabled={busy} data-testid={`timbre-save-${item.id}`} onClick={() => onSave(item.id, draft.trim())}>Save</Button>}
@@ -85,7 +85,7 @@ export function DesignSystemPage() {
   const [releasing, setReleasing] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [note, setNote] = useState('')
-  const [rowError, setRowError] = useState<string | null>(null)
+  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null)
   const sys = system.data
   const changes = useTimbreCompare(sys?.latest ?? 0, 'draft', releasing && !!sys)
 
@@ -104,7 +104,7 @@ export function DesignSystemPage() {
     try {
       await setItem.mutateAsync({ id, value })
     } catch (e) {
-      setRowError(friendlyMessage(e))
+      setRowError({ id, message: friendlyMessage(e) })
     }
   }
   const reset = async (id: string) => {
@@ -112,7 +112,7 @@ export function DesignSystemPage() {
     try {
       await clear.mutateAsync(id)
     } catch (e) {
-      setRowError(friendlyMessage(e))
+      setRowError({ id, message: friendlyMessage(e) })
     }
   }
   const doRelease = async () => {
@@ -164,7 +164,6 @@ export function DesignSystemPage() {
                   )}
                 </div>
                 {!canEdit && <InlineNotification hideCloseButton lowContrast kind="info" title="Read only" subtitle="Designers and engineers change the design system. You can look at everything here." />}
-                {rowError && <InlineNotification lowContrast kind="error" title="Not saved" subtitle={rowError} onCloseButtonClick={() => setRowError(null)} />}
                 <div className={styles.split}>
                   <div className={styles.page}>
                     <Tabs selectedIndex={groupIndex} onChange={({ selectedIndex }) => setParams(selectedIndex === 0 ? {} : { group: slug(groups[selectedIndex].category) }, { replace: true })}>
@@ -176,7 +175,7 @@ export function DesignSystemPage() {
                           <TabPanel key={g.category}>
                             <section className={styles.group} aria-label={g.category}>
                               <ul className={styles.changes}>
-                                {g.items.map((i) => <ItemRow key={`${i.id}:${i.value}`} item={i} canEdit={canEdit} busy={busy} onSave={save} onReset={reset} />)}
+                                {g.items.map((i) => <ItemRow key={`${i.id}:${i.value}`} item={i} canEdit={canEdit} busy={busy} error={rowError?.id === i.id ? rowError.message : null} onSave={save} onReset={reset} />)}
                               </ul>
                             </section>
                           </TabPanel>
@@ -187,15 +186,15 @@ export function DesignSystemPage() {
                   <aside className={styles.side} aria-label="Live preview">
                     <h3 className={styles.groupTitle}>Live preview</h3>
                     <LivePreview values={sys.values} />
-                    <h3 className={styles.groupTitle}>Readable together</h3>
-                    <ul className={styles.contrast} data-testid="timbre-contrast">
-                      {sys.contrast.map((c) => (
+                    {sys.contrast.some((c) => !c.pass) && <h3 className={styles.groupTitle}>Not readable together</h3>}
+                    {sys.contrast.some((c) => !c.pass) && <ul className={styles.contrast} data-testid="timbre-contrast">
+                      {sys.contrast.filter((c) => !c.pass).map((c) => (
                         <li key={`${c.text}-${c.on}`}>
                           <Tag type={c.pass ? 'green' : 'red'} size="sm">{c.pass ? 'Pass' : 'Fails'}</Tag>
                           <span>{c.label}: {c.ratio} to 1 (needs {c.needs})</span>
                         </li>
                       ))}
-                    </ul>
+                    </ul>}
                   </aside>
                 </div>
               </div>

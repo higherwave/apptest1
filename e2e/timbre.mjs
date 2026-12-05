@@ -91,6 +91,8 @@ try {
   await click(page, 'timbre-group-color')
   await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-item-primary"]')?.offsetParent, { timeout: 5000 })
   ok('a live preview is drawn from the core values', (await preview(page)).includes('--primary:#2563eb'))
+  await page.waitForFunction(() => { const f = document.querySelector('[data-testid="timbre-preview"]'); const d = f?.contentDocument; return !!d?.body && f.getBoundingClientRect().height > 100 && d.documentElement.scrollHeight <= f.clientHeight + 1 }, { timeout: 8000 }).catch(() => {})
+  ok('the live preview is as tall as what it shows, with nothing to scroll inside it', await page.evaluate(() => { const f = document.querySelector('[data-testid="timbre-preview"]'); const d = f.contentDocument; return !!d?.body && d.documentElement.scrollHeight <= f.clientHeight + 1 }))
   ok('release is not offered while nothing changed', await page.evaluate(() => document.querySelector('[data-testid="timbre-release"]').disabled))
 
   // A change shows in the preview at once, and the page says the draft is not released.
@@ -108,18 +110,16 @@ try {
   await page.reload({ waitUntil: 'networkidle0' })
   await waitText(page, 'not released yet')
 
-  // A pair that fails contrast cannot be released.
+  // A change that breaks a contrast pair is refused on the spot, inline on its row, in plain words.
   await click(page, 'timbre-group-color')
   await typeInto(page, '#timbre-primary-foreground', '#93c5fd')
   await click(page, 'timbre-save-primary-foreground')
-  await waitText(page, 'Fails')
-  await click(page, 'timbre-release')
-  await page.waitForSelector('[data-testid="timbre-blockers"]', { timeout: 8000 })
-  ok('a failed contrast pair stops the release, and the dialog says which', (await page.$eval('[data-testid="timbre-blockers"]', (e) => e.innerText)).includes('Text on a primary button'))
-  ok('and its Release button is disabled', await page.evaluate(() => ![...document.querySelectorAll('.cds--modal.is-visible button')].find((b) => b.innerText.trim() === 'Release') || [...document.querySelectorAll('.cds--modal.is-visible button')].find((b) => b.innerText.trim() === 'Release').disabled))
-  await modalButton(page, 'Cancel')
-  await click(page, 'timbre-reset-primary-foreground')
-  await page.waitForFunction(() => !document.body.innerText.includes('Fails'), { timeout: 8000 })
+  await waitText(page, 'Text on a primary button:')
+  ok('a change that fails contrast is refused inline on its row, with the ratio and what it needs', await page.$eval('[data-testid="timbre-item-primary-foreground"]', (e) => /Text on a primary button: [\d.]+ to 1, needs 4\.5/.test(e.innerText)))
+  ok('and nothing about contrast is listed while everything passes', !(await page.$('[data-testid="timbre-contrast"]')))
+  await page.reload({ waitUntil: 'networkidle0' })
+  await waitText(page, 'not released yet')
+  ok('the refused value was not saved', !(await text(page)).includes('Changed') || !(await page.evaluate(() => document.querySelector('#timbre-primary-foreground')?.value === '#93c5fd')))
 
   // A good change releases as version 1; a second change as version 2.
   await click(page, 'timbre-release')
