@@ -191,6 +191,8 @@ export type TimbrePrototypeList = components['schemas']['TimbrePrototypeList']
 export type TimbrePrototypeInput = components['schemas']['TimbrePrototypeInput']
 export const getTimbrePreview = () => request<PulsePreview>('/timbre/preview')
 export const setTimbrePreview = (enabled: boolean) => request<PulsePreview>('/timbre/preview', { method: 'PUT', body: { enabled } })
+export const checkTimbreChanges = (changes: Record<string, string>) => request<{ errors: Record<string, string> }>('/timbre/design-system/check', { method: 'POST', body: { changes } })
+export const setTimbreItems = (changes: Record<string, string>) => request<TimbreDesignSystem>('/timbre/design-system/items', { method: 'PUT', body: { changes } })
 export const getTimbreDesignSystem = () => request<TimbreDesignSystem>('/timbre/design-system')
 export const setTimbreItem = (id: string, value: string) => request<TimbreDesignSystem>(`/timbre/design-system/items/${encodeURIComponent(id)}`, { method: 'PUT', body: { value } })
 export const clearTimbreItem = (id: string) => request<TimbreDesignSystem>(`/timbre/design-system/items/${encodeURIComponent(id)}`, { method: 'DELETE' })

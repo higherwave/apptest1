@@ -234,3 +234,27 @@ test('the demo fill adds the Anchor brand as version 1 and six prototypes, never
   assert.equal(sys.values.primary, '#0b5cff')
   assert.equal((await (await f.call(f.sam, 'GET', '/timbre/prototypes')).json()).prototypes.length, 6)
 })
+
+test('a batch of edits is checked together and saved all or nothing; the check stores nothing', async () => {
+  const f = await fixture()
+  await on(f)
+  const count = async () => Number((await f.pg.query<any>(`select count(*)::int n from core.timbre_overrides`)).rows[0].n)
+  // The check says, per item, what would be refused.
+  const chk = await f.call(f.owner, 'POST', '/timbre/design-system/check', { changes: { primary: '#1d4ed8', 'primary-foreground': '#93c5fd', radius: '99' } })
+  assert.equal(chk.status, 200)
+  const { errors } = await chk.json()
+  assert.match(errors['primary-foreground'], /Text on a primary button: [\d.]+ to 1, needs 4\.5/)
+  assert.match(errors.radius, /cannot be above 16/)
+  assert.match(errors.primary, /Text on a primary button/, 'both halves of a failing pair say so')
+  assert.equal(await count(), 0, 'the check stored nothing')
+  // One refused edit stops the whole save.
+  const bad = await f.call(f.owner, 'PUT', '/timbre/design-system/items', { changes: { primary: '#1d4ed8', radius: '99' } })
+  assert.equal(bad.status, 422)
+  assert.equal(await count(), 0, 'nothing was saved')
+  // Edits that read well save together.
+  const good = await f.call(f.owner, 'PUT', '/timbre/design-system/items', { changes: { primary: '#1d4ed8', radius: '12' } })
+  assert.equal(good.status, 200)
+  assert.equal(await count(), 2)
+  // Viewers cannot check or save.
+  assert.equal((await f.call(f.sam, 'POST', '/timbre/design-system/check', { changes: { primary: '#1d4ed8' } })).status, 403)
+})

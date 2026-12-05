@@ -2358,6 +2358,56 @@ paths:
               schema: { $ref: '#/components/schemas/TimbreDesignSystem' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /timbre/design-system/check:
+    post:
+      operationId: checkTimbreChanges
+      summary: Checks edits that are not saved yet, against the draft as it would stand, and says in plain words what would be refused (a value out of range, a color pair that would not be readable). Nothing is stored. Owners and editors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes: { type: object, additionalProperties: { type: string }, description: 'Item id to the value being tried.' }
+      responses:
+        '200':
+          description: The refusal message for each item that would be refused; empty when every edit may be saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [errors]
+                properties:
+                  errors: { type: object, additionalProperties: { type: string } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/design-system/items:
+    put:
+      operationId: setTimbreItems
+      summary: Saves several edits to the draft together, or none of them. Any edit that would be refused (422) stops the whole save; the refusal carries a message for each item. Owners and editors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes: { type: object, additionalProperties: { type: string }, description: 'Item id to its new value.' }
+      responses:
+        '200':
+          description: The design system after the changes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreDesignSystem' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /timbre/design-system/items/{id}:
     put:
       operationId: setTimbreItem

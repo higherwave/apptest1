@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, InlineNotification, Modal, Select, SelectItem, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
 import { useSearchParams } from 'react-router-dom'
-import { friendlyMessage, type TimbreItem } from '../../api/client'
-import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItem, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
+import { checkTimbreChanges, friendlyMessage, type TimbreItem } from '../../api/client'
+import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
 import { LivePreview } from './LivePreview'
@@ -27,8 +27,7 @@ function Swatch({ value }: { value: string }) {
 }
 
 // One item of the design system: what it is, its tier, and (for a token a person may change) a box to change it.
-function ItemRow({ item, canEdit, busy, error, onSave, onReset }: { item: TimbreItem; canEdit: boolean; busy: boolean; error: string | null; onSave: (id: string, value: string) => void; onReset: (id: string) => void }) {
-  const [draft, setDraft] = useState(item.value ?? '')
+function ItemRow({ item, canEdit, busy, draft, error, onChange, onReset }: { item: TimbreItem; canEdit: boolean; busy: boolean; draft: string; error: string | null; onChange: (id: string, value: string) => void; onReset: (id: string) => void }) {
   const tier = TIER[item.tier]
   const editable = canEdit && item.kind === 'token' && item.tier !== 'locked'
   const changed = draft.trim() !== (item.value ?? '')
@@ -49,15 +48,13 @@ function ItemRow({ item, canEdit, busy, error, onSave, onReset }: { item: Timbre
           {editable ? (
             <>
               {item.type === 'enum' ? (
-                <Select id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" invalid={!!error} invalidText={error ?? ''} value={draft} onChange={(e) => setDraft(e.target.value)}>
+                <Select id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" invalid={!!error} invalidText={error ?? ''} value={draft} onChange={(e) => onChange(item.id, e.target.value)}>
                   {item.options?.map((o) => <SelectItem key={o} value={o} text={o} />)}
                 </Select>
               ) : (
-                <TextInput id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" invalid={!!error} invalidText={error ?? ''} data-error-for={item.id} value={draft} onChange={(e) => setDraft(e.target.value)} />
+                <TextInput id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" invalid={!!error} invalidText={error ?? ''} data-error-for={item.id} value={draft} onChange={(e) => onChange(item.id, e.target.value)} />
               )}
               <div className={styles.controlActions}>
-                {changed && <Button size="sm" kind="primary" disabled={busy} data-testid={`timbre-save-${item.id}`} onClick={() => onSave(item.id, draft.trim())}>Save</Button>}
-                {changed && <Button size="sm" kind="ghost" disabled={busy} onClick={() => setDraft(item.value ?? '')}>Undo</Button>}
                 {!changed && item.overridden && <Button size="sm" kind="ghost" disabled={busy} data-testid={`timbre-reset-${item.id}`} onClick={() => onReset(item.id)}>Back to core</Button>}
               </div>
             </>
@@ -77,7 +74,7 @@ export function DesignSystemPage() {
   const me = useMe()
   const access = me.data?.timbre ?? null
   const system = useTimbreDesignSystem(!!access)
-  const setItem = useSetTimbreItem()
+  const setItems = useSetTimbreItems()
   const clear = useClearTimbreItem()
   const discard = useDiscardTimbreDraft()
   const release = useReleaseTimbre()
@@ -85,34 +82,75 @@ export function DesignSystemPage() {
   const [releasing, setReleasing] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [note, setNote] = useState('')
-  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null)
+  // Edits wait here, across every category, until Save at the top right. Each is checked against the rest as it is typed; a refused one says why on its row and holds Save off.
+  const [edits, setEdits] = useState<Record<string, string>>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [checking, setChecking] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const sys = system.data
   const changes = useTimbreCompare(sys?.latest ?? 0, 'draft', releasing && !!sys)
+
+  useEffect(() => {
+    if (!Object.keys(edits).length) {
+      setErrors({})
+      setChecking(false)
+      return
+    }
+    setChecking(true)
+    let current = true
+    const timer = setTimeout(() => {
+      checkTimbreChanges(Object.fromEntries(Object.entries(edits).map(([k, v]) => [k, v.trim()])))
+        .then((r) => current && setErrors(r.errors))
+        .catch(() => current && setErrors({}))
+        .finally(() => current && setChecking(false))
+    }, 250)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [edits])
 
   if (!me.data) return null
   if (!access) return me.data.role === 'owner' && me.data.via !== 'anonymous' ? <TimbreOff /> : <TimbreNotFound />
   const canEdit = access === 'owner' || access === 'edit'
-  const busy = setItem.isPending || clear.isPending || discard.isPending
+  const busy = setItems.isPending || clear.isPending || discard.isPending
   const tab = params.get('tab') === 'versions' ? 1 : 0
   const groups = sys ? CATEGORY_ORDER.map((c) => ({ category: c, items: sys.items.filter((i) => i.category === c) })).filter((g) => g.items.length) : []
 
   // The categories are sub-tabs of the Design system section; the open one is kept in the address (?group=type) so a link lands on it.
   const groupIndex = Math.max(0, groups.findIndex((g) => slug(g.category) === params.get('group')))
 
-  const save = async (id: string, value: string) => {
-    setRowError(null)
+  const pending = Object.keys(edits).length
+  const failing = Object.keys(errors).length
+  const edit = (id: string, value: string) => {
+    setSaveError(null)
+    const current = sys?.items.find((i) => i.id === id)?.value ?? ''
+    setEdits((e) => {
+      const next = { ...e }
+      if (value.trim() === current) delete next[id]
+      else next[id] = value
+      return next
+    })
+  }
+  const cancelEdits = () => {
+    setEdits({})
+    setSaveError(null)
+  }
+  const save = async () => {
+    setSaveError(null)
     try {
-      await setItem.mutateAsync({ id, value })
+      await setItems.mutateAsync(Object.fromEntries(Object.entries(edits).map(([k, v]) => [k, v.trim()])))
+      setEdits({})
     } catch (e) {
-      setRowError({ id, message: friendlyMessage(e) })
+      setSaveError(friendlyMessage(e))
     }
   }
   const reset = async (id: string) => {
-    setRowError(null)
+    setSaveError(null)
     try {
       await clear.mutateAsync(id)
     } catch (e) {
-      setRowError({ id, message: friendlyMessage(e) })
+      setSaveError(friendlyMessage(e))
     }
   }
   const doRelease = async () => {
@@ -155,14 +193,24 @@ export function DesignSystemPage() {
             {sys && (
               <div className={styles.page}>
                 <div className={styles.status} data-testid="timbre-status">
-                  <p className={styles.statusText}>{statusText}</p>
+                  <p className={styles.statusText}>{pending > 0 ? `${pending} ${pending === 1 ? 'change is' : 'changes are'} not saved yet.${failing > 0 ? ` ${failing === 1 ? 'One needs' : `${failing} need`} fixing first; look for the message under it.` : ''}` : statusText}</p>
                   {canEdit && (
                     <div className={styles.actions}>
-                      <Button kind="ghost" size="md" disabled={!sys.unreleased || busy} data-testid="timbre-discard" onClick={() => setDiscarding(true)}>Discard changes</Button>
-                      {access === 'owner' && <Button kind="primary" size="md" disabled={!sys.unreleased || busy} data-testid="timbre-release" onClick={() => setReleasing(true)}>Release a version</Button>}
+                      {pending > 0 ? (
+                        <>
+                          <Button kind="ghost" size="md" disabled={busy} data-testid="timbre-cancel" onClick={cancelEdits}>Cancel</Button>
+                          <Button kind="primary" size="md" disabled={busy || checking || failing > 0} data-testid="timbre-save" onClick={save}>Save changes</Button>
+                        </>
+                      ) : (
+                        <>
+                          <Button kind="ghost" size="md" disabled={!sys.unreleased || busy} data-testid="timbre-discard" onClick={() => setDiscarding(true)}>Discard changes</Button>
+                          {access === 'owner' && <Button kind="primary" size="md" disabled={!sys.unreleased || busy} data-testid="timbre-release" onClick={() => setReleasing(true)}>Release a version</Button>}
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
+                {saveError && <InlineNotification lowContrast kind="error" title="Not saved" subtitle={saveError} onCloseButtonClick={() => setSaveError(null)} />}
                 {!canEdit && <InlineNotification hideCloseButton lowContrast kind="info" title="Read only" subtitle="Designers and engineers change the design system. You can look at everything here." />}
                 <div className={styles.split}>
                   <div className={styles.page}>
@@ -175,7 +223,7 @@ export function DesignSystemPage() {
                           <TabPanel key={g.category}>
                             <section className={styles.group} aria-label={g.category}>
                               <ul className={styles.changes}>
-                                {g.items.map((i) => <ItemRow key={`${i.id}:${i.value}`} item={i} canEdit={canEdit} busy={busy} error={rowError?.id === i.id ? rowError.message : null} onSave={save} onReset={reset} />)}
+                                {g.items.map((i) => <ItemRow key={i.id} item={i} canEdit={canEdit} busy={busy} draft={edits[i.id] ?? i.value ?? ''} error={errors[i.id] ?? null} onChange={edit} onReset={reset} />)}
                               </ul>
                             </section>
                           </TabPanel>

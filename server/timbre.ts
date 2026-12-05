@@ -98,27 +98,56 @@ export async function getDesignSystem(db: Queryable, ctx: RequestContext): Promi
 }
 
 /** Sets one item in the draft. A value equal to the core default clears the override, so the layer stays the difference. */
-export async function setOverride(db: Db, ctx: RequestContext, item: string, value: string): Promise<void> {
-  const c = checkOverride(item, value)
-  if (!c.ok) throw new TimbreRefused(c.reason, 'invalid_value', 'value')
-  const core = itemById(item)!
-  // Refused until fixed: a change that leaves any color pair it touches unreadable is not saved, so a batch of edits can never pile up failures.
-  const next = resolve({ ...(await draftOverrides(db, ctx.workspaceId)), [item]: c.value })
-  const broken = contrastReport(next).filter((r) => !r.pass && (r.text === item || r.on === item))
-  if (broken.length) {
-    const say = (r: ContrastResult) => `${r.label}: ${r.ratio} to 1, needs ${r.needs}`
-    throw new TimbreRefused(`Not saved. ${broken.map(say).join('; ')}.`, 'contrast', 'value')
+/** Checks a batch of edits against the draft as it would stand: each value on its own (range, type, tier), then the color pairs the batch touches. Returns a plain-words message per item id; empty means every edit may be saved. */
+export async function checkChanges(db: Queryable, ctx: RequestContext, changes: Record<string, string>): Promise<{ errors: Record<string, string>; clean: Overrides; fromContrast: boolean }> {
+  const errors: Record<string, string> = {}
+  const clean: Overrides = {}
+  let fromContrast = false
+  for (const [id, raw] of Object.entries(changes)) {
+    if (!itemById(id)) {
+      errors[id] = 'There is no such item.'
+      continue
+    }
+    const c = checkOverride(id, raw)
+    if (c.ok) clean[id] = c.value
+    else errors[id] = c.reason
+  }
+  // Refused until fixed: an edit that leaves any color pair it touches unreadable is not saved, so a batch of edits can never pile up failures.
+  const next = resolve({ ...(await draftOverrides(db, ctx.workspaceId)), ...clean })
+  for (const r of contrastReport(next)) {
+    if (r.pass) continue
+    for (const id of [r.text, r.on]) {
+      if (!(id in clean)) continue
+      const say = `${r.label}: ${r.ratio} to 1, needs ${r.needs}`
+      errors[id] = errors[id] ? `${errors[id]}; ${say}` : say
+      fromContrast = true
+    }
+  }
+  return { errors, clean, fromContrast }
+}
+
+/** Saves a batch of edits all together or not at all. */
+export async function setOverrides(db: Db, ctx: RequestContext, changes: Record<string, string>): Promise<void> {
+  const { errors, clean, fromContrast } = await checkChanges(db, ctx, changes)
+  const ids = Object.keys(errors)
+  if (ids.length) {
+    const first = errors[ids[0]]
+    throw new TimbreRefused(ids.length === 1 ? first : `${ids.length} changes are not allowed, so nothing was saved.`, fromContrast && ids.every((i) => i in clean) ? 'contrast' : 'invalid_value', 'value', { errors })
   }
   await db.transaction(async (tx) => {
-    if (c.value === core.default) await tx.query(`delete from core.timbre_overrides where workspace_id = $1 and item = $2`, [ctx.workspaceId, item])
-    else
-      await tx.query(
-        `insert into core.timbre_overrides (workspace_id, item, value, updated_by) values ($1, $2, $3, $4)
-         on conflict (workspace_id, item) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
-        [ctx.workspaceId, item, c.value, ctx.userId],
-      )
+    for (const [item, value] of Object.entries(clean)) {
+      if (value === itemById(item)!.default) await tx.query(`delete from core.timbre_overrides where workspace_id = $1 and item = $2`, [ctx.workspaceId, item])
+      else
+        await tx.query(
+          `insert into core.timbre_overrides (workspace_id, item, value, updated_by) values ($1, $2, $3, $4)
+           on conflict (workspace_id, item) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`,
+          [ctx.workspaceId, item, value, ctx.userId],
+        )
+    }
   })
 }
+
+export const setOverride = (db: Db, ctx: RequestContext, item: string, value: string) => setOverrides(db, ctx, { [item]: value })
 
 export async function clearOverride(db: Db, ctx: RequestContext, item: string): Promise<void> {
   if (!itemById(item)) throw new TimbreNotFound()

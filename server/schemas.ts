@@ -106,6 +106,7 @@ export const setupSchema = z.object({ status: z.enum(['done', 'skipped']), ackno
 export const pulsePreviewSchema = z.object({ enabled: z.boolean() })
 // Timbre
 export const timbreItemSchema = z.object({ value: text(200).min(1, 'Enter a value.') })
+export const timbreChangesSchema = z.object({ changes: z.record(z.string().regex(/^[a-z][a-z0-9-]{0,60}$/), text(200).min(1, 'Enter a value.')) })
 export const timbreReleaseSchema = z.object({ note: optionalText(500) })
 const tag = text(40).min(1)
 export const timbrePrototypeSchema = z.object({
