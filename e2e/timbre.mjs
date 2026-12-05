@@ -84,6 +84,12 @@ try {
   await waitText(page, 'Nothing is released yet')
   ok('Timbre opens on the design system, with Timbre as the app and Design system and Gallery as its items', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Timbre')
   ok('the items are grouped by category with a tier tag, and components are locked', (await text(page)).includes('Color') && (await text(page)).includes('Components') && !!(await page.$('[data-testid="timbre-item-button"]')) && !(await page.$('#timbre-button')))
+  ok('the categories are sub-tabs, Color first, and only the open one lists its items', await page.evaluate(() => { const tabs = [...document.querySelectorAll('[aria-label="Design system categories"] [role="tab"]')]; const visible = (id) => !!document.querySelector(`[data-testid="timbre-item-${id}"]`)?.offsetParent; return tabs.map((t) => t.innerText.trim()).join('|') === 'Color|Type|Shape|Layout|Components' && tabs[0].getAttribute('aria-selected') === 'true' && visible('primary') && !visible('button') }))
+  await click(page, 'timbre-group-components')
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-item-button"]')?.offsetParent, { timeout: 5000 })
+  ok('Components opens its own list and the address remembers it', await page.evaluate(() => location.search === '?group=components' && !document.querySelector('[data-testid="timbre-item-primary"]')?.offsetParent))
+  await click(page, 'timbre-group-color')
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-item-primary"]')?.offsetParent, { timeout: 5000 })
   ok('a live preview is drawn from the core values', (await preview(page)).includes('--primary:#2563eb'))
   ok('release is not offered while nothing changed', await page.evaluate(() => document.querySelector('[data-testid="timbre-release"]').disabled))
 
@@ -93,7 +99,8 @@ try {
   await waitText(page, 'not released yet')
   ok('saving a color changes the preview', (await preview(page)).includes('--primary:#1d4ed8'))
   ok('and nothing else in the app changed color (the preview is a frame of its own)', await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--primary') === ''))
-  // A color that is not a color is refused with a reason.
+  // A color that is not a color is refused with a reason. (The radius is under Shape.)
+  await click(page, 'timbre-group-shape')
   await typeInto(page, '#timbre-radius', '99')
   await click(page, 'timbre-save-radius')
   await waitText(page, 'cannot be above 16')
@@ -102,6 +109,7 @@ try {
   await waitText(page, 'not released yet')
 
   // A pair that fails contrast cannot be released.
+  await click(page, 'timbre-group-color')
   await typeInto(page, '#timbre-primary-foreground', '#93c5fd')
   await click(page, 'timbre-save-primary-foreground')
   await waitText(page, 'Fails')
@@ -119,6 +127,7 @@ try {
   await page.type('#timbre-note', 'Brand blue')
   await modalButton(page, 'Release')
   await waitText(page, 'Version 1 is released and matches the draft')
+  await click(page, 'timbre-group-shape')
   await typeInto(page, '#timbre-radius', '4')
   await click(page, 'timbre-save-radius')
   await waitText(page, 'not released yet')

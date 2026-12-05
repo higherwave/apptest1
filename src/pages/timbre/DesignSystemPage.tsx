@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, InlineNotification, Modal, Select, SelectItem, Tag, TextInput } from '@carbon/react'
+import { Button, InlineNotification, Modal, Select, SelectItem, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
 import { useSearchParams } from 'react-router-dom'
 import { friendlyMessage, type TimbreItem } from '../../api/client'
 import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItem, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
@@ -16,6 +16,7 @@ const TIER: Record<TimbreItem['tier'], { label: string; type: 'blue' | 'cool-gra
   locked: { label: 'Locked', type: 'gray', hint: 'Controlled by Timbre. It is the same for every team.' },
 }
 const CATEGORY_ORDER = ['Color', 'Type', 'Shape', 'Layout', 'Components']
+const slug = (category: string) => category.toLowerCase()
 
 function Swatch({ value }: { value: string }) {
   return (
@@ -95,6 +96,9 @@ export function DesignSystemPage() {
   const tab = params.get('tab') === 'versions' ? 1 : 0
   const groups = sys ? CATEGORY_ORDER.map((c) => ({ category: c, items: sys.items.filter((i) => i.category === c) })).filter((g) => g.items.length) : []
 
+  // The categories are sub-tabs of the Design system section; the open one is kept in the address (?group=type) so a link lands on it.
+  const groupIndex = Math.max(0, groups.findIndex((g) => slug(g.category) === params.get('group')))
+
   const save = async (id: string, value: string) => {
     setRowError(null)
     try {
@@ -163,14 +167,22 @@ export function DesignSystemPage() {
                 {rowError && <InlineNotification lowContrast kind="error" title="Not saved" subtitle={rowError} onCloseButtonClick={() => setRowError(null)} />}
                 <div className={styles.split}>
                   <div className={styles.page}>
-                    {groups.map((g) => (
-                      <section key={g.category} className={styles.group} aria-label={g.category}>
-                        <h3 className={styles.groupTitle}>{g.category}</h3>
-                        <ul className={styles.changes}>
-                          {g.items.map((i) => <ItemRow key={`${i.id}:${i.value}`} item={i} canEdit={canEdit} busy={busy} onSave={save} onReset={reset} />)}
-                        </ul>
-                      </section>
-                    ))}
+                    <Tabs selectedIndex={groupIndex} onChange={({ selectedIndex }) => setParams(selectedIndex === 0 ? {} : { group: slug(groups[selectedIndex].category) }, { replace: true })}>
+                      <TabList aria-label="Design system categories">
+                        {groups.map((g) => <Tab key={g.category} data-testid={`timbre-group-${slug(g.category)}`}>{g.category}</Tab>)}
+                      </TabList>
+                      <TabPanels>
+                        {groups.map((g) => (
+                          <TabPanel key={g.category}>
+                            <section className={styles.group} aria-label={g.category}>
+                              <ul className={styles.changes}>
+                                {g.items.map((i) => <ItemRow key={`${i.id}:${i.value}`} item={i} canEdit={canEdit} busy={busy} onSave={save} onReset={reset} />)}
+                              </ul>
+                            </section>
+                          </TabPanel>
+                        ))}
+                      </TabPanels>
+                    </Tabs>
                   </div>
                   <aside className={styles.side} aria-label="Live preview">
                     <h3 className={styles.groupTitle}>Live preview</h3>
