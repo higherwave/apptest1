@@ -229,7 +229,7 @@ export function DesignSystemPage() {
                         {groups.map((g) => (
                           <TabPanel key={g.category}>
                             {g.category === 'Components' ? (
-                              <ComponentsPanel items={g.items} values={previewValues} selected={params.get('component')} onSelect={(id) => setParams({ group: 'components', component: id }, { replace: true })} />
+                              <ComponentsPanel items={g.items} values={previewValues} selected={params.get('component')} variant={params.get('variant')} onSelect={(id) => setParams({ group: 'components', component: id }, { replace: true })} onVariant={(id) => setParams({ group: 'components', component: params.get('component') ?? 'table', variant: id }, { replace: true })} />
                             ) : (
                             <section className={styles.group} aria-label={g.category}>
                               <ul className={styles.changes}>

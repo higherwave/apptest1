@@ -40,6 +40,7 @@
 .componentLink[data-current='true'] { background: var(--at-surface-soft); font-weight: 600; }
 .componentMain { display: flex; flex-direction: column; gap: var(--at-space-md); min-inline-size: 0; }
 .spec { display: flex; flex-direction: column; gap: var(--at-space-xs); padding: var(--at-space-md); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-surface-soft); }
+.variants { display: flex; flex-direction: column; gap: var(--at-space-xs); align-items: flex-start; }
 .componentPreview { inline-size: 100%; block-size: 24rem; /* until the frame reports its height */ display: block; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
 
 .group { display: flex; flex-direction: column; gap: var(--at-space-sm); }

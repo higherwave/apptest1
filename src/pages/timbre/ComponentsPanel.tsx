@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { Button, Tag } from '@carbon/react'
+import { Button, ContentSwitcher, Switch, Tag } from '@carbon/react'
 import type { TimbreItem } from '../../api/client'
-import { COMPONENT_TOKENS, componentDocument, hasComponentPreview } from './componentPreview'
+import { COMPONENT_TOKENS, COMPONENT_VARIANTS, componentDocument, hasComponentPreview } from './componentPreview'
 import styles from './Timbre.module.scss'
 
 // The Components view of the design system: review only. A menu of components on the left; for the chosen one, what it is and what is held in place above a wide, interactive preview
 // drawn with the draft's values (including edits not saved yet), so a change to a token shows its effect on the component at once.
-export function ComponentsPanel({ items, values, selected, onSelect }: { items: TimbreItem[]; values: Record<string, string>; selected: string | null; onSelect: (id: string) => void }) {
+export function ComponentsPanel({ items, values, selected, variant, onSelect, onVariant }: { items: TimbreItem[]; values: Record<string, string>; selected: string | null; variant: string | null; onSelect: (id: string) => void; onVariant: (id: string) => void }) {
   const ordered = useMemo(() => [...items].sort((a, b) => Number(b.id === 'table') - Number(a.id === 'table')), [items])
   const current = ordered.find((i) => i.id === selected) ?? ordered[0]
   const frame = useRef<HTMLIFrameElement>(null)
   const drawn = !!current && hasComponentPreview(current.id)
-  const doc = useMemo(() => (current && drawn ? componentDocument(current.id, values) : ''), [current, drawn, values])
+  const variants = current ? COMPONENT_VARIANTS[current.id] : undefined
+  const activeVariant = variants?.find((v) => v.id === variant) ?? variants?.[0]
+  const doc = useMemo(() => (current && drawn ? componentDocument(current.id, values, activeVariant?.id) : ''), [current, drawn, values, activeVariant])
 
   // The frame reports its own height, so it is as tall as the component and nothing scrolls inside it.
   useEffect(() => {
@@ -45,8 +47,16 @@ export function ComponentsPanel({ items, values, selected, onSelect }: { items: 
           <p className={styles.itemText}><strong>Held in place:</strong> {current.locks}</p>
           {reads.length > 0 && <p className={styles.itemText}><strong>Reads these tokens:</strong> {reads.join(', ')}. Change them on the other tabs and this preview follows.</p>}
         </div>
+        {variants && activeVariant && (
+          <div className={styles.variants}>
+            <ContentSwitcher size="md" selectedIndex={variants.indexOf(activeVariant)} onChange={(e) => onVariant(variants[e.index ?? 0].id)} aria-label={`${current.name} variants`}>
+              {variants.map((v) => <Switch key={v.id} name={v.id} text={v.label} data-testid={`timbre-variant-${v.id}`} />)}
+            </ContentSwitcher>
+            <p className={styles.itemText}>{activeVariant.note}</p>
+          </div>
+        )}
         {drawn ? (
-          <iframe ref={frame} key={current.id} className={styles.componentPreview} title={`Preview of the ${current.name} component`} srcDoc={doc} sandbox="allow-scripts" scrolling="no" data-testid="timbre-component-preview" />
+          <iframe ref={frame} key={`${current.id}:${activeVariant?.id ?? ''}`} className={styles.componentPreview} title={`Preview of the ${current.name} component`} srcDoc={doc} sandbox="allow-scripts" scrolling="no" data-testid="timbre-component-preview" />
         ) : (
           <p className={styles.empty}>The {current.name.toLowerCase()} preview is not drawn yet. Its description and what is held in place are above.</p>
         )}
