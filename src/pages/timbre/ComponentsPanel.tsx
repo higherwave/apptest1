@@ -4,10 +4,14 @@ import type { TimbreItem } from '../../api/client'
 import { COMPONENT_TOKENS, COMPONENT_VARIANTS, componentDocument, hasComponentPreview } from './componentPreview'
 import styles from './Timbre.module.scss'
 
+// The first components, in the order they were built; the rest follow in the catalog's order.
+const FIRST = ['table', 'title-region', 'card', 'banner', 'highlight-panel']
+const rank = (id: string) => (FIRST.includes(id) ? FIRST.indexOf(id) : FIRST.length)
+
 // The Components view of the design system: review only. A menu of components on the left; for the chosen one, what it is and what is held in place above a wide, interactive preview
 // drawn with the draft's values (including edits not saved yet), so a change to a token shows its effect on the component at once.
 export function ComponentsPanel({ items, values, selected, variant, onSelect, onVariant }: { items: TimbreItem[]; values: Record<string, string>; selected: string | null; variant: string | null; onSelect: (id: string) => void; onVariant: (id: string) => void }) {
-  const ordered = useMemo(() => [...items].sort((a, b) => Number(b.id === 'table') - Number(a.id === 'table')), [items])
+  const ordered = useMemo(() => [...items].sort((a, b) => rank(a.id) - rank(b.id)), [items])
   const current = ordered.find((i) => i.id === selected) ?? ordered[0]
   const frame = useRef<HTMLIFrameElement>(null)
   const drawn = !!current && hasComponentPreview(current.id)
@@ -49,7 +53,7 @@ export function ComponentsPanel({ items, values, selected, variant, onSelect, on
         </div>
         {variants && activeVariant && (
           <div className={styles.variants}>
-            <ContentSwitcher size="md" selectedIndex={variants.indexOf(activeVariant)} onChange={(e) => onVariant(variants[e.index ?? 0].id)} aria-label={`${current.name} variants`}>
+            <ContentSwitcher key={`${current.id}:${activeVariant.id}`} size="md" selectedIndex={variants.indexOf(activeVariant)} onChange={(e) => onVariant(variants[e.index ?? 0].id)} aria-label={`${current.name} variants`}>
               {variants.map((v) => <Switch key={v.id} name={v.id} text={v.label} data-testid={`timbre-variant-${v.id}`} />)}
             </ContentSwitcher>
             <p className={styles.itemText}>{activeVariant.note}</p>

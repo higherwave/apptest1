@@ -9,6 +9,14 @@ const num = (v: string | undefined, fallback: number) => {
 }
 const DENSITY: Record<string, number> = { compact: 0.75, comfortable: 1, spacious: 1.3 }
 
+/** The sizes a theme's values come to, for components drawn beside the shared sample CSS. */
+export function metrics(values: Record<string, string>) {
+  const base = num(values['font-size-base'], 16)
+  const space = num(values['spacing-base'], 4)
+  const d = DENSITY[values.density] ?? 1
+  return { base, space, radius: num(values.radius, 8), pad: space * 2 * d, d, px }
+}
+
 /** The theme's CSS for a frame: the draft's values as variables, and the sample components drawn from them. Shared by the token preview and the component previews. */
 export function themeCss(values: Record<string, string>): string {
   const v = (k: string) => clean(values[k], 'inherit')

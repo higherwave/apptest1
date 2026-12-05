@@ -1,6 +1,6 @@
 // Component previews: one component at a time, drawn with the draft's values in an isolated frame, wide enough to show it properly.
 // A frame may run its own small script (a sortable header, a selectable row) because it has no access to Timbre: it is sandboxed without same-origin, and every value in it is cleaned or fixed sample text.
-import { themeCss } from './previewDocument'
+import { metrics, themeCss } from './previewDocument'
 
 // What each component reads from the design system, shown beside its preview so a change to one of these is understood.
 export const COMPONENT_TOKENS: Record<string, string[]> = {
@@ -10,6 +10,9 @@ export const COMPONENT_TOKENS: Record<string, string[]> = {
   card: ['border', 'radius', 'spacing-base', 'density'],
   tabs: ['border', 'primary', 'muted-foreground', 'density'],
   toast: ['foreground', 'background', 'radius'],
+  'title-region': ['primary', 'primary-foreground', 'border', 'muted-foreground', 'font-size-base', 'type-scale', 'spacing-base', 'density'],
+  banner: ['accent', 'accent-foreground', 'primary', 'destructive', 'destructive-foreground', 'border', 'radius', 'density'],
+  'highlight-panel': ['accent', 'accent-foreground', 'primary', 'muted-foreground', 'border', 'radius', 'type-scale', 'density'],
 }
 
 const ACCOUNTS = [
@@ -27,7 +30,28 @@ export const TABLE_VARIANTS: { id: TableVariant; label: string; note: string }[]
   { id: 'expandable', label: 'Expandable', note: 'Each row opens to show more about it without leaving the page. The toggle is a button with an expanded state that is announced.' },
   { id: 'checkbox', label: 'Checkbox column', note: 'A checkbox on each row and a select-all in the header (mixed when only some are chosen). Choosing rows shows a bar of actions for the whole selection.' },
 ]
-export const COMPONENT_VARIANTS: Record<string, { id: string; label: string; note: string }[]> = { table: TABLE_VARIANTS }
+export const COMPONENT_VARIANTS: Record<string, { id: string; label: string; note: string }[]> = {
+  table: TABLE_VARIANTS,
+  'title-region': [
+    { id: 'plain', label: 'Without tabs', note: 'The title and one line about the page. Used when the page is a single view.' },
+    { id: 'tabs', label: 'With tabs', note: 'The tabs sit in the region, under the title, and split the page into views. Arrow keys move between them.' },
+  ],
+  card: [
+    { id: 'plain', label: 'Plain', note: 'A contained group of related content with a heading.' },
+    { id: 'link', label: 'Whole-card link', note: 'The whole card opens something, and it has one clear name. Hover and keyboard focus both show it.' },
+    { id: 'status', label: 'With status', note: 'A tag says where the item stands. The tag always carries words, never color alone.' },
+    { id: 'action', label: 'With actions', note: 'A footer holds the actions that apply to this card only; the primary one is first.' },
+    { id: 'choice', label: 'Choice (recommendation)', note: 'Cards a person picks from: default, hover and selected look different, and choosing again returns to default.' },
+  ],
+  banner: [
+    { id: 'static', label: 'Static', note: 'Spans the page and says something about the whole page. It stays until it is dealt with.' },
+    { id: 'contextual', label: 'Contextual', note: 'Sits inside the item it is about, next to what it describes, with the action that fixes it.' },
+  ],
+  'highlight-panel': [
+    { id: 'figures', label: 'Figures', note: 'The numbers that matter first, each named so it reads without the chart.' },
+    { id: 'next', label: 'With the next step', note: 'The same figures with the one thing to do next, as a single clear action.' },
+  ],
+}
 
 const tableBody = (variant: string) => `
 <section id="bar-wrap">
@@ -120,22 +144,81 @@ document.addEventListener('keydown', (e) => { if (variant !== 'flat') return; co
 draw();
 `
 
-const BODIES: Record<string, string> = {
-  button: `<section class="row"><button class="btn primary">Save</button><button class="btn secondary">Cancel</button><button class="btn outline">Export</button><button class="btn destructive">Delete</button><button class="btn primary focus">Focused</button></section>`,
-  input: `<section><label for="n">Account name</label><input id="n" class="field" value="Anchor Health"><p class="muted">The name customers see.</p></section>`,
-  card: `<section class="card"><h3>Renewal workspace</h3><p class="muted">Eleven accounts renew this quarter.</p><div class="accent">Selected: Acme Dental</div></section>`,
-  tabs: `<section><div class="tabs"><span class="tab on">Overview</span><span class="tab">Activity</span><span class="tab">Contacts</span></div></section>`,
-  toast: `<section><div class="toast">Changes saved</div></section>`,
+const tag = (t: string, cls = '') => `<span class="tag ${cls}">${t}</span>`
+const cardsBody = (v: string) => {
+  if (v === 'link') return `<section class="cards"><a class="card link" href="#a"><h3>Renewal workspace</h3><p class="muted">Eleven accounts renew this quarter.</p></a><a class="card link" href="#b"><h3>Onboarding</h3><p class="muted">Four clinics are mid-setup.</p></a></section>`
+  if (v === 'status') return `<section class="cards"><div class="card"><div class="row between"><h3>Acme Dental</h3>${tag('On track', 'ok')}</div><p class="muted">Score 82. Renews Feb 14.</p></div><div class="card"><div class="row between"><h3>Eastside Physical Therapy</h3>${tag('At risk', 'risk')}</div><p class="muted">Score 38. Renews Dec 28.</p></div></section>`
+  if (v === 'action') return `<section class="cards"><div class="card"><h3>Brightside Pediatric Dental</h3><p class="muted">Scheduling complaints doubled this month.</p><div class="row foot"><button class="btn primary">Open the account</button><button class="btn outline">Snooze</button></div></div></section>`
+  if (v === 'choice') return `<section class="cards three" id="choices"><button class="card choice" aria-pressed="false" data-select><strong>Fix scheduling conflicts</strong><span class="muted">Raised by 14 customers</span></button><button class="card choice" aria-pressed="true" data-select><strong>Add reminder emails</strong><span class="muted">Raised by 9 customers</span></button><button class="card choice" aria-pressed="false" data-select><strong>Export to PDF</strong><span class="muted">Raised by 5 customers</span></button></section><p class="muted">Choose a card to select it; choose it again to go back.</p>`
+  return `<section class="cards"><div class="card"><h3>Renewal workspace</h3><p class="muted">Eleven accounts renew this quarter.</p><div class="accent">Selected: Acme Dental</div></div></section>`
 }
+const regionBody = (v: string) => `<section class="region"><div class="regionTop"><h1>Account health</h1><p>Every customer, scored from what they do.</p></div>${v === 'tabs' ? `<div class="regionTabs" role="tablist"><button class="rtab on" role="tab" aria-selected="true" data-tab>Overview</button><button class="rtab" role="tab" aria-selected="false" data-tab>Activity</button><button class="rtab" role="tab" aria-selected="false" data-tab>Contacts</button></div>` : ''}</section><section><p class="muted">The page content starts below the region.</p></section>`
+const bannerBody = (v: string) => v === 'contextual'
+  ? `<section class="card" id="ctxcard"><h3>Eastside Physical Therapy</h3><div class="banner inline risk" role="alert"><div><strong>Billing export is failing.</strong> Two tickets are open about it.</div><div class="row"><button class="btn secondary sm">View tickets</button><button class="btn outline sm" data-dismiss aria-label="Dismiss this message">Dismiss</button></div></div><p class="muted">Score 38. Renews Dec 28.</p></section><section><button class="btn outline sm" data-reset>Show the banner again</button></section>`
+  : `<section id="banners"><div class="banner info" role="status"><div><strong>New:</strong> reminders now go out on weekdays only.</div><button class="btn outline sm" data-dismiss aria-label="Dismiss this message">Dismiss</button></div><div class="banner emphasis" role="status"><div><strong>Scheduled maintenance</strong> on Saturday from 9 to 10 pm.</div></div><div class="banner risk" role="alert"><div><strong>Salesforce is not connected.</strong> Account figures may be out of date.</div><button class="btn secondary sm">Reconnect</button></div></section><section><button class="btn outline sm" data-reset>Show the banners again</button></section>`
+const highlightBody = (v: string) => `<section class="panel"><div class="row between"><h2>Platform highlights</h2><span class="muted">Last 30 days</span></div><div class="figs"><div class="fig"><span class="n">47</span><span class="muted">customer topics</span></div><div class="fig"><span class="n">$1.2M</span><span class="muted">ARR behind them</span></div><div class="fig"><span class="n">9</span><span class="muted">launches in progress</span></div></div>${v === 'next' ? `<div class="next"><p><strong>Next:</strong> scheduling conflicts are raised by 14 customers and $380K of ARR, and nothing is planned for them yet.</p><button class="btn primary">Start a project</button></div>` : ''}</section>`
+
+const BODIES: Record<string, (variant: string) => string> = {
+  button: () => `<section class="row"><button class="btn primary">Save</button><button class="btn secondary">Cancel</button><button class="btn outline">Export</button><button class="btn destructive">Delete</button><button class="btn primary focus">Focused</button></section>`,
+  input: () => `<section><label for="n">Account name</label><input id="n" class="field" value="Anchor Health"><p class="muted">The name customers see.</p></section>`,
+  card: cardsBody,
+  tabs: () => `<section><div class="tabs"><span class="tab on">Overview</span><span class="tab">Activity</span><span class="tab">Contacts</span></div></section>`,
+  toast: () => `<section><div class="toast">Changes saved</div></section>`,
+  'title-region': regionBody,
+  banner: bannerBody,
+  'highlight-panel': highlightBody,
+}
+
+const extraCss = (values: Record<string, string>) => {
+  const { space, radius, pad, d, px } = metrics(values)
+  return `
+.row.between{justify-content:space-between}.row.foot{margin-block-start:${px(space * 2)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:${px(space * 4)}}.cards.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+a.card.link{color:inherit;text-decoration:none;cursor:pointer}a.card.link:hover,a.card.link:focus-visible{background:var(--accent);color:var(--accent-foreground);border-color:var(--primary)}
+a.card.link:focus-visible,button.card:focus-visible,.rtab:focus-visible,.btn:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.tag{display:inline-block;font-size:.8em;font-weight:600;border-radius:${px(radius)};padding:${px(space / 2)} ${px(space * 2)};border:1px solid var(--border)}
+.tag.ok{background:var(--accent);color:var(--accent-foreground)}.tag.risk{background:var(--destructive);color:var(--destructive-foreground);border-color:transparent}
+button.card.choice{font:inherit;color:var(--foreground);background:var(--background);text-align:start;cursor:pointer}
+button.card.choice:hover{background:var(--muted)}
+button.card.choice[aria-pressed=true]{background:var(--accent);color:var(--accent-foreground);border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+button.card.choice[aria-pressed=true] .muted{color:var(--accent-foreground)}
+.region{border-radius:${px(radius * 1.5)};overflow:hidden;border:1px solid var(--border)}
+.regionTop{background:var(--primary);color:var(--primary-foreground);padding:${px(space * 6 * d)} ${px(space * 6)}}.regionTop p{opacity:.92}
+.regionTabs{display:flex;gap:${px(space)};padding:0 ${px(space * 4)};background:var(--background);border-block-start:1px solid var(--border)}
+.rtab{font:inherit;color:var(--muted-foreground);background:none;border:0;border-bottom:2px solid transparent;padding:${px(pad)} ${px(pad * 1.5)};cursor:pointer}
+.rtab.on{color:var(--foreground);border-bottom-color:var(--primary);font-weight:600}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:${px(space * 4)};border-radius:${px(radius)};padding:${px(pad * 1.25)} ${px(pad * 2)};margin-block-end:${px(space * 2)}}
+.banner.info{background:var(--accent);color:var(--accent-foreground)}.banner.emphasis{background:var(--primary);color:var(--primary-foreground)}.banner.risk{background:var(--destructive);color:var(--destructive-foreground)}
+.banner.inline{border:1px solid var(--destructive);background:var(--background);color:var(--foreground);border-inline-start-width:${px(space)}}
+.btn.sm{padding:${px(pad / 2)} ${px(pad)}}
+.panel{background:var(--accent);color:var(--accent-foreground);border-radius:${px(radius * 1.5)};padding:${px(space * 6 * d)};display:flex;flex-direction:column;gap:${px(space * 4)}}
+.panel .muted{color:var(--accent-foreground);opacity:.85}
+.figs{display:flex;flex-wrap:wrap;gap:${px(space * 8)}}.fig{display:flex;flex-direction:column}.fig .n{font-size:2em;font-weight:700;line-height:1.1}
+.next{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:${px(space * 4)};border-block-start:1px solid var(--border);padding-block-start:${px(space * 4)}}
+`
+}
+
+const MINI_SCRIPT = `
+document.addEventListener('click', (e) => {
+  const d = e.target.closest('[data-dismiss]'); if (d) { d.closest('.banner').remove(); return; }
+  const r = e.target.closest('[data-reset]'); if (r) { document.querySelector('main').innerHTML = window.__main; return; }
+  const sel = e.target.closest('[data-select]'); if (sel) { sel.setAttribute('aria-pressed', String(sel.getAttribute('aria-pressed') !== 'true')); return; }
+  const t = e.target.closest('[data-tab]'); if (t) { document.querySelectorAll('[data-tab]').forEach((x) => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); }
+});
+document.addEventListener('keydown', (e) => { const t = e.target.closest && e.target.closest('[data-tab]'); if (!t || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return; const all = [...document.querySelectorAll('[data-tab]')]; const n = all[(all.indexOf(t) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; n.focus(); n.click(); });
+window.__main = document.querySelector('main').innerHTML;
+`
 
 /** Whether a component has a drawn preview yet. */
 export const hasComponentPreview = (id: string) => id in BODIES || id === 'table'
 
 const SIZER = `const post=()=>parent.postMessage({timbre:'height',h:document.documentElement.scrollHeight},'*');new ResizeObserver(post).observe(document.body);addEventListener('load',post);post();`
 
-export function componentDocument(id: string, values: Record<string, string>, variant = 'flat'): string {
-  const extra = id === 'table' ? TABLE_CSS : ''
-  const script = (id === 'table' ? tableScript(variant) : '') + SIZER
-  const body = id === 'table' ? tableBody(variant) : (BODIES[id] ?? '')
+export function componentDocument(id: string, values: Record<string, string>, variant?: string): string {
+  const v = variant ?? COMPONENT_VARIANTS[id]?.[0]?.id ?? ''
+  const isTable = id === 'table'
+  const extra = isTable ? TABLE_CSS : extraCss(values)
+  const script = (isTable ? tableScript(v) : MINI_SCRIPT) + SIZER
+  const body = isTable ? tableBody(v) : (BODIES[id]?.(v) ?? '')
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Preview</title><style>${themeCss(values)}${extra}</style></head><body><main>${body}</main><script>${script}</script></body></html>`
 }
