@@ -1,6 +1,5 @@
-import { InlineNotification, Toggle } from '@carbon/react'
-import { friendlyMessage } from '../../api/client'
-import { useSetTimbrePreview } from '../../api/hooks'
+import { Button } from '@carbon/react'
+import { useNavigate } from 'react-router-dom'
 import { PageHero } from '../../shell/PageHero'
 import styles from './Timbre.module.scss'
 
@@ -13,31 +12,16 @@ export function TimbreNotFound() {
   )
 }
 
-// While Timbre is off, an owner who opens this address (nothing in the app links here) gets the one switch that turns it on for the workspace.
+// While Timbre is off, an owner who opens this address (nothing in the app links here) is pointed to the switch in Settings, Apps.
 export function TimbreOff() {
-  const set = useSetTimbrePreview()
+  const navigate = useNavigate()
   return (
     <div>
       <PageHero title="Timbre" description="Your design system, in use. It is switched off for this workspace." variant="wave" />
-      <section className={styles.off} aria-label="Switch Timbre on" data-testid="timbre-off">
-        <p className={styles.itemText}>
-          Timbre holds the core design system, lets designers and engineers make it their own within fixed limits, keeps every release as a numbered version, and keeps a gallery of prototypes. Only owners and editors can change anything.
-          Turning it off again hides it from everyone, and nothing is deleted.
-        </p>
-        <Toggle id="app-timbre" data-testid="app-timbre" labelText="Use Timbre in this workspace" labelA="Off" labelB="On" toggled={false} disabled={set.isPending} onToggle={(on: boolean) => set.mutate(on)} />
-        {set.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(set.error)} />}
+      <section className={styles.off} aria-label="Timbre is off" data-testid="timbre-off">
+        <p className={styles.itemText}>Turn Timbre on under Settings, Apps. Turning it off again hides it from everyone, and nothing is deleted.</p>
+        <Button kind="tertiary" size="md" data-testid="timbre-off-settings" onClick={() => navigate('/settings/apps')}>Open Settings, Apps</Button>
       </section>
     </div>
-  )
-}
-
-// The same switch for an owner while Timbre is on: turning it off hides Timbre from everyone and deletes nothing.
-export function TimbreSwitch() {
-  const set = useSetTimbrePreview()
-  return (
-    <section className={styles.off} aria-label="Timbre for this workspace">
-      <Toggle id="app-timbre-off" data-testid="app-timbre" labelText="Use Timbre in this workspace" labelA="Off" labelB="On" toggled disabled={set.isPending} onToggle={(on: boolean) => set.mutate(on)} />
-      {set.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(set.error)} />}
-    </section>
   )
 }

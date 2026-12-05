@@ -6,7 +6,7 @@ import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, use
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
 import { LivePreview } from './LivePreview'
-import { TimbreNotFound, TimbreOff, TimbreSwitch } from './TimbreNotFound'
+import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
 import { VersionsPanel } from './VersionsPanel'
 import styles from './Timbre.module.scss'
 
@@ -203,8 +203,6 @@ export function DesignSystemPage() {
       ) : (
             <VersionsPanel latest={sys?.latest ?? null} isOwner={access === 'owner'} />
       )}
-
-      {access === 'owner' && <TimbreSwitch />}
 
       <Modal
         open={releasing}

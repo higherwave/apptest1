@@ -1,7 +1,7 @@
 import { Button, InlineNotification, Toggle } from '@carbon/react'
 import { useNavigate } from 'react-router-dom'
 import { friendlyMessage } from '../../api/client'
-import { usePulseDemo, usePulsePreview, useSetPulseDemo, useSetPulsePreview, useSetup } from '../../api/hooks'
+import { useMe, usePulseDemo, usePulsePreview, useSetPulseDemo, useSetPulsePreview, useSetTimbrePreview, useSetup, useTimbrePreview } from '../../api/hooks'
 import { T } from '../../../shared/terms.mjs'
 import { ConnectionsSection } from './ConnectionsSection'
 import { PulseSettings } from './PulseSettings'
@@ -16,6 +16,10 @@ export function AppsPage() {
   const demo = usePulseDemo()
   const setDemo = useSetPulseDemo()
   const setup = useSetup()
+  const me = useMe()
+  const isOwner = me.data?.role === 'owner' && me.data.via !== 'anonymous'
+  const timbre = useTimbrePreview(isOwner)
+  const setTimbre = useSetTimbrePreview()
   const navigate = useNavigate()
   return (
     <div className={styles.page}>
@@ -54,6 +58,26 @@ export function AppsPage() {
       </section>
       {pulse.data?.enabled && <PulseSettings />}
       {pulse.data?.enabled && <WatchRulesCard />}
+      {isOwner && (
+        <section className={styles.card} aria-label="Timbre" data-testid="app-timbre-card">
+          <h2 className={styles.head}>Timbre</h2>
+          <p className={styles.text}>
+            Your design system, in use. Timbre holds the core design system, lets designers and engineers make it their own within fixed limits, keeps every release as a numbered version, and keeps a gallery of prototypes. Turning it on adds Timbre
+            to the menu for owners and editors. Turning it off hides it from everyone, and nothing is deleted.
+          </p>
+          <Toggle
+            id="app-timbre"
+            data-testid="app-timbre"
+            labelText="Use Timbre in this workspace"
+            labelA="Off"
+            labelB="On"
+            toggled={!!timbre.data?.enabled}
+            disabled={!timbre.data || setTimbre.isPending}
+            onToggle={(on: boolean) => setTimbre.mutate(on)}
+          />
+          {(timbre.isError || setTimbre.isError) && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(setTimbre.error ?? timbre.error)} />}
+        </section>
+      )}
       <ConnectionsSection />
       <section className={styles.card} aria-label="Workspace setup" data-testid="apps-setup-card">
         <h2 className={styles.head}>Workspace setup</h2>

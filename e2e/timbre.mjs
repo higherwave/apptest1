@@ -68,14 +68,15 @@ try {
   ok('Timbre is not in the launcher while it is switched off', !(await menu(page)).includes('Timbre'))
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
 
-  // Nothing in Settings mentions it; an owner who opens the address gets the switch.
-  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
-  ok('Settings, Apps does not mention Timbre', !(await text(page)).includes('Timbre'))
+  // The switch lives in Settings, Apps; an owner who opens the address is pointed there.
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
+  await waitText(page, 'Open Settings, Apps')
+  ok('an owner opening /timbre while it is off is pointed to Settings, not given a menu', !!(await page.$('[data-testid="timbre-off"]')) && !(await page.$('[data-testid="app-timbre"]')))
+  await click(page, 'timbre-off-settings')
   await waitText(page, 'Use Timbre in this workspace')
-  ok('an owner opening /timbre while it is off gets the switch, not a menu', !!(await page.$('[data-testid="timbre-off"]')))
+  ok('Settings, Apps has the Timbre switch for an owner', !!(await page.$('[data-testid="app-timbre-card"]')))
   await click(page, 'app-timbre')
-  await page.waitForFunction(() => !document.querySelector('[data-testid="timbre-off"]'), { timeout: 8000 })
+  await page.waitForFunction(() => document.querySelector('[data-testid="app-timbre"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
   ok('with it on, Timbre is in the launcher', (await menu(page)).includes('Timbre'))
 
@@ -304,7 +305,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('the read-only visitor does not see Timbre', (await text(viewer)).includes('Page not found') || !(await menu(viewer)).includes('Timbre'))
 
   // Switched off again: gone for the owner too.
-  await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
   await page.waitForFunction(() => document.querySelector('[data-testid="app-timbre"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })
   await click(page, 'app-timbre')
   await page.waitForFunction(() => document.querySelector('[data-testid="app-timbre"]')?.getAttribute('aria-checked') === 'false', { timeout: 8000 })
