@@ -116,12 +116,12 @@ export function makeCapture(env: Env): CaptureService {
   return (link) => oneAtATime(() => capture(link, env, env.DESIGN_CAPTURE_ALLOW_PRIVATE === 'true'))
 }
 
-/** What a person is told when the page could not be opened, then what they can do about it (Design offers an upload; a Timbre check has no alternative). */
+/** What a person is told when the page could not be opened, then what they can do about it (Design offers an upload; a Harmonic check has no alternative). */
 type PageOpts = { allowPrivate: boolean; hint?: string }
 
 /**
  * Opens a public page in our own headless browser with every request checked (see assertCapturable), waits for it to settle, runs `work` on it and always closes the browser.
- * The one place a page is visited: thumbnails for the Design step and Timbre's rendered checks both come through here, so the address checks cannot be skipped by one of them.
+ * The one place a page is visited: thumbnails for the Design step and Harmonic's rendered checks both come through here, so the address checks cannot be skipped by one of them.
  */
 export async function withPage<T>(link: string, env: Env, opts: PageOpts, work: (page: Page) => Promise<T>): Promise<T> {
   const { allowPrivate } = opts

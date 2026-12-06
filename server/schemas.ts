@@ -104,7 +104,7 @@ export const reopenSchema = z.object({ reason: text(1000).min(3, 'Say why the re
 export const setupSchema = z.object({ status: z.enum(['done', 'skipped']), acknowledged: z.array(z.boolean()).max(10).optional() })
 // Pulse
 export const pulsePreviewSchema = z.object({ enabled: z.boolean() })
-// Timbre
+// Harmonic
 export const timbreItemSchema = z.object({ value: text(200).min(1, 'Enter a value.') })
 export const timbreChangesSchema = z.object({ changes: z.record(z.string().regex(/^[a-z][a-z0-9-]{0,60}$/), text(200).min(1, 'Enter a value.')) })
 export const timbreReleaseSchema = z.object({ note: optionalText(500) })

@@ -1,4 +1,4 @@
-// Timbre, slice 2b: an owner's rules from templates, exceptions with an expiry, and the dry run. Only owners write; a change re-works the newest check of every prototype from its kept snapshot
+// Harmonic, slice 2b: an owner's rules from templates, exceptions with an expiry, and the dry run. Only owners write; a change re-works the newest check of every prototype from its kept snapshot
 // with no browser; older checks stay as they were; a dry run counts what a rule WOULD flag, by hand-countable numbers.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

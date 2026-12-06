@@ -12,7 +12,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyl
 
 // What one check found, rule by rule: the places it found them (never the page's words), why the rule exists and how to fix it.
 function Findings({ check, rules, canSetAside, onSetAside }: { check: TimbreCheck; rules: TimbreRule[]; canSetAside: boolean; onSetAside: (rule: string, title: string) => void }) {
-  if (!check.findings.length) return <p className={styles.statusText} data-testid="check-clean">No rule found anything on this page. That is evidence, not a promise: Timbre checks what a browser can measure, and a person still needs to try the page.</p>
+  if (!check.findings.length) return <p className={styles.statusText} data-testid="check-clean">No rule found anything on this page. That is evidence, not a promise: Harmonic checks what a browser can measure, and a person still needs to try the page.</p>
   return (
     <ul className={styles.findings} data-testid="check-findings">
       {check.findings.map((f) => {
@@ -56,7 +56,7 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled }: { id: strin
           </Button>
         </div>
       )}
-      <p className={styles.itemText}>Timbre opens the page in its own browser and measures colors, sizes, names and structure against the core rules. It reads no text from the page, and it can only open public web addresses.</p>
+      <p className={styles.itemText}>Harmonic opens the page in its own browser and measures colors, sizes, names and structure against the core rules. It reads no text from the page, and it can only open public web addresses.</p>
       {run.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not checked" subtitle={friendlyMessage(run.error)} data-testid="check-error" />}
       {checks.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(checks.error)} />}
       {!checks.data && !checks.isError && <SkeletonRegion label="Loading the checks"><SkeletonCard lines={3} /></SkeletonRegion>}

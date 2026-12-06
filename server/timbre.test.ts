@@ -1,4 +1,4 @@
-// Timbre, slice 1: who may see it, a team's draft over the core design system, immutable numbered versions with a diff and a restore, the contrast and tier blocks on a release,
+// Harmonic, slice 1: who may see it, a team's draft over the core design system, immutable numbered versions with a diff and a restore, the contrast and tier blocks on a release,
 // and the stand-alone gallery. Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,7 +24,7 @@ async function fixture() {
 type F = Awaited<ReturnType<typeof fixture>>
 const on = async (f: F) => assert.equal((await f.call(f.owner, 'PUT', '/timbre/preview', { enabled: true })).status, 200)
 
-test('Timbre is off until an owner switches it on; then everyone signed in reads, owners and editors change the draft, only an owner releases', async () => {
+test('Harmonic is off until an owner switches it on; then everyone signed in reads, owners and editors change the draft, only an owner releases', async () => {
   const f = await fixture()
   assert.equal((await (await f.call(f.owner, 'GET', '/me')).json()).timbre, null, 'off: nobody sees it')
   assert.equal((await f.call(f.owner, 'GET', '/timbre/design-system')).status, 404, 'off: even the owner gets "not found"')

@@ -1,4 +1,4 @@
-// Fills Timbre with the Anchor CX story, so the preview has something to show: a brand layer on the core design system (released as version 1) and a gallery of six prototypes
+// Fills Harmonic with the Anchor CX story, so the preview has something to show: a brand layer on the core design system (released as version 1) and a gallery of six prototypes
 // for the screens the team built after the health-score research.
 //
 //   npx tsx scripts/demo-timbre.ts            dry run: reads only, says what it would add

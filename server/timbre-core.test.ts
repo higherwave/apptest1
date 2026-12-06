@@ -1,4 +1,4 @@
-// Timbre's core design system: the tiers, the checks on a value, the layering of a team's overrides on the core, the contrast math and the diff. Pure, no database.
+// Harmonic's core design system: the tiers, the checks on a value, the layering of a team's overrides on the core, the contrast math and the diff. Pure, no database.
 // Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

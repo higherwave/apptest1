@@ -1,4 +1,4 @@
-// The live preview: a small document of sample components drawn with a team's draft values, shown in an isolated frame (srcdoc), so changing a token never restyles Timbre itself.
+// The live preview: a small document of sample components drawn with a team's draft values, shown in an isolated frame (srcdoc), so changing a token never restyles Harmonic itself.
 // The values come from the server, which has already checked them (a hex color, a font name, a number in range); they are still cleaned here, because this string becomes a page.
 const UNIT = 'px'
 const px = (n: number) => `${Math.round(n * 100) / 100}${UNIT}`

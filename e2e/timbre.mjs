@@ -1,4 +1,4 @@
-// Timbre: invisible until an owner opens /timbre and switches it on; then the owner changes the draft design system with a live preview, is stopped by a failed contrast pair, releases versions,
+// Harmonic: invisible until an owner opens /timbre and switches it on; then the owner changes the draft design system with a live preview, is stopped by a failed contrast pair, releases versions,
 // compares and restores them, and uses the gallery. Started by e2e/run.mjs against the main test API.
 import puppeteer from 'puppeteer-core'
 import { watchConsole } from './console-watch.mjs'
@@ -65,7 +65,7 @@ const api = (m, path, body) => fetch(`${API}/api/v1${path}`, { method: m, header
 try {
   // Off by default: not in the launcher, and the address shows a page that does not exist.
   let page = await open(TOKEN, '/projects')
-  ok('Timbre is not in the launcher while it is switched off', !(await menu(page)).includes('Timbre'))
+  ok('Harmonic is not in the launcher while it is switched off', !(await menu(page)).includes('Harmonic'))
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
 
   // The switch lives in Settings, Apps; an owner who opens the address is pointed there.
@@ -73,17 +73,17 @@ try {
   await waitText(page, 'Open Settings, Apps')
   ok('an owner opening /timbre while it is off is pointed to Settings, not given a menu', !!(await page.$('[data-testid="timbre-off"]')) && !(await page.$('[data-testid="app-timbre"]')))
   await click(page, 'timbre-off-settings')
-  await waitText(page, 'Use Timbre in this workspace')
-  ok('Settings, Apps has the Timbre switch for an owner', !!(await page.$('[data-testid="app-timbre-card"]')))
+  await waitText(page, 'Use Harmonic in this workspace')
+  ok('Settings, Apps has the Harmonic switch for an owner', !!(await page.$('[data-testid="app-timbre-card"]')))
   await click(page, 'app-timbre')
   await page.waitForFunction(() => document.querySelector('[data-testid="app-timbre"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
-  ok('with it on, Timbre is in the launcher', (await menu(page)).includes('Timbre'))
+  ok('with it on, Harmonic is in the launcher', (await menu(page)).includes('Harmonic'))
 
   // The design system: the core, grouped, with tiers; a live preview; nothing released yet.
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
   await waitText(page, 'Nothing is released yet')
-  ok('Timbre opens on the design system, with Timbre as the app and Design system and Gallery as its items', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Timbre')
+  ok('Harmonic opens on the design system, with Harmonic as the app and Design system and Gallery as its items', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Harmonic')
   ok('the items are grouped by category with a tier tag, and components are locked', (await text(page)).includes('Color') && (await text(page)).includes('Components') && !(await page.$('#timbre-button')))
   ok('the categories are sub-tabs, Color first, and only the open one lists its items', await page.evaluate(() => { const tabs = [...document.querySelectorAll('[aria-label="Design system categories"] [role="tab"]')]; const visible = (id) => !!document.querySelector(`[data-testid="timbre-item-${id}"]`)?.offsetParent; return tabs.map((t) => t.innerText.trim()).join('|') === 'Color|Type|Shape|Layout|Components' && tabs[0].getAttribute('aria-selected') === 'true' && visible('primary') && !visible('button') }))
   await click(page, 'timbre-group-components')
@@ -370,7 +370,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   // A viewer sees it and cannot change it.
   const viewer = await open('', '/timbre')
   await waitText(viewer, 'Design system')
-  ok('the read-only visitor does not see Timbre', (await text(viewer)).includes('Page not found') || !(await menu(viewer)).includes('Timbre'))
+  ok('the read-only visitor does not see Harmonic', (await text(viewer)).includes('Page not found') || !(await menu(viewer)).includes('Harmonic'))
 
   // Switched off again: gone for the owner too.
   await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
@@ -378,11 +378,11 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await click(page, 'app-timbre')
   await page.waitForFunction(() => document.querySelector('[data-testid="app-timbre"]')?.getAttribute('aria-checked') === 'false', { timeout: 8000 })
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
-  ok('switched off, Timbre leaves the launcher again', !(await menu(page)).includes('Timbre'))
+  ok('switched off, Harmonic leaves the launcher again', !(await menu(page)).includes('Harmonic'))
 } catch (err) {
   failed++
   console.log('  FAIL ' + (err instanceof Error ? err.message : err))
 }
 await browser.close()
-console.log(failed ? `\n${failed} failed` : '\nAll Timbre checks passed')
+console.log(failed ? `\n${failed} failed` : '\nAll Harmonic checks passed')
 process.exit(failed ? 1 : 0)

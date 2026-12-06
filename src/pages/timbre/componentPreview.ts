@@ -1,5 +1,5 @@
 // Component previews: one component at a time, drawn with the draft's values in an isolated frame, wide enough to show it properly.
-// A frame may run its own small script (a sortable header, a selectable row) because it has no access to Timbre: it is sandboxed without same-origin, and every value in it is cleaned or fixed sample text.
+// A frame may run its own small script (a sortable header, a selectable row) because it has no access to Harmonic: it is sandboxed without same-origin, and every value in it is cleaned or fixed sample text.
 import { metrics, themeCss } from './previewDocument'
 
 // What each component reads from the design system, shown beside its preview so a change to one of these is understood.

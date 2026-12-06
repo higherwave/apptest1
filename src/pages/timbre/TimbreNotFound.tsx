@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { PageHero } from '../../shell/PageHero'
 import styles from './Timbre.module.scss'
 
-// Anyone Timbre is not for sees the page that does not exist: the server answers 404 to them too.
+// Anyone Harmonic is not for sees the page that does not exist: the server answers 404 to them too.
 export function TimbreNotFound() {
   return (
     <div>
@@ -12,14 +12,14 @@ export function TimbreNotFound() {
   )
 }
 
-// While Timbre is off, an owner who opens this address (nothing in the app links here) is pointed to the switch in Settings, Apps.
+// While Harmonic is off, an owner who opens this address (nothing in the app links here) is pointed to the switch in Settings, Apps.
 export function TimbreOff() {
   const navigate = useNavigate()
   return (
     <div>
-      <PageHero title="Timbre" description="Your design system, in use. It is switched off for this workspace." variant="wave" />
-      <section className={styles.off} aria-label="Timbre is off" data-testid="timbre-off">
-        <p className={styles.itemText}>Turn Timbre on under Settings, Apps. Turning it off again hides it from everyone, and nothing is deleted.</p>
+      <PageHero title="Harmonic" description="Your design system, in use. It is switched off for this workspace." variant="wave" />
+      <section className={styles.off} aria-label="Harmonic is off" data-testid="timbre-off">
+        <p className={styles.itemText}>Turn Harmonic on under Settings, Apps. Turning it off again hides it from everyone, and nothing is deleted.</p>
         <Button kind="tertiary" size="md" data-testid="timbre-off-settings" onClick={() => navigate('/settings/apps')}>Open Settings, Apps</Button>
       </section>
     </div>

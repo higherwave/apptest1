@@ -115,7 +115,7 @@ export function createApp(options: AppOptions = {}) {
   // null switches capture off (a test); undefined builds the real one. DESIGN_CAPTURE=false switches it off at request time.
   const capture = options.capture === null ? undefined : options.capture ?? makeCapture(env)
   const captureOn = () => !!capture && env.DESIGN_CAPTURE !== 'false'
-  // Timbre's rendered checks use the same browser and the same switch (DESIGN_CAPTURE=false). null: a test with no browser.
+  // Harmonic's rendered checks use the same browser and the same switch (DESIGN_CAPTURE=false). null: a test with no browser.
   const timbreCheck = options.timbreCheck === null ? undefined : options.timbreCheck ?? makeCheck(env)
   const app = new Hono().basePath('/api/v1')
 
@@ -241,7 +241,7 @@ export function createApp(options: AppOptions = {}) {
       teamsManagedBySso: !!ssoPolicy(env).teamGroupPrefix,
       teams,
       features: await (async () => { const access = await pulseAccess(getDb(), ctx); return { pulse: access !== null, pulseEdit: access === 'edit' } })(),
-      // Timbre: what this person may do there (null: nothing, and the app is not shown). Kept apart from `features`, which Pulse's tests pin.
+      // Harmonic: what this person may do there (null: nothing, and the app is not shown). Kept apart from `features`, which Pulse's tests pin.
       timbre: await timbreAccess(getDb(), ctx),
     })
   })
@@ -1339,12 +1339,12 @@ export function createApp(options: AppOptions = {}) {
     c.header('Cache-Control', 'private, no-store')
     return c.json({ enabled: input.enabled })
   })
-  // Timbre: a team's version of the core design system, and a stand-alone gallery of prototypes (timbre.ts). Only while an owner has switched Timbre on; anyone with no access gets the
+  // Harmonic: a team's version of the core design system, and a stand-alone gallery of prototypes (timbre.ts). Only while an owner has switched Harmonic on; anyone with no access gets the
   // answer a page that does not exist gives. Everyone signed in may read; owners and editors change the draft and the gallery; only an owner releases or restores a version.
   const timbreOnly = async (c: Context, need: 'view' | 'edit' | 'owner' = 'view') => {
     const access = await timbreAccess(getDb(), c.get('ctx'))
     if (!access) throw new ApiError(404, 'not_found', 'Not found.')
-    if (need === 'edit' && access === 'view') throw new ApiError(403, 'forbidden', 'You can view Timbre but not change it.')
+    if (need === 'edit' && access === 'view') throw new ApiError(403, 'forbidden', 'You can view Harmonic but not change it.')
     if (need === 'owner' && access !== 'owner') throw new ApiError(403, 'forbidden', 'Only an owner can do this.')
   }
   const timbreErrors = async <T,>(run: () => Promise<T>): Promise<T> => {

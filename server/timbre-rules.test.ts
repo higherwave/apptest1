@@ -1,4 +1,4 @@
-// Timbre's core rules over hand-made snapshots: every number below is counted by hand from the snapshot, so a rule that drifts fails here before it reaches a page.
+// Harmonic's core rules over hand-made snapshots: every number below is counted by hand from the snapshot, so a rule that drifts fails here before it reaches a page.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { CORE_RULES, checkRuleParams, evaluate, RULE_PACK, runCustom, type CustomRule, type Snapshot } from './timbre-rules.js'

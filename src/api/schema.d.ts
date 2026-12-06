@@ -1735,9 +1735,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether the Timbre preview is switched on for this workspace. Owners only (403 otherwise). */
+        /** Whether the Harmonic preview is switched on for this workspace. Owners only (403 otherwise). */
         get: operations["getTimbrePreview"];
-        /** An owner switches the Timbre preview on or off for the workspace. Recorded in the audit log. */
+        /** An owner switches the Harmonic preview on or off for the workspace. Recorded in the audit log. */
         put: operations["setTimbrePreview"];
         post?: never;
         delete?: never;
@@ -1753,7 +1753,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The workspace's design system: the core release's tokens and components with their tier (free, bounded, locked), the value in force in the draft, the released value, a contrast check of every color pair that must be readable, the latest released version, whether the draft differs from it, and why a release would be refused right now. 404 unless Timbre is on for the caller. */
+        /** The workspace's design system: the core release's tokens and components with their tier (free, bounded, locked), the value in force in the draft, the released value, a contrast check of every color pair that must be readable, the latest released version, whether the draft differs from it, and why a release would be refused right now. 404 unless Harmonic is on for the caller. */
         get: operations["getTimbreDesignSystem"];
         put?: never;
         post?: never;
@@ -1907,7 +1907,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The prototype gallery, filtered, with the values each filter can take. Everyone with Timbre access may read. */
+        /** The prototype gallery, filtered, with the values each filter can take. Everyone with Harmonic access may read. */
         get: operations["listTimbrePrototypes"];
         put?: never;
         /** Registers a prototype by link. Owners and editors. */
@@ -5225,7 +5225,7 @@ export interface components {
                 pulseEdit: boolean;
             };
             /**
-             * @description What this caller may do in Timbre, or null when they cannot see it: Timbre is off until an owner switches the preview on, and is never shown to the read-only demo visitor or an external member. Everyone else with access reads; owners and editors change the draft and the gallery; only an owner releases.
+             * @description What this caller may do in Harmonic, or null when they cannot see it: Harmonic is off until an owner switches the preview on, and is never shown to the read-only demo visitor or an external member. Everyone else with access reads; owners and editors change the draft and the gallery; only an owner releases.
              * @enum {string|null}
              */
             timbre: "owner" | "edit" | "view" | null;

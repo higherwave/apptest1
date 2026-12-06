@@ -14,7 +14,7 @@ import styles from './Timbre.module.scss'
 const TIER: Record<TimbreItem['tier'], { label: string; type: 'blue' | 'cool-gray' | 'gray'; hint: string }> = {
   free: { label: 'Free', type: 'blue', hint: 'Change it as you like.' },
   bounded: { label: 'Bounded', type: 'cool-gray', hint: 'Change it within a range. A release that changes it needs the larger approval, which is not available yet.' },
-  locked: { label: 'Locked', type: 'gray', hint: 'Controlled by Timbre. It is the same for every team.' },
+  locked: { label: 'Locked', type: 'gray', hint: 'Controlled by Harmonic. It is the same for every team.' },
 }
 const CATEGORY_ORDER = ['Color', 'Type', 'Shape', 'Layout', 'Components']
 const slug = (category: string) => category.toLowerCase()
@@ -69,7 +69,7 @@ function ItemRow({ item, canEdit, busy, draft, error, onChange, onReset }: { ite
   )
 }
 
-// Timbre's home: the core design system as this team has made it. Tokens and components in groups, each with its tier; a live preview beside the list; a draft that becomes a numbered version when an
+// Harmonic's home: the core design system as this team has made it. Tokens and components in groups, each with its tier; a live preview beside the list; a draft that becomes a numbered version when an
 // owner releases it. A release never touches a page that is already in use.
 export function DesignSystemPage() {
   const me = useMe()

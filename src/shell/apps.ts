@@ -5,7 +5,7 @@ import brand from '../../brand/brand.json'
 export type AppKey = 'signal-flow' | 'pulse' | 'timbre'
 export type NavItem = { to: string; label: string; match: (path: string) => boolean; /** Shown only when the workspace has Conversational Intelligence (Pulse) switched on for this person. */ needsPulse?: boolean }
 
-/** The app switcher (the dots at the left of the header, with a card per app). Off: Conversational Intelligence is one section of Signal Flow and Timbre is reached by its own address. Set VITE_SHOW_APP_SWITCHER=true to bring the multi-app header back (the browser tests for Pulse, Timbre and the launcher run that way). */
+/** The app switcher (the dots at the left of the header, with a card per app). Off: Conversational Intelligence is one section of Signal Flow and Harmonic is reached by its own address. Set VITE_SHOW_APP_SWITCHER=true to bring the multi-app header back (the browser tests for Pulse, Harmonic and the launcher run that way). */
 export const SHOW_APP_SWITCHER = import.meta.env.VITE_SHOW_APP_SWITCHER === 'true'
 
 export type AppDef = {
@@ -50,7 +50,7 @@ export const APPS: Record<AppKey, AppDef> = {
   },
   timbre: {
     key: 'timbre',
-    name: 'Timbre',
+    name: 'Harmonic',
     blurb: 'Your design system, in use',
     icon: '/app-icons/timbre.svg',
     items: [

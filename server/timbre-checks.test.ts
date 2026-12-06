@@ -1,4 +1,4 @@
-// Timbre, slice 2a: a rendered check keeps findings, a score and a picture; who may run one; the palette it is held to; history that is capped; and nothing of the page's words in what is kept.
+// Harmonic, slice 2a: a rendered check keeps findings, a score and a picture; who may run one; the palette it is held to; history that is capped; and nothing of the page's words in what is kept.
 // The browser is a stand-in here (the real one is exercised by e2e/timbre.mjs against pages whose findings are counted by hand).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -54,7 +54,7 @@ test('a check keeps the findings, a score and a picture; an editor can run one, 
   assert.equal(check.rulePack, '1.0')
   assert.equal(check.dsVersion, null, 'no version released yet: the core colors were used')
   assert.equal(check.hasImage, true)
-  // The picture comes back as the same bytes, to anyone who can read Timbre.
+  // The picture comes back as the same bytes, to anyone who can read Harmonic.
   const img = await f.call(f.sam, 'GET', `/timbre/prototypes/${f.proto.id}/checks/${check.id}/image`)
   assert.equal(img.headers.get('content-type'), 'image/jpeg')
   assert.deepEqual(Buffer.from(await img.arrayBuffer()), JPEG)
@@ -104,7 +104,7 @@ test('a page that cannot be opened is a plain 422 with the reason, and nothing i
   assert.equal((await none.call(none.alex, 'POST', `/timbre/prototypes/${none.proto.id}/check`)).status, 503)
 })
 
-test('the rules are readable by everyone, only while Timbre is on, and are the same pack the checks use', async () => {
+test('the rules are readable by everyone, only while Harmonic is on, and are the same pack the checks use', async () => {
   const f = await fixture(null)
   const rules = await (await f.call(f.sam, 'GET', '/timbre/rules')).json()
   assert.equal(rules.pack, '1.0')

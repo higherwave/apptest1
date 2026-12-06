@@ -1,6 +1,6 @@
-// Timbre, slice 1: a team's version of the core design system (draft overrides, immutable numbered versions, a diff and a restore) and a stand-alone gallery of prototypes.
+// Harmonic, slice 1: a team's version of the core design system (draft overrides, immutable numbered versions, a diff and a restore) and a stand-alone gallery of prototypes.
 //
-// Who can do what is decided in ONE place, `timbreAccess`: nobody while an owner has not switched Timbre on (the answer is the one a page that does not exist gives); then every
+// Who can do what is decided in ONE place, `timbreAccess`: nobody while an owner has not switched Harmonic on (the answer is the one a page that does not exist gives); then every
 // signed-in member can read; owners and editors change the draft and the gallery; only an owner releases or restores a version. The read-only demo visitor and external members
 // see nothing yet. A release never touches any running page: it only writes a new version. (The approval flow that lets someone other than an owner release arrives in slice 3.)
 import type { RequestContext } from './context.js'
@@ -22,7 +22,7 @@ export async function timbreEnabled(db: Queryable, workspaceId: string): Promise
   return !!row?.enabled
 }
 
-/** What this caller may do in Timbre: nothing (null), read, edit the draft and the gallery, or also release. ONE place decides; every /timbre route and the menu (through /me) ask it. */
+/** What this caller may do in Harmonic: nothing (null), read, edit the draft and the gallery, or also release. ONE place decides; every /timbre route and the menu (through /me) ask it. */
 export async function timbreAccess(db: Queryable, ctx: RequestContext): Promise<TimbreAccess | null> {
   if (ctx.external || ctx.anonymous) return null
   if (!(await timbreEnabled(db, ctx.workspaceId))) return null

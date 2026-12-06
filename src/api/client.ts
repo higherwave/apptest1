@@ -180,7 +180,7 @@ export const saveWatchRules = (body: Record<string, number | boolean>) => reques
 export const setPulseDemo = (enabled: boolean) => request<PulsePreview>('/pulse/demo', { method: 'PUT', body: { enabled } })
 export const getPulsePreview = () => request<PulsePreview>('/pulse/preview')
 export const setPulsePreview = (enabled: boolean) => request<PulsePreview>('/pulse/preview', { method: 'PUT', body: { enabled } })
-// Timbre: a team's design system and the prototype gallery.
+// Harmonic: a team's design system and the prototype gallery.
 export type TimbreDesignSystem = components['schemas']['TimbreDesignSystem']
 export type TimbreItem = components['schemas']['TimbreItem']
 export type TimbreVersion = components['schemas']['TimbreVersion']

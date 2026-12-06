@@ -1,4 +1,4 @@
-// Timbre's core rules, pack 1.0: what a rendered prototype is checked against. A rule is a pure function of a "snapshot" (facts a browser read off the page: colors, sizes, names,
+// Harmonic's core rules, pack 1.0: what a rendered prototype is checked against. A rule is a pure function of a "snapshot" (facts a browser read off the page: colors, sizes, names,
 // never the words on it), so the same rule gives the same answer in a test, in a check and, in slice 2b, in a dry run over every prototype already checked.
 //
 // These are the rules every workspace gets and none can switch off (owners add their own, slice 2b). Each carries its reason and its fix, because a rule people cannot understand gets

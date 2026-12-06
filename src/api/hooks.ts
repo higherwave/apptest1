@@ -555,7 +555,7 @@ export const useCreatePulseProject = () => {
 /** Where a project came from, when it was started from Pulse topics (only asked for people who can see Pulse). */
 export const usePulseOrigin = (projectId: string | undefined, enabled: boolean) => useQuery({ queryKey: ['pulse', 'origin', projectId], queryFn: () => getPulseOrigin(projectId!), enabled: enabled && !!projectId, retry: false })
 
-// Timbre is shared by a whole team, so what others changed shows when a page opens (no one-minute freshness). Every change to the draft or to a version returns the design system as it now is, which replaces the cached copy; versions and compare lists are refetched after a release.
+// Harmonic is shared by a whole team, so what others changed shows when a page opens (no one-minute freshness). Every change to the draft or to a version returns the design system as it now is, which replaces the cached copy; versions and compare lists are refetched after a release.
 export const useTimbrePreview = (enabled = true) => useQuery({ queryKey: ['timbre', 'preview'], queryFn: getTimbrePreview, enabled })
 export const useSetTimbrePreview = () => {
   const queryClient = useQueryClient()

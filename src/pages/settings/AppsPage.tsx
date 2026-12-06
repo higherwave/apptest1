@@ -59,16 +59,16 @@ export function AppsPage() {
       {pulse.data?.enabled && <PulseSettings />}
       {pulse.data?.enabled && <WatchRulesCard />}
       {isOwner && (
-        <section className={styles.card} aria-label="Timbre" data-testid="app-timbre-card">
-          <h2 className={styles.head}>Timbre</h2>
+        <section className={styles.card} aria-label="Harmonic" data-testid="app-timbre-card">
+          <h2 className={styles.head}>Harmonic</h2>
           <p className={styles.text}>
-            Your design system, in use. Timbre holds the core design system, lets designers and engineers make it their own within fixed limits, keeps every release as a numbered version, and keeps a gallery of prototypes. Turning it on adds Timbre
+            Your design system, in use. Harmonic holds the core design system, lets designers and engineers make it their own within fixed limits, keeps every release as a numbered version, and keeps a gallery of prototypes. Turning it on adds Harmonic
             to the menu for owners and editors. Turning it off hides it from everyone, and nothing is deleted.
           </p>
           <Toggle
             id="app-timbre"
             data-testid="app-timbre"
-            labelText="Use Timbre in this workspace"
+            labelText="Use Harmonic in this workspace"
             labelA="Off"
             labelB="On"
             toggled={!!timbre.data?.enabled}

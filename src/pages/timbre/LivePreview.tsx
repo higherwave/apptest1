@@ -3,7 +3,7 @@ import { previewDocument } from './previewDocument'
 import styles from './Timbre.module.scss'
 
 // The draft design system drawn on sample components. It is a separate document in a frame (nothing in it can reach the app, and nothing in the app styles it), so a draft theme
-// never restyles Timbre itself. The frame is as tall as what it shows, so there is no scrolling inside it for anyone to miss. For that the page may read the frame's height: the document
+// never restyles Harmonic itself. The frame is as tall as what it shows, so there is no scrolling inside it for anyone to miss. For that the page may read the frame's height: the document
 // is ours, built from values that were checked, and the frame still runs no scripts (the sandbox keeps everything but the shared origin off).
 export function LivePreview({ values }: { values: Record<string, string> }) {
   const doc = useMemo(() => previewDocument(values), [values])

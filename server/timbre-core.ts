@@ -1,4 +1,4 @@
-// Timbre's core design system, release 1.0: the tokens and components every team starts from, and the three tiers that say how far a team may change each one.
+// Harmonic's core design system, release 1.0: the tokens and components every team starts from, and the three tiers that say how far a team may change each one.
 //
 // This is the contract, not a library: names that mean something (primary, destructive, radius), each with a tier.
 //   free     a team changes it as it likes (brand color, fonts, corner radius, density)
@@ -101,7 +101,7 @@ export type OverrideCheck = { ok: true; value: string } | { ok: false; reason: s
 export function checkOverride(id: string, raw: string): OverrideCheck {
   const item = itemById(id)
   if (!item) return { ok: false, reason: 'That is not an item in the design system.' }
-  if (item.tier === 'locked' || item.kind === 'component') return { ok: false, reason: `${item.name} is locked: its structure and behavior are controlled by Timbre.` }
+  if (item.tier === 'locked' || item.kind === 'component') return { ok: false, reason: `${item.name} is locked: its structure and behavior are controlled by Harmonic.` }
   const v = raw.trim()
   switch (item.type) {
     case 'color':
@@ -119,7 +119,7 @@ export function checkOverride(id: string, raw: string): OverrideCheck {
       return { ok: true, value: item.type === 'length' ? `${n}px` : String(n) }
     }
   }
-  return { ok: false, reason: 'Not a value Timbre can set.' }
+  return { ok: false, reason: 'Not a value Harmonic can set.' }
 }
 
 /** The values in force: the core defaults with a team's overrides laid over them. Unknown or locked entries in `overrides` are ignored. */

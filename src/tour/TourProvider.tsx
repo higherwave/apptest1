@@ -53,7 +53,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  // The first visit of a read-only visitor (anonymous or signed in as a viewer) opens the welcome screen, unless they landed in an app with no tour (Timbre). People who can edit ask for it.
+  // The first visit of a read-only visitor (anonymous or signed in as a viewer) opens the welcome screen, unless they landed in an app with no tour (Harmonic). People who can edit ask for it.
   const app = appFor(pathname).key
   const firstVisit = me.data?.role === 'viewer' && !memory.welcomed && !pathname.startsWith('/sign-in') && appFor(pathname).hasTour
   const welcome = (asked || firstVisit) && !running
