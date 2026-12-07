@@ -120,7 +120,7 @@ export async function watchedTopics(db: Queryable, workspaceId: string, projectI
 
 /** The day of the launch's final go, or null when the latest final decision is not a go (or there is none). */
 export async function goDay(db: Queryable, launchId: string): Promise<string | null> {
-  const r = (await db.query(`select answer, to_char(answered_at at time zone 'UTC', 'YYYY-MM-DD') as day from delivery.launch_answers where launch_id = $1 and step = 'final_decision' order by answered_at desc limit 1`, [launchId])).rows[0]
+  const r = (await db.query(`select answer, to_char(answered_at at time zone 'UTC', 'YYYY-MM-DD') as day from delivery.launch_approval_answers where launch_id = $1 and step = 'final_decision' order by answered_at desc limit 1`, [launchId])).rows[0]
   return r && (r.answer === 'go' || r.answer === 'go_with_conditions') ? (r.day as string) : null
 }
 
@@ -179,7 +179,7 @@ export async function startMissingWatches(db: Queryable, workspaceId: string): P
     await db.query(
       `select l.id from delivery.launches l
         where l.workspace_id = $1 and not exists (select 1 from delivery.launch_watches w where w.launch_id = l.id)
-          and exists (select 1 from delivery.launch_answers a where a.launch_id = l.id and a.step = 'final_decision' and a.answered_at > now() - interval '200 days')`,
+          and exists (select 1 from delivery.launch_approval_answers a where a.launch_id = l.id and a.step = 'final_decision' and a.answered_at > now() - interval '200 days')`,
       [workspaceId],
     )
   ).rows as { id: string }[]

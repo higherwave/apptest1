@@ -173,6 +173,7 @@ test('two launches on one topic each say so', async () => {
   await f.pg.query(`insert into core.pulse_project_links (workspace_id, project_id, topic_id, topic_title) values ($1, $2, $3, 'Clinic booking')`, [f.ws, second, f.strong])
   await f.approve()
   await f.pg.query(`insert into delivery.launch_answers (launch_id, step, answer, rationale, brief_key, answered_by) select $1, 'final_decision', 'go', '', 'k', user_id from core.memberships where role = 'owner' limit 1`, [l2.id])
+  await f.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [l2.id]) // the copy Launch reads follows
   const { startWatch } = await import('./closed-loop.js')
   assert.equal(await startWatch(f.wdb, f.ws, l2.id), 'created')
   const d = (await (await f.call(f.owner, 'GET', `/launches/${f.launch.id}/success`)).json()) as any

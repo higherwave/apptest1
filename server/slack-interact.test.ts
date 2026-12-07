@@ -222,6 +222,7 @@ test('"Add link as evidence" on a message in the launch thread: the reviewer pic
   // Someone who reviews no step of this launch.
   await f.connect('david', 'U_DAVID')
   await f.pg.query(`delete from core.reviewer_assignments where user_id = (select id from core.users where email like 'david@%')`)
+  await f.pg.query(`select delivery.mirror_launch_approvals(id) from core.workspaces`) // the copy Launch reads follows
   await f.interact(action('U_DAVID'))
   assert.equal(f.rec.views.length, views)
   assert.match(f.rec.responses.at(-1)!.body.text, new RegExp(`not ${T.a('approver')} of any step`))

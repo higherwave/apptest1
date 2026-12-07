@@ -1,6 +1,7 @@
 // Shared approvals, slice A2b: Launch's approvals are copied into the shared tables after every change, and the shared service works out the same thing
 // Launch shows: which steps a team uses, who covers each, each step's state (ready, changes needed, reopened, waiting, missing), the final decision, and
-// the very same answers (same ids). Launch still reads its own tables; this is the proof that slice A2c can switch the reads. Run with: npm run test:api
+// the very same answers (same ids). Since A2c Launch reads the shared tables through views; sameAsOld proves the views match Launch's own tables, which
+// are still written, so going back is safe. Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { T } from '../shared/terms.mjs'
@@ -34,8 +35,30 @@ async function fixture(options: { anchor?: boolean } = {}) {
   return { pg, root, db, ws, as, call, owner, system, reviewer }
 }
 
+/** The views Launch now reads (slice A2c) hold exactly what Launch's own tables hold, which are still written: going back to the previous code is safe. */
+async function sameAsOld(f: Awaited<ReturnType<typeof fixture>>, note: string) {
+  const both = async (oldSql: string, newSql: string, what: string) =>
+    assert.deepEqual((await f.db.query(newSql, [f.ws])).rows, (await f.db.query(oldSql, [f.ws])).rows, `${note}: ${what}`)
+  await both(
+    `select id, launch_id, step, answer, rationale, brief_key, open_items, answered_at, answered_by from delivery.launch_answers where workspace_id = $1 order by id`,
+    `select id, launch_id, step, answer, rationale, brief_key, open_items, answered_at, answered_by from delivery.launch_approval_answers where workspace_id = $1 order by id`,
+    'answers',
+  )
+  await both(
+    `select id, user_id, step, team_id, role, created_at from core.reviewer_assignments where workspace_id = $1 order by id`,
+    `select id, user_id, step, team_id, role, created_at from delivery.launch_approval_reviewers where workspace_id = $1 order by id`,
+    'who approves what',
+  )
+  await both(
+    `select s.team_id, s.step from core.team_launch_steps s join core.teams t on t.id = s.team_id where t.workspace_id = $1 and not s.used order by 1, 2`,
+    `select team_id, step from delivery.launch_approval_steps_off where workspace_id = $1 order by 1, 2`,
+    'steps turned off',
+  )
+}
+
 /** Launch's own view and the shared service's view of one launch agree on everything the switch in A2c depends on. */
 async function agree(f: Awaited<ReturnType<typeof fixture>>, launchId: string, note: string): Promise<boolean> {
+  await sameAsOld(f, note)
   const old = (await launchForSystem(f.db, f.ws, launchId))!
   const answers = (await f.db.query(`select id from delivery.launch_answers where launch_id = $1 order by id`, [launchId])).rows.map((r) => r.id as string)
   const view = await latestApprovalRequestFor(f.db, f.system, LAUNCH_SUBJECT, launchId, { version: (await launchBriefKey(f.db, f.ws, launchId))! })
@@ -114,4 +137,15 @@ test('the Anchor CX demo, as loaded, agrees for every launch', async () => {
   let answered = 0
   for (const l of launches) if (await agree(f, l.id, `launch ${l.id}`)) answered += 1
   assert.ok(answered >= 1, 'the demo has an answered launch to compare')
+})
+
+test('the views Launch reads keep to one workspace: another workspace sees none of their rows', async () => {
+  const f = await fixture({ anchor: true })
+  const count = async (db: Db, view: string) => Number((await db.query(`select count(*)::int as n from delivery.${view}`)).rows[0].n)
+  const other = f.root.inWorkspace('00000000-0000-4000-8000-000000000001')
+  for (const view of ['launch_approval_answers', 'launch_approval_reviewers']) {
+    assert.ok((await count(f.db, view)) > 0, `${view}: the workspace sees its own rows`)
+    assert.equal(await count(other, view), 0, `${view}: another workspace sees none`)
+  }
+  assert.equal(await count(other, 'launch_approval_steps_off'), 0)
 })

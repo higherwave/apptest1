@@ -89,6 +89,7 @@ test('with too few matching signals the whole topic is watched, and after the go
   for (let i = 0; i < 10; i++) await g.signal(topic, 45 + i * 4, accounts[i % 3], 'complaint', `${gAbout} ${i}`)
   await g.approve()
   await g.pg.query(`update delivery.launch_answers set answered_at = now() - interval '40 days' where launch_id = $1 and step = 'final_decision'`, [g.launch.id])
+  await g.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [g.launch.id]) // the copy Launch reads follows
   await g.pg.query(`delete from delivery.launch_watches`)
   await g.signal(topic, 10, 'Northwind Logistics', 'complaint', `${gAbout} still`)
   for (let i = 0; i < 6; i++) await g.signal(topic, 3 + i, 'Northwind Logistics', 'complaint', `a different matter altogether ${i}`)

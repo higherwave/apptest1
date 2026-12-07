@@ -8,6 +8,7 @@
 import type { Db, Queryable } from './db.js'
 import { ApiError } from './errors.js'
 import { assertNotHeld, trashProjectId } from './retention.js'
+import { mirrorLaunchApprovals } from './launch-approvals.js'
 
 export type TrashKind = 'project' | 'document' | 'journey'
 export const RETENTION_DAYS = 90
@@ -188,6 +189,8 @@ export async function restoreFromTrash(db: Db, who: Who, id: string): Promise<Re
       const cols = Object.keys(rows[0]).map((c) => q(c)).join(', ')
       await tx.query(`insert into ${q(table)} (${cols}) select ${cols} from jsonb_populate_recordset(null::${q(table)}, $1::jsonb)`, [JSON.stringify(rows)])
     }
+    // A restored launch's answers are back in Launch's tables: bring the shared approvals copy, which Launch reads, in step (slice A2c).
+    if (names.includes('delivery.launch_answers')) await mirrorLaunchApprovals(tx, who.workspaceId)
     await tx.query(`delete from core.trash where id = $1`, [id])
     await audit(tx, who, 'restored', e, { kind: e.kind, leftOut })
     return { name: e.name as string, kind: e.kind as TrashKind, leftOut }

@@ -49,6 +49,7 @@ async function watched(after: (f: Awaited<ReturnType<typeof fixture>>, t: string
   for (let i = 0; i < 18; i++) await f.signal(t, 45 + i * 3, ACCOUNTS[i % 6])
   await f.approve()
   await f.pg.query(`update delivery.launch_answers set answered_at = now() - interval '40 days' where launch_id = $1 and step = 'final_decision'`, [f.launch.id])
+  await f.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [f.launch.id]) // the copy Launch reads follows
   await f.pg.query(`delete from delivery.launch_watches`)
   await f.pg.query(`insert into core.workspace_features (workspace_id, feature, enabled) values ($1, 'pulse', true)`, [f.ws])
   await after(f, t)

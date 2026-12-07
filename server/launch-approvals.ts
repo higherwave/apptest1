@@ -1,7 +1,9 @@
 // Launch on the shared approvals service (slice A2b). Launch is registered as a kind of item that stays open (the latest answers always stand, so a final
 // Go can become a No-go) and follows current settings (a step a team turns off leaves its launches in progress at once), as decided with David on
-// 2026-12-07. For now Launch still READS its own tables; every change to them is copied into the shared tables by delivery.mirror_launch_approvals
-// (migration 0086), the one place that says how Launch maps onto the service. Slice A2c moves Launch's reads here.
+// 2026-12-07. Launch still WRITES its own tables; every change to them is copied into the shared tables by delivery.mirror_launch_approvals (migration
+// 0086), the one place that says how Launch maps onto the service. Since slice A2c Launch READS the shared tables, through the views of migration 0087
+// (delivery.launch_approval_answers, _reviewers, _steps_off). The old tables stay written so going back to the previous code is safe; a later clean-up
+// moves the writes here and retires them.
 import { registerApprovalSubject, type ApprovalView } from './approvals.js'
 import type { Outcome } from './approval-rules.js'
 import type { Queryable } from './db.js'
@@ -10,7 +12,7 @@ export const LAUNCH_SUBJECT = 'launch'
 
 registerApprovalSubject({ type: LAUNCH_SUBJECT, label: 'Launch', staysOpen: true, followsSettings: true })
 
-/** Brings the workspace's shared copy of Launch's approvals in step with Launch's tables. Call inside the transaction that changed them. */
+/** Brings the workspace's shared copy of Launch's approvals in step with Launch's tables. Call inside the transaction that changed them: Launch reads the copy. */
 export async function mirrorLaunchApprovals(db: Queryable, workspaceId: string): Promise<void> {
   await db.query(`select delivery.mirror_launch_approvals($1)`, [workspaceId])
 }

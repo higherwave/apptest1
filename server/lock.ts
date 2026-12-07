@@ -60,7 +60,7 @@ export async function mayReopen(db: Queryable, ctx: RequestContext, projectId: s
   if (ctx.role === 'owner' && !ctx.anonymous) return true
   const team = (await db.query(`select team_id from core.projects where id = $1`, [projectId])).rows[0]?.team_id as string | null | undefined
   if (!team) return false
-  const rows = (await db.query(`select user_id, team_id, role from core.reviewer_assignments where workspace_id = $1 and step = 'final_decision'`, [ctx.workspaceId])).rows
+  const rows = (await db.query(`select user_id, team_id, role from delivery.launch_approval_reviewers where workspace_id = $1 and step = 'final_decision'`, [ctx.workspaceId])).rows
   const who = reviewersFor(
     rows.map((r) => ({ userId: r.user_id as string, step: 'final_decision', teamId: (r.team_id as string | null) ?? null, role: r.role as 'primary' | 'alternate', unavailable: false })),
     team,

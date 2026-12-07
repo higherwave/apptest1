@@ -96,12 +96,12 @@ async function loadCover(db: Queryable, workspaceId: string): Promise<Cover> {
   const rows = (
     await db.query(
       `select ra.user_id, ra.step, ra.team_id, ra.role, u.display_name, u.email, coalesce(m.reviewing_unavailable, false) as unavailable
-         from core.reviewer_assignments ra join core.users u on u.id = ra.user_id left join core.memberships m on m.user_id = ra.user_id and m.workspace_id = ra.workspace_id where ra.workspace_id = $1`,
+         from delivery.launch_approval_reviewers ra join core.users u on u.id = ra.user_id left join core.memberships m on m.user_id = ra.user_id and m.workspace_id = ra.workspace_id where ra.workspace_id = $1`,
       [workspaceId],
     )
   ).rows
   const off = new Map<string, string[]>()
-  for (const r of (await db.query(`select s.team_id, s.step from core.team_launch_steps s join core.teams t on t.id = s.team_id where t.workspace_id = $1 and not s.used`, [workspaceId])).rows) {
+  for (const r of (await db.query(`select team_id, step from delivery.launch_approval_steps_off where workspace_id = $1`, [workspaceId])).rows) {
     off.set(r.team_id, [...(off.get(r.team_id) ?? []), r.step])
   }
   return {
@@ -153,7 +153,7 @@ async function build(db: Queryable, ctx: RequestContext, row: Row, cover: Cover,
   const answerRows = (
     await db.query(
       `select a.id, a.step, a.answer, a.rationale, a.brief_key, a.open_items, a.answered_at, a.answered_by, u.display_name
-         from delivery.launch_answers a left join core.users u on u.id = a.answered_by where a.launch_id = $1 order by a.answered_at desc, a.id`,
+         from delivery.launch_approval_answers a left join core.users u on u.id = a.answered_by where a.launch_id = $1 order by a.answered_at desc, a.id`,
       [row.id],
     )
   ).rows
@@ -362,7 +362,7 @@ export async function answerStep(db: Db, ctx: RequestContext, launchId: string, 
       )
     ).rows[0]
     await audit(tx, ctx, 'delivery.launch_answers', made.id, 'answered', null, { launch: row.name, step: stepLabel(step), answer: input.answer, rationale })
-    // The shared approvals copy follows (slice A2b: Launch still reads its own tables).
+    // The shared approvals copy follows, in the same transaction: Launch reads it (slice A2c).
     await mirrorLaunchApprovals(tx, ctx.workspaceId)
   })
 }

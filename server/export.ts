@@ -7,6 +7,7 @@
 // export.test.ts checks that nothing of another workspace is in the file. What is never written: the encrypted Slack and Jira tokens.
 import type { Queryable } from './db.js'
 import { zip, type ZipFile } from './zip.js'
+import { LAUNCH_SUBJECT, launchAnswerFor } from './launch-approvals.js'
 
 /** Columns that are never exported, by table: secrets (even encrypted ones) are not data the customer needs, and leave with the connection. */
 const REDACT: Record<string, string[]> = { 'core.workspace_integrations': ['secret_enc'], 'core.trash': ['payload'] } // the Trash lists what is in it; restore an item to include its content
@@ -120,7 +121,12 @@ export function readableFiles(t: Tables, people: Map<string, string>): ZipFile[]
     }
 
     for (const l of rows('delivery.launches').filter((x) => x.project_id === p.id)) {
-      const answers = rows('delivery.launch_answers').filter((a) => a.launch_id === l.id).sort((a, b) => String(a.answered_at).localeCompare(String(b.answered_at)))
+      // Launch's answers as the shared approvals service keeps them (slice A2c), in Launch's own words.
+      const requests = new Set(rows('core.approval_requests').filter((r) => r.subject_type === LAUNCH_SUBJECT && r.subject_id === l.id).map((r) => r.id))
+      const answers = rows('core.approval_decisions')
+        .filter((d) => requests.has(d.request_id))
+        .map((d) => ({ answered_at: d.created_at, step: d.stage_key, answer: launchAnswerFor(String(d.stage_key), d.outcome), answered_by: d.user_id, rationale: d.reason }))
+        .sort((a, b) => String(a.answered_at).localeCompare(String(b.answered_at)))
       const text = [
         `# Launch: ${l.name}`,
         '',

@@ -143,8 +143,8 @@ export async function topicLifecycle(db: Queryable, workspaceId: string, topicId
       `select k.project_id, p.name as project_name, k.origin, k.state, k.strength,
               exists (select 1 from delivery.specs sp where sp.project_id = k.project_id and sp.status = 'published') as published,
               l.id as launch_id, l.name as launch_name,
-              (select to_char(a.answered_at at time zone 'UTC', 'YYYY-MM-DD') from delivery.launch_answers a where a.launch_id = l.id and a.step = 'final_decision' and a.answer in ('go', 'go_with_conditions')
-                 and not exists (select 1 from delivery.launch_answers b where b.launch_id = l.id and b.step = 'final_decision' and b.answered_at > a.answered_at and b.answer not in ('go', 'go_with_conditions')) order by a.answered_at desc limit 1) as go_on,
+              (select to_char(a.answered_at at time zone 'UTC', 'YYYY-MM-DD') from delivery.launch_approval_answers a where a.launch_id = l.id and a.step = 'final_decision' and a.answer in ('go', 'go_with_conditions')
+                 and not exists (select 1 from delivery.launch_approval_answers b where b.launch_id = l.id and b.step = 'final_decision' and b.answered_at > a.answered_at and b.answer not in ('go', 'go_with_conditions')) order by a.answered_at desc limit 1) as go_on,
               (select c.verdict from delivery.launch_watches w join delivery.launch_watch_checks c on c.watch_id = w.id where w.launch_id = l.id order by c.checked_on desc limit 1) as verdict
          from core.pulse_project_links k join core.projects p on p.id = k.project_id left join delivery.launches l on l.project_id = k.project_id
         where k.workspace_id = $1 and k.topic_id = $2 and k.state <> 'removed' order by k.created_at`,

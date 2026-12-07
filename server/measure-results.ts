@@ -37,7 +37,7 @@ export async function getMeasureResults(db: Queryable, workspaceId: string, visi
   const launches = (
     await db.query(
       `select l.id as launch_id, l.name as launch_name, l.project_id, p.name as project_name, p.team_id, t.name as team_name, u.id as owner_id, u.display_name as owner_name,
-              (select to_char(a.answered_at at time zone 'UTC', 'YYYY-MM-DD') from delivery.launch_answers a where a.launch_id = l.id and a.step = 'final_decision' order by a.answered_at desc limit 1) as approved_on
+              (select to_char(a.answered_at at time zone 'UTC', 'YYYY-MM-DD') from delivery.launch_approval_answers a where a.launch_id = l.id and a.step = 'final_decision' order by a.answered_at desc limit 1) as approved_on
          from delivery.launches l
          join core.projects p on p.id = l.project_id
          left join core.teams t on t.id = p.team_id

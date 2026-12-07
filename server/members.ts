@@ -45,7 +45,7 @@ async function attach(db: Queryable, workspaceId: string, rows: Record<string, a
   ).rows
   const approvals = (
     await db.query(
-      `select ra.user_id, ra.step, ra.role, ra.team_id, t.name as team_name from core.reviewer_assignments ra left join core.teams t on t.id = ra.team_id
+      `select ra.user_id, ra.step, ra.role, ra.team_id, t.name as team_name from delivery.launch_approval_reviewers ra left join core.teams t on t.id = ra.team_id
         where ra.workspace_id = $1 and ra.user_id = any($2::uuid[])`,
       [workspaceId, ids],
     )

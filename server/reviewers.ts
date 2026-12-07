@@ -45,7 +45,7 @@ export type ApprovalsOverview = {
 
 /** Who approves each step: the workspace's approver and backup, and for each team what it uses (the workspace's, its own, or not the step at all). */
 export async function approvalsOverview(db: Queryable, workspaceId: string): Promise<ApprovalsOverview> {
-  const rows = (await db.query(`select user_id, step, team_id, role from core.reviewer_assignments where workspace_id = $1 order by created_at, id`, [workspaceId])).rows
+  const rows = (await db.query(`select user_id, step, team_id, role from delivery.launch_approval_reviewers where workspace_id = $1 order by created_at, id`, [workspaceId])).rows
   const peopleRows = (
     await db.query(
       `select u.id, u.email, u.display_name, coalesce(m.is_external, false) as external, coalesce(m.reviewing_unavailable, false) as unavailable
@@ -56,7 +56,7 @@ export async function approvalsOverview(db: Queryable, workspaceId: string): Pro
   const people: ApprovalPerson[] = peopleRows.map((r) => ({ userId: r.id, name: r.display_name, email: r.email, external: !!r.external, unavailable: !!r.unavailable }))
   const byId = new Map(people.map((p) => [p.userId, p]))
   const teams = (await db.query(`select id, name, is_default from core.teams where workspace_id = $1 order by is_default desc, lower(name)`, [workspaceId])).rows
-  const offRows = (await db.query(`select s.team_id, s.step from core.team_launch_steps s join core.teams t on t.id = s.team_id where t.workspace_id = $1 and not s.used`, [workspaceId])).rows
+  const offRows = (await db.query(`select team_id, step from delivery.launch_approval_steps_off where workspace_id = $1`, [workspaceId])).rows
   const plain: Assignment[] = rows.map((r) => ({ userId: r.user_id, step: r.step, teamId: r.team_id ?? null, role: r.role, unavailable: byId.get(r.user_id)?.unavailable ?? false }))
   const pick = (step: string, teamId: string | null, role: ReviewerRole) => {
     const r = rows.find((x) => x.step === step && (x.team_id ?? null) === teamId && x.role === role)
@@ -157,7 +157,7 @@ export async function saveApprovalStep(db: Db, ctx: RequestContext, step: string
         await tx.query(`insert into core.team_launch_steps (team_id, step, used) values ($1, $2, $3) on conflict (team_id, step) do update set used = excluded.used`, [teamId, step, used])
       }
     }
-    // The shared approvals copy follows (slice A2b: Launch still reads its own tables).
+    // The shared approvals copy follows, in the same transaction: Launch reads it (slice A2c).
     await mirrorLaunchApprovals(tx, ctx.workspaceId)
     const after = summary(await approvalsOverview(tx, ctx.workspaceId), step)
     // terms:ignore  the verb is stored in the audit log: history is not re-worded when the vocabulary changes
@@ -177,12 +177,12 @@ export async function setReviewerUnavailable(db: Db, ctx: RequestContext, userId
     const covering = new Map<string, { person: Person; steps: string[] }>() // keyed by the alternate's user id
     type Row = { user_id: string; email: string; display_name: string }
     if (unavailable) {
-      const mine = (await tx.query(`select step, team_id from core.reviewer_assignments where workspace_id = $1 and user_id = $2 and role = 'primary'`, [ctx.workspaceId, userId])).rows
+      const mine = (await tx.query(`select step, team_id from delivery.launch_approval_reviewers where workspace_id = $1 and user_id = $2 and role = 'primary'`, [ctx.workspaceId, userId])).rows
       if (mine.length === 0) throw new NoAlternate()
       for (const a of mine) {
         const alts = (
           await tx.query(
-            `select ra.user_id, u.email, u.display_name from core.reviewer_assignments ra join core.users u on u.id = ra.user_id
+            `select ra.user_id, u.email, u.display_name from delivery.launch_approval_reviewers ra join core.users u on u.id = ra.user_id
                left join core.memberships am on am.user_id = ra.user_id and am.workspace_id = ra.workspace_id
               where ra.workspace_id = $1 and ra.role = 'alternate' and ra.step = $2 and ra.user_id <> $3 and not coalesce(am.reviewing_unavailable, false)
                 and ra.team_id is not distinct from $4`,

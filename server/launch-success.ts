@@ -62,7 +62,7 @@ export async function launchSuccess(db: Queryable, workspaceId: string, launchId
   if (!launch) return null
   const locked = measuresLocked(launch.summary.state)
   const approvedOn = locked
-    ? ((await db.query(`select to_char(answered_at at time zone 'UTC', 'YYYY-MM-DD') as day from delivery.launch_answers where launch_id = $1 and step = 'final_decision' order by answered_at desc limit 1`, [launchId])).rows[0]?.day ?? null)
+    ? ((await db.query(`select to_char(answered_at at time zone 'UTC', 'YYYY-MM-DD') as day from delivery.launch_approval_answers where launch_id = $1 and step = 'final_decision' order by answered_at desc limit 1`, [launchId])).rows[0]?.day ?? null)
     : null
   const { version, items } = await getLaunchMeasures(db, launchId)
   const w = await getWatch(db, workspaceId, launchId)
