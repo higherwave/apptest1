@@ -23,7 +23,9 @@ import {
   UnknownSubjectType,
   WorkflowChanged,
   decideApproval,
+  ensureApprovalRequest,
   getApprovalRequest,
+  handOverApprovalRoles,
   getApprovalWorkflow,
   latestApprovalRequestFor,
   openApprovalRequest,
@@ -48,6 +50,8 @@ const hook = async (_tx: unknown, _ctx: RequestContext, r: ApprovalRequestRow) =
 }
 registerApprovalSubject({ type: 'test_version', label: 'Test version', onClosed: hook })
 registerApprovalSubject({ type: 'test_launch', label: 'Test launch', onClosed: hook })
+// Launch's way: requests never close on an answer, and follow today's settings.
+registerApprovalSubject({ type: 'test_live', label: 'Test live', onClosed: hook, staysOpen: true, followsSettings: true })
 
 const yesNo = [
   { outcome: 'approve' as const, label: 'Approve', needsReason: false },
@@ -269,4 +273,75 @@ test("another workspace cannot see a request, even by its id", async () => {
   const outsider: RequestContext = { ...f.david, workspaceId: other, workspaceName: 'Other' }
   await assert.rejects(getApprovalRequest(f.root.inWorkspace(other), outsider, id), RequestNotFound)
   assert.equal((await f.root.inWorkspace(other).query(`select count(*)::int n from core.approval_requests`)).rows[0].n, 0)
+})
+
+test('a kind of item that stays open and follows settings: the latest final answer stands, nothing closes, and a stage turned off leaves open requests at once', async () => {
+  const f = await fixture()
+  await saveApprovalWorkflow(f.db, f.david, 'test_live', finalStage)
+  const payments = await f.team('Payments')
+  await setStageReviewers(f.db, f.david, 'test_live', 'legal', { teamId: null, primary: [f.alex.userId], alternate: [] })
+  await setStageReviewers(f.db, f.david, 'test_live', 'final_decision', { teamId: null, primary: [f.david.userId], alternate: [] })
+  const id = await ask(f, f.alex, 'test_live', payments)
+  const before = closed.length
+  let v = await decideApproval(f.db, f.david, id, 'final_decision', { outcome: 'approve', reason: '' })
+  assert.equal(v.status, 'open')
+  assert.equal(v.standing.outcome, 'approved')
+  v = await decideApproval(f.db, f.david, id, 'final_decision', { outcome: 'reject', reason: 'A problem came up' })
+  assert.equal(v.standing.outcome, 'rejected', 'a later No-go replaces the Go')
+  assert.equal(closed.length, before, 'nothing closed, so no hook ran')
+  // Settings apply to the request already under way.
+  await setStageUsed(f.db, f.david, 'test_live', 'legal', payments, false)
+  assert.deepEqual((await getApprovalRequest(f.db, f.alex, id)).standing.stages.map((s) => s.key), ['sales', 'final_decision'])
+  await assert.rejects(decideApproval(f.db, f.alex, id, 'legal', { outcome: 'approve', reason: '' }), (e: Error) => e instanceof CannotDecide && e.problem === 'stage_unknown')
+  await setStageUsed(f.db, f.david, 'test_live', 'legal', payments, true)
+  assert.deepEqual((await getApprovalRequest(f.db, f.alex, id)).standing.stages.map((s) => s.key), ['legal', 'sales', 'final_decision'])
+  // Withdrawing still closes.
+  await withdrawApprovalRequest(f.db, f.alex, id)
+  assert.equal((await getApprovalRequest(f.db, f.alex, id)).status, 'withdrawn')
+})
+
+test("the app's own version on read changes nothing stored; on an answer it moves the request first; the app may give the answer's id and its own open items", async () => {
+  const f = await fixture()
+  await saveApprovalWorkflow(f.db, f.david, 'test_live', finalStage)
+  await setStageReviewers(f.db, f.david, 'test_live', 'legal', { teamId: null, primary: [f.alex.userId], alternate: [] })
+  await setStageReviewers(f.db, f.david, 'test_live', 'final_decision', { teamId: null, primary: [f.david.userId], alternate: [] })
+  const id = await ask(f, f.alex, 'test_live', null, 'brief-1')
+  await decideApproval(f.db, f.alex, id, 'legal', { outcome: 'approve', reason: '' })
+  const read = await getApprovalRequest(f.db, f.alex, id, { version: 'brief-2' })
+  assert.equal(read.subjectVersion, 'brief-2')
+  assert.deepEqual([read.standing.stages[0].state, read.standing.stages[0].reopened], ['open', true])
+  assert.equal((await getApprovalRequest(f.db, f.alex, id)).subjectVersion, 'brief-1', 'reading wrote nothing')
+  const answerId = '6f1c2a90-1d2e-4b3c-8a4d-5e6f7a8b9c0d'
+  const mine = [{ step: 'legal', label: 'Legal', state: 'reopened', rationale: null }]
+  const v = await decideApproval(f.db, f.david, id, 'final_decision', { outcome: 'approve', reason: '', version: 'brief-2', openItems: mine, decisionId: answerId })
+  assert.equal(v.subjectVersion, 'brief-2')
+  const final = v.history.find((d) => d.stageKey === 'final_decision')!
+  assert.equal(final.id, answerId)
+  assert.deepEqual(final.openItems, mine)
+  assert.deepEqual(v.history.map((d) => d.stale), [true, false])
+  assert.deepEqual(await f.audits('core.approval_requests'), ['requested', 'new version'])
+})
+
+test('ensuring a request opens one only when none is open, without a request permission (the app decides who acts)', async () => {
+  const f = await fixture()
+  await saveApprovalWorkflow(f.db, f.david, 'test_live', finalStage)
+  const input = { subjectType: 'test_live', subjectId: 'launch-7', subjectVersion: 'b1', title: 'Launch 7', teamId: null }
+  const first = await ensureApprovalRequest(f.db, f.counsel, input)
+  assert.equal(await ensureApprovalRequest(f.db, f.alex, input), first)
+  await withdrawApprovalRequest(f.db, f.david, first)
+  assert.notEqual(await ensureApprovalRequest(f.db, f.alex, input), first, 'a closed request is not reused')
+})
+
+test(`a person who leaves hands over: the workspace ${T.approver}'s stage passes to its ${T.backup}, a team's own ${T.approver} goes with the team's ${T.backup}`, async () => {
+  const f = await fixture()
+  await saveApprovalWorkflow(f.db, f.david, 'test_live', finalStage)
+  await saveApprovalWorkflow(f.db, f.david, 'test_version', everyStage)
+  const payments = await f.team('Payments')
+  await setStageReviewers(f.db, f.david, 'test_live', 'legal', { teamId: null, primary: [f.alex.userId], alternate: [f.eve.userId] })
+  await setStageReviewers(f.db, f.david, 'test_live', 'legal', { teamId: payments, primary: [f.alex.userId], alternate: [f.finn.userId] })
+  await setStageReviewers(f.db, f.david, 'test_version', 'design', { teamId: null, primary: [f.alex.userId], alternate: [] })
+  const counts = await f.db.transaction((tx) => handOverApprovalRoles(tx, f.ws, f.alex.userId))
+  assert.deepEqual(counts, { promoted: 1, ended: 3 })
+  const left = (await f.root.query(`select s.key, r.team_id, r.role, r.user_id from core.approval_reviewers r join core.approval_workflow_stages s on s.id = r.stage_id order by s.key, r.role`)).rows
+  assert.deepEqual(left.map((r) => [r.key, r.team_id, r.role, r.user_id]), [['legal', null, 'primary', f.eve.userId]])
 })

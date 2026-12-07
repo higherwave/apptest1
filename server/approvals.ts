@@ -49,6 +49,10 @@ export type ApprovalSubject = {
   canRequest?: (ctx: RequestContext) => boolean
   /** Runs inside the transaction that closes the request (approved, rejected or withdrawn). A throw undoes the closing answer too. */
   onClosed?: (tx: Queryable, ctx: RequestContext, request: ApprovalRequestRow) => Promise<void>
+  /** Requests never close on an answer: the latest answers always stand, so a final "No-go" can follow a "Go" (Launch). Withdrawing still closes. */
+  staysOpen?: boolean
+  /** Requests follow the workflow and the team's stage settings as they are now, instead of the copy made when the request opened (Launch). */
+  followsSettings?: boolean
 }
 
 const SUBJECTS = new Map<string, ApprovalSubject>()
@@ -332,32 +336,69 @@ export async function openApprovalRequest(
   const subject = subjectFor(input.subjectType)
   const may = subject.canRequest ? subject.canRequest(ctx) : !ctx.anonymous && !ctx.external && ctx.role !== 'viewer'
   if (!may) throw new MayNotRequest()
+  return db.transaction((tx) => openIn(tx, ctx, subject, input))
+}
+
+type OpenInput = { subjectType: string; subjectId: string; subjectVersion: string; title: string; teamId: string | null }
+
+/** The workflow's rules for a team as they are now: only the stages the team uses (a final stage always), in order. */
+async function rulesFor(db: Queryable, workflow: ApprovalWorkflow, teamId: string | null): Promise<RequestRules> {
+  const off = teamId
+    ? (
+        await db.query(
+          `select s.key from core.approval_stage_teams t join core.approval_workflow_stages s on s.id = t.stage_id where s.workflow_id = $1 and t.team_id = $2 and not t.used`,
+          [workflow.id, teamId],
+        )
+      ).rows.map((r) => r.key as string)
+    : []
+  const stages: StageRule[] = workflow.stages.filter((s) => s.isFinal || !off.includes(s.key))
+  return { decidedBy: workflow.decidedBy, inOrder: workflow.inOrder, workflowVersion: workflow.version, stages }
+}
+
+/** The rules a request runs on now: its own copy, or (for a kind of item that follows settings) the workflow and team settings as they are today. */
+async function rulesNow(db: Queryable, workspaceId: string, request: StoredRequest): Promise<RequestRules> {
+  if (!SUBJECTS.get(request.subjectType)?.followsSettings) return request.rules
+  const workflow = await loadWorkflow(db, workspaceId, request.subjectType)
+  return workflow ? rulesFor(db, workflow, request.teamId) : request.rules
+}
+
+async function openIn(tx: Queryable, ctx: RequestContext, subject: ApprovalSubject, input: OpenInput): Promise<string> {
   const title = input.title.trim().slice(0, 200) || subject.label
-  return db.transaction(async (tx) => {
-    const workflow = await loadWorkflow(tx, ctx.workspaceId, input.subjectType)
-    if (!workflow) throw new WorkflowNotFound()
-    const off = input.teamId
-      ? (
-          await tx.query(
-            `select s.key from core.approval_stage_teams t join core.approval_workflow_stages s on s.id = t.stage_id where s.workflow_id = $1 and t.team_id = $2 and not t.used`,
-            [workflow.id, input.teamId],
-          )
-        ).rows.map((r) => r.key as string)
-      : []
-    const stages: StageRule[] = workflow.stages.filter((s) => s.isFinal || !off.includes(s.key))
-    const rules: RequestRules = { decidedBy: workflow.decidedBy, inOrder: workflow.inOrder, workflowVersion: workflow.version, stages }
-    const open = (await tx.query(`select 1 from core.approval_requests where workspace_id = $1 and subject_type = $2 and subject_id = $3 and status = 'open'`, [ctx.workspaceId, input.subjectType, input.subjectId])).rows
-    if (open.length) throw new AlreadyOpen()
-    const id = (
-      await tx.query(
-        `insert into core.approval_requests (workspace_id, workflow_id, subject_type, subject_id, subject_version, title, team_id, rules, requested_by)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
-        [ctx.workspaceId, workflow.id, input.subjectType, input.subjectId, input.subjectVersion, title, input.teamId, JSON.stringify(rules), ctx.anonymous ? null : ctx.userId],
-      )
-    ).rows[0].id as string
-    await audit(tx, ctx, 'core.approval_requests', id, 'requested', null, { subjectType: input.subjectType, subjectId: input.subjectId, version: input.subjectVersion, title, stages: stages.map((s) => s.key) })
-    return id
-  })
+  const workflow = await loadWorkflow(tx, ctx.workspaceId, input.subjectType)
+  if (!workflow) throw new WorkflowNotFound()
+  const rules = await rulesFor(tx, workflow, input.teamId)
+  const stages = rules.stages
+  const open = (await tx.query(`select 1 from core.approval_requests where workspace_id = $1 and subject_type = $2 and subject_id = $3 and status = 'open'`, [ctx.workspaceId, input.subjectType, input.subjectId])).rows
+  if (open.length) throw new AlreadyOpen()
+  const id = (
+    await tx.query(
+      `insert into core.approval_requests (workspace_id, workflow_id, subject_type, subject_id, subject_version, title, team_id, rules, requested_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+      [ctx.workspaceId, workflow.id, input.subjectType, input.subjectId, input.subjectVersion, title, input.teamId, JSON.stringify(rules), ctx.anonymous ? null : ctx.userId],
+    )
+  ).rows[0].id as string
+  await audit(tx, ctx, 'core.approval_requests', id, 'requested', null, { subjectType: input.subjectType, subjectId: input.subjectId, version: input.subjectVersion, title, stages: stages.map((s) => s.key) })
+  return id
+}
+
+/**
+ * The item's open request, opened now if there is none. For an app that asks on the item's behalf (Launch opens one when its first answer is given): the
+ * app has already decided who may act, so no request permission is checked here. Returns the request's id.
+ */
+export async function ensureApprovalRequest(db: Db, ctx: RequestContext, input: OpenInput): Promise<string> {
+  const subject = subjectFor(input.subjectType)
+  const find = async (q: Queryable) =>
+    (await q.query(`select id from core.approval_requests where workspace_id = $1 and subject_type = $2 and subject_id = $3 and status = 'open'`, [ctx.workspaceId, input.subjectType, input.subjectId])).rows[0]?.id as string | undefined
+  const existing = await find(db)
+  if (existing) return existing
+  try {
+    return await db.transaction((tx) => openIn(tx, ctx, subject, input))
+  } catch (e) {
+    // Someone else opened it at the same moment: use theirs.
+    const now = await find(db)
+    if (now) return now
+    throw e
+  }
 }
 
 export type ApprovalView = ApprovalRequestRow & {
@@ -373,10 +414,11 @@ export type ApprovalView = ApprovalRequestRow & {
   people: Record<string, string>
 }
 
-async function view(db: Queryable, ctx: RequestContext, request: StoredRequest): Promise<ApprovalView> {
+async function view(db: Queryable, ctx: RequestContext, request: StoredRequest, version = request.subjectVersion): Promise<ApprovalView> {
+  const rules = await rulesNow(db, ctx.workspaceId, request)
   const assignments = await loadAssignments(db, ctx.workspaceId, request.workflowId)
   const decisions = await loadDecisions(db, request.id)
-  const st = standing(request.rules, assignments, request.teamId, decisions, request.subjectVersion)
+  const st = standing(rules, assignments, request.teamId, decisions, version)
   const ids = [...new Set([...assignments.map((a) => a.userId), ...decisions.map((d) => d.userId).filter((x): x is string => !!x)])]
   const names = ids.length
     ? (await db.query(`select u.id, u.display_name from core.users u join core.memberships m on m.user_id = u.id and m.workspace_id = $1 where u.id = any($2::uuid[])`, [ctx.workspaceId, ids])).rows
@@ -387,33 +429,37 @@ async function view(db: Queryable, ctx: RequestContext, request: StoredRequest):
       : st.stages.filter((s) => s.state !== 'waiting' && [...s.reviewers.primary, ...s.reviewers.alternate].includes(ctx.userId)).map((s) => s.key)
   return {
     ...publicRow(request),
+    subjectVersion: version,
     createdAt: request.createdAt,
     closedAt: request.closedAt,
-    rules: request.rules,
+    rules,
     standing: st,
-    history: decisions.map((d) => ({ ...d, stale: d.subjectVersion !== request.subjectVersion })),
+    history: decisions.map((d) => ({ ...d, stale: d.subjectVersion !== version })),
     canAnswer,
     people: Object.fromEntries(names.map((r) => [r.id, r.display_name])),
   }
 }
 
+/** What the app knows about the item right now: its current version, when the app works it out on read (Launch's brief key). Nothing is written. */
+export type ReadOptions = { version?: string }
+
 /** One request with where it stands, or RequestNotFound when it does not exist or this person may not see it. */
-export async function getApprovalRequest(db: Queryable, ctx: RequestContext, id: string): Promise<ApprovalView> {
+export async function getApprovalRequest(db: Queryable, ctx: RequestContext, id: string, opts: ReadOptions = {}): Promise<ApprovalView> {
   const request = await loadRequest(db, ctx.workspaceId, id)
   if (!request) throw new RequestNotFound()
   if (!canSee(ctx, request, await loadAssignments(db, ctx.workspaceId, request.workflowId))) throw new RequestNotFound()
-  return view(db, ctx, request)
+  return view(db, ctx, request, opts.version)
 }
 
 /** The item's open request, else its latest closed one, else null. */
-export async function latestApprovalRequestFor(db: Queryable, ctx: RequestContext, subjectType: string, subjectId: string): Promise<ApprovalView | null> {
+export async function latestApprovalRequestFor(db: Queryable, ctx: RequestContext, subjectType: string, subjectId: string, opts: ReadOptions = {}): Promise<ApprovalView | null> {
   const r = (
     await db.query(`${REQUEST_SQL} where workspace_id = $1 and subject_type = $2 and subject_id = $3 order by (status = 'open') desc, created_at desc limit 1`, [ctx.workspaceId, subjectType, subjectId])
   ).rows[0]
   if (!r) return null
   const request = toRequest(r)
   if (!canSee(ctx, request, await loadAssignments(db, ctx.workspaceId, request.workflowId))) return null
-  return view(db, ctx, request)
+  return view(db, ctx, request, opts.version)
 }
 
 async function close(tx: Queryable, ctx: RequestContext, request: StoredRequest, status: 'approved' | 'rejected' | 'withdrawn'): Promise<void> {
@@ -423,12 +469,23 @@ async function close(tx: Queryable, ctx: RequestContext, request: StoredRequest,
   if (subject?.onClosed) await subject.onClosed(tx, ctx, { ...publicRow(request), status })
 }
 
+export type DecideInput = {
+  outcome: Outcome | string
+  reason: string
+  /** The item's version now, when the app works it out on read: a different one moves the request to it first (every stage reopens). */
+  version?: string
+  /** What a final stage decided past, in the app's own form, instead of the service's (Launch keeps its own list). */
+  openItems?: unknown
+  /** The answer's id, when the app already gave it one (Launch reuses its own answer's id, so the two records match). */
+  decisionId?: string
+}
+
 /**
- * Gives an answer at one stage. Checked against the request's own rules: the stage must be open to this person (approver or backup in its pool), the answer
+ * Gives an answer at one stage. Checked against the request's rules: the stage must be open to this person (approver or backup in its pool), the answer
  * allowed there, and a reason given where the answer needs one. A final stage records the stages it decided past. When the answer settles the request,
- * the request closes and the app's hook runs, in the same transaction. Returns the request as it now stands.
+ * the request closes and the app's hook runs, in the same transaction (unless the kind of item stays open). Returns the request as it now stands.
  */
-export async function decideApproval(db: Db, ctx: RequestContext, requestId: string, stageKey: string, input: { outcome: Outcome | string; reason: string }): Promise<ApprovalView> {
+export async function decideApproval(db: Db, ctx: RequestContext, requestId: string, stageKey: string, input: DecideInput): Promise<ApprovalView> {
   if (ctx.anonymous) throw new CannotDecide('not_reviewer')
   const reason = (input.reason ?? '').trim().slice(0, 4000)
   return db.transaction(async (tx) => {
@@ -437,29 +494,35 @@ export async function decideApproval(db: Db, ctx: RequestContext, requestId: str
     const assignments = await loadAssignments(tx, ctx.workspaceId, request.workflowId)
     if (!canSee(ctx, request, assignments)) throw new RequestNotFound()
     if (request.status !== 'open') throw new RequestClosed()
+    if (input.version !== undefined && input.version !== request.subjectVersion) {
+      await tx.query(`update core.approval_requests set subject_version = $2, updated_at = now() where id = $1`, [request.id, input.version])
+      await audit(tx, ctx, 'core.approval_requests', request.id, 'new version', { version: request.subjectVersion }, { version: input.version, title: request.title })
+      request.subjectVersion = input.version
+    }
+    const rules = await rulesNow(tx, ctx.workspaceId, request)
     const decisions = await loadDecisions(tx, request.id)
-    const before = standing(request.rules, assignments, request.teamId, decisions, request.subjectVersion)
-    const problem = decideProblem(request.rules, before, stageKey, ctx.userId, input.outcome, reason)
+    const before = standing(rules, assignments, request.teamId, decisions, request.subjectVersion)
+    const problem = decideProblem(rules, before, stageKey, ctx.userId, input.outcome, reason)
     if (problem) throw new CannotDecide(problem)
-    const isFinal = request.rules.stages.find((s) => s.key === stageKey)?.isFinal ?? false
-    const items = isFinal ? openItems(before) : null
+    const isFinal = rules.stages.find((s) => s.key === stageKey)?.isFinal ?? false
+    const items = input.openItems !== undefined ? input.openItems : isFinal ? openItems(before) : null
     const made = (
       await tx.query(
-        `insert into core.approval_decisions (workspace_id, request_id, stage_key, user_id, user_name, outcome, reason, subject_version, open_items)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id, created_at`,
-        [ctx.workspaceId, request.id, stageKey, ctx.userId, ctx.displayName || ctx.email, input.outcome, reason, request.subjectVersion, items ? JSON.stringify(items) : null],
+        `insert into core.approval_decisions (id, workspace_id, request_id, stage_key, user_id, user_name, outcome, reason, subject_version, open_items)
+         values (coalesce($10::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id, created_at`,
+        [ctx.workspaceId, request.id, stageKey, ctx.userId, ctx.displayName || ctx.email, input.outcome, reason, request.subjectVersion, items == null ? null : JSON.stringify(items), input.decisionId ?? null],
       )
     ).rows[0]
     await tx.query(`update core.approval_requests set updated_at = now() where id = $1`, [request.id])
     await audit(tx, ctx, 'core.approval_decisions', made.id, 'answered', null, { request: request.title, stage: stageKey, outcome: input.outcome, reason })
     const after = standing(
-      request.rules,
+      rules,
       assignments,
       request.teamId,
       [...decisions, { id: made.id, stageKey, userId: ctx.userId, userName: ctx.displayName || ctx.email, outcome: input.outcome as Outcome, reason, subjectVersion: request.subjectVersion, createdAt: new Date(made.created_at).toISOString() }],
       request.subjectVersion,
     )
-    if (after.outcome !== 'open') await close(tx, ctx, request, after.outcome)
+    if (after.outcome !== 'open' && !SUBJECTS.get(request.subjectType)?.staysOpen) await close(tx, ctx, request, after.outcome)
     return view(tx, ctx, (await loadRequest(tx, ctx.workspaceId, request.id))!)
   })
 }
@@ -490,4 +553,30 @@ export async function withdrawApprovalRequest(db: Db, ctx: RequestContext, reque
     if (!mine && (ctx.anonymous || ctx.external || ctx.role !== 'owner')) throw new MayNotWithdraw()
     await close(tx, ctx, request, 'withdrawn')
   })
+}
+
+/**
+ * Ends a person's reviewing when they leave the workspace, in every workflow: where they were the workspace's approver for a stage, its backup takes over (so
+ * the stage stays covered); where they were a backup, they are dropped; a team's own approver for a stage is dropped with the team's backup, so the team uses
+ * the workspace's. The same rule Launch has used. Runs inside the caller's transaction. Returns how many stages passed to a backup and how many roles ended.
+ */
+export async function handOverApprovalRoles(tx: Queryable, workspaceId: string, userId: string): Promise<{ promoted: number; ended: number }> {
+  const mine = (await tx.query(`select id, stage_id, team_id, role from core.approval_reviewers where workspace_id = $1 and user_id = $2`, [workspaceId, userId])).rows
+  let promoted = 0
+  for (const a of mine) {
+    if (a.role !== 'primary') continue
+    if (a.team_id) {
+      await tx.query(`delete from core.approval_reviewers where workspace_id = $1 and stage_id = $2 and team_id = $3 and id <> $4`, [workspaceId, a.stage_id, a.team_id, a.id])
+    } else {
+      const backup = (
+        await tx.query(`select id from core.approval_reviewers where workspace_id = $1 and stage_id = $2 and team_id is null and role = 'alternate' and user_id <> $3 order by created_at, id limit 1`, [workspaceId, a.stage_id, userId])
+      ).rows[0]
+      if (backup) {
+        await tx.query(`update core.approval_reviewers set role = 'primary' where id = $1`, [backup.id])
+        promoted += 1
+      }
+    }
+  }
+  await tx.query(`delete from core.approval_reviewers where workspace_id = $1 and user_id = $2`, [workspaceId, userId])
+  return { promoted, ended: mine.length }
 }
