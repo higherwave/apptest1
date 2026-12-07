@@ -6,6 +6,7 @@ import type { Queryable } from './db.js'
 import { stepLabel } from '../shared/launch.mjs'
 import { VERDICT_LABEL } from './closed-loop-verdict.js'
 import { T } from '../shared/terms.mjs'
+import { APPROVAL_MESSAGE_KINDS } from './approvals.js'
 
 export const INBOX_DAYS = 60
 /** The bell has two lists, Unread and History; each shows up to this many of the newest. */
@@ -13,7 +14,7 @@ export const INBOX_LIMIT = 30
 export type InboxItem = { id: string; kind: string; title: string; detail: string | null; path: string; at: string; read: boolean }
 
 const LAUNCH_KINDS = ['launch.requested', 'launch.answered', 'launch.decided', 'launch.ready_for_signoff', 'launch.reopened', 'launch.escalated', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'launch.reviewer_away', 'launch.storyboard', 'launch.requirements_locked', 'launch.requirements_reopened']
-export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest']
+export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest', ...APPROVAL_MESSAGE_KINDS]
 
 type Row = { id: string; kind: string; payload: Record<string, any>; created_at: string | Date; read_at: string | Date | null; launch_name: string | null }
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -49,6 +50,17 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
       return { title: lines.length === 1 ? lines[0] : `${plural(Array.isArray(payload.items) ? payload.items.length : lines.length || 1, 'alert', 'alerts')} in Conversational Intelligence`, detail: lines.length > 1 ? lines.join('. ') : null, path: one && first ? `/pulse/topics/${first.topicId}` : '/pulse' }
     }
     case 'pulse.digest': return { title: 'Your weekly Conversational Intelligence digest', detail: typeof payload.added === 'number' ? `${plural(payload.added, 'new signal', 'new signals')}, ${plural(Number(payload.topics ?? 0), 'topic', 'topics')} in Top Priorities` : null, path: '/pulse' }
+    // Shared approvals (slice A3b): the payload carries the kind of item, its title and where to answer.
+    case 'approval.requested':
+    case 'approval.changes_requested':
+    case 'approval.decided': {
+      const item = `${typeof payload.subjectLabel === 'string' ? payload.subjectLabel : 'An item'}: ${typeof payload.title === 'string' ? payload.title : 'untitled'}`
+      const where = typeof payload.path === 'string' && payload.path.startsWith('/') ? payload.path : '/'
+      const stage = typeof payload.stageName === 'string' ? payload.stageName : null
+      if (kind === 'approval.requested') return { title: payload.reopened ? `${item}: changed, please answer again` : `${item}: your answer is needed`, detail: stage, path: where }
+      if (kind === 'approval.changes_requested') return { title: `${item}: changes requested`, detail: stage && typeof payload.by === 'string' ? `${payload.by}, at ${stage}` : stage, path: where }
+      return { title: `${item}: ${payload.outcome === 'approved' ? 'approved' : 'not approved'}`, detail: null, path: where }
+    }
     default: return { title: 'Signal Flow', detail: null, path: '/' }
   }
 }

@@ -16,6 +16,8 @@ registerApprovalSubject({
   label: 'Launch',
   staysOpen: true,
   followsSettings: true,
+  // Launch keeps its own emails, bell entries and Slack thread (server/launch-notices.ts, launch-slack.ts); the service sends nothing for it.
+  sendsOwnMessages: true,
   // The brief the answers are given on now: worked out on read from the published requirements and the brief notes, never stored.
   currentVersions: async (db, workspaceId, ids) => {
     const out = new Map<string, string>()

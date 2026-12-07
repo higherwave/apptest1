@@ -1343,6 +1343,15 @@ paths:
                       sent: { type: integer }
                       held: { type: integer, description: 'Kept, not sent: the recipient limit is on, or the address is a placeholder.' }
                       failed: { type: integer }
+                  approvals:
+                    type: object
+                    description: Messages of the shared approvals service for kinds of item that do not send their own (not Launch), from the same run.
+                    required: [sent, held, failed, requests]
+                    properties:
+                      sent: { type: integer }
+                      held: { type: integer }
+                      failed: { type: integer }
+                      requests: { type: integer, description: 'Open or recently closed requests looked at.' }
                   pulse:
                     type: object
                     description: 'What the same run did for Pulse (absent if that step failed). `paused` is true while scheduled Pulse updates are switched off (PULSE_SCHEDULED_UPDATES is not `true`): nothing is read and no topics change.'

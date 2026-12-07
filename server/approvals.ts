@@ -57,6 +57,8 @@ export type ApprovalSubject = {
   currentVersions?: (db: Queryable, workspaceId: string, subjectIds: string[]) => Promise<Map<string, string>>
   /** Where in the app a stage of this item is answered, for lists and messages. */
   path?: (request: ApprovalRequestRow, stageKey: string) => string
+  /** The app sends its own messages about these requests (Launch: its emails, bell entries and Slack thread), so the service sends none (slice A3b). */
+  sendsOwnMessages?: boolean
 }
 
 const SUBJECTS = new Map<string, ApprovalSubject>()
@@ -648,6 +650,65 @@ export async function approvalsWaitingOn(db: Queryable, ctx: RequestContext): Pr
         stageKey: stage.key, stageName: stage.name, role: approver ? 'approver' : 'backup', covering: backup && stage.active.includes(ctx.userId), reopened: stage.reopened,
         askedAt: request.createdAt, path: subject.path ? subject.path(publicRow(request), stage.key) : null,
       })
+    }
+  }
+  return out
+}
+
+// What messages are due (slice A3b) ---------------------------------------------------------------------------------------------------------------------
+
+export type ApprovalMessageKind = 'approval.requested' | 'approval.changes_requested' | 'approval.decided'
+export const APPROVAL_MESSAGE_KINDS: ApprovalMessageKind[] = ['approval.requested', 'approval.changes_requested', 'approval.decided']
+export type DueMessage = {
+  kind: ApprovalMessageKind
+  /** The recipient's user id. */
+  to: string
+  /** Once per recipient: the same key is never sent twice. */
+  key: string
+  /** Titles and names only, never the item's content. */
+  payload: { requestId: string; subjectType: string; subjectLabel: string; subjectId: string; title: string; path: string | null; stageKey?: string; stageName?: string; reopened?: boolean; by?: string; outcome?: 'approved' | 'rejected' }
+}
+
+/** The kinds of item the service sends messages for: every registered kind that does not send its own. */
+export function kindsWithMessages(): string[] {
+  return [...SUBJECTS.values()].filter((s) => !s.sendsOwnMessages).map((s) => s.type)
+}
+
+/**
+ * Every message this request calls for as it stands now, each with its once-only key; the sender drops those already sent, so this can run after any
+ * change and again from the hourly job. While open: "your answer is needed" to each person a reached stage is asking now (its approvers, or the backups
+ * covering for approvers who are away; for a stage that needs everyone, those who have not answered), again for a new version of the item. To the person
+ * who asked: each request for changes on the current version, and the result when the request closes approved or rejected (not when they gave the closing
+ * answer themselves). Nothing for a withdrawn request, nor for a kind of item that sends its own messages. Nothing is written.
+ */
+export async function approvalMessagesDue(db: Queryable, workspaceId: string, requestId: string): Promise<DueMessage[]> {
+  const request = await loadRequest(db, workspaceId, requestId)
+  const subject = request ? SUBJECTS.get(request.subjectType) : undefined
+  if (!request || !subject || subject.sendsOwnMessages || request.status === 'withdrawn') return []
+  const version = (await subject.currentVersions?.(db, workspaceId, [request.subjectId]))?.get(request.subjectId) ?? request.subjectVersion
+  const decisions = await loadDecisions(db, request.id)
+  const st = standing(await rulesNow(db, workspaceId, request), await loadAssignments(db, workspaceId, request.workflowId), request.teamId, decisions, version)
+  const row = publicRow(request)
+  const base = { requestId: request.id, subjectType: request.subjectType, subjectLabel: subject.label, subjectId: request.subjectId, title: request.title }
+  const pathOf = (stageKey: string) => (subject.path ? subject.path(row, stageKey) : null)
+  const out: DueMessage[] = []
+  if (request.status === 'open') {
+    for (const stage of st.stages) {
+      if (stage.state !== 'open') continue
+      for (const to of stage.needs === 'all' ? stage.waitingOn : stage.active) {
+        out.push({ kind: 'approval.requested', to, key: `approval:${request.id}:${stage.key}:${version}:requested`, payload: { ...base, path: pathOf(stage.key), stageKey: stage.key, stageName: stage.name, reopened: stage.reopened } })
+      }
+    }
+  }
+  const asker = request.requestedBy
+  if (asker) {
+    const names = new Map(st.stages.map((x) => [x.key, x.name]))
+    for (const d of decisions) {
+      if (d.outcome !== 'request_changes' || d.subjectVersion !== version || d.userId === asker) continue
+      out.push({ kind: 'approval.changes_requested', to: asker, key: `approval:${request.id}:changes:${d.id}`, payload: { ...base, path: pathOf(d.stageKey), stageKey: d.stageKey, stageName: names.get(d.stageKey) ?? d.stageKey, by: d.userName } })
+    }
+    if ((request.status === 'approved' || request.status === 'rejected') && decisions.at(-1)?.userId !== asker) {
+      out.push({ kind: 'approval.decided', to: asker, key: `approval:${request.id}:${request.status}`, payload: { ...base, path: pathOf(decisions.at(-1)?.stageKey ?? ''), outcome: request.status } })
     }
   }
   return out

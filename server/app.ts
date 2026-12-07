@@ -13,6 +13,7 @@ import { noticeAnswered, noticeVerdict, requestAnswers, sweepLaunch, sweepLaunch
 import { addLink, answerStep, BadAnswer, RequirementsNotPublished, BadLink, createLaunch, getLaunch, getProjectLaunch, LaunchExists, LaunchNotFound, LinkNotFound, listLaunches, NeedsRationale, NoThemes, NotTheReviewer, removeLink, setUpLaunch, StepNotUsed } from './launches.js'
 import { approvalsOverview, BackupNeedsApprover, BadStep, ExternalAllTeams, NoAlternate, SamePerson, saveApprovalStep, setReviewerUnavailable, teamGaps } from './reviewers.js'
 import { approvalsWaitingOn } from './approvals.js'
+import { runApprovalMessages } from './approval-messages.js'
 import { requestContext } from './context.js'
 import { getMailer, type Mailer } from './mailer.js'
 import { startThread } from './launch-slack.js'
@@ -2666,12 +2667,17 @@ export function createApp(options: AppOptions = {}) {
       console.error('pulse alerts failed', err instanceof Error ? err.message : err)
       return null
     })
+    // Shared approvals: messages for kinds of item that do not send their own (a stage reached, a retry of a held or failed email). Never fails the reminders.
+    const approvals = await runApprovalMessages({ db: platformDb(), env, mailer }).catch((err) => {
+      console.error('approval messages failed', err instanceof Error ? err.message : err)
+      return null
+    })
     // And the weekly digest: Monday morning where each owner or leader is, once a week, only when something moved.
     const pulseDigest = await runPulseDigest({ db: platformDb(), env, mailer }).catch((err) => {
       console.error('pulse digest failed', err instanceof Error ? err.message : err)
       return null
     })
-    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(closedLoop ? { closedLoop } : {}), ...(pulseAlerts ? { pulseAlerts } : {}), ...(pulseDigest ? { pulseDigest } : {}) })
+    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(closedLoop ? { closedLoop } : {}), ...(pulseAlerts ? { pulseAlerts } : {}), ...(pulseDigest ? { pulseDigest } : {}), ...(approvals ? { approvals } : {}) })
   })
 
   return app

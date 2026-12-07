@@ -7979,6 +7979,14 @@ export interface operations {
                             held: number;
                             failed: number;
                         };
+                        /** @description Messages of the shared approvals service for kinds of item that do not send their own (not Launch), from the same run. */
+                        approvals?: {
+                            sent: number;
+                            held: number;
+                            failed: number;
+                            /** @description Open or recently closed requests looked at. */
+                            requests: number;
+                        };
                         /** @description What the same run did for Pulse (absent if that step failed). `paused` is true while scheduled Pulse updates are switched off (PULSE_SCHEDULED_UPDATES is not `true`): nothing is read and no topics change. */
                         pulse?: {
                             paused?: boolean;
