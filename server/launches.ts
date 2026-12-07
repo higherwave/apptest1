@@ -3,6 +3,7 @@
 // internal section; only a step's approver writes it. Answers are never overwritten: a new answer is a new row, and an answer given on an earlier
 // brief shows as reopened. Who covers a step comes from shared/launch.mjs (reviewersFor), set up under Settings, Approvals.
 import { activeFor, isAnswerFor, isStep, LAUNCH_STEPS, rationaleRequired, reviewersFor, stepLabel, stepState, stepUsed, type Assignment } from '../shared/launch.mjs'
+import { mirrorLaunchApprovals } from './launch-approvals.js'
 import type { Db, Queryable } from './db.js'
 import type { RequestContext } from './context.js'
 import { getProjectSummary } from './projects.js'
@@ -130,6 +131,12 @@ function viewerOf(ctx: RequestContext, row: Row, cover: Cover): Viewer | null {
   if (steps.length) return { kind: 'reviewer', canSetUp: false, steps }
   if (ctx.role === 'owner') return { kind: 'leader', canSetUp: false, steps }
   return null
+}
+
+/** The brief a launch's answers are given on now (its item version on the shared approvals service). Null when the launch does not exist. */
+export async function launchBriefKey(db: Queryable, workspaceId: string, launchId: string): Promise<string | null> {
+  const row = (await db.query(`${LAUNCH_SQL} where l.id = $1 and l.workspace_id = $2`, [launchId, workspaceId])).rows[0] as Row | undefined
+  return row ? (await currentBrief(db, row)).key : null
 }
 
 async function currentBrief(db: Queryable, row: Row): Promise<{ key: string; at: string; specId: string | null }> {
@@ -355,6 +362,8 @@ export async function answerStep(db: Db, ctx: RequestContext, launchId: string, 
       )
     ).rows[0]
     await audit(tx, ctx, 'delivery.launch_answers', made.id, 'answered', null, { launch: row.name, step: stepLabel(step), answer: input.answer, rationale })
+    // The shared approvals copy follows (slice A2b: Launch still reads its own tables).
+    await mirrorLaunchApprovals(tx, ctx.workspaceId)
   })
 }
 

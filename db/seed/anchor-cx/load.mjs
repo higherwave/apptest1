@@ -294,6 +294,8 @@ export async function loadAnchorCx(db, { workspaceId: WS, userId: USER, replaceH
   }
 
   await relinkExampleWorkflow(db, WS, USER);
+  // The shared approvals copy of the launch's approvers and answers (migration 0086).
+  await q('select delivery.mirror_launch_approvals($1)', [WS]);
 
   return summarize(db);
 }

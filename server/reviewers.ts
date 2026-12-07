@@ -6,6 +6,7 @@ import type { RequestContext } from './context.js'
 import { MemberNotFound } from './members.js'
 import { TeamNotFound } from './team-admin.js'
 import { T } from '../shared/terms.mjs'
+import { mirrorLaunchApprovals } from './launch-approvals.js'
 
 export class ExternalAllTeams extends Error {}
 export class BadStep extends Error {}
@@ -156,6 +157,8 @@ export async function saveApprovalStep(db: Db, ctx: RequestContext, step: string
         await tx.query(`insert into core.team_launch_steps (team_id, step, used) values ($1, $2, $3) on conflict (team_id, step) do update set used = excluded.used`, [teamId, step, used])
       }
     }
+    // The shared approvals copy follows (slice A2b: Launch still reads its own tables).
+    await mirrorLaunchApprovals(tx, ctx.workspaceId)
     const after = summary(await approvalsOverview(tx, ctx.workspaceId), step)
     // terms:ignore  the verb is stored in the audit log: history is not re-worded when the vocabulary changes
     if (JSON.stringify(before) !== JSON.stringify(after)) await audit(tx, ctx, 'core.reviewer_assignments', null, 'approvers changed', { step, ...before }, { step, ...after })

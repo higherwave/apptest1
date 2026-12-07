@@ -1,6 +1,8 @@
 // Who can use the workspace. A member is an invitation: a core.users row (the email) plus a core.memberships row (the
 // role). The person's first Google sign-in links it to their account (see context.ts). Only owners change anything.
 import type { Db, Queryable } from './db.js'
+import { mirrorLaunchApprovals } from './launch-approvals.js'
+import { handOverApprovalRoles } from './approvals.js'
 import type { RequestContext } from './context.js'
 import { ApiError } from './errors.js'
 import { LAUNCH_STEPS } from '../shared/launch.mjs'
@@ -201,6 +203,11 @@ export async function removeMember(db: Db, ctx: RequestContext, id: string): Pro
     if (user) await tx.query(`delete from core.team_memberships where workspace_id = $1 and user_id = $2`, [ctx.workspaceId, user.id])
     // And out of every approval: a backup takes over from an approver who leaves, and a step nobody else covers shows as "approver missing".
     const handed = user ? await handOverApprovals(tx, ctx.workspaceId, user.id) : { promoted: 0, ended: 0 }
+    if (user) {
+      // The shared approvals: Launch's copy follows its tables; any other workflow hands over by the same rule.
+      await mirrorLaunchApprovals(tx, ctx.workspaceId)
+      await handOverApprovalRoles(tx, ctx.workspaceId, user.id)
+    }
     // Their open sessions end now, not when the cookie expires.
     if (user?.auth_subject) await tx.query(`delete from public.auth_session where user_id = $1`, [user.auth_subject])
     await audit(tx, ctx, 'removed', id, { email: before.email, role: before.role, ...(handed.ended ? { approvals: handed.ended, passedToBackup: handed.promoted } : {}) }, null)

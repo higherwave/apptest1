@@ -66,6 +66,7 @@ export async function fillDemoLoop(db: Db, slug: string, projectName: string, to
       if (started !== goDay) {
         say(`moving the final go from ${goDay} to ${started} (45 days ago), so there is something to read`)
         await tx.query(`update delivery.launch_answers set answered_at = $2::date + time '12:00' where id = $1`, [go.id, started])
+        await tx.query('select delivery.mirror_launch_approvals($1)', [ws.id]) // the shared approvals copy follows
       } else say(`the final go is on ${goDay}`)
 
       const topic = (await tx.query(`select id, title from core.pulse_topics where workspace_id = $1 and status = 'active' and title ilike $2 order by created_at limit 1`, [ws.id, `%${topicWords}%`])).rows[0]
