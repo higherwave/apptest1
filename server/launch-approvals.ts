@@ -7,10 +7,26 @@
 import { registerApprovalSubject, type ApprovalView } from './approvals.js'
 import type { Outcome } from './approval-rules.js'
 import type { Queryable } from './db.js'
+import { launchBriefKey } from './launches.js'
 
 export const LAUNCH_SUBJECT = 'launch'
 
-registerApprovalSubject({ type: LAUNCH_SUBJECT, label: 'Launch', staysOpen: true, followsSettings: true })
+registerApprovalSubject({
+  type: LAUNCH_SUBJECT,
+  label: 'Launch',
+  staysOpen: true,
+  followsSettings: true,
+  // The brief the answers are given on now: worked out on read from the published requirements and the brief notes, never stored.
+  currentVersions: async (db, workspaceId, ids) => {
+    const out = new Map<string, string>()
+    for (const id of ids) {
+      const key = await launchBriefKey(db, workspaceId, id)
+      if (key) out.set(id, key)
+    }
+    return out
+  },
+  path: (request, stageKey) => `/launches/${request.subjectId}?step=${stageKey}`,
+})
 
 /** Brings the workspace's shared copy of Launch's approvals in step with Launch's tables. Call inside the transaction that changed them: Launch reads the copy. */
 export async function mirrorLaunchApprovals(db: Queryable, workspaceId: string): Promise<void> {

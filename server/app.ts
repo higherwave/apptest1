@@ -12,6 +12,7 @@ import { AlreadyMember, ExternalNeedsViewer, ExternalNoTeams, inviteMember, Last
 import { noticeAnswered, noticeVerdict, requestAnswers, sweepLaunch, sweepLaunches, tellAlternatesCover } from './launch-notices.js'
 import { addLink, answerStep, BadAnswer, RequirementsNotPublished, BadLink, createLaunch, getLaunch, getProjectLaunch, LaunchExists, LaunchNotFound, LinkNotFound, listLaunches, NeedsRationale, NoThemes, NotTheReviewer, removeLink, setUpLaunch, StepNotUsed } from './launches.js'
 import { approvalsOverview, BackupNeedsApprover, BadStep, ExternalAllTeams, NoAlternate, SamePerson, saveApprovalStep, setReviewerUnavailable, teamGaps } from './reviewers.js'
+import { approvalsWaitingOn } from './approvals.js'
 import { requestContext } from './context.js'
 import { getMailer, type Mailer } from './mailer.js'
 import { startThread } from './launch-slack.js'
@@ -612,6 +613,11 @@ export function createApp(options: AppOptions = {}) {
     requireLeader(c, `launch ${T.approvers}`)
     c.header('Cache-Control', 'private, no-store')
     return c.json(await approvalsOverview(getDb(), c.get('ctx').workspaceId))
+  })
+  // What waits on the caller across every kind of item (shared approvals, slice A3a). Read-only; the page comes with Harmonic's first approval.
+  app.get('/approvals/waiting', withReadContext, async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ data: await approvalsWaitingOn(getDb(), c.get('ctx')) })
   })
   app.put('/approvals/steps/:step', withContext, async (c) => {
     requireLeader(c, `launch ${T.approvers}`)

@@ -812,6 +812,25 @@ paths:
               schema: { $ref: '#/components/schemas/ApprovalsOverview' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /approvals/waiting:
+    get:
+      operationId: getApprovalsWaiting
+      summary: >
+        What is waiting on the caller across every kind of item (shared approvals, slice A3a): one entry per stage of an open request that is reached, has
+        an approver, has no answer on the item's current version, and that the caller approves or backs up. Oldest request first. For a Launch this is the
+        same as the Launches page's "Waiting on you". The read-only visitor gets an empty list; an external person is refused (403) for now.
+      responses:
+        '200':
+          description: What waits on the caller.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/ApprovalWaitingItem' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
   /approvals/steps/{step}:
     put:
       operationId: saveApprovalStep
@@ -7351,6 +7370,23 @@ components:
         approver: { oneOf: [{ $ref: '#/components/schemas/ApprovalPerson' }, { type: 'null' }] }
         backup: { oneOf: [{ $ref: '#/components/schemas/ApprovalPerson' }, { type: 'null' }] }
         teams: { type: array, items: { $ref: '#/components/schemas/ApprovalTeamCell' }, description: 'One per team, in the order of `teams`.' }
+    ApprovalWaitingItem:
+      type: object
+      required: [requestId, subjectType, subjectLabel, subjectId, title, teamId, stageKey, stageName, role, covering, reopened, askedAt, path]
+      properties:
+        requestId: { type: string }
+        subjectType: { type: string, description: "The kind of item, as stored ('launch')." }
+        subjectLabel: { type: string, description: 'What people call this kind of item.' }
+        subjectId: { type: string }
+        title: { type: string }
+        teamId: { type: string, nullable: true }
+        stageKey: { type: string }
+        stageName: { type: string }
+        role: { type: string, enum: [approver, backup] }
+        covering: { type: boolean, description: 'A backup asked now because every approver of the stage is away.' }
+        reopened: { type: boolean, description: 'Answered on an older version; the new version needs an answer.' }
+        askedAt: { type: string, format: date-time }
+        path: { type: string, nullable: true, description: 'Where in the app the stage is answered.' }
     ApprovalsOverview:
       type: object
       required: [steps, teams, people, gaps]

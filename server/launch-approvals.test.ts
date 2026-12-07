@@ -8,7 +8,7 @@ import { T } from '../shared/terms.mjs'
 import { createApp } from './app.js'
 import { createDemoDatabase, setApprovers } from './test-utils.js'
 import { launchBriefKey, launchForSystem } from './launches.js'
-import { latestApprovalRequestFor } from './approvals.js'
+import { approvalsWaitingOn, latestApprovalRequestFor } from './approvals.js'
 import { LAUNCH_SUBJECT, launchAnswerFor, launchStatesFrom, outcomeForLaunchAnswer } from './launch-approvals.js'
 import type { Db } from './db.js'
 import type { RequestContext } from './context.js'
@@ -23,7 +23,7 @@ const headers = { authorization: 'Bearer s3cret', 'content-type': 'application/j
 
 async function fixture(options: { anchor?: boolean } = {}) {
   const { pglite: pg, db: root } = await createDemoDatabase(options)
-  const as = (who?: string) => createApp({ env: { ...TOKEN, ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => root })
+  const as = (who?: string) => createApp({ env: { ...TOKEN, ...(who ? { DEV_USER_EMAIL: who.includes('@') ? who : `${who}@demo.signalflow.example` } : {}) }, getDb: () => root })
   const call = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) =>
     app.request(`/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   const owner = as()
@@ -62,11 +62,7 @@ async function agree(f: Awaited<ReturnType<typeof fixture>>, launchId: string, n
   const old = (await launchForSystem(f.db, f.ws, launchId))!
   const answers = (await f.db.query(`select id from delivery.launch_answers where launch_id = $1 order by id`, [launchId])).rows.map((r) => r.id as string)
   const view = await latestApprovalRequestFor(f.db, f.system, LAUNCH_SUBJECT, launchId, { version: (await launchBriefKey(f.db, f.ws, launchId))! })
-  if (!answers.length) {
-    assert.equal(view, null, `${note}: no answers, no request`)
-    return false
-  }
-  assert.ok(view, `${note}: a launch with answers has a request`)
+  assert.ok(view, `${note}: every launch has a request, answered or not`)
   assert.equal(view.status, 'open', `${note}: a launch's request never closes`)
   const used = old.steps.filter((s) => s.used)
   assert.deepEqual(view.standing.stages.map((s) => s.key), used.map((s) => s.step), `${note}: the steps the team uses`)
@@ -85,7 +81,25 @@ async function agree(f: Awaited<ReturnType<typeof fixture>>, launchId: string, n
     const a = (await f.db.query(`select step, answer, rationale, brief_key from delivery.launch_answers where id = $1`, [d.id])).rows[0]
     assert.deepEqual([d.stageKey, launchAnswerFor(d.stageKey, d.outcome), d.reason, d.subjectVersion], [a.step, a.answer, a.rationale, a.brief_key], `${note}: answer ${d.id}`)
   }
-  return true
+  await waitingAgrees(f, note)
+  return answers.length > 0
+}
+
+/** For every member, the shared list of what waits on them (slice A3a) is exactly the Launches page's "Waiting on you". */
+async function waitingAgrees(f: Awaited<ReturnType<typeof fixture>>, note: string) {
+  const emails = (await f.db.query(`select u.email from core.memberships m join core.users u on u.id = m.user_id where m.workspace_id = $1 and not coalesce(m.is_external, false) order by u.email`, [f.ws])).rows.map((r) => r.email as string)
+  for (const email of emails) {
+    const app = f.as(email)
+    const launches = (await (await f.call(app, 'GET', '/launches')).json()).data as { id: string; waitingOnYou: string[] }[]
+    const res = await f.call(app, 'GET', '/approvals/waiting')
+    assert.equal(res.status, 200, `${note}: ${email} may ask what waits on them`)
+    const waiting = (await res.json()).data as { subjectType: string; subjectId: string; stageKey: string }[]
+    assert.deepEqual(
+      waiting.filter((w) => w.subjectType === LAUNCH_SUBJECT).map((w) => `${w.subjectId}|${w.stageKey}`).sort(),
+      launches.flatMap((l) => l.waitingOnYou.map((s) => `${l.id}|${s}`)).sort(),
+      `${note}: what waits on ${email}`,
+    )
+  }
 }
 
 test('the words map both ways: every Launch answer has one outcome and comes back as itself', () => {
@@ -122,6 +136,9 @@ test('through a whole launch (answers, a changed mind, a step turned off, Go the
   // A new brief reopens every answer; a new answer counts again.
   assert.equal((await f.call(alex, 'PATCH', `/launches/${launch.id}`, { briefNotes: 'Now includes the reminder emails.' })).status, 200)
   await agree(f, launch.id, 'new brief')
+  const alexWaits = (await (await f.call(alex, 'GET', '/approvals/waiting')).json()).data as { subjectId: string; stageKey: string; reopened: boolean; role: string; path: string; subjectLabel: string }[]
+  const legal = alexWaits.find((w) => w.subjectId === launch.id && w.stageKey === 'legal')!
+  assert.deepEqual([legal.reopened, legal.role, legal.path, legal.subjectLabel], [true, 'approver', `/launches/${launch.id}?step=legal`, 'Launch'], 'a new brief puts an answered step back on the list, marked reopened')
   await f.call(alex, 'PUT', `/launches/${launch.id}/steps/legal`, { answer: 'ready' })
   await agree(f, launch.id, 'answered on the new brief')
   // Sam leaves: marketing passes to its backup.
@@ -137,6 +154,24 @@ test('the Anchor CX demo, as loaded, agrees for every launch', async () => {
   let answered = 0
   for (const l of launches) if (await agree(f, l.id, `launch ${l.id}`)) answered += 1
   assert.ok(answered >= 1, 'the demo has an answered launch to compare')
+  assert.ok(answered < launches.length || launches.length === 1, 'and one with no answers, which still has its request')
+})
+
+test('a renamed launch, and a project moved to another team, carry over to the request; the visitor has nothing waiting', async () => {
+  const f = await fixture()
+  const alex = f.as('alex')
+  const project = (await f.root.query(`select id from core.projects where name = 'Clinic booking, usability round 1'`)).rows[0].id
+  const launch = await (await f.call(alex, 'POST', `/projects/${project}/launch`, {})).json()
+  await f.reviewer('alex', ['legal'])
+  await agree(f, launch.id, 'a new launch nobody has answered')
+  assert.equal((await f.call(alex, 'PATCH', `/launches/${launch.id}`, { name: 'Clinic booking v2' })).status, 200)
+  const req = async () => (await f.db.query(`select title, team_id from core.approval_requests where subject_type = 'launch' and subject_id = $1`, [launch.id])).rows[0]
+  assert.equal((await req()).title, 'Clinic booking v2')
+  const team = (await (await f.call(f.owner, 'POST', '/teams', { name: 'Clinic' })).json()).id
+  assert.equal((await f.call(f.owner, 'PUT', `/teams/${team}/projects/${project}`)).status, 200)
+  assert.equal((await req()).team_id, team)
+  await agree(f, launch.id, 'moved to another team')
+  assert.deepEqual(await approvalsWaitingOn(f.db, { ...f.system, anonymous: true }), [], 'the read-only visitor has nothing waiting')
 })
 
 test('the views Launch reads keep to one workspace: another workspace sees none of their rows', async () => {

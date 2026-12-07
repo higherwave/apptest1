@@ -53,6 +53,10 @@ export type ApprovalSubject = {
   staysOpen?: boolean
   /** Requests follow the workflow and the team's stage settings as they are now, instead of the copy made when the request opened (Launch). */
   followsSettings?: boolean
+  /** The items' versions as they are now, when the app works them out on read (Launch's brief key); an item left out keeps its stored version. */
+  currentVersions?: (db: Queryable, workspaceId: string, subjectIds: string[]) => Promise<Map<string, string>>
+  /** Where in the app a stage of this item is answered, for lists and messages. */
+  path?: (request: ApprovalRequestRow, stageKey: string) => string
 }
 
 const SUBJECTS = new Map<string, ApprovalSubject>()
@@ -579,4 +583,72 @@ export async function handOverApprovalRoles(tx: Queryable, workspaceId: string, 
   }
   await tx.query(`delete from core.approval_reviewers where workspace_id = $1 and user_id = $2`, [workspaceId, userId])
   return { promoted, ended: mine.length }
+}
+
+// What is waiting on a person (slice A3a) ---------------------------------------------------------------------------------------------------------------
+
+export type WaitingItem = {
+  requestId: string
+  subjectType: string
+  /** What people call this kind of item ("Launch"). */
+  subjectLabel: string
+  subjectId: string
+  title: string
+  teamId: string | null
+  stageKey: string
+  stageName: string
+  /** Their place at this stage: the approver, or a backup (who may answer too). */
+  role: 'approver' | 'backup'
+  /** A backup who is asked right now because every approver of the stage is away. */
+  covering: boolean
+  /** It was answered on an older version of the item, and the new version needs an answer. */
+  reopened: boolean
+  askedAt: string
+  path: string | null
+}
+
+/**
+ * Every stage of every open request, of every kind of item, that waits on this person: the stage is reached (in-order workflows), has an approver, has no
+ * answer on the item's current version (for a stage that needs everyone: this person has not answered), and this person approves or backs it up. Oldest
+ * request first. Requests of a kind of item no app has registered are left out. Nothing is written.
+ */
+export async function approvalsWaitingOn(db: Queryable, ctx: RequestContext): Promise<WaitingItem[]> {
+  if (ctx.anonymous) return []
+  const requests = (
+    await db.query(
+      `${REQUEST_SQL} where workspace_id = $1 and status = 'open'
+         and workflow_id in (select s.workflow_id from core.approval_reviewers r join core.approval_workflow_stages s on s.id = r.stage_id where r.workspace_id = $1 and r.user_id = $2)
+       order by created_at, id`,
+      [ctx.workspaceId, ctx.userId],
+    )
+  ).rows.map(toRequest)
+  const versions = new Map<string, Map<string, string>>()
+  for (const type of new Set(requests.map((r) => r.subjectType))) {
+    const subject = SUBJECTS.get(type)
+    if (subject?.currentVersions) versions.set(type, await subject.currentVersions(db, ctx.workspaceId, requests.filter((r) => r.subjectType === type).map((r) => r.subjectId)))
+  }
+  const assignmentsOf = new Map<string, Assignment[]>()
+  const out: WaitingItem[] = []
+  for (const request of requests) {
+    const subject = SUBJECTS.get(request.subjectType)
+    if (!subject) continue
+    if (!assignmentsOf.has(request.workflowId)) assignmentsOf.set(request.workflowId, await loadAssignments(db, ctx.workspaceId, request.workflowId))
+    const assignments = assignmentsOf.get(request.workflowId)!
+    if (!canSee(ctx, request, assignments)) continue
+    const version = versions.get(request.subjectType)?.get(request.subjectId) ?? request.subjectVersion
+    const st = standing(await rulesNow(db, ctx.workspaceId, request), assignments, request.teamId, await loadDecisions(db, request.id), version)
+    for (const stage of st.stages) {
+      if (stage.state !== 'open') continue
+      const approver = stage.reviewers.primary.includes(ctx.userId)
+      const backup = !approver && stage.reviewers.alternate.includes(ctx.userId)
+      if (!approver && !backup) continue
+      if (stage.needs === 'all' && !stage.waitingOn.includes(ctx.userId) && !(backup && stage.waitingOn.length)) continue
+      out.push({
+        requestId: request.id, subjectType: request.subjectType, subjectLabel: subject.label, subjectId: request.subjectId, title: request.title, teamId: request.teamId,
+        stageKey: stage.key, stageName: stage.name, role: approver ? 'approver' : 'backup', covering: backup && stage.active.includes(ctx.userId), reopened: stage.reopened,
+        askedAt: request.createdAt, path: subject.path ? subject.path(publicRow(request), stage.key) : null,
+      })
+    }
+  }
+  return out
 }

@@ -297,6 +297,8 @@ export async function createLaunch(db: Db, ctx: RequestContext, projectId: strin
       )
     ).rows[0]
     await audit(tx, ctx, 'delivery.launches', made.id, 'created', null, { name, project: project.name })
+    // Every launch has its request in the shared approvals copy, answered or not (slice A3a).
+    await mirrorLaunchApprovals(tx, ctx.workspaceId)
     return made.id as string
   })
 }
@@ -317,6 +319,7 @@ export async function setUpLaunch(db: Db, ctx: RequestContext, id: string, patch
     const before = { name: row.name, targetDate: row.target_date, ...(notesChanged ? { briefNotes: row.brief_notes } : {}) }
     const after = { name, targetDate: date, ...(notesChanged ? { briefNotes: notes } : {}) }
     if (JSON.stringify(before) !== JSON.stringify(after)) await audit(tx, ctx, 'delivery.launches', id, notesChanged ? 'brief changed' : 'updated', before, after)
+    await mirrorLaunchApprovals(tx, ctx.workspaceId) // the request's title follows the name
   })
 }
 

@@ -641,6 +641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/approvals/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is waiting on the caller across every kind of item (shared approvals, slice A3a): one entry per stage of an open request that is reached, has an approver, has no answer on the item's current version, and that the caller approves or backs up. Oldest request first. For a Launch this is the same as the Launches page's "Waiting on you". The read-only visitor gets an empty list; an external person is refused (403) for now. */
+        get: operations["getApprovalsWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/approvals/steps/{step}": {
         parameters: {
             query?: never;
@@ -5896,6 +5913,28 @@ export interface components {
             /** @description One per team, in the order of `teams`. */
             teams: components["schemas"]["ApprovalTeamCell"][];
         };
+        ApprovalWaitingItem: {
+            requestId: string;
+            /** @description The kind of item, as stored ('launch'). */
+            subjectType: string;
+            /** @description What people call this kind of item. */
+            subjectLabel: string;
+            subjectId: string;
+            title: string;
+            teamId: string | null;
+            stageKey: string;
+            stageName: string;
+            /** @enum {string} */
+            role: "approver" | "backup";
+            /** @description A backup asked now because every approver of the stage is away. */
+            covering: boolean;
+            /** @description Answered on an older version; the new version needs an answer. */
+            reopened: boolean;
+            /** Format: date-time */
+            askedAt: string;
+            /** @description Where in the app the stage is answered. */
+            path: string | null;
+        };
         ApprovalsOverview: {
             steps: components["schemas"]["ApprovalStep"][];
             teams: {
@@ -7166,6 +7205,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalsOverview"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getApprovalsWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What waits on the caller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApprovalWaitingItem"][];
+                    };
                 };
             };
             401: components["responses"]["Error"];

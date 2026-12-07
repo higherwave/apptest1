@@ -35,6 +35,7 @@ import {
   setStageReviewers,
   setStageUsed,
   withdrawApprovalRequest,
+  approvalsWaitingOn,
   type ApprovalRequestRow,
 } from './approvals.js'
 
@@ -344,4 +345,36 @@ test(`a person who leaves hands over: the workspace ${T.approver}'s stage passes
   assert.deepEqual(counts, { promoted: 1, ended: 3 })
   const left = (await f.root.query(`select s.key, r.team_id, r.role, r.user_id from core.approval_reviewers r join core.approval_workflow_stages s on s.id = r.stage_id order by s.key, r.role`)).rows
   assert.deepEqual(left.map((r) => [r.key, r.team_id, r.role, r.user_id]), [['legal', null, 'primary', f.eve.userId]])
+})
+
+test(`what waits on a person (A3a): stages in order wait their turn, a stage that needs everyone waits on each until they answer, ${T.a('backup')} is listed and marked covering when the ${T.approver} is away`, async () => {
+  const f = await fixture()
+  await saveApprovalWorkflow(f.db, f.david, 'test_version', { ...everyStage, inOrder: true })
+  await setStageReviewers(f.db, f.david, 'test_version', 'design', { teamId: null, primary: [f.alex.userId], alternate: [f.finn.userId] })
+  await setStageReviewers(f.db, f.david, 'test_version', 'engineering', { teamId: null, primary: [f.eve.userId, f.finn.userId], alternate: [] })
+  const on = async (who: RequestContext) => (await approvalsWaitingOn(f.db, who)).map((w) => `${w.title}|${w.stageKey}|${w.role}${w.covering ? '|covering' : ''}`)
+  const id = await ask(f, f.david, 'test_version')
+  const title = `Item ${item}`
+  assert.deepEqual(await on(f.alex), [`${title}|design|approver`])
+  assert.deepEqual(await on(f.finn), [`${title}|design|backup`], `the ${T.backup} may answer too, so it is listed, not covering`)
+  assert.deepEqual(await on(f.eve), [], 'engineering waits for design')
+  const first = (await approvalsWaitingOn(f.db, f.alex))[0]
+  assert.deepEqual([first.subjectLabel, first.path, first.reopened, first.requestId], ['Test version', null, false, id])
+  await decideApproval(f.db, f.alex, id, 'design', { outcome: 'approve', reason: '' })
+  assert.deepEqual(await on(f.alex), [])
+  assert.deepEqual(await on(f.eve), [`${title}|engineering|approver`])
+  assert.deepEqual(await on(f.finn), [`${title}|engineering|approver`])
+  await decideApproval(f.db, f.eve, id, 'engineering', { outcome: 'approve', reason: '' })
+  assert.deepEqual(await on(f.eve), [], 'answered')
+  assert.deepEqual(await on(f.finn), [`${title}|engineering|approver`], 'everyone must answer: still waiting on Finn')
+  await decideApproval(f.db, f.finn, id, 'engineering', { outcome: 'approve', reason: '' })
+  assert.deepEqual(await on(f.finn), [], 'approved and closed')
+  // The approver is away: the backup is asked now.
+  await f.root.query(`update core.memberships set reviewing_unavailable = true where user_id = $1`, [f.alex.userId])
+  const next = await ask(f, f.david, 'test_version')
+  assert.deepEqual(await on(f.finn), [`Item ${item}|design|backup|covering`])
+  // Withdrawn: nothing waits. The read-only visitor: nothing.
+  await withdrawApprovalRequest(f.db, f.david, next)
+  assert.deepEqual(await on(f.finn), [])
+  assert.deepEqual(await approvalsWaitingOn(f.db, { ...f.alex, anonymous: true }), [])
 })
