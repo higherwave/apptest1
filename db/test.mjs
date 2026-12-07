@@ -35,11 +35,11 @@ console.log('Signal Flow schema tests');
 
 await test('migrations apply', async () => { await up(db); });
 
-await test('table counts: 46 core, 12 research, 19 delivery, 15 insights (92)', async () => {
+await test('table counts: 52 core, 12 research, 19 delivery, 15 insights (98)', async () => {
   const { rows } = await db.query(`select table_schema s, count(*)::int n from information_schema.tables
     where table_type = 'BASE TABLE' and table_schema in ('core','research','delivery','insights') group by 1`);
   const got = Object.fromEntries(rows.map((r) => [r.s, r.n]));
-  eq(got.core, 46, 'core'); eq(got.research, 12, 'research'); eq(got.delivery, 19, 'delivery'); eq(got.insights, 15, 'insights');
+  eq(got.core, 52, 'core'); eq(got.research, 12, 'research'); eq(got.delivery, 19, 'delivery'); eq(got.insights, 15, 'insights');
 });
 
 await test('dependency rule holds', async () => {
@@ -148,6 +148,26 @@ await test('deleting a project deletes everything under it, including platform s
 
 await test('audit_log survives deletes (no foreign keys on the entity)', async () => {
   await db.query(`insert into core.audit_log (workspace_id, entity, entity_id, verb) values ($1, 'core.projects', gen_random_uuid(), 'deleted')`, [ws]);
+});
+
+await test('approvals: one final stage per workflow, one open request per item, children take the parent workspace', async () => {
+  const wf = (await one(db, `insert into core.approval_workflows (workspace_id, subject_type, name, decided_by) values ($1, 'thing', 'Thing', 'final_stage') returning id`, [ws])).id;
+  const answers = JSON.stringify([{ outcome: 'approve', label: 'Yes' }, { outcome: 'reject', label: 'No' }]);
+  // The stage omits its workspace: the trigger fills it from the workflow.
+  const st = await one(db, `insert into core.approval_workflow_stages (workflow_id, workspace_id, key, name, position, is_final, answers) values ($1, null, 'final', 'Final', 0, true, $2) returning workspace_id`, [wf, answers]);
+  eq(st.workspace_id, ws, 'stage workspace');
+  await rejects(db, `insert into core.approval_workflow_stages (workflow_id, workspace_id, key, name, position, is_final, answers) values ($1, $2, 'other', 'Other', 1, true, $3)`, [wf, ws, answers], 'unique');
+  await rejects(db, `insert into core.approval_workflow_stages (workflow_id, workspace_id, key, name, position, answers) values ($1, $2, 'Bad Key', 'Bad', 2, $3)`, [wf, ws, answers], 'check');
+  const ask = `insert into core.approval_requests (workflow_id, workspace_id, subject_type, subject_id, subject_version, title, rules) values ($1, $2, 'thing', 'item-1', 'v1', 'Item', '{}') returning id`;
+  const req = (await one(db, ask, [wf, ws])).id;
+  await rejects(db, ask, [wf, ws], 'unique');
+  // Closed needs a closing time, and open must not have one.
+  await rejects(db, `update core.approval_requests set status = 'approved' where id = $1`, [req], 'check');
+  await db.query(`update core.approval_requests set status = 'withdrawn', closed_at = now() where id = $1`, [req]);
+  await db.query(ask, [wf, ws]); // the item can ask again once the first request is closed
+  const d = await one(db, `insert into core.approval_decisions (request_id, workspace_id, stage_key, user_name, outcome, subject_version) values ($1, null, 'final', 'D', 'approve', 'v1') returning workspace_id`, [req]);
+  eq(d.workspace_id, ws, 'decision workspace');
+  await rejects(db, `insert into core.approval_decisions (request_id, workspace_id, stage_key, user_name, outcome, subject_version) values ($1, $2, 'final', 'D', 'maybe', 'v1')`, [req, ws], 'check');
 });
 
 await test('migrations roll back and re-apply cleanly', async () => {
