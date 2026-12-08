@@ -59,6 +59,14 @@ export type ApprovalSubject = {
   path?: (request: ApprovalRequestRow, stageKey: string) => string
   /** The app sends its own messages about these requests (Launch: its emails, bell entries and Slack thread), so the service sends none (slice A3b). */
   sendsOwnMessages?: boolean
+  /**
+   * The workflow for this kind of item, as the app defines it (owners never invent stages or answers). A workspace gets its own copy the first time an
+   * owner sets who reviews a stage (slice A4); until then the settings show this one, unsaved.
+   */
+  workflow?: WorkflowInput
+  /** The app keeps who reviews and which stages a team uses in its own tables and copies them here (Launch, until its clean-up): changing them through the
+   * service is refused (SettingsElsewhere), since the next copy would undo it. */
+  ownSettings?: boolean
 }
 
 const SUBJECTS = new Map<string, ApprovalSubject>()
@@ -90,6 +98,7 @@ export class AlreadyOpen extends Error {}
 export class RequestNotFound extends Error {}
 export class RequestClosed extends Error {}
 export class MayNotWithdraw extends Error {}
+export class SettingsElsewhere extends Error {}
 export class CannotDecide extends Error {
   constructor(public problem: DecideProblem) {
     super(problem)
@@ -145,7 +154,7 @@ export async function getApprovalWorkflow(db: Queryable, ctx: RequestContext, su
  */
 export async function saveApprovalWorkflow(db: Db, ctx: RequestContext, subjectType: string, input: WorkflowInput, expectedVersion?: number): Promise<ApprovalWorkflow> {
   ownerOrThrow(ctx)
-  subjectFor(subjectType)
+  if (subjectFor(subjectType).ownSettings) throw new SettingsElsewhere()
   const problem = workflowProblem(input)
   if (problem) throw new BadWorkflow(problem)
   const clean: WorkflowInput = {
@@ -203,6 +212,13 @@ async function stageId(db: Queryable, workspaceId: string, subjectType: string, 
 
 // Reviewers and the stages a team uses -----------------------------------------------------------------------------------------------------------------
 
+/** Refuses a kind of item whose settings live in its app, and gives the workspace its copy of the app's workflow if it has none yet. */
+async function workflowFromCode(db: Db, ctx: RequestContext, subjectType: string): Promise<void> {
+  const subject = subjectFor(subjectType)
+  if (subject.ownSettings) throw new SettingsElsewhere()
+  if (subject.workflow && !(await loadWorkflow(db, ctx.workspaceId, subjectType))) await saveApprovalWorkflow(db, ctx, subjectType, subject.workflow)
+}
+
 /**
  * Sets who reviews a stage at one scope (a team, or every team when teamId is null), replacing that scope's assignments: approvers ('primary') and backups
  * ('alternate'). Every person must be a member; an external member may review for a named team only; nobody is both; backups need an approver. Owners only.
@@ -215,7 +231,7 @@ export async function setStageReviewers(
   input: { teamId: string | null; primary: string[]; alternate: string[] },
 ): Promise<void> {
   ownerOrThrow(ctx)
-  subjectFor(subjectType)
+  await workflowFromCode(db, ctx, subjectType)
   const primary = [...new Set(input.primary)]
   const alternate = [...new Set(input.alternate)]
   if (primary.some((id) => alternate.includes(id))) throw new BadReviewers(`The same person cannot be both ${T.approver} and ${T.backup}.`)
@@ -232,6 +248,13 @@ export async function setStageReviewers(
     const scope = input.teamId ? `team_id = $2` : `team_id is null`
     const params = input.teamId ? [stage.id, input.teamId] : [stage.id]
     const before = (await tx.query(`select user_id, role from core.approval_reviewers where stage_id = $1 and ${scope} order by role, user_id`, params)).rows
+    // The audit names people, as Launch's does, so the log reads without looking anyone up.
+    const named = [...new Set([...ids, ...before.map((r) => r.user_id as string)])]
+    const nameOf = new Map(
+      named.length ? (await tx.query(`select id, display_name from core.users where id = any($1::uuid[])`, [named])).rows.map((r) => [r.id as string, r.display_name as string]) : [],
+    )
+    const names = (list: string[]) => list.map((id) => nameOf.get(id) ?? 'Someone')
+    const team = input.teamId ? ((await tx.query(`select name from core.teams where id = $1`, [input.teamId])).rows[0]?.name as string) : 'every team'
     await tx.query(`delete from core.approval_reviewers where stage_id = $1 and ${scope}`, params)
     for (const [role, list] of [['primary', primary], ['alternate', alternate]] as const) {
       for (const userId of list) {
@@ -240,14 +263,17 @@ export async function setStageReviewers(
         ])
       }
     }
-    await audit(tx, ctx, 'core.approval_reviewers', stage.id, 'set', { subjectType, stage: stageKey, teamId: input.teamId, people: before }, { subjectType, stage: stageKey, teamId: input.teamId, primary, alternate })
+    const was = (role: string) => names(before.filter((r) => r.role === role).map((r) => r.user_id as string))
+    await audit(tx, ctx, 'core.approval_reviewers', stage.id, 'set',
+      { kind: subjectType, stage: stageKey, team, approvers: was('primary'), backups: was('alternate') },
+      { kind: subjectType, stage: stageKey, team, approvers: names(primary), backups: names(alternate) })
   })
 }
 
 /** Turns a stage off (or back on) for one team's future requests. A final stage is always used. Owners only. */
 export async function setStageUsed(db: Db, ctx: RequestContext, subjectType: string, stageKey: string, teamId: string, used: boolean): Promise<void> {
   ownerOrThrow(ctx)
-  subjectFor(subjectType)
+  await workflowFromCode(db, ctx, subjectType)
   await db.transaction(async (tx) => {
     const stage = await stageId(tx, ctx.workspaceId, subjectType, stageKey)
     if (stage.isFinal && !used) throw new FinalStageAlwaysUsed()
@@ -712,4 +738,93 @@ export async function approvalMessagesDue(db: Queryable, workspaceId: string, re
     }
   }
   return out
+}
+
+// Settings (slice A4) -----------------------------------------------------------------------------------------------------------------------------------
+
+export type ApprovalSettingsPerson = { userId: string; name: string; email: string; external: boolean; away: boolean }
+export type ApprovalSettings = {
+  subjectType: string
+  label: string
+  /** False while the workspace uses the app's workflow as it is, unsaved (nobody has set a reviewer yet). */
+  saved: boolean
+  version: number | null
+  decidedBy: WorkflowInput['decidedBy']
+  inOrder: boolean
+  stages: {
+    key: string
+    name: string
+    needs: StageRule['needs']
+    isFinal: boolean
+    answers: string[]
+    /** Who reviews it: every team (teamId null) and each team that has its own. */
+    reviewers: { teamId: string | null; approvers: string[]; backups: string[] }[]
+    /** The teams that turned it off. */
+    notUsedBy: string[]
+  }[]
+  teams: { id: string; name: string }[]
+  /** Everyone in the workspace, for the pickers. */
+  people: ApprovalSettingsPerson[]
+}
+
+/** The kinds of item, for a settings menu: each with whether its settings are kept here or in its own app. Owners only. */
+export function approvalKinds(ctx: RequestContext): { subjectType: string; label: string; settingsHere: boolean }[] {
+  ownerOrThrow(ctx)
+  return [...SUBJECTS.values()].map((s) => ({ subjectType: s.type, label: s.label, settingsHere: !s.ownSettings }))
+}
+
+/** Everything an owner sets for one kind of item: its stages (from the app), who reviews each, and which teams use each. Nothing is written. Owners only. */
+export async function approvalSettings(db: Queryable, ctx: RequestContext, subjectType: string): Promise<ApprovalSettings> {
+  ownerOrThrow(ctx)
+  const subject = subjectFor(subjectType)
+  if (subject.ownSettings) throw new SettingsElsewhere()
+  const saved = await loadWorkflow(db, ctx.workspaceId, subjectType)
+  const workflow = saved ?? subject.workflow
+  if (!workflow) throw new WorkflowNotFound()
+  const reviewers = saved
+    ? (
+        await db.query(
+          `select s.key, r.team_id, r.role, r.user_id from core.approval_reviewers r join core.approval_workflow_stages s on s.id = r.stage_id where s.workflow_id = $1 order by r.created_at, r.id`,
+          [saved.id],
+        )
+      ).rows
+    : []
+  const off = saved
+    ? (await db.query(`select s.key, t.team_id from core.approval_stage_teams t join core.approval_workflow_stages s on s.id = t.stage_id where s.workflow_id = $1 and not t.used`, [saved.id])).rows
+    : []
+  const teams = (await db.query(`select id, name from core.teams where workspace_id = $1 order by is_default desc, lower(name)`, [ctx.workspaceId])).rows
+  const people = (
+    await db.query(
+      `select u.id, u.email, u.display_name, coalesce(m.is_external, false) as external, coalesce(m.reviewing_unavailable, false) as away
+         from core.memberships m join core.users u on u.id = m.user_id where m.workspace_id = $1 order by lower(u.display_name), lower(u.email)`,
+      [ctx.workspaceId],
+    )
+  ).rows
+  return {
+    subjectType,
+    label: subject.label,
+    saved: !!saved,
+    version: saved?.version ?? null,
+    decidedBy: workflow.decidedBy,
+    inOrder: workflow.inOrder,
+    stages: workflow.stages.map((st) => {
+      const mine = reviewers.filter((r) => r.key === st.key)
+      const scopes = [...new Set(mine.map((r) => (r.team_id as string | null) ?? null))].sort((a, b) => (a === null ? -1 : b === null ? 1 : a.localeCompare(b)))
+      return {
+        key: st.key,
+        name: st.name,
+        needs: st.needs,
+        isFinal: st.isFinal,
+        answers: st.answers.map((a) => a.label),
+        reviewers: scopes.map((teamId) => ({
+          teamId,
+          approvers: mine.filter((r) => (r.team_id ?? null) === teamId && r.role === 'primary').map((r) => r.user_id as string),
+          backups: mine.filter((r) => (r.team_id ?? null) === teamId && r.role === 'alternate').map((r) => r.user_id as string),
+        })),
+        notUsedBy: off.filter((o) => o.key === st.key).map((o) => o.team_id as string),
+      }
+    }),
+    teams: teams.map((t) => ({ id: t.id as string, name: t.name as string })),
+    people: people.map((p) => ({ userId: p.id, name: p.display_name, email: p.email, external: !!p.external, away: !!p.away })),
+  }
 }

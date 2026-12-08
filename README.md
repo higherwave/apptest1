@@ -308,6 +308,10 @@ Launch is registered as the item type `launch` (`server/launch-approvals.ts`). I
 
 For kinds of item that do not send their own (`sendsOwnMessages`; Launch does), the service tells people. `approvalMessagesDue` in `server/approvals.ts` works out every message a request calls for, from where it stands. "Your answer is needed" goes to each person a reached stage is asking now: its approvers, or backups covering for approvers who are away. For a stage that needs everyone, it goes to whoever has not answered, and again when the item has a new version. Changes requested, and the result when the request closes, go to the person who asked. `server/approval-messages.ts` sends them: each is stored in `core.notifications` first (the bell lists the `approval.*` kinds), once per recipient and key, then emailed under Launch's rules (held, never dropped, for the recipient limit and placeholder addresses; titles and names only; a failed email never fails the action). An app calls `sendApprovalMessages` after an action, and the hourly job (`runApprovalMessages`, in `/cron/digest`) catches up and retries. No Slack yet: that comes with Harmonic's first approval (A5).
 
+### Settings (slice A4)
+
+A kind of item registers its approval workflow in code (`workflow`: stages, answers, order); owners never invent stages. Owners set who reviews each stage (for every team, or a team's own) and which stages a team uses, through `GET /approval-workflows`, `GET /approval-workflows/{type}` and two `PUT`s (`server/approval-settings.test.ts`). The workspace gets its own copy of the workflow on the first change; reading writes nothing. Changes are audited by name under the audit log's reviewers group. Launch registers `ownSettings`: its settings stay on its own screen (they are copied from Launch's tables), so the service refuses them with 409 `settings_elsewhere` until the clean-up moves Launch's writes onto the service. The screen for these settings comes with Harmonic's first approval (A5).
+
 ## Measure and the launch's expectations
 
 Expectations are set BEFORE launch and results are read AFTER it (decided with David, 2026-11-23).

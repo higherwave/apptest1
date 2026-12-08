@@ -812,6 +812,116 @@ paths:
               schema: { $ref: '#/components/schemas/ApprovalsOverview' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /approval-workflows:
+    get:
+      operationId: listApprovalKinds
+      summary: >
+        Owners only (403 otherwise). The kinds of item with approvals (shared approvals, slice A4), each with whether its settings are kept here
+        (`settingsHere`) or on its own app's screen (Launch).
+      responses:
+        '200':
+          description: The kinds of item.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [subjectType, label, settingsHere]
+                      properties:
+                        subjectType: { type: string }
+                        label: { type: string }
+                        settingsHere: { type: boolean }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /approval-workflows/{type}:
+    get:
+      operationId: getApprovalSettings
+      summary: >
+        Owners only. One kind of item's approval settings: its stages as the app defines them (owners never add stages or answers), who reviews each
+        (for every team, and each team with its own), which teams turned each off, the teams and everyone in the workspace for the pickers. `saved` is
+        false while the workspace still uses the app's workflow unchanged. 404 for an unknown kind; 409 `settings_elsewhere` for a kind set on its own
+        screen (Launch). Nothing is written.
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalSettings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /approval-workflows/{type}/stages/{stage}/reviewers:
+    put:
+      operationId: setApprovalStageReviewers
+      summary: >
+        Owners only. Sets who reviews one stage at one scope, replacing that scope: every team (`teamId` null) or one team. Everyone must be a member
+        (422 `not_a_member`); an external person reviews for a named team only (422 `external_all_teams`); nobody is both, and backups need an approver
+        (422 `bad_reviewers`, with the reason). The first change gives the workspace its own copy of the app's workflow. Audited. Returns the settings.
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string } }
+        - { name: stage, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [teamId, approvers, backups]
+              properties:
+                teamId: { type: [string, 'null'] }
+                approvers: { type: array, items: { type: string }, maxItems: 20 }
+                backups: { type: array, items: { type: string }, maxItems: 20 }
+      responses:
+        '200':
+          description: The settings as they are now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalSettings' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /approval-workflows/{type}/stages/{stage}/teams/{teamId}:
+    put:
+      operationId: setApprovalStageUsed
+      summary: >
+        Owners only. Turns a stage off (or back on) for one team's requests. The final stage is always used (422 `final_always_used`). Audited. Returns the
+        settings.
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string } }
+        - { name: stage, in: path, required: true, schema: { type: string } }
+        - { name: teamId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [used]
+              properties:
+                used: { type: boolean }
+      responses:
+        '200':
+          description: The settings as they are now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovalSettings' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /approvals/waiting:
     get:
       operationId: getApprovalsWaiting
@@ -7379,6 +7489,56 @@ components:
         approver: { oneOf: [{ $ref: '#/components/schemas/ApprovalPerson' }, { type: 'null' }] }
         backup: { oneOf: [{ $ref: '#/components/schemas/ApprovalPerson' }, { type: 'null' }] }
         teams: { type: array, items: { $ref: '#/components/schemas/ApprovalTeamCell' }, description: 'One per team, in the order of `teams`.' }
+    ApprovalSettings:
+      type: object
+      required: [subjectType, label, saved, version, decidedBy, inOrder, stages, teams, people]
+      properties:
+        subjectType: { type: string }
+        label: { type: string }
+        saved: { type: boolean }
+        version: { type: [integer, 'null'] }
+        decidedBy: { type: string, enum: [every_stage, final_stage] }
+        inOrder: { type: boolean }
+        stages:
+          type: array
+          items:
+            type: object
+            required: [key, name, needs, isFinal, answers, reviewers, notUsedBy]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              needs: { type: string, enum: [any, all] }
+              isFinal: { type: boolean }
+              answers: { type: array, items: { type: string } }
+              reviewers:
+                type: array
+                items:
+                  type: object
+                  required: [teamId, approvers, backups]
+                  properties:
+                    teamId: { type: [string, 'null'] }
+                    approvers: { type: array, items: { type: string } }
+                    backups: { type: array, items: { type: string } }
+              notUsedBy: { type: array, items: { type: string } }
+        teams:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string }
+              name: { type: string }
+        people:
+          type: array
+          items:
+            type: object
+            required: [userId, name, email, external, away]
+            properties:
+              userId: { type: string }
+              name: { type: string }
+              email: { type: string }
+              external: { type: boolean }
+              away: { type: boolean }
     ApprovalWaitingItem:
       type: object
       required: [requestId, subjectType, subjectLabel, subjectId, title, teamId, stageKey, stageName, role, covering, reopened, askedAt, path]

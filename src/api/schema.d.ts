@@ -641,6 +641,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/approval-workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owners only (403 otherwise). The kinds of item with approvals (shared approvals, slice A4), each with whether its settings are kept here (`settingsHere`) or on its own app's screen (Launch). */
+        get: operations["listApprovalKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-workflows/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owners only. One kind of item's approval settings: its stages as the app defines them (owners never add stages or answers), who reviews each (for every team, and each team with its own), which teams turned each off, the teams and everyone in the workspace for the pickers. `saved` is false while the workspace still uses the app's workflow unchanged. 404 for an unknown kind; 409 `settings_elsewhere` for a kind set on its own screen (Launch). Nothing is written. */
+        get: operations["getApprovalSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-workflows/{type}/stages/{stage}/reviewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Owners only. Sets who reviews one stage at one scope, replacing that scope: every team (`teamId` null) or one team. Everyone must be a member (422 `not_a_member`); an external person reviews for a named team only (422 `external_all_teams`); nobody is both, and backups need an approver (422 `bad_reviewers`, with the reason). The first change gives the workspace its own copy of the app's workflow. Audited. Returns the settings. */
+        put: operations["setApprovalStageReviewers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-workflows/{type}/stages/{stage}/teams/{teamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Owners only. Turns a stage off (or back on) for one team's requests. The final stage is always used (422 `final_always_used`). Audited. Returns the settings. */
+        put: operations["setApprovalStageUsed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/approvals/waiting": {
         parameters: {
             query?: never;
@@ -5913,6 +5981,40 @@ export interface components {
             /** @description One per team, in the order of `teams`. */
             teams: components["schemas"]["ApprovalTeamCell"][];
         };
+        ApprovalSettings: {
+            subjectType: string;
+            label: string;
+            saved: boolean;
+            version: number | null;
+            /** @enum {string} */
+            decidedBy: "every_stage" | "final_stage";
+            inOrder: boolean;
+            stages: {
+                key: string;
+                name: string;
+                /** @enum {string} */
+                needs: "any" | "all";
+                isFinal: boolean;
+                answers: string[];
+                reviewers: {
+                    teamId: string | null;
+                    approvers: string[];
+                    backups: string[];
+                }[];
+                notUsedBy: string[];
+            }[];
+            teams: {
+                id: string;
+                name: string;
+            }[];
+            people: {
+                userId: string;
+                name: string;
+                email: string;
+                external: boolean;
+                away: boolean;
+            }[];
+        };
         ApprovalWaitingItem: {
             requestId: string;
             /** @description The kind of item, as stored ('launch'). */
@@ -7209,6 +7311,133 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    listApprovalKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds of item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            subjectType: string;
+                            label: string;
+                            settingsHere: boolean;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getApprovalSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    setApprovalStageReviewers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    teamId: string | null;
+                    approvers: string[];
+                    backups: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The settings as they are now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    setApprovalStageUsed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+                stage: string;
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    used: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings as they are now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     getApprovalsWaiting: {

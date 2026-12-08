@@ -18,6 +18,8 @@ registerApprovalSubject({
   followsSettings: true,
   // Launch keeps its own emails, bell entries and Slack thread (server/launch-notices.ts, launch-slack.ts); the service sends nothing for it.
   sendsOwnMessages: true,
+  // Who approves each step and which steps a team uses are set on Launch's own screen (reviewers.ts) and copied by the mirror: the service refuses changes.
+  ownSettings: true,
   // The brief the answers are given on now: worked out on read from the published requirements and the brief notes, never stored.
   currentVersions: async (db, workspaceId, ids) => {
     const out = new Map<string, string>()

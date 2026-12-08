@@ -12,7 +12,23 @@ import { AlreadyMember, ExternalNeedsViewer, ExternalNoTeams, inviteMember, Last
 import { noticeAnswered, noticeVerdict, requestAnswers, sweepLaunch, sweepLaunches, tellAlternatesCover } from './launch-notices.js'
 import { addLink, answerStep, BadAnswer, RequirementsNotPublished, BadLink, createLaunch, getLaunch, getProjectLaunch, LaunchExists, LaunchNotFound, LinkNotFound, listLaunches, NeedsRationale, NoThemes, NotTheReviewer, removeLink, setUpLaunch, StepNotUsed } from './launches.js'
 import { approvalsOverview, BackupNeedsApprover, BadStep, ExternalAllTeams, NoAlternate, SamePerson, saveApprovalStep, setReviewerUnavailable, teamGaps } from './reviewers.js'
-import { approvalsWaitingOn } from './approvals.js'
+import {
+  approvalKinds,
+  approvalSettings,
+  approvalsWaitingOn,
+  BadReviewers,
+  ExternalForTeamOnly,
+  FinalStageAlwaysUsed,
+  NotAMember,
+  OwnersOnly,
+  SettingsElsewhere,
+  StageNotFound,
+  TeamNotFound as ApprovalTeamNotFound,
+  UnknownSubjectType,
+  WorkflowNotFound,
+  setStageReviewers,
+  setStageUsed,
+} from './approvals.js'
 import { runApprovalMessages } from './approval-messages.js'
 import { requestContext } from './context.js'
 import { getMailer, type Mailer } from './mailer.js'
@@ -31,7 +47,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   CannotUndo, getBoard, getStory, moveStory, NoBoard, NothingToUndo, patchStory, saveChecklist, StoryNotFound, StoryVersionConflict, undoMove, UnknownChecklistItem,
 } from './stories.js'
@@ -614,6 +630,45 @@ export function createApp(options: AppOptions = {}) {
     requireLeader(c, `launch ${T.approvers}`)
     c.header('Cache-Control', 'private, no-store')
     return c.json(await approvalsOverview(getDb(), c.get('ctx').workspaceId))
+  })
+  // Settings of the shared approvals service (slice A4), for the kinds of item whose settings are kept here (not Launch: its own screen above). Owners only.
+  const settingsErrors = (err: unknown): never => {
+    if (err instanceof OwnersOnly) throw new ApiError(403, 'forbidden', 'Only an owner can change who reviews.')
+    if (err instanceof UnknownSubjectType || err instanceof WorkflowNotFound) throw new ApiError(404, 'not_found', 'No such kind of item.')
+    if (err instanceof StageNotFound) throw new ApiError(404, 'not_found', 'No such stage.')
+    if (err instanceof ApprovalTeamNotFound) throw new ApiError(404, 'not_found', 'No such team.')
+    if (err instanceof NotAMember) throw new ApiError(422, 'not_a_member', 'Everyone chosen must be a member of this workspace.')
+    if (err instanceof ExternalForTeamOnly) throw new ApiError(422, 'external_all_teams', 'An external person can review for a team only, not for the whole workspace.')
+    if (err instanceof BadReviewers) throw new ApiError(422, 'bad_reviewers', err.message)
+    if (err instanceof FinalStageAlwaysUsed) throw new ApiError(422, 'final_always_used', 'The final stage is always used.')
+    if (err instanceof SettingsElsewhere) throw new ApiError(409, 'settings_elsewhere', 'This is set on its own screen.')
+    throw err
+  }
+  app.get('/approval-workflows', withContext, async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    try {
+      return c.json({ data: approvalKinds(c.get('ctx')) })
+    } catch (err) {
+      return settingsErrors(err)
+    }
+  })
+  app.get('/approval-workflows/:type', withContext, async (c) => {
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await approvalSettings(getDb(), c.get('ctx'), c.req.param('type') ?? '').catch(settingsErrors))
+  })
+  app.put('/approval-workflows/:type/stages/:stage/reviewers', withContext, async (c) => {
+    const input = parseBody(stageReviewersSchema, await readJson(c))
+    await setStageReviewers(getDb(), c.get('ctx'), c.req.param('type') ?? '', c.req.param('stage') ?? '', { teamId: input.teamId, primary: input.approvers, alternate: input.backups }).catch(settingsErrors)
+    c.header('Cache-Control', 'no-store')
+    return c.json(await approvalSettings(getDb(), c.get('ctx'), c.req.param('type') ?? '').catch(settingsErrors))
+  })
+  app.put('/approval-workflows/:type/stages/:stage/teams/:teamId', withContext, async (c) => {
+    const input = parseBody(stageUsedSchema, await readJson(c))
+    const teamId = c.req.param('teamId') ?? ''
+    if (!UUID.test(teamId)) throw new ApiError(404, 'not_found', 'No such team.')
+    await setStageUsed(getDb(), c.get('ctx'), c.req.param('type') ?? '', c.req.param('stage') ?? '', teamId, input.used).catch(settingsErrors)
+    c.header('Cache-Control', 'no-store')
+    return c.json(await approvalSettings(getDb(), c.get('ctx'), c.req.param('type') ?? '').catch(settingsErrors))
   })
   // What waits on the caller across every kind of item (shared approvals, slice A3a). Read-only; the page comes with Harmonic's first approval.
   app.get('/approvals/waiting', withReadContext, async (c) => {

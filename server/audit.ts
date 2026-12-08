@@ -6,7 +6,8 @@ import type { Queryable } from './db.js'
 export const AUDIT_GROUPS = {
   members: ['core.memberships', 'core.users'],
   teams: ['core.teams', 'core.team_memberships'],
-  reviewers: ['core.reviewer_assignments', 'core.team_launch_steps'],
+  // Who reviews: Launch's own settings, and the shared approvals settings of other kinds of item (slice A4). Answers to requests are activity, not settings.
+  reviewers: ['core.reviewer_assignments', 'core.team_launch_steps', 'core.approval_workflows', 'core.approval_reviewers', 'core.approval_stage_teams'],
   launches: ['delivery.launches', 'delivery.launch_answers', 'delivery.launch_links'],
   categories: ['insights.feature_areas'],
   projects: ['core.projects', 'delivery.specs'],

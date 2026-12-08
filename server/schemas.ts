@@ -282,6 +282,9 @@ export const approvalStepSchema = z.object({
   teams: z.record(z.uuid(), teamApprovalSchema).default({}),
 })
 export const reviewerAwaySchema = z.object({ unavailable: z.boolean() })
+// Shared approvals settings (slice A4): who reviews one stage at one scope (every team when teamId is null), and whether a team uses a stage.
+export const stageReviewersSchema = z.object({ teamId: z.string().uuid().nullable(), approvers: z.array(z.string().uuid()).max(20), backups: z.array(z.string().uuid()).max(20) })
+export const stageUsedSchema = z.object({ used: z.boolean() })
 export const teamSlackSchema = z.object({ channel: z.string().max(80).nullable() })
 // A team as its panel saves it: name, Slack channel, people (member id -> role there) and projects moved to other teams (project id -> team id).
 const teamRoles = z.record(z.uuid(), z.enum(['owner', 'editor', 'viewer']))
