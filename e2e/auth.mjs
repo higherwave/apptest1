@@ -64,7 +64,7 @@ try {
 
   // A visitor sees every Platform Insights tab and a project's pages with the sample data, never an error banner
   // (once a visitor's lookup failed with "The demo data is not loaded yet.").
-  const errorShown = async () => { const t = await text(); return t.includes('Something went wrong') || t.includes('not loaded yet') }
+  const errorShown = async () => { const t = await text(); return t.includes('Something went wrong') || t.includes('not loaded yet') || (await page.evaluate(() => !!document.querySelector('[data-testid="problem-banner"]'))) }
   let clean = true
   for (const key of ['themes', 'personas', 'journey', 'case-studies']) {
     await page.goto(`${BASE}/insights/${key}`, { waitUntil: 'networkidle0' })

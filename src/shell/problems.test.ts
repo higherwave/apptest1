@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import { dismissProblems, getProblems, levelOf, problemsText, reportProblem, subscribeProblems } from './problems.js'
+import { dismissProblems, getProblems, levelOf, problemsText, reportProblem, subscribeProblems, summaryOf } from './problems.js'
 
 beforeEach(() => dismissProblems())
 
@@ -37,4 +37,15 @@ test('dismissing clears the list, and the copied text says when, what and where'
   assert.match(text, /INVALID_ORIGIN/)
   dismissProblems()
   assert.equal(getProblems().length, 0)
+})
+
+test('the bar speaks plainly: what happened and what to do, never the technical message, which stays in the copied details', () => {
+  const said = (kind: 'script' | 'request', message: string) => { const x = summaryOf({ kind, message }); return `${x.headline} ${x.advice}` }
+  assert.equal(said('script', "Cannot read properties of undefined (reading 'startsWith')"), 'Part of this page did not work as expected. If something looks wrong, reload the page. Copy details helps us fix it.')
+  assert.match(said('request', 'POST /projects could not reach the server'), /^Your change could not be sent\. Signal Flow could not be reached/)
+  assert.match(said('request', 'GET /projects could not reach the server'), /^This could not be loaded\./)
+  assert.match(said('request', 'PUT /launches/1/steps/legal answered 503'), /^Your change was not saved\. Signal Flow is briefly unavailable/)
+  assert.match(said('request', 'GET /measure/results answered 500 (internal)'), /^This could not be loaded\. Signal Flow had a problem on its side/)
+  assert.match(said('request', 'Sign out did not work: Invalid origin'), /^Signing out did not work\./)
+  for (const m of ["Cannot read properties of undefined (reading 'startsWith')", 'GET /measure/results answered 500 (internal)']) assert.ok(!said(m.startsWith('GET') ? 'request' : 'script', m).includes(m))
 })

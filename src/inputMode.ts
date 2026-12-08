@@ -4,4 +4,5 @@
 const root = document.documentElement
 root.dataset.input = 'pointer'
 addEventListener('pointerdown', () => { root.dataset.input = 'pointer' }, true)
-addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow') || e.key === 'Enter' || e.key === ' ') root.dataset.input = 'keyboard' }, true)
+// A browser's autofill sends a keydown with no key at all (seen in Chrome on a new project's form), so the key is checked before it is read.
+addEventListener('keydown', (e) => { if (typeof e.key !== 'string') return; if (e.key === 'Tab' || e.key.startsWith('Arrow') || e.key === 'Enter' || e.key === ' ') root.dataset.input = 'keyboard' }, true)

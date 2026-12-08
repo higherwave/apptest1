@@ -50,6 +50,20 @@ export const subscribeProblems = (cb: () => void) => {
 /** Red when anything is a script error, yellow when there are only failed requests. */
 export const levelOf = (list: Problem[]): 'script' | 'request' => (list.some((p) => p.kind === 'script') ? 'script' : 'request')
 
+/**
+ * What the bar says to the person: what happened and what to do, in plain words, for the latest problem. The technical message is never shown there; it
+ * goes into "Copy details" (problemsText), which is what helps us fix it.
+ */
+export function summaryOf(p: Pick<Problem, 'kind' | 'message'>): { headline: string; advice: string } {
+  if (p.kind === 'script') return { headline: 'Part of this page did not work as expected.', advice: 'If something looks wrong, reload the page. Copy details helps us fix it.' }
+  if (/^Sign out did not work/.test(p.message)) return { headline: 'Signing out did not work.', advice: 'Try again in a moment, or close the browser tab.' }
+  const m = /^([A-Z]+) \S+ (could not reach the server|answered (\d{3}))/.exec(p.message)
+  const saving = !!m && m[1] !== 'GET'
+  if (m && m[2] === 'could not reach the server') return { headline: saving ? 'Your change could not be sent.' : 'This could not be loaded.', advice: 'Signal Flow could not be reached. Check your connection and try again.' }
+  if (m?.[3] === '503') return { headline: saving ? 'Your change was not saved.' : 'This could not be loaded.', advice: 'Signal Flow is briefly unavailable. Try again in a minute.' }
+  return { headline: saving ? 'Your change was not saved.' : 'This could not be loaded.', advice: 'Signal Flow had a problem on its side. Try again in a minute; if it keeps happening, Copy details helps us fix it.' }
+}
+
 /** Everything on the list as text to paste into a message: when, what, and where it came from. */
 export function problemsText(list: Problem[], page: string): string {
   return [`Page: ${page}`, ...list.map((p) => `[${new Date(p.at).toISOString()}] ${p.kind} x${p.count}: ${p.message}${p.detail ? `\n${p.detail}` : ''}`)].join('\n')
