@@ -71,6 +71,15 @@
 .changes li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs); }
 .blockers { margin: 0 0 var(--at-space-md); padding-inline-start: var(--at-space-lg); @include tokens.role('body-md'); color: var(--at-body); }
 
+// The version waiting for approval (slice A5): each stage with its answer, then every answer given.
+.approval { display: flex; flex-direction: column; gap: var(--at-space-md); padding: var(--at-space-md) var(--at-space-lg); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); scroll-margin-block-start: var(--at-space-xxl); }
+.approvalHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--at-space-md); }
+.stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--at-space-md); margin: 0; padding: 0; list-style: none; }
+.stage { display: flex; flex-direction: column; gap: var(--at-space-xs); padding: var(--at-space-md); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-surface-soft); }
+.history { display: flex; flex-direction: column; gap: var(--at-space-xs); margin: 0; padding: 0; list-style: none; @include tokens.role('body-md'); color: var(--at-body); }
+.history li { display: flex; flex-direction: column; }
+.history li[data-stale='true'] > span:first-child { color: var(--at-muted); text-decoration: line-through; }
+
 .empty { padding: var(--at-space-lg); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); @include tokens.role('body-md'); color: var(--at-body); }
 
 // The gallery.

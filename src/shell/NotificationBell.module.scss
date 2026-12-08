@@ -43,6 +43,7 @@
 }
 
 .actions { display: flex; justify-content: flex-end; padding-block: var(--at-space-xs); }
+.waiting { display: flex; padding-block: var(--at-space-xs); }
 
 .scroll {
   flex: 1 1 auto;

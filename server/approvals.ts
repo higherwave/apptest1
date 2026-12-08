@@ -574,15 +574,18 @@ export async function setApprovalSubjectVersion(db: Db, ctx: RequestContext, sub
   })
 }
 
-/** Withdraws an open request: the person who asked, or an owner. The app's hook runs, as for any closing. */
-export async function withdrawApprovalRequest(db: Db, ctx: RequestContext, requestId: string): Promise<void> {
+/**
+ * Withdraws an open request: the person who asked, or an owner. The app's hook runs, as for any closing. `byApp`: the app withdraws it itself because the
+ * item no longer needs approval (Harmonic: the draft is back to the released version), as the person whose action caused it; no permission check.
+ */
+export async function withdrawApprovalRequest(db: Db, ctx: RequestContext, requestId: string, opts: { byApp?: boolean } = {}): Promise<void> {
   await db.transaction(async (tx) => {
     const request = await loadRequest(tx, ctx.workspaceId, requestId, true)
     if (!request) throw new RequestNotFound()
     if (!canSee(ctx, request, await loadAssignments(tx, ctx.workspaceId, request.workflowId))) throw new RequestNotFound()
     if (request.status !== 'open') throw new RequestClosed()
     const mine = !ctx.anonymous && request.requestedBy === ctx.userId
-    if (!mine && (ctx.anonymous || ctx.external || ctx.role !== 'owner')) throw new MayNotWithdraw()
+    if (!opts.byApp && !mine && (ctx.anonymous || ctx.external || ctx.role !== 'owner')) throw new MayNotWithdraw()
     await close(tx, ctx, request, 'withdrawn')
   })
 }

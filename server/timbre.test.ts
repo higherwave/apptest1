@@ -23,6 +23,20 @@ async function fixture() {
 }
 type F = Awaited<ReturnType<typeof fixture>>
 const on = async (f: F) => assert.equal((await f.call(f.owner, 'PUT', '/timbre/preview', { enabled: true })).status, 200)
+// Every release goes through approval (slice A5). For these tests David approves every stage himself.
+const STAGES = ['design', 'engineering', 'accessibility']
+async function davidApprovesAll(f: F) {
+  const david = (await f.pg.query<any>(`select id from core.users where email = 'david@demo.signalflow.example'`)).rows[0].id
+  for (const s of STAGES) assert.equal((await f.call(f.owner, 'PUT', `/approval-workflows/design_system_version/stages/${s}/reviewers`, { teamId: null, approvers: [david], backups: [] })).status, 200)
+}
+/** Asks (release, or restore of a version) and approves every stage: the version is written on the last approval. Returns the page's state then. */
+async function approved(f: F, ask: Response | Promise<Response>): Promise<any> {
+  const a = await ask
+  assert.equal(a.status, 202, JSON.stringify(await a.clone().json()))
+  let last: any
+  for (const stage of STAGES) last = await (await f.call(f.owner, 'POST', '/timbre/approval/answers', { stage, outcome: 'approve' })).json()
+  return last
+}
 
 test('Harmonic is off until an owner switches it on; then everyone signed in reads, owners and editors change the draft, only an owner releases', async () => {
   const f = await fixture()
@@ -79,9 +93,10 @@ test('the draft is the difference from the core: free values are set and cleared
   assert.equal((await f.call(f.owner, 'PUT', '/timbre/design-system/items/radius', {})).status, 422)
 })
 
-test('a release writes an immutable numbered version; nothing new, a failed contrast pair and a bounded change are all refused', async () => {
+test('a release is asked for and writes an immutable numbered version once approved; nothing new and a failed contrast pair are refused; a bounded change can now be asked for', async () => {
   const f = await fixture()
   await on(f)
+  await davidApprovesAll(f)
   const rel = (note?: string) => f.call(f.owner, 'POST', '/timbre/design-system/release', note === undefined ? {} : { note })
   assert.equal((await rel()).status, 409, 'nothing to release')
   assert.equal((await (await rel()).json()).error.code, 'nothing_to_release')
@@ -106,24 +121,21 @@ test('a release writes an immutable numbered version; nothing new, a failed cont
   assert.ok(bj.blockers.length >= 1)
   assert.equal(Number((await f.pg.query<any>(`select count(*)::int n from core.timbre_versions`)).rows[0].n), 0, 'nothing was written')
 
-  // A bounded change is visible in the draft but not released yet.
+  // A bounded change is no longer blocked: the approval is the larger check it waited for. Asking, then withdrawing, writes nothing.
   await f.call(f.owner, 'POST', '/timbre/design-system/discard')
   await f.call(f.owner, 'PUT', '/timbre/design-system/items/font-size-base', { value: '17' })
-  const b = await rel()
-  assert.equal(b.status, 409)
-  assert.match((await b.json()).error.message, /bounded|approval/i)
+  assert.equal((await rel()).status, 202)
+  assert.equal((await f.call(f.owner, 'POST', '/timbre/approval/withdraw')).status, 200)
 
-  // A good change releases as version 1, then 2.
+  // A good change releases as version 1 once every stage approves, then 2.
   await f.call(f.owner, 'POST', '/timbre/design-system/discard')
   await f.call(f.owner, 'PUT', '/timbre/design-system/items/primary', { value: '#1d4ed8' })
-  const one = await rel('Brand blue')
-  assert.equal(one.status, 201)
-  const oj = await one.json()
-  assert.equal(oj.version, 1)
+  const oj = await approved(f, rel('Brand blue'))
   assert.equal(oj.unreleased, false)
   assert.equal(oj.latest, 1)
+  assert.equal(oj.approval.releasedNumber, 1)
   await f.call(f.owner, 'PUT', '/timbre/design-system/items/radius', { value: '4' })
-  assert.equal((await (await rel()).json()).version, 2)
+  assert.equal((await approved(f, rel())).latest, 2)
 
   const versions = (await (await f.call(f.sam, 'GET', '/timbre/versions')).json()).versions
   assert.deepEqual(versions.map((v: any) => [v.number, v.parentNumber, v.changes, v.note]), [[2, 1, 1, null], [1, null, 1, 'Brand blue']])
@@ -135,8 +147,9 @@ test('a release writes an immutable numbered version; nothing new, a failed cont
 test('the diff compares two versions, the core and the draft; a restore is a new version and never rewrites history', async () => {
   const f = await fixture()
   await on(f)
+  await davidApprovesAll(f)
   const set = (id: string, value: string) => f.call(f.owner, 'PUT', `/timbre/design-system/items/${id}`, { value })
-  const rel = async () => (await (await f.call(f.owner, 'POST', '/timbre/design-system/release', {})).json()).version
+  const rel = async () => (await approved(f, f.call(f.owner, 'POST', '/timbre/design-system/release', {}))).latest
   await set('primary', '#1d4ed8')
   assert.equal(await rel(), 1)
   await set('radius', '4')
@@ -154,10 +167,9 @@ test('the diff compares two versions, the core and the draft; a restore is a new
 
   // Restoring version 1 makes version 3 that matches it, sets the draft to match, and leaves versions 1 and 2 as they were.
   const before = (await f.pg.query<any>(`select number, overrides from core.timbre_versions order by number`)).rows
-  const r = await f.call(f.owner, 'POST', '/timbre/versions/1/restore')
-  assert.equal(r.status, 201)
-  const rj = await r.json()
-  assert.equal(rj.version, 3)
+  // The draft has a density change; a restore does not follow the draft.
+  const rj = await approved(f, f.call(f.owner, 'POST', '/timbre/versions/1/restore'))
+  assert.equal(rj.latest, 3)
   assert.equal(rj.unreleased, false, 'the draft was reset to the restored state')
   assert.equal(rj.values.primary, '#1d4ed8')
   assert.equal(rj.values.radius, '8px')

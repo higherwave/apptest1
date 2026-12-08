@@ -1926,8 +1926,59 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Releases the draft as the next numbered version, which is never changed afterwards. Owners only. Refused with 409 `nothing_to_release` when nothing changed, and 409 `release_blocked` (with `blockers`) when a color pair fails its contrast or the draft holds a bounded change. A release changes no running page. */
+        /** Asks for the draft to be released as the next numbered version (slice A5): every release goes through approval. Design, Engineering and Accessibility are asked at once, and the version is written by itself on the last approval, as the person who asked; it is never changed afterwards. Owners only. Refused with 409 `nothing_to_release` when nothing changed, 409 `release_blocked` (with `blockers`) when a color pair fails its contrast, 409 `reviewers_missing` (with `stages`) while a stage has nobody to approve it, and 409 `already_asked` while another version is waiting. A release changes no running page. */
         post: operations["releaseTimbre"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The design system version waiting for approval, else the latest one asked for (null when none ever was), with each stage, who covers it, and every answer. */
+        get: operations["getTimbreApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/approval/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answers one stage of the waiting version, as one of its approvers or backups (403 `not_reviewer` otherwise). Request changes and Reject need a reason (422 `reason_needed`). The last approval releases the version. 409 `not_open` when nothing is waiting. */
+        post: operations["answerTimbreApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/approval/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraws the waiting version; nothing is released. Owners only. 409 `not_open` when nothing is waiting. */
+        post: operations["withdrawTimbreApproval"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1941,7 +1992,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The workspace's released versions, newest first, each with who released it, its note, and how many values it changed from the version before. */
+        /** The workspace's released versions, newest first, each with who released it, its note, how many values it changed from the version before, and who approved each stage. */
         get: operations["listTimbreVersions"];
         put?: never;
         post?: never;
@@ -1977,7 +2028,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Makes a new version that is a copy of an older one, and sets the draft to match. History is never rewritten. Owners only. 409 `nothing_to_release` when the latest already matches. */
+        /** Asks for an older version to be brought back. On the last approval a new version is written as a copy of it and the draft is set to match; history is never rewritten. Draft edits while it waits do not change what it brings back. Owners only. 409 `nothing_to_release` when the latest already matches, `reviewers_missing` and `already_asked` as for a release. */
         post: operations["restoreTimbreVersion"];
         delete?: never;
         options?: never;
@@ -3968,10 +4019,50 @@ export interface components {
             unreleased: boolean;
             blockers: string[];
         };
-        TimbreReleased: components["schemas"]["TimbreDesignSystem"] & {
-            version: number;
+        TimbreWithApproval: components["schemas"]["TimbreDesignSystem"] & {
+            approval: components["schemas"]["TimbreApproval"] | null;
+        };
+        TimbreApproval: {
+            requestId: string;
+            /** @enum {string} */
+            status: "open" | "approved" | "rejected" | "withdrawn";
+            title: string;
+            note: string | null;
+            restoredFrom: number | null;
+            releasedNumber: number | null;
+            askedBy: string | null;
+            askedAt: string;
+            closedAt: string | null;
+            /** @description While open */
+            changes: number | null;
+            stages: {
+                key: string;
+                name: string;
+                state: string;
+                reopened: boolean;
+                approvers: string[];
+                backups: string[];
+            }[];
+            history: {
+                id: string;
+                stage: string;
+                by: string;
+                answer: string;
+                reason: string;
+                at: string;
+                /** @description Given on an earlier draft; it no longer counts. */
+                stale: boolean;
+            }[];
+            canAnswer: string[];
+            canWithdraw: boolean;
         };
         TimbreVersion: {
+            /** @description Who approved each stage, on the layer that was released. Empty for a version released before approvals. */
+            approvals: {
+                stage: string;
+                by: string;
+                at: string;
+            }[];
             number: number;
             baseCore: string;
             parentNumber: number | null;
@@ -9907,13 +9998,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The new version number, and the design system after the release. */
-            201: {
+            /** @description The approval that was opened, and the design system. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimbreReleased"];
+                    "application/json": components["schemas"]["TimbreWithApproval"];
                 };
             };
             401: components["responses"]["Error"];
@@ -9921,6 +10012,89 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    getTimbreApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The approval. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approval: components["schemas"]["TimbreApproval"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    answerTimbreApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    stage: "design" | "engineering" | "accessibility";
+                    /** @enum {string} */
+                    outcome: "approve" | "request_changes" | "reject";
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The approval after the answer, and the design system. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreWithApproval"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    withdrawTimbreApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The approval after it was withdrawn, and the design system. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreWithApproval"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listTimbreVersions: {
@@ -9985,13 +10159,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The new version number, and the design system after the restore. */
-            201: {
+            /** @description The approval that was opened, and the design system. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimbreReleased"];
+                    "application/json": components["schemas"]["TimbreWithApproval"];
                 };
             };
             401: components["responses"]["Error"];

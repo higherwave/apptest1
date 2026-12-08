@@ -197,10 +197,17 @@ export const getTimbreDesignSystem = () => request<TimbreDesignSystem>('/timbre/
 export const setTimbreItem = (id: string, value: string) => request<TimbreDesignSystem>(`/timbre/design-system/items/${encodeURIComponent(id)}`, { method: 'PUT', body: { value } })
 export const clearTimbreItem = (id: string) => request<TimbreDesignSystem>(`/timbre/design-system/items/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const discardTimbreDraft = () => request<TimbreDesignSystem>('/timbre/design-system/discard', { method: 'POST' })
-export const releaseTimbre = (note: string | null) => request<TimbreDesignSystem & { version: number }>('/timbre/design-system/release', { method: 'POST', body: { note } })
+// Every release goes through approval (slice A5): asking returns the opened approval; the last approval writes the version.
+export type TimbreApproval = components['schemas']['TimbreApproval']
+export type TimbreWithApproval = components['schemas']['TimbreWithApproval']
+export type TimbreAnswer = { stage: string; outcome: 'approve' | 'request_changes' | 'reject'; reason?: string | null }
+export const releaseTimbre = (note: string | null) => request<TimbreWithApproval>('/timbre/design-system/release', { method: 'POST', body: { note } })
+export const getTimbreApproval = () => request<{ approval: TimbreApproval | null }>('/timbre/approval')
+export const answerTimbreApproval = (answer: TimbreAnswer) => request<TimbreWithApproval>('/timbre/approval/answers', { method: 'POST', body: answer })
+export const withdrawTimbreApproval = () => request<TimbreWithApproval>('/timbre/approval/withdraw', { method: 'POST' })
 export const listTimbreVersions = () => request<{ versions: TimbreVersion[] }>('/timbre/versions')
 export const compareTimbreVersions = (from: number, to: number | 'draft') => request<TimbreCompare>(`/timbre/versions/compare?from=${from}&to=${to}`)
-export const restoreTimbreVersion = (n: number) => request<TimbreDesignSystem & { version: number }>(`/timbre/versions/${n}/restore`, { method: 'POST' })
+export const restoreTimbreVersion = (n: number) => request<TimbreWithApproval>(`/timbre/versions/${n}/restore`, { method: 'POST' })
 export type SignalOrigin = 'auto' | 'manual'
 const query = (params: Record<string, string | undefined>) => {
   const q = Object.entries(params).filter((e): e is [string, string] => !!e[1]).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
@@ -307,6 +314,13 @@ export type ApprovalPerson = components['schemas']['ApprovalPerson']
 export type ApprovalTeamCell = components['schemas']['ApprovalTeamCell']
 export type ApprovalStepInput = components['schemas']['ApprovalStepRequest']
 export const getApprovals = () => request<ApprovalsOverview>('/approvals')
+// The shared approvals service (slices A3a, A4): what waits on me across kinds of item, and who reviews each stage of a kind of item.
+export type ApprovalWaitingItem = components['schemas']['ApprovalWaitingItem']
+export type ApprovalSettings = components['schemas']['ApprovalSettings']
+export const getApprovalsWaiting = () => request<{ data: ApprovalWaitingItem[] }>('/approvals/waiting')
+export const getApprovalSettings = (type: string) => request<ApprovalSettings>(`/approval-workflows/${encodeURIComponent(type)}`)
+export const setStageReviewers = (type: string, stage: string, body: { teamId: string | null; approvers: string[]; backups: string[] }) =>
+  request<ApprovalSettings>(`/approval-workflows/${encodeURIComponent(type)}/stages/${encodeURIComponent(stage)}/reviewers`, { method: 'PUT', body })
 export const saveApprovalStep = (step: string, input: ApprovalStepInput) => request<ApprovalsOverview>(`/approvals/steps/${step}`, { method: 'PUT', body: input })
 export const setApproverAway = (userId: string, unavailable: boolean) => request<ApprovalsOverview>(`/approvals/people/${userId}`, { method: 'PUT', body: { unavailable } })
 // Teams: leaders (workspace owners) manage them.

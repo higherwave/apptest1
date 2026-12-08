@@ -7,7 +7,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { CORE_RULES, checkRuleParams, evaluate, RULE_PACK, runCustom, TEMPLATES, type CustomRule, type Extra, type Finding, type Severity, type Snapshot } from './timbre-rules.js'
-import { CORE_ITEMS, ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, needsApproval, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
+import { CORE_ITEMS, ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
 
 export type TimbreAccess = 'owner' | 'edit' | 'view'
 export class TimbreRefused extends Error {
@@ -62,22 +62,20 @@ export type DesignSystem = {
 
 const asOverrides = (v: unknown): Overrides => (v && typeof v === 'object' ? (v as Overrides) : {})
 
-async function draftOverrides(db: Queryable, workspaceId: string): Promise<Overrides> {
+export async function draftOverrides(db: Queryable, workspaceId: string): Promise<Overrides> {
   const rows = (await db.query(`select item, value from core.timbre_overrides where workspace_id = $1`, [workspaceId])).rows
   return Object.fromEntries(rows.map((r) => [r.item as string, r.value as string]))
 }
-async function latestVersion(db: Queryable, workspaceId: string): Promise<{ number: number; overrides: Overrides } | null> {
+export async function latestVersion(db: Queryable, workspaceId: string): Promise<{ number: number; overrides: Overrides } | null> {
   const r = (await db.query(`select number, overrides from core.timbre_versions where workspace_id = $1 order by number desc limit 1`, [workspaceId])).rows[0]
   return r ? { number: Number(r.number), overrides: asOverrides(r.overrides) } : null
 }
-const same = (a: Overrides, b: Overrides) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
+export const same = (a: Overrides, b: Overrides) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
 
-/** Why this layer cannot be released: a color pair that is hard to read, or a change that needs the larger approval. */
+/** Why this layer cannot be asked for: a color pair that is hard to read. (Bounded items no longer block: every release is approved, slice A5.) */
 export function releaseBlockers(overrides: Overrides): string[] {
   const out: string[] = []
   for (const r of contrastReport(resolve(overrides))) if (!r.pass) out.push(`${r.label} has a contrast of ${r.ratio} to 1; it needs ${r.needs} to 1.`)
-  const gated = needsApproval(overrides)
-  if (gated.length) out.push(`${gated.map((i) => i.name).join(', ')} ${gated.length === 1 ? 'is a bounded item' : 'are bounded items'}: a change to ${gated.length === 1 ? 'it' : 'them'} needs the larger approval, which is not available yet. Reset ${gated.length === 1 ? 'it' : 'them'} to release.`)
   return out
 }
 
@@ -164,7 +162,7 @@ export async function discardDraft(db: Db, ctx: RequestContext): Promise<void> {
   })
 }
 
-async function writeVersion(tx: Queryable, ctx: RequestContext, overrides: Overrides, note: string | null, restoredFrom: number | null): Promise<number> {
+export async function writeVersion(tx: Queryable, ctx: RequestContext, overrides: Overrides, note: string | null, restoredFrom: number | null): Promise<number> {
   const latest = await latestVersion(tx, ctx.workspaceId)
   const number = (latest?.number ?? 0) + 1
   await tx.query(
@@ -173,18 +171,6 @@ async function writeVersion(tx: Queryable, ctx: RequestContext, overrides: Overr
   )
   await insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity: 'core.timbre_versions', entity_id: null, verb: restoredFrom ? 'restored' : 'released', after: { version: number, from: restoredFrom, note } }])
   return number
-}
-
-/** Releases the draft as the next version. Refused when nothing changed, when a color pair fails contrast, or when the draft holds a bounded change. */
-export async function release(db: Db, ctx: RequestContext, note: string | null): Promise<number> {
-  return db.transaction(async (tx) => {
-    const draft = await draftOverrides(tx, ctx.workspaceId)
-    const latest = await latestVersion(tx, ctx.workspaceId)
-    if (latest ? same(draft, latest.overrides) : Object.keys(draft).length === 0) throw new TimbreRefused('There is nothing new to release.', 'nothing_to_release')
-    const blockers = releaseBlockers(draft)
-    if (blockers.length) throw new TimbreRefused(blockers[0], 'release_blocked', undefined, { blockers })
-    return writeVersion(tx, ctx, draft, note, null)
-  })
 }
 
 export async function listVersions(db: Queryable, ctx: RequestContext): Promise<VersionRow[]> {
@@ -204,7 +190,7 @@ export async function listVersions(db: Queryable, ctx: RequestContext): Promise<
   }))
 }
 
-async function overridesOf(db: Queryable, workspaceId: string, n: number): Promise<Overrides> {
+export async function overridesOf(db: Queryable, workspaceId: string, n: number): Promise<Overrides> {
   const r = (await db.query(`select overrides from core.timbre_versions where workspace_id = $1 and number = $2`, [workspaceId, n])).rows[0]
   if (!r) throw new TimbreNotFound()
   return asOverrides(r.overrides)
@@ -215,20 +201,6 @@ export async function compareVersions(db: Queryable, ctx: RequestContext, from: 
   const a = from === 0 ? {} : await overridesOf(db, ctx.workspaceId, from)
   const b = to === 'draft' ? await draftOverrides(db, ctx.workspaceId) : await overridesOf(db, ctx.workspaceId, to)
   return { from, to, changes: diffOverrides(a, b) }
-}
-
-/** Makes a new version that is a copy of an older one, and sets the draft to match. History is never rewritten. */
-export async function restore(db: Db, ctx: RequestContext, n: number): Promise<number> {
-  return db.transaction(async (tx) => {
-    const overrides = await overridesOf(tx, ctx.workspaceId, n)
-    const latest = await latestVersion(tx, ctx.workspaceId)
-    if (latest && same(overrides, latest.overrides)) throw new TimbreRefused(`The latest version already matches version ${n}.`, 'nothing_to_release')
-    const number = await writeVersion(tx, ctx, overrides, `Restored from version ${n}`, n)
-    await tx.query(`delete from core.timbre_overrides where workspace_id = $1`, [ctx.workspaceId])
-    const rows = Object.entries(overrides).map(([item, value]) => ({ workspace_id: ctx.workspaceId, item, value, updated_by: ctx.userId }))
-    if (rows.length) await insertMany(tx, 'core.timbre_overrides', rows)
-    return number
-  })
 }
 
 export { CONTRAST_PAIRS }

@@ -76,7 +76,13 @@ test('the page is held to the palette of the latest RELEASED version, not the dr
   // A draft change alone does not move the palette; releasing it does.
   assert.equal((await f.call(f.alex, 'PUT', '/timbre/design-system/items/accent', { value: '#ff00aa' })).status, 200)
   assert.deepEqual(await colors(), ['#ff00aa (3 uses)'], 'unreleased: the page still fails')
-  assert.equal((await f.call(f.owner, 'POST', '/timbre/design-system/release', {})).status, 201)
+  // Releasing goes through approval (slice A5): David approves every stage himself here.
+  const david = (await f.pg.query<any>(`select id from core.users where email = 'david@demo.signalflow.example'`)).rows[0].id
+  for (const stage of ['design', 'engineering', 'accessibility']) {
+    assert.equal((await f.call(f.owner, 'PUT', `/approval-workflows/design_system_version/stages/${stage}/reviewers`, { teamId: null, approvers: [david], backups: [] })).status, 200)
+  }
+  assert.equal((await f.call(f.owner, 'POST', '/timbre/design-system/release', {})).status, 202)
+  for (const stage of ['design', 'engineering', 'accessibility']) assert.equal((await f.call(f.owner, 'POST', '/timbre/approval/answers', { stage, outcome: 'approve' })).status, 200)
   const after = await (await f.call(f.alex, 'POST', `/timbre/prototypes/${f.proto.id}/check`)).json()
   assert.equal(after.dsVersion, 1)
   assert.equal(after.findings.find((x: any) => x.rule === 'off-palette-color'), undefined, 'the color is now in the design system, so it is no longer a finding')

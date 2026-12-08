@@ -3,7 +3,7 @@ import { Button, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react'
 import { useState, type MouseEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RightPanel } from '../components/RightPanel'
-import { useMarkNotificationsRead, useMe, useNotifications } from '../api/hooks'
+import { useApprovalsWaiting, useMarkNotificationsRead, useMe, useNotifications } from '../api/hooks'
 import styles from './NotificationBell.module.scss'
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
@@ -27,6 +27,9 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false)
   // The demo visitor's samples are not stored, so reading them is only remembered until the page is reloaded.
   const [seen, setSeen] = useState<Set<string>>(new Set())
+  const signedIn = !!me.data && me.data.via !== 'anonymous' && me.data.via !== 'open' && !!me.data.userId && !me.data.external
+  const waiting = useApprovalsWaiting(signedIn)
+  const waitingCount = waiting.data?.data.length ?? 0
   if (!me.data || !inbox.data) return null
   const demo = me.data.via === 'anonymous' || me.data.via === 'open' || !me.data.userId
   const items = inbox.data.items.map((i) => ({ ...i, read: i.read || seen.has(i.id) }))
@@ -90,6 +93,14 @@ export function NotificationBell() {
         {/* Drawn only while open: a closed Carbon dialog keeps its content in the page, and its tabs would be counted as the page's own. */}
         {open && (
         <div className={styles.panelBody} data-testid="bell-panel">
+          {/* What waits on me across Signal Flow (the shared approvals service): a standing list, so it is a link, not a notification that can be marked read. */}
+          {signedIn && (
+            <div className={styles.waiting}>
+              <Button kind="tertiary" size="sm" data-testid="bell-waiting" onClick={() => { setOpen(false); navigate('/approvals') }}>
+                {waitingCount > 0 ? `Waiting on you (${waitingCount})` : 'Waiting on you'}
+              </Button>
+            </div>
+          )}
           <Tabs>
             <TabList aria-label="Notification lists">
               <Tab data-testid="bell-tab-unread">{unread > 0 ? `Unread (${unread})` : 'Unread'}</Tab>

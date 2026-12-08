@@ -8,7 +8,7 @@ import {
   createProject, listAreaProposals, acceptAreaProposal, dismissAreaProposal, deleteProject, listHolds, placeHold, releaseHold, listTrash, restoreFromTrash, deleteFromTrash, listAreas, createArea, updateArea, mergeArea, retireArea, getMe, getSignInOptions, getProject, getSpec, listSpecs, getProjectStage, getTranscripts, listProjects, listTemplates, saveStudy, saveTasks, saveTranscripts, startAnalysis,
   type AuditGroup, type DismissReason, type LaunchAnswerInput, type LaunchDetail, type SetUpLaunchInput, type WorkflowRequest, type DesignRequest, type MemberRole, type Board, type BoardStory, type ChecklistInput, type CreateProjectRequest, type Priority, type ProjectDetail, type StoryStatus,
   getConfluence, sendToConfluence, listAccounts, setWatchRollout, getWatchRules, saveWatchRules, connectConfluence, getPulsePreview, setPulsePreview, getPulseDemo, setPulseDemo, listPulseSignals, addPulseSignal, importPulseNotes, updatePulseSignal, listPulseTopics, updatePulseTopics, renamePulseTopic, mergePulseTopic, dismissPulseTopic, getPulseWeights, setPulseWeights, getPulseSalesforce, syncPulseSalesforce, getConnections, type Connections, connectSlack, connectJira, connectSalesforce, disconnectConnection, getPulseHubspot, checkPulseHubspot, connectPulseHubspot, disconnectPulseHubspot, addPulseTicketSource, listPulseViewers, setPulseViewer, listPulseSources, addPulseSource, addPulseOpportunitySource, updatePulseSource, removePulseSource, checkPulseSource, getPulseTopic, suggestPulseQuestions, createPulseProject, getPulseOrigin, type PulseWeights, type SignalOrigin, type NewPulseSignal, type PulseSignal, type PulseStatus,
-  createTimbreRule, setTimbreItems, updateTimbreRule, deleteTimbreRule, dryRunTimbreRule, createTimbreException, deleteTimbreException, timbreCheckImage, getTimbreRules, checkTimbrePrototype, listTimbreChecks, getTimbrePreview, setTimbrePreview, getTimbreDesignSystem, setTimbreItem, clearTimbreItem, discardTimbreDraft, releaseTimbre, listTimbreVersions, compareTimbreVersions, restoreTimbreVersion, listTimbrePrototypes, getTimbrePrototype, createTimbrePrototype, updateTimbrePrototype, deleteTimbrePrototype, type TimbreFilter,
+  createTimbreRule, setTimbreItems, updateTimbreRule, deleteTimbreRule, dryRunTimbreRule, createTimbreException, deleteTimbreException, timbreCheckImage, getTimbreRules, checkTimbrePrototype, listTimbreChecks, getTimbrePreview, setTimbrePreview, getTimbreDesignSystem, setTimbreItem, clearTimbreItem, discardTimbreDraft, releaseTimbre, getTimbreApproval, answerTimbreApproval, withdrawTimbreApproval, getApprovalsWaiting, getApprovalSettings, setStageReviewers, type TimbreAnswer, listTimbreVersions, compareTimbreVersions, restoreTimbreVersion, listTimbrePrototypes, getTimbrePrototype, createTimbrePrototype, updateTimbrePrototype, deleteTimbrePrototype, type TimbreFilter,
 } from './client'
 import { moved } from '../../shared/board.mjs'
 import { getToken, subscribeToken } from './token'
@@ -568,6 +568,10 @@ function useTimbreSystemMutation<T>(fn: (input: T) => Promise<import('./client')
     mutationFn: fn,
     onSuccess: (system) => {
       queryClient.setQueryData(['timbre', 'system'], system)
+      // A draft edit can reopen or withdraw a waiting approval; asking or answering changes it.
+      if ('approval' in system) queryClient.setQueryData(['timbre', 'approval'], { approval: system.approval })
+      else queryClient.invalidateQueries({ queryKey: ['timbre', 'approval'] })
+      queryClient.invalidateQueries({ queryKey: ['approvals-waiting'] })
       if (alsoVersions) {
         queryClient.invalidateQueries({ queryKey: ['timbre', 'versions'] })
         queryClient.invalidateQueries({ queryKey: ['timbre', 'compare'] })
@@ -581,6 +585,23 @@ export const useClearTimbreItem = () => useTimbreSystemMutation((id: string) => 
 export const useDiscardTimbreDraft = () => useTimbreSystemMutation(() => discardTimbreDraft())
 export const useReleaseTimbre = () => useTimbreSystemMutation((note: string | null) => releaseTimbre(note), true)
 export const useRestoreTimbreVersion = () => useTimbreSystemMutation((n: number) => restoreTimbreVersion(n), true)
+export const useTimbreApproval = (enabled = true) => useQuery({ queryKey: ['timbre', 'approval'], queryFn: getTimbreApproval, enabled, retry: false, staleTime: 0 })
+export const useAnswerTimbreApproval = () => useTimbreSystemMutation((a: TimbreAnswer) => answerTimbreApproval(a), true)
+export const useWithdrawTimbreApproval = () => useTimbreSystemMutation(() => withdrawTimbreApproval(), true)
+// What waits on me across every kind of item (the Approvals page and the bell's link). Refreshed every minute while a page shows it.
+export const useApprovalsWaiting = (enabled = true) => useQuery({ queryKey: ['approvals-waiting'], queryFn: getApprovalsWaiting, enabled, retry: false, refetchInterval: 60_000 })
+export const useApprovalSettings = (type: string, enabled = true) => useQuery({ queryKey: ['approval-settings', type], queryFn: () => getApprovalSettings(type), enabled, retry: false })
+export const useSetStageReviewers = (type: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { stage: string; teamId: string | null; approvers: string[]; backups: string[] }) => setStageReviewers(type, v.stage, { teamId: v.teamId, approvers: v.approvers, backups: v.backups }),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(['approval-settings', type], settings)
+      queryClient.invalidateQueries({ queryKey: ['audit'] })
+      queryClient.invalidateQueries({ queryKey: ['approvals-waiting'] })
+    },
+  })
+}
 export const useTimbreVersions = (enabled = true) => useQuery({ queryKey: ['timbre', 'versions'], queryFn: listTimbreVersions, enabled, retry: false, staleTime: 0 })
 export const useTimbreCompare = (from: number, to: number | 'draft', enabled = true) => useQuery({ queryKey: ['timbre', 'compare', from, to], queryFn: () => compareTimbreVersions(from, to), enabled, retry: false })
 export const useTimbrePrototypes = (filter: TimbreFilter, enabled = true) => useQuery({ queryKey: ['timbre', 'prototypes', filter], queryFn: () => listTimbrePrototypes(filter), enabled, retry: false, staleTime: 0, placeholderData: (prev) => prev })

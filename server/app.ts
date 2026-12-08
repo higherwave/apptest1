@@ -16,6 +16,11 @@ import {
   approvalKinds,
   approvalSettings,
   approvalsWaitingOn,
+  CannotDecide,
+  decideApproval,
+  RequestClosed,
+  RequestNotFound as ApprovalRequestNotFound,
+  withdrawApprovalRequest,
   BadReviewers,
   ExternalForTeamOnly,
   FinalStageAlwaysUsed,
@@ -29,8 +34,9 @@ import {
   setStageReviewers,
   setStageUsed,
 } from './approvals.js'
-import { runApprovalMessages } from './approval-messages.js'
-import { requestContext } from './context.js'
+import { runApprovalMessages, sendApprovalMessages } from './approval-messages.js'
+import { askToRelease, askToRestore, currentApproval, followDraft, versionApprovals } from './timbre-approval.js'
+import { requestContext, type RequestContext } from './context.js'
 import { getMailer, type Mailer } from './mailer.js'
 import { startThread } from './launch-slack.js'
 import { handleCommand, handleInteraction } from './slack-interact.js'
@@ -47,7 +53,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   CannotUndo, getBoard, getStory, moveStory, NoBoard, NothingToUndo, patchStory, saveChecklist, StoryNotFound, StoryVersionConflict, undoMove, UnknownChecklistItem,
 } from './stories.js'
@@ -75,7 +81,7 @@ import { requirementsHtml, storyboardHtml } from './launch-documents.js'
 import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
-import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, release as releaseTimbre, restore as restoreTimbre, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype } from './timbre.js'
+import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype } from './timbre.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
@@ -1450,6 +1456,7 @@ export function createApp(options: AppOptions = {}) {
     const id = timbreItemId(c)
     const input = parseBody(timbreItemSchema, await readJson(c))
     await timbreErrors(() => setOverride(getDb(), c.get('ctx'), id, input.value))
+    await afterDraftEdit(c.get('ctx'))
     return c.json(await getDesignSystem(getDb(), c.get('ctx')))
   })
   app.post('/timbre/design-system/check', withContext, async (c) => {
@@ -1462,28 +1469,79 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c, 'edit')
     const input = parseBody(timbreChangesSchema, await readJson(c))
     await timbreErrors(() => setOverrides(getDb(), c.get('ctx'), input.changes))
+    await afterDraftEdit(c.get('ctx'))
     return c.json(await getDesignSystem(getDb(), c.get('ctx')))
   })
   app.delete('/timbre/design-system/items/:id', withContext, async (c) => {
     await timbreOnly(c, 'edit')
     await timbreErrors(() => clearOverride(getDb(), c.get('ctx'), timbreItemId(c)))
+    await afterDraftEdit(c.get('ctx'))
     return c.json(await getDesignSystem(getDb(), c.get('ctx')))
   })
   app.post('/timbre/design-system/discard', withContext, async (c) => {
     await timbreOnly(c, 'edit')
     await discardDraft(getDb(), c.get('ctx'))
+    await afterDraftEdit(c.get('ctx'))
     return c.json(await getDesignSystem(getDb(), c.get('ctx')))
   })
+  // Every release goes through approval (slice A5): an owner asks, the stakeholders answer, and the last approval writes the version.
+  const tellApproval = async (ctx: RequestContext) => {
+    const a = await currentApproval(getDb(), ctx)
+    if (a) await sendApprovalMessages({ db: getDb(), env, mailer }, ctx.workspaceId, a.requestId)
+  }
+  const afterDraftEdit = async (ctx: RequestContext) => {
+    if ((await timbreErrors(() => followDraft(getDb(), ctx))) !== 'none') await tellApproval(ctx)
+  }
   app.post('/timbre/design-system/release', withContext, async (c) => {
     await timbreOnly(c, 'owner')
     const input = parseBody(timbreReleaseSchema, await readJson(c))
-    const version = await timbreErrors(() => releaseTimbre(getDb(), c.get('ctx'), input.note))
-    return c.json({ version, ...(await getDesignSystem(getDb(), c.get('ctx'))) }, 201)
+    await timbreErrors(() => askToRelease(getDb(), c.get('ctx'), input.note))
+    await tellApproval(c.get('ctx'))
+    return c.json({ approval: await currentApproval(getDb(), c.get('ctx')), ...(await getDesignSystem(getDb(), c.get('ctx'))) }, 202)
+  })
+  app.get('/timbre/approval', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ approval: await currentApproval(getDb(), c.get('ctx')) })
+  })
+  app.post('/timbre/approval/answers', withContext, async (c) => {
+    await timbreOnly(c)
+    const input = parseBody(timbreAnswerSchema, await readJson(c))
+    const open = await currentApproval(getDb(), c.get('ctx'))
+    if (!open || open.status !== 'open') throw new ApiError(409, 'not_open', 'Nothing is waiting for approval.')
+    try {
+      await decideApproval(getDb(), c.get('ctx'), open.requestId, input.stage, { outcome: input.outcome, reason: input.reason ?? '' })
+    } catch (err) {
+      if (err instanceof CannotDecide) {
+        const say: Record<string, [403 | 404 | 409 | 422, string]> = {
+          not_reviewer: [403, `Only ${T.a('approver')} or ${T.a('backup')} of this stage can answer it.`],
+          reason_needed: [422, 'Say why, so the person who asked knows what to change.'],
+          answer_not_allowed: [422, 'That answer is not one this stage takes.'],
+          stage_unknown: [404, 'No such stage.'],
+          stage_waiting: [409, 'This stage is not open yet.'],
+        }
+        const [status, message] = say[err.problem] ?? [409 as const, 'That answer cannot be given now.']
+        throw new ApiError(status, err.problem, message)
+      }
+      if (err instanceof RequestClosed) throw new ApiError(409, 'not_open', 'Nothing is waiting for approval.')
+      if (err instanceof ApprovalRequestNotFound) throw new ApiError(404, 'not_found', 'Not found.')
+      throw err
+    }
+    await tellApproval(c.get('ctx'))
+    return c.json({ approval: await currentApproval(getDb(), c.get('ctx')), ...(await getDesignSystem(getDb(), c.get('ctx'))) })
+  })
+  app.post('/timbre/approval/withdraw', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const open = await currentApproval(getDb(), c.get('ctx'))
+    if (!open || open.status !== 'open') throw new ApiError(409, 'not_open', 'Nothing is waiting for approval.')
+    await withdrawApprovalRequest(getDb(), c.get('ctx'), open.requestId)
+    return c.json({ approval: await currentApproval(getDb(), c.get('ctx')), ...(await getDesignSystem(getDb(), c.get('ctx'))) })
   })
   app.get('/timbre/versions', withReadContext, async (c) => {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
-    return c.json({ versions: await listVersions(getDb(), c.get('ctx')) })
+    const approvals = await versionApprovals(getDb(), c.get('ctx'))
+    return c.json({ versions: (await listVersions(getDb(), c.get('ctx'))).map((v) => ({ ...v, approvals: approvals.get(v.number) ?? [] })) })
   })
   app.get('/timbre/versions/compare', withReadContext, async (c) => {
     await timbreOnly(c)
@@ -1493,8 +1551,9 @@ export function createApp(options: AppOptions = {}) {
   })
   app.post('/timbre/versions/:number/restore', withContext, async (c) => {
     await timbreOnly(c, 'owner')
-    const version = await timbreErrors(() => restoreTimbre(getDb(), c.get('ctx'), timbreNumber(c.req.param('number'))))
-    return c.json({ version, ...(await getDesignSystem(getDb(), c.get('ctx'))) }, 201)
+    await timbreErrors(() => askToRestore(getDb(), c.get('ctx'), timbreNumber(c.req.param('number'))))
+    await tellApproval(c.get('ctx'))
+    return c.json({ approval: await currentApproval(getDb(), c.get('ctx')), ...(await getDesignSystem(getDb(), c.get('ctx'))) }, 202)
   })
   app.get('/timbre/prototypes', withReadContext, async (c) => {
     await timbreOnly(c)

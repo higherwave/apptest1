@@ -1,0 +1,6 @@
+@use '../../tokens' as tokens;
+@use '../insights/body';
+
+.page { display: flex; flex-direction: column; gap: var(--at-space-lg); }
+.body { display: flex; flex-direction: column; gap: var(--at-space-lg); @include body.below-hero; }
+.empty { padding: var(--at-space-lg); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); @include tokens.role('body-md'); color: var(--at-body); }

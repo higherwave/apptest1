@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, InlineNotification, Modal, Select, SelectItem, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
 import { useSearchParams } from 'react-router-dom'
-import { checkTimbreChanges, friendlyMessage, type TimbreItem } from '../../api/client'
-import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
+import { ApiRequestError, checkTimbreChanges, friendlyMessage, type TimbreItem } from '../../api/client'
+import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreApproval, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
+import { ApprovalPanel, ApproverSettingsLink } from './ApprovalPanel'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
 import { ComponentsPanel } from './ComponentsPanel'
@@ -13,7 +14,7 @@ import styles from './Timbre.module.scss'
 
 const TIER: Record<TimbreItem['tier'], { label: string; type: 'blue' | 'cool-gray' | 'gray'; hint: string }> = {
   free: { label: 'Free', type: 'blue', hint: 'Change it as you like.' },
-  bounded: { label: 'Bounded', type: 'cool-gray', hint: 'Change it within a range. A release that changes it needs the larger approval, which is not available yet.' },
+  bounded: { label: 'Bounded', type: 'cool-gray', hint: 'Change it within a range. Like every change, it is released once Design, Engineering and Accessibility approve.' },
   locked: { label: 'Locked', type: 'gray', hint: 'Controlled by Harmonic. It is the same for every team.' },
 }
 const CATEGORY_ORDER = ['Color', 'Type', 'Shape', 'Layout', 'Components']
@@ -70,7 +71,7 @@ function ItemRow({ item, canEdit, busy, draft, error, onChange, onReset }: { ite
 }
 
 // Harmonic's home: the core design system as this team has made it. Tokens and components in groups, each with its tier; a live preview beside the list; a draft that becomes a numbered version when an
-// owner releases it. A release never touches a page that is already in use.
+// owner asks and Design, Engineering and Accessibility approve (slice A5). A release never touches a page that is already in use.
 export function DesignSystemPage() {
   const me = useMe()
   const access = me.data?.timbre ?? null
@@ -79,6 +80,7 @@ export function DesignSystemPage() {
   const clear = useClearTimbreItem()
   const discard = useDiscardTimbreDraft()
   const release = useReleaseTimbre()
+  const approvalQuery = useTimbreApproval(!!access)
   const [params, setParams] = useSearchParams()
   const [releasing, setReleasing] = useState(false)
   const [discarding, setDiscarding] = useState(false)
@@ -89,6 +91,8 @@ export function DesignSystemPage() {
   const [checking, setChecking] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const sys = system.data
+  const approval = approvalQuery.data?.approval ?? null
+  const waiting = approval?.status === 'open'
   // What the previews draw: the saved values with every edit that has no refusal on it, so the effect of a change shows as it is typed.
   const previewValues = useMemo(() => {
     const v: Record<string, string> = { ...(sys?.values ?? {}) }
@@ -171,6 +175,8 @@ export function DesignSystemPage() {
   }
   const statusText = !sys
     ? ''
+    : waiting
+      ? `${approval?.title} is waiting for approval.`
     : sys.unreleased
       ? 'The draft has changes that are not released yet.'
       : sys.latest
@@ -179,7 +185,7 @@ export function DesignSystemPage() {
 
   return (
     <div className={styles.page}>
-      <PageHero title="Design system" description="The core design system, made your own. Change what is safe to change, see it live, and release a version when it is ready. A release never changes a page that is already in use." variant="wave">
+      <PageHero title="Design system" description="The core design system, made your own. Change what is safe to change, see it live, and ask for a version to be released when it is ready. A release never changes a page that is already in use." variant="wave">
         <nav className={styles.switch} aria-label="Design system sections">
           {['Design system', 'Versions'].map((label, i) => (
             <Button key={label} kind={i === tab ? 'primary' : 'ghost'} size="sm" data-label={label} data-current={i === tab} aria-current={i === tab ? 'page' : undefined} onClick={() => setParams(i === 1 ? { tab: 'versions' } : {}, { replace: true })}>
@@ -211,12 +217,13 @@ export function DesignSystemPage() {
                       ) : (
                         <>
                           <Button kind="ghost" size="md" disabled={!sys.unreleased || busy} data-testid="timbre-discard" onClick={() => setDiscarding(true)}>Discard changes</Button>
-                          {access === 'owner' && <Button kind="primary" size="md" disabled={!sys.unreleased || busy} data-testid="timbre-release" onClick={() => setReleasing(true)}>Release a version</Button>}
+                          {access === 'owner' && <Button kind="primary" size="md" disabled={!sys.unreleased || busy || waiting} data-testid="timbre-release" onClick={() => { release.reset(); setReleasing(true) }}>Ask for approval</Button>}
                         </>
                       )}
                     </div>
                   )}
                 </div>
+                {approval && <ApprovalPanel key={approval.requestId} approval={approval} focus={params.get('panel') === 'approval'} />}
                 {saveError && <InlineNotification lowContrast kind="error" title="Not saved" subtitle={saveError} onCloseButtonClick={() => setSaveError(null)} />}
                 {!canEdit && <InlineNotification hideCloseButton lowContrast kind="info" title="Read only" subtitle="Designers and engineers change the design system. You can look at everything here." />}
                 <div className={styles.split} data-wide={groups[groupIndex]?.category === 'Components'}>
@@ -260,15 +267,15 @@ export function DesignSystemPage() {
             )}
         </>
       ) : (
-            <VersionsPanel latest={sys?.latest ?? null} isOwner={access === 'owner'} />
+            <VersionsPanel latest={sys?.latest ?? null} isOwner={access === 'owner'} waiting={waiting} />
       )}
 
       <Modal
         open={releasing}
         size="md"
-        modalHeading="Release a version"
+        modalHeading="Ask for approval"
         modalLabel="Design system"
-        primaryButtonText={release.isPending ? 'Releasing…' : 'Release'}
+        primaryButtonText={release.isPending ? 'Asking…' : 'Ask for approval'}
         secondaryButtonText="Cancel"
         primaryButtonDisabled={release.isPending || !sys || sys.blockers.length > 0}
         onRequestSubmit={doRelease}
@@ -276,7 +283,7 @@ export function DesignSystemPage() {
         onSecondarySubmit={() => setReleasing(false)}
       >
         <div className={styles.form}>
-          <p className={styles.statusText}>This makes the draft the next numbered version. Pages already in use do not change; new pages use the latest version.</p>
+          <p className={styles.statusText}>Design, Engineering and Accessibility are asked at once. When every stage approves, the draft is released as the next numbered version. Pages already in use do not change; new pages use the latest version.</p>
           {sys && sys.blockers.length > 0 && (
             <>
               <InlineNotification hideCloseButton lowContrast kind="error" title="This cannot be released yet" />
@@ -287,7 +294,8 @@ export function DesignSystemPage() {
             {changes.data?.changes.map((c) => <li key={c.id}><span>{c.name}:</span><span>{c.from}</span><span aria-hidden>to</span><span>{c.to}</span></li>)}
           </ul>
           <TextInput id="timbre-note" labelText="What changed (optional)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-          {release.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not released" subtitle={friendlyMessage(release.error)} />}
+          {release.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not asked" subtitle={friendlyMessage(release.error)} />}
+          {release.error instanceof ApiRequestError && release.error.code === 'reviewers_missing' && <ApproverSettingsLink />}
         </div>
       </Modal>
       <Modal

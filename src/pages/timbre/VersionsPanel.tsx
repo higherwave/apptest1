@@ -4,6 +4,7 @@ import { friendlyMessage, type TimbreVersion } from '../../api/client'
 import { useRestoreTimbreVersion, useTimbreCompare, useTimbreVersions } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import styles from './Timbre.module.scss'
+import { T } from '../../../shared/terms.mjs'
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -20,8 +21,9 @@ function Changes({ version }: { version: TimbreVersion }) {
   )
 }
 
-// A team's released versions, newest first. Each is a snapshot that is never changed; restoring one makes a new version that matches it.
-export function VersionsPanel({ latest, isOwner }: { latest: number | null; isOwner: boolean }) {
+// A team's released versions, newest first. Each is a snapshot that is never changed, with who approved each stage. Restoring one asks for approval, like a
+// release, and on the last approval makes a new version that matches it.
+export function VersionsPanel({ latest, isOwner, waiting }: { latest: number | null; isOwner: boolean; waiting: boolean }) {
   const versions = useTimbreVersions()
   const restore = useRestoreTimbreVersion()
   const [viewing, setViewing] = useState<TimbreVersion | null>(null)
@@ -29,7 +31,7 @@ export function VersionsPanel({ latest, isOwner }: { latest: number | null; isOw
   if (versions.isError) return <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(versions.error)} />
   if (!versions.data) return <SkeletonRegion label="Loading versions"><SkeletonList rows={4} /></SkeletonRegion>
   const list = versions.data.versions
-  if (!list.length) return <p className={styles.empty} data-testid="timbre-no-versions">Nothing is released yet. When an owner releases the draft, it appears here as version 1.</p>
+  if (!list.length) return <p className={styles.empty} data-testid="timbre-no-versions">Nothing is released yet. When the draft is approved, it appears here as version 1.</p>
   return (
     <div className={styles.page}>
       <TableContainer title="Versions" description="Every release is kept exactly as it was. Restoring an older one adds a new version; nothing is rewritten.">
@@ -41,6 +43,7 @@ export function VersionsPanel({ latest, isOwner }: { latest: number | null; isOw
               <TableHeader>By</TableHeader>
               <TableHeader>Note</TableHeader>
               <TableHeader>Values changed</TableHeader>
+              <TableHeader>Approved by</TableHeader>
               <TableHeader>Actions</TableHeader>
             </TableRow>
           </TableHead>
@@ -54,10 +57,11 @@ export function VersionsPanel({ latest, isOwner }: { latest: number | null; isOw
                 <TableCell>{v.publishedBy ?? 'Someone who has left'}</TableCell>
                 <TableCell>{v.note ?? ''}</TableCell>
                 <TableCell>{v.changes}</TableCell>
+                <TableCell data-testid={`timbre-approved-${v.number}`}>{v.approvals.length ? v.approvals.map((a) => `${a.by} (${a.stage})`).join(', ') : `Released before ${T.approvals}`}</TableCell>
                 <TableCell>
                   <div className={styles.controlActions}>
                     <Button size="sm" kind="tertiary" data-testid={`timbre-changes-${v.number}`} onClick={() => setViewing(v)}>What changed</Button>
-                    {isOwner && v.number !== latest && <Button size="sm" kind="ghost" data-testid={`timbre-restore-${v.number}`} onClick={() => setRestoring(v)}>Restore</Button>}
+                    {isOwner && v.number !== latest && <Button size="sm" kind="ghost" disabled={waiting} data-testid={`timbre-restore-${v.number}`} onClick={() => { restore.reset(); setRestoring(v) }}>Restore</Button>}
                   </div>
                 </TableCell>
               </TableRow>
@@ -73,7 +77,7 @@ export function VersionsPanel({ latest, isOwner }: { latest: number | null; isOw
         size="sm"
         modalHeading={restoring ? `Restore version ${restoring.number}?` : ''}
         modalLabel="Versions"
-        primaryButtonText={restore.isPending ? 'Restoring…' : 'Restore'}
+        primaryButtonText={restore.isPending ? 'Asking…' : 'Ask for approval'}
         secondaryButtonText="Cancel"
         primaryButtonDisabled={restore.isPending}
         onRequestSubmit={async () => {
@@ -88,8 +92,8 @@ export function VersionsPanel({ latest, isOwner }: { latest: number | null; isOw
         onRequestClose={() => setRestoring(null)}
         onSecondarySubmit={() => setRestoring(null)}
       >
-        <p className={styles.statusText}>This adds a new version with the same values as version {restoring?.number}, and sets the draft to match. Versions already released stay as they are. No page in use changes.</p>
-        {restore.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not restored" subtitle={friendlyMessage(restore.error)} />}
+        <p className={styles.statusText}>Design, Engineering and Accessibility are asked, as for a release. When every stage approves, a new version is added with the same values as version {restoring?.number}, and the draft is set to match. Versions already released stay as they are. No page in use changes.</p>
+        {restore.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not asked" subtitle={friendlyMessage(restore.error)} />}
       </Modal>
     </div>
   )

@@ -108,6 +108,8 @@ export const pulsePreviewSchema = z.object({ enabled: z.boolean() })
 export const timbreItemSchema = z.object({ value: text(200).min(1, 'Enter a value.') })
 export const timbreChangesSchema = z.object({ changes: z.record(z.string().regex(/^[a-z][a-z0-9-]{0,60}$/), text(200).min(1, 'Enter a value.')) })
 export const timbreReleaseSchema = z.object({ note: optionalText(500) })
+// An answer to one stage of a design system version's approval (slice A5): the reason is required except for Approve (the service checks it).
+export const timbreAnswerSchema = z.object({ stage: z.enum(['design', 'engineering', 'accessibility']), outcome: z.enum(['approve', 'request_changes', 'reject']), reason: optionalText(1000) })
 const tag = text(40).min(1)
 export const timbrePrototypeSchema = z.object({
   title: text(160).min(1, 'Enter a title.'),

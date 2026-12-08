@@ -1,5 +1,5 @@
-// Harmonic: invisible until an owner opens /timbre and switches it on; then the owner changes the draft design system with a live preview, is stopped by a failed contrast pair, releases versions,
-// compares and restores them, and uses the gallery. Started by e2e/run.mjs against the main test API.
+// Harmonic: invisible until an owner opens /timbre and switches it on; then the owner changes the draft design system with a live preview, is stopped by a failed contrast pair, asks for
+// versions to be released and approves each stage (slice A5), compares and restores them, and uses the gallery. Started by e2e/run.mjs against the main test API.
 import puppeteer from 'puppeteer-core'
 import { watchConsole } from './console-watch.mjs'
 const BASE = process.env.E2E_BASE || 'http://localhost:5198'
@@ -53,6 +53,8 @@ const typeInto = async (page, selector, value) => {
   await page.keyboard.press('Backspace')
   await page.type(selector, value)
 }
+// After a category tab is chosen: waits until the item's row shows. Typing while the tab is still switching goes into an input that is then replaced, and the edit is lost.
+const shown = (page, item) => page.waitForFunction((id) => !!document.querySelector(`[data-testid="timbre-item-${id}"]`)?.offsetParent, { timeout: 5000 }, item)
 // A button inside the open dialog, by its words.
 const modalButton = async (page, label) => {
   await page.waitForFunction((l) => [...document.querySelectorAll('.cds--modal.is-visible button')].some((b) => b.innerText.trim() === l && !b.disabled), { timeout: 8000 }, label)
@@ -147,7 +149,9 @@ try {
   ok('the preview is as tall as the table, with nothing to scroll inside it', await page.evaluate(() => { const f = document.querySelector('[data-testid="timbre-component-preview"]'); return f.getBoundingClientRect().height > 120 }))
   // An edit that is not saved yet already shows in the component preview.
   await click(page, 'timbre-group-color')
+  await shown(page, 'primary')
   await typeInto(page, '#timbre-primary', '#7c3aed')
+  await page.waitForSelector('[data-testid="timbre-save"]', { timeout: 8000 })
   await click(page, 'timbre-group-components')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-component-preview"]')?.getAttribute('srcdoc')?.includes('--primary:#7c3aed'), { timeout: 8000 })
   ok('an unsaved edit shows its effect in the component preview', true)
@@ -171,6 +175,7 @@ try {
   ok('and nothing else in the app changed color (the preview is a frame of its own)', await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--primary') === ''))
   // A color that is not a color is refused with a reason. (The radius is under Shape.)
   await click(page, 'timbre-group-shape')
+  await shown(page, 'radius')
   await typeInto(page, '#timbre-radius', '99')
   await waitText(page, 'cannot be above 16')
   ok('a value outside its range is refused inline, and the words say why', (await text(page)).includes('cannot be above 16px'))
@@ -181,6 +186,7 @@ try {
 
   // A change that breaks a contrast pair is refused on the spot, inline on its row, in plain words.
   await click(page, 'timbre-group-color')
+  await shown(page, 'primary-foreground')
   await typeInto(page, '#timbre-primary-foreground', '#93c5fd')
   await waitText(page, 'Text on a primary button:')
   ok('a change that fails contrast is refused inline on its row, with the ratio and what it needs', await page.$eval('[data-testid="timbre-item-primary-foreground"]', (e) => /Text on a primary button: [\d.]+ to 1, needs 4\.5/.test(e.innerText)))
@@ -190,21 +196,82 @@ try {
   await page.waitForFunction(() => document.querySelector('#timbre-primary-foreground')?.value !== '#93c5fd', { timeout: 8000 })
   ok('the refused value was not saved', !(await text(page)).includes('Changed') || !(await page.evaluate(() => document.querySelector('#timbre-primary-foreground')?.value === '#93c5fd')))
 
-  // A good change releases as version 1; a second change as version 2.
+  // Every release goes through approval. With nobody to approve a stage, asking is refused and the dialog points to the settings.
   await click(page, 'timbre-release')
   await page.waitForSelector('#timbre-note', { timeout: 8000 })
   await page.type('#timbre-note', 'Brand blue')
-  await modalButton(page, 'Release')
+  await modalButton(page, 'Ask for approval')
+  await waitText(page, 'Choose who approves Design, Engineering, Accessibility first')
+  ok('asking with no approvers is refused, naming the stages, with a link to the settings', await page.evaluate(() => !![...document.querySelectorAll('.cds--modal.is-visible a')].find((a) => a.getAttribute('href') === '/settings/access?tab=approvals')))
+  await modalButton(page, 'Cancel')
+  await wait(300)
+
+  // The owner sets the approvers in Settings, User Access: themself for Design there, and the other two stages through the API.
+  const settings = await (await api('GET', '/approval-workflows/design_system_version')).json()
+  const me = settings.people.find((p) => /david/i.test(p.name) || /david/i.test(p.email)) ?? settings.people[0]
+  await page.goto(`${BASE}/settings/access?tab=approvals`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="ds-approvals"]', { timeout: 8000 })
+  ok('Settings lists the three design system stages, each with no approver yet', await page.$eval('[data-testid="ds-approvals"]', (e) => ['Design', 'Engineering', 'Accessibility'].every((s) => e.innerText.includes(s)) && (e.innerText.match(/No approver/g) ?? []).length === 3))
+  await click(page, 'ds-edit-design')
+  await page.waitForSelector(`#ds-approver-${me.userId}`, { timeout: 8000 })
+  await page.evaluate((id) => document.querySelector(`label[for="ds-approver-${id}"]`).click(), me.userId)
+  await modalButton(page, 'Save')
+  await page.waitForFunction((n) => document.querySelector('[data-testid="ds-stage-design"]')?.innerText.includes(n), { timeout: 8000 }, me.name)
+  ok('choosing an approver for Design saves and shows them', true)
+  for (const stage of ['engineering', 'accessibility']) await api('PUT', `/approval-workflows/design_system_version/stages/${stage}/reviewers`, { teamId: null, approvers: [me.userId], backups: [] })
+
+  // Asking opens the approval on the page; each stage is answered there; the last approval releases version 1.
+  const approveAll = async () => {
+    for (const stage of ['design', 'engineering', 'accessibility']) {
+      await click(page, `timbre-answer-${stage}-approve`)
+      await modalButton(page, 'Send answer')
+      // A reviewer may change their answer while it waits, so the buttons stay; the stage says it is approved (or the version is released and the panel closes).
+      await page.waitForFunction((s) => { const el = document.querySelector(`[data-testid="timbre-stage-${s}"]`); return !el || el.dataset.state === 'approved' }, { timeout: 8000 }, stage)
+    }
+  }
+  await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
+  await click(page, 'timbre-release')
+  await page.waitForSelector('#timbre-note', { timeout: 8000 })
+  await page.type('#timbre-note', 'Brand blue')
+  await modalButton(page, 'Ask for approval')
+  await page.waitForSelector('[data-testid="timbre-approval"]', { timeout: 8000 })
+  ok('asking shows Version 1 waiting, with every stage asked at once', await page.$eval('[data-testid="timbre-approval"]', (e) => e.innerText.includes('Version 1 is waiting for approval') && e.querySelectorAll('[data-state="open"]').length === 3))
+  ok('and the owner cannot ask again while it waits', await page.evaluate(() => document.querySelector('[data-testid="timbre-release"]').disabled))
+  // The bell links to the cross-product list, which carries it.
+  await click(page, 'bell')
+  await page.waitForSelector('[data-testid="bell-waiting"]', { timeout: 8000 })
+  // The demo owner may also have launch answers waiting, so the count is what the API says, and the page is read for Harmonic's rows.
+  const waitingCount = (await (await api('GET', '/approvals/waiting')).json()).data.length
+  await page.waitForFunction((n) => document.querySelector('[data-testid="bell-waiting"]')?.innerText.includes(`(${n})`), { timeout: 8000 }, waitingCount).catch(() => {})
+  ok('the bell says how many answers wait on the owner, the three stages among them', waitingCount >= 3 && (await page.$eval('[data-testid="bell-waiting"]', (e) => e.innerText)).includes(`Waiting on you (${waitingCount})`), String(waitingCount))
+  await click(page, 'bell-waiting')
+  await page.waitForSelector('[data-testid="waiting-list"]', { timeout: 8000 })
+  ok('the Approvals page lists the three stages of Version 1, each a link to where it is answered', await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid="waiting-row"]')].filter((r) => r.innerText.includes('Design system version')); return rows.length === 3 && rows.every((r) => r.innerText.includes('Version 1') && r.querySelector('a')?.getAttribute('href') === '/timbre?panel=approval') }))
+  await page.evaluate(() => document.querySelector('[data-testid="waiting-list"] a[href="/timbre?panel=approval"]').click())
+  await page.waitForSelector('[data-testid="timbre-approval"]', { timeout: 8000 })
+  // One stage asks for changes: it needs a reason, and it is kept in the history.
+  await click(page, 'timbre-answer-accessibility-request_changes')
+  await page.waitForSelector('#timbre-answer-reason', { timeout: 8000 })
+  ok('Request changes needs a reason before it can be sent', await page.evaluate(() => [...document.querySelectorAll('.cds--modal.is-visible button')].find((b) => b.innerText.trim() === 'Send answer').disabled))
+  await page.type('#timbre-answer-reason', 'Check the focus ring')
+  await modalButton(page, 'Send answer')
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-stage-accessibility"]')?.dataset.state === 'changes_requested', { timeout: 8000 })
+  ok('the stage shows Changes requested and the reason is in the history', (await page.$eval('[data-testid="timbre-approval-history"]', (e) => e.innerText)).includes('Check the focus ring'))
+  await approveAll()
   await waitText(page, 'Version 1 is released and matches the draft')
+  ok('the last approval releases version 1', (await page.$eval('[data-testid="timbre-approval-closed"]', (e) => e.innerText)).includes('Version 1 released'))
   await click(page, 'timbre-group-shape')
+  await shown(page, 'radius')
   await typeInto(page, '#timbre-radius', '4')
   await click(page, 'timbre-save')
   await waitText(page, 'not released yet')
   await click(page, 'timbre-release')
   await page.waitForSelector('#timbre-note', { timeout: 8000 })
-  await modalButton(page, 'Release')
+  await modalButton(page, 'Ask for approval')
+  await page.waitForSelector('[data-testid="timbre-approval"]', { timeout: 8000 })
+  await approveAll()
   await waitText(page, 'Version 2 is released and matches the draft')
-  ok('two releases make versions 1 and 2', true)
+  ok('two approved releases make versions 1 and 2', true)
 
   // Versions: both listed, what changed, and a restore that makes a third version.
   await page.evaluate(() => document.querySelector('[data-label="Versions"]').click())
@@ -215,8 +282,15 @@ try {
   ok('What changed for version 2 shows the radius going from 8 to 4', (await page.$eval('[data-testid="timbre-version-changes"]', (e) => e.innerText)).includes('Corner radius') )
   await page.keyboard.press('Escape')
   await wait(500)
+  ok('each version says who approved each stage', (await page.$eval('[data-testid="timbre-approved-1"]', (e) => e.innerText)).includes('(Accessibility)'))
   await click(page, 'timbre-restore-1')
-  await modalButton(page, 'Restore')
+  await modalButton(page, 'Ask for approval')
+  await page.evaluate(() => document.querySelector('[data-label="Design system"]').click())
+  await page.waitForSelector('[data-testid="timbre-approval"]', { timeout: 8000 })
+  ok('a restore is asked for too', (await page.$eval('[data-testid="timbre-approval"]', (e) => e.innerText)).includes('Version 3 (restores version 1)'))
+  await approveAll()
+  await waitText(page, 'Version 3 is released and matches the draft')
+  await page.evaluate(() => document.querySelector('[data-label="Versions"]').click())
   await page.waitForSelector('[data-testid="timbre-version-3"]', { timeout: 8000 })
   ok('restoring version 1 adds version 3 and leaves 1 and 2', !!(await page.$('[data-testid="timbre-version-1"]')) && !!(await page.$('[data-testid="timbre-version-2"]')) && (await text(page)).includes('Restored from 1'))
   const sys = await (await api('GET', '/timbre/design-system')).json()

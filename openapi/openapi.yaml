@@ -2602,8 +2602,10 @@ paths:
     post:
       operationId: releaseTimbre
       summary: >
-        Releases the draft as the next numbered version, which is never changed afterwards. Owners only. Refused with 409 `nothing_to_release` when nothing changed, and 409 `release_blocked`
-        (with `blockers`) when a color pair fails its contrast or the draft holds a bounded change. A release changes no running page.
+        Asks for the draft to be released as the next numbered version (slice A5): every release goes through approval. Design, Engineering and Accessibility are asked at once, and the
+        version is written by itself on the last approval, as the person who asked; it is never changed afterwards. Owners only. Refused with 409 `nothing_to_release` when nothing changed,
+        409 `release_blocked` (with `blockers`) when a color pair fails its contrast, 409 `reviewers_missing` (with `stages`) while a stage has nobody to approve it, and 409 `already_asked`
+        while another version is waiting. A release changes no running page.
       requestBody:
         required: true
         content:
@@ -2613,20 +2615,81 @@ paths:
               properties:
                 note: { type: [string, 'null'] }
       responses:
-        '201':
-          description: The new version number, and the design system after the release.
+        '202':
+          description: The approval that was opened, and the design system.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TimbreReleased' }
+              schema: { $ref: '#/components/schemas/TimbreWithApproval' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /timbre/approval:
+    get:
+      operationId: getTimbreApproval
+      summary: The design system version waiting for approval, else the latest one asked for (null when none ever was), with each stage, who covers it, and every answer.
+      responses:
+        '200':
+          description: The approval.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approval]
+                properties:
+                  approval:
+                    oneOf:
+                      - { $ref: '#/components/schemas/TimbreApproval' }
+                      - { type: 'null' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/approval/answers:
+    post:
+      operationId: answerTimbreApproval
+      summary: >
+        Answers one stage of the waiting version, as one of its approvers or backups (403 `not_reviewer` otherwise). Request changes and Reject need a reason (422 `reason_needed`).
+        The last approval releases the version. 409 `not_open` when nothing is waiting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stage, outcome]
+              properties:
+                stage: { type: string, enum: [design, engineering, accessibility] }
+                outcome: { type: string, enum: [approve, request_changes, reject] }
+                reason: { type: [string, 'null'] }
+      responses:
+        '200':
+          description: The approval after the answer, and the design system.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreWithApproval' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/approval/withdraw:
+    post:
+      operationId: withdrawTimbreApproval
+      summary: Withdraws the waiting version; nothing is released. Owners only. 409 `not_open` when nothing is waiting.
+      responses:
+        '200':
+          description: The approval after it was withdrawn, and the design system.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreWithApproval' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /timbre/versions:
     get:
       operationId: listTimbreVersions
-      summary: The workspace's released versions, newest first, each with who released it, its note, and how many values it changed from the version before.
+      summary: The workspace's released versions, newest first, each with who released it, its note, how many values it changed from the version before, and who approved each stage.
       responses:
         '200':
           description: The versions.
@@ -2660,15 +2723,17 @@ paths:
   /timbre/versions/{number}/restore:
     post:
       operationId: restoreTimbreVersion
-      summary: Makes a new version that is a copy of an older one, and sets the draft to match. History is never rewritten. Owners only. 409 `nothing_to_release` when the latest already matches.
+      summary: >
+        Asks for an older version to be brought back. On the last approval a new version is written as a copy of it and the draft is set to match; history is never rewritten. Draft edits
+        while it waits do not change what it brings back. Owners only. 409 `nothing_to_release` when the latest already matches, `reviewers_missing` and `already_asked` as for a release.
       parameters:
         - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
       responses:
-        '201':
-          description: The new version number, and the design system after the restore.
+        '202':
+          description: The approval that was opened, and the design system.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TimbreReleased' }
+              schema: { $ref: '#/components/schemas/TimbreWithApproval' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -5283,17 +5348,71 @@ components:
         latest: { type: [integer, 'null'] }
         unreleased: { type: boolean }
         blockers: { type: array, items: { type: string } }
-    TimbreReleased:
+    TimbreWithApproval:
       allOf:
         - { $ref: '#/components/schemas/TimbreDesignSystem' }
         - type: object
-          required: [version]
+          required: [approval]
           properties:
-            version: { type: integer }
+            approval:
+              oneOf:
+                - { $ref: '#/components/schemas/TimbreApproval' }
+                - { type: 'null' }
+    TimbreApproval:
+      type: object
+      required: [requestId, status, title, note, restoredFrom, releasedNumber, askedBy, askedAt, closedAt, changes, stages, history, canAnswer, canWithdraw]
+      properties:
+        requestId: { type: string }
+        status: { type: string, enum: [open, approved, rejected, withdrawn] }
+        title: { type: string }
+        note: { type: [string, 'null'] }
+        restoredFrom: { type: [integer, 'null'] }
+        releasedNumber: { type: [integer, 'null'] }
+        askedBy: { type: [string, 'null'] }
+        askedAt: { type: string }
+        closedAt: { type: [string, 'null'] }
+        changes: { type: [integer, 'null'], description: While open, how many items it changes from the released version. }
+        stages:
+          type: array
+          items:
+            type: object
+            required: [key, name, state, reopened, approvers, backups]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              state: { type: string }
+              reopened: { type: boolean }
+              approvers: { type: array, items: { type: string } }
+              backups: { type: array, items: { type: string } }
+        history:
+          type: array
+          items:
+            type: object
+            required: [id, stage, by, answer, reason, at, stale]
+            properties:
+              id: { type: string }
+              stage: { type: string }
+              by: { type: string }
+              answer: { type: string }
+              reason: { type: string }
+              at: { type: string }
+              stale: { type: boolean, description: Given on an earlier draft; it no longer counts. }
+        canAnswer: { type: array, items: { type: string } }
+        canWithdraw: { type: boolean }
     TimbreVersion:
       type: object
-      required: [number, baseCore, parentNumber, note, restoredFrom, publishedAt, publishedBy, changes]
+      required: [number, baseCore, parentNumber, note, restoredFrom, publishedAt, publishedBy, changes, approvals]
       properties:
+        approvals:
+          type: array
+          description: Who approved each stage, on the layer that was released. Empty for a version released before approvals.
+          items:
+            type: object
+            required: [stage, by, at]
+            properties:
+              stage: { type: string }
+              by: { type: string }
+              at: { type: string }
         number: { type: integer }
         baseCore: { type: string }
         parentNumber: { type: [integer, 'null'] }
