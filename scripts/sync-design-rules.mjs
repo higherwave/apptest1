@@ -2,6 +2,7 @@
 // a new company's fork). Everything comes from one commit of the design-system-mcp repo:
 //   packages/rules/  @higherwave/design-rules: the rules (page source, tokens, contrast, rendered pages) and the rule pack reader
 //   packages/cli/    @higherwave/design-rules-cli: the design-rules command (validate:pages, check:tokens, check:contrast)
+//   packages/mcp/    @higherwave/design-rules-mcp: the local MCP server (design-rules-mcp, started by Claude Code from .mcp.json)
 //   pack/            the rule pack: profile, components, tokens and patterns from that commit's registry/, with a manifest of hashes;
 //                    built here by the pinned pack code, and verified by every check that reads it
 // Both packages are the repo's built release/ folders (plain JavaScript), installed as file: dependencies in package.json, so the app imports
@@ -14,7 +15,7 @@
 //   npm run rules:check                      compare the copy with upstream; exits 1 when they differ
 // After a sync that changes a package's package.json (a new command, a new export), run npm install.
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -22,7 +23,7 @@ import { pathToFileURL } from 'node:url'
 
 const root = resolve(import.meta.dirname, '..')
 const dir = join(root, 'vendor', 'design-rules')
-const PACKAGES = ['rules', 'cli']
+const PACKAGES = ['rules', 'cli', 'mcp']
 const REGISTRY = ['profile.json', 'components.json', 'tokens.json']
 const sha256 = (s) => createHash('sha256').update(s).digest('hex')
 
@@ -82,6 +83,7 @@ async function stage(src, out) {
     const to = join(out, 'packages', pkg, path.slice(`packages/${pkg}/release/`.length))
     mkdirSync(dirname(to), { recursive: true })
     writeFileSync(to, text)
+    if (to.endsWith('.js') && text.startsWith('#!')) chmodSync(to, 0o755) // a command (bin): npm only marks it executable when it installs the package
   }
   const registry = mkdtempSync(join(tmpdir(), 'design-rules-registry-'))
   for (const [path, text] of Object.entries(src.files)) {

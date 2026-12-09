@@ -3,6 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -93,4 +94,40 @@ test('the design-rules command fails a page that breaks the rules, and its JSON 
   for (const rule of ['no-inline-hex-colors', 'no-inline-style']) assert.ok(rules.includes(rule), `${rule} fires`)
   assert.ok(out.findings.some((f) => f.rule === 'no-inline-hex-colors' && f.lines[0] === 1))
   for (const secret of ['#aa2d00', 'Quarterly numbers']) assert.ok(!r.out.includes(secret), `the JSON output carries "${secret}"`)
+})
+
+test('the local MCP server in .mcp.json starts from the pinned pack and serves the read and validate tools, nothing that writes', async () => {
+  const server = JSON.parse(readFileSync(join(appRoot, '.mcp.json'), 'utf8')).mcpServers['design-rules']
+  const child = spawn(server.command, server.args, { cwd: appRoot, stdio: ['pipe', 'pipe', 'pipe'] })
+  let buffer = ''
+  let stderr = ''
+  const waiting = new Map()
+  child.stderr.on('data', (d) => { stderr += d })
+  child.stdout.on('data', (d) => {
+    buffer += d
+    let i
+    while ((i = buffer.indexOf('\n')) >= 0) {
+      const msg = JSON.parse(buffer.slice(0, i))
+      buffer = buffer.slice(i + 1)
+      waiting.get(msg.id)?.(msg)
+    }
+  })
+  let next = 0
+  const request = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++next
+    const timer = setTimeout(() => reject(new Error(`no answer to ${method}: ${stderr}`)), 15_000)
+    waiting.set(id, (msg) => { clearTimeout(timer); resolve(msg.result) })
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+  })
+  try {
+    await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } })
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
+    const { tools } = await request('tools/list')
+    assert.deepEqual(tools.map((t) => t.name), ['list_design_tokens', 'get_design_system_profile', 'list_components', 'search_patterns', 'get_pattern', 'validate_page'])
+    const result = await request('tools/call', { name: 'validate_page', arguments: { code: `const A = () => <div style={{ color: '#ff0000' }} />` } })
+    assert.equal(JSON.parse(result.content[0].text).pass, false)
+    assert.match(stderr, new RegExp(`pack ${pack.manifest.id.slice(0, 12)}`))
+  } finally {
+    child.kill()
+  }
 })

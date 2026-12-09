@@ -1,10 +1,10 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "0d55cf0f6e48df6a478180c470207b0c4f7aed2e",
+  "commit": "b2d3a23cef0f986714d4f8f5aa39bacdc14c935f",
   "pack": {
     "name": "Carbon with the Airtable layer (Signal Flow)",
-    "version": "dev-0d55cf0",
+    "version": "dev-b2d3a23",
     "id": "fb3e718987a5e411cf6ad4f2f459bed6555081de55f7049e5f9989fb3fb6a2be"
   },
   "files": {
@@ -12,7 +12,7 @@
       "sha256": "4b56c969c7d8f922335805db0fae6068c4b4d3bdfafad76e5440ab8346184d4f"
     },
     "pack/pack.json": {
-      "sha256": "df9b499ad0a60ce4e390363855ced54859f63802f93d5d19b6124912a6131823"
+      "sha256": "ec2073f7f067cf0eefc060f02dbd128ce76c64a8cd2a9be147d581fe85457746"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -57,7 +57,7 @@
       "sha256": "1dd2648262990de81c49525e8878e6ba0bc348e594538e54be3f509a8159b615"
     },
     "packages/cli/bin.d.ts": {
-      "sha256": "f22aeb46bc0385d2a238cfc7d743592db2ce1d0c15e7550afabbf47368cad3f1"
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
     },
     "packages/cli/bin.js": {
       "sha256": "4cf76135b9789e2b40c060e90a013ea9307809f636ff7702237baf36d0c5815d"
@@ -70,6 +70,21 @@
     },
     "packages/cli/package.json": {
       "sha256": "44e9c0e9c1da5301f4b3254ccda3a59b8eb9a0972d2abca33f803c55e677945c"
+    },
+    "packages/mcp/package.json": {
+      "sha256": "379166c5eb4438bcf24cb4962e4f3da3ec6b3d56c2f056c9f2d1c4f4435d0ec6"
+    },
+    "packages/mcp/stdio.d.ts": {
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
+    },
+    "packages/mcp/stdio.js": {
+      "sha256": "404099bd6f6f2417a8bb152cc3d52a40a92d2b35c0f151d81101fff4af96fb19"
+    },
+    "packages/mcp/tools.d.ts": {
+      "sha256": "20ce60ff27fa2b365ddd599c8ab8913133c412812ae325050460c2c68fe38ac5"
+    },
+    "packages/mcp/tools.js": {
+      "sha256": "69c04c9452a679ea52a366aa409a6014fc1570953fafc60c51ed7d324b4e1ceb"
     },
     "packages/rules/config.d.ts": {
       "sha256": "255910ab0182df2584eb0a42811e519707dab12389899e7dc8db766b25827ffe"

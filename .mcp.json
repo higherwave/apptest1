@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "design-rules": {
+      "command": "npx",
+      "args": ["--no", "design-rules-mcp"]
+    }
+  }
+}

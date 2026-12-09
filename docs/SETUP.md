@@ -45,6 +45,9 @@ Point the app at your kit and take its rules:
     npm run rules:sync -- --repo <your-org>/design-system-mcp --ref main
     git add -A && git commit -m "Pin our design rules"
 
+Claude Code in this repo then gets the design-system tools from `.mcp.json` (the local `design-rules` server, reading the pinned pack; no
+host or token needed). The hosted kit (section 2) is still what publishes new patterns.
+
 ## 4. The brand
 
     npm run brand:export -- ../acme-brand       # starts from the current brand

@@ -20,6 +20,8 @@ After a push, confirm `GET /api/v1/health` reports `version` equal to the short 
   `npm run check:tokens` keeps the registry (`vendor/design-rules/pack/tokens.json`) in step with `theme.scss`: change both together. It also fails on a token defined twice, `npm run check:contrast` checks the readable pairs in the registry, and the linter refuses hand-set `font-size`, `line-height`, `letter-spacing`, `font-family`, numeric `z-index`, an icon-only `Button` with no `iconDescription`, and namespace or default imports of `@carbon/react`. If nothing fits, add a type role or a layer token upstream; never override in a page. Which design system governs the app is `vendor/design-rules/pack/profile.json` (company-owned, synced); `design-rules.config.json` is this app's settings for the checks (the pack, what is checked and skipped, the theme) and its own list of components it chooses not to use, with reasons. The `design-rules` command and the server's rendered-page rules (`server/timbre-rules.ts`) both come from `@higherwave/design-rules`, pinned in `vendor/design-rules/packages`.
 - `vendor/design-rules/` is a pinned copy from the design-system-mcp repo. Never edit it; change the rule upstream and run
   `npm run rules:sync`.
+- `.mcp.json` starts the local design-system MCP server (`design-rules`): `search_patterns` before building a page and `validate_page`
+  before committing it answer from the pinned pack, the same answers `validate:pages` gives. Restart it after a sync.
 
 ## API and types
 
