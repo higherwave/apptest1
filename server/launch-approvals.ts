@@ -3,7 +3,7 @@
 // 2026-12-07. Launch READS the shared tables through the views of migration 0087 (delivery.launch_approval_answers, _reviewers, _steps_off) and, since
 // migration 0090, WRITES them directly with the helpers below: approvers and backups (setLaunchReviewers), steps a team turned off (setLaunchStepUsed) and
 // answers (recordLaunchAnswer). delivery.launch_requests (0090) keeps the 'launch' workflow and an open request for every launch. Launch's old tables
-// (core.reviewer_assignments, core.team_launch_steps, delivery.launch_answers) are no longer used, kept only until a reviewed release drops them.
+// (core.reviewer_assignments, core.team_launch_steps, delivery.launch_answers) and the mirror were dropped in migration 0091.
 import { registerApprovalSubject, type ApprovalView } from './approvals.js'
 import type { Outcome } from './approval-rules.js'
 import type { Queryable } from './db.js'

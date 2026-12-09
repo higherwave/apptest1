@@ -193,7 +193,9 @@ export async function restoreFromTrash(db: Db, who: Who, id: string): Promise<Re
     const exists = (await tx.query(`select 1 from ${q(payload.root)} where id = $1`, [payload.rootId])).rows[0]
     if (exists) throw new ApiError(409, 'already_exists', 'Something with that identity is already in the workspace, so this cannot be restored over it.')
     const edges = await foreignKeys(tx)
-    const names = Object.keys(payload.tables)
+    // A table dropped since the snapshot was taken is skipped (its rows are dealt with below where they still matter).
+    const gone = new Set((await tx.query(`select t from unnest($1::text[]) t where to_regclass(t) is null`, [Object.keys(payload.tables)])).rows.map((r) => r.t as string))
+    const names = Object.keys(payload.tables).filter((t) => !gone.has(t))
     let leftOut = 0
     for (const table of insertOrder(names, edges)) {
       let rows = payload.tables[table]
@@ -216,22 +218,21 @@ export async function restoreFromTrash(db: Db, who: Who, id: string): Promise<Re
     // A restored launch came back with its approval request and answers; one restored without them (an older snapshot) gets its request.
     if (names.includes('delivery.launches')) {
       await keepLaunchRequests(tx, who.workspaceId)
-      // A snapshot taken before migration 0090 holds the answers in Launch's old table: give them to the request, with the same ids.
-      const old = (payload.tables['delivery.launch_answers'] ?? []).map((r) => String(r.id))
+      // A snapshot taken before migration 0090 holds the answers as rows of Launch's old table (dropped in 0091): give them to the request, same ids.
+      const old = payload.tables['delivery.launch_answers'] ?? []
       if (old.length) {
         await tx.query(
           `insert into core.approval_decisions (id, workspace_id, request_id, stage_key, user_id, user_name, outcome, reason, subject_version, open_items, created_at)
-           select a.id, r.workspace_id, r.id, a.step, a.answered_by, coalesce(u.display_name, 'Someone'),
+           select a.id, r.workspace_id, r.id, a.step, u.id, coalesce(u.display_name, 'Someone'),
              case a.answer when 'ready' then 'approve' when 'go' then 'approve' when 'ready_with_conditions' then 'approve_with_conditions'
                            when 'go_with_conditions' then 'approve_with_conditions' when 'changes_needed' then 'request_changes'
                            when 'not_applicable' then 'not_applicable' else 'reject' end,
-             a.rationale, a.brief_key, a.open_items, a.answered_at
-             from delivery.launch_answers a
+             coalesce(a.rationale, ''), a.brief_key, a.open_items, a.answered_at
+             from jsonb_to_recordset($1::jsonb) as a(id uuid, launch_id uuid, step text, answer text, rationale text, brief_key text, open_items jsonb, answered_by uuid, answered_at timestamptz)
              join core.approval_requests r on r.subject_type = 'launch' and r.subject_id = a.launch_id::text and r.status = 'open'
              left join core.users u on u.id = a.answered_by
-            where a.id = any($1::uuid[])
            on conflict (id) do nothing`,
-          [old],
+          [JSON.stringify(old)],
         )
       }
     }

@@ -1,7 +1,7 @@
 // Shared approvals, slice A2b: Launch's approvals are copied into the shared tables after every change, and the shared service works out the same thing
 // Launch shows: which steps a team uses, who covers each, each step's state (ready, changes needed, reopened, waiting, missing), the final decision, and
-// the very same answers (same ids). Since A2c Launch reads the shared tables through views, and since 0090 it writes them directly; sameAsOld proves its
-// old tables are no longer written. Run with: npm run test:api
+// the very same answers (same ids). Since A2c Launch reads the shared tables through views, since 0090 it writes them directly, and 0091 dropped its
+// old tables. Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { T } from '../shared/terms.mjs'
@@ -36,16 +36,8 @@ async function fixture(options: { anchor?: boolean } = {}) {
   return { pg, root, db, ws, as, call, owner, system, reviewer }
 }
 
-/** Since migration 0090 Launch writes only the shared tables: its old ones are left as they were (empty in a new database). */
-async function sameAsOld(f: Awaited<ReturnType<typeof fixture>>, note: string) {
-  for (const t of ['delivery.launch_answers', 'core.reviewer_assignments', 'core.team_launch_steps']) {
-    assert.equal((await f.root.query(`select count(*)::int n from ${t}`)).rows[0].n, 0, `${note}: nothing written to ${t}`)
-  }
-}
-
 /** Launch's own view and the shared service's view of one launch agree on everything the switch in A2c depends on. */
 async function agree(f: Awaited<ReturnType<typeof fixture>>, launchId: string, note: string): Promise<boolean> {
-  await sameAsOld(f, note)
   const old = (await launchForSystem(f.db, f.ws, launchId))!
   const answers = (await f.db.query(`select id from delivery.launch_approval_answers where launch_id = $1 order by id`, [launchId])).rows.map((r) => r.id as string)
   const view = await latestApprovalRequestFor(f.db, f.system, LAUNCH_SUBJECT, launchId, { version: (await launchBriefKey(f.db, f.ws, launchId))! })
@@ -195,16 +187,20 @@ test("a launch's request and answers go to the Trash with its project and come b
   assert.equal(await held(), 0, 'deleted for good: no request is left waiting on anyone')
 })
 
-test('a launch put in the Trash before the shared tables were written directly comes back with the answers it had in the old table', async () => {
+test('a launch put in the Trash before the shared tables were written directly comes back with the answers its snapshot holds in the old table', async () => {
   const f = await fixture()
   const alex = f.as('alex')
   const project = (await f.root.query(`select id from core.projects where name = 'Clinic booking, usability round 1'`)).rows[0].id
   const launch = await (await f.call(alex, 'POST', `/projects/${project}/launch`, {})).json()
   const user = (await f.root.query(`select id from core.users where email like 'alex@%'`)).rows[0].id
-  // As the previous code left it: an answer in Launch's old table only.
-  await f.root.query(`insert into delivery.launch_answers (launch_id, step, answer, rationale, brief_key, answered_by) values ($1, 'legal', 'changes_needed', 'Terms', 'k1', $2)`, [launch.id, user])
   await deleteProject(f.db, f.system, project)
-  const entry = ((await (await f.call(f.owner, 'GET', '/trash')).json()).data as { id: string }[])[0]
+  // As the previous code left a snapshot: no request, the answer as a row of delivery.launch_answers (a table dropped since).
+  const entry = (await f.root.query(`select id, payload from core.trash order by deleted_at desc limit 1`)).rows[0]
+  const payload = typeof entry.payload === 'string' ? JSON.parse(entry.payload) : entry.payload
+  delete payload.tables['core.approval_requests']
+  delete payload.tables['core.approval_decisions']
+  payload.tables['delivery.launch_answers'] = [{ id: '6f1d1c4e-0000-4000-8000-000000000001', launch_id: launch.id, step: 'legal', answer: 'changes_needed', rationale: 'Terms', brief_key: 'k1', open_items: null, answered_by: user, answered_at: new Date().toISOString(), workspace_id: f.ws }]
+  await f.root.query(`update core.trash set payload = $2 where id = $1`, [entry.id, JSON.stringify(payload)])
   assert.equal((await f.call(f.owner, 'POST', `/trash/${entry.id}/restore`)).status, 200)
   const back = (await f.root.query(`select step, answer, rationale, brief_key from delivery.launch_approval_answers where launch_id = $1`, [launch.id])).rows
   assert.deepEqual(back, [{ step: 'legal', answer: 'changes_needed', rationale: 'Terms', brief_key: 'k1' }])
