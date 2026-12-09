@@ -1,13 +1,14 @@
 // Shared approvals, slice A2b: Launch's approvals are copied into the shared tables after every change, and the shared service works out the same thing
 // Launch shows: which steps a team uses, who covers each, each step's state (ready, changes needed, reopened, waiting, missing), the final decision, and
-// the very same answers (same ids). Since A2c Launch reads the shared tables through views; sameAsOld proves the views match Launch's own tables, which
-// are still written, so going back is safe. Run with: npm run test:api
+// the very same answers (same ids). Since A2c Launch reads the shared tables through views, and since 0090 it writes them directly; sameAsOld proves its
+// old tables are no longer written. Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { T } from '../shared/terms.mjs'
 import { createApp } from './app.js'
 import { createDemoDatabase, setApprovers } from './test-utils.js'
 import { launchBriefKey, launchForSystem } from './launches.js'
+import { deleteProject } from './projects.js'
 import { approvalsWaitingOn, latestApprovalRequestFor } from './approvals.js'
 import { LAUNCH_SUBJECT, launchAnswerFor, launchStatesFrom, outcomeForLaunchAnswer } from './launch-approvals.js'
 import type { Db } from './db.js'
@@ -35,32 +36,18 @@ async function fixture(options: { anchor?: boolean } = {}) {
   return { pg, root, db, ws, as, call, owner, system, reviewer }
 }
 
-/** The views Launch now reads (slice A2c) hold exactly what Launch's own tables hold, which are still written: going back to the previous code is safe. */
+/** Since migration 0090 Launch writes only the shared tables: its old ones are left as they were (empty in a new database). */
 async function sameAsOld(f: Awaited<ReturnType<typeof fixture>>, note: string) {
-  const both = async (oldSql: string, newSql: string, what: string) =>
-    assert.deepEqual((await f.db.query(newSql, [f.ws])).rows, (await f.db.query(oldSql, [f.ws])).rows, `${note}: ${what}`)
-  await both(
-    `select id, launch_id, step, answer, rationale, brief_key, open_items, answered_at, answered_by from delivery.launch_answers where workspace_id = $1 order by id`,
-    `select id, launch_id, step, answer, rationale, brief_key, open_items, answered_at, answered_by from delivery.launch_approval_answers where workspace_id = $1 order by id`,
-    'answers',
-  )
-  await both(
-    `select id, user_id, step, team_id, role, created_at from core.reviewer_assignments where workspace_id = $1 order by id`,
-    `select id, user_id, step, team_id, role, created_at from delivery.launch_approval_reviewers where workspace_id = $1 order by id`,
-    'who approves what',
-  )
-  await both(
-    `select s.team_id, s.step from core.team_launch_steps s join core.teams t on t.id = s.team_id where t.workspace_id = $1 and not s.used order by 1, 2`,
-    `select team_id, step from delivery.launch_approval_steps_off where workspace_id = $1 order by 1, 2`,
-    'steps turned off',
-  )
+  for (const t of ['delivery.launch_answers', 'core.reviewer_assignments', 'core.team_launch_steps']) {
+    assert.equal((await f.root.query(`select count(*)::int n from ${t}`)).rows[0].n, 0, `${note}: nothing written to ${t}`)
+  }
 }
 
 /** Launch's own view and the shared service's view of one launch agree on everything the switch in A2c depends on. */
 async function agree(f: Awaited<ReturnType<typeof fixture>>, launchId: string, note: string): Promise<boolean> {
   await sameAsOld(f, note)
   const old = (await launchForSystem(f.db, f.ws, launchId))!
-  const answers = (await f.db.query(`select id from delivery.launch_answers where launch_id = $1 order by id`, [launchId])).rows.map((r) => r.id as string)
+  const answers = (await f.db.query(`select id from delivery.launch_approval_answers where launch_id = $1 order by id`, [launchId])).rows.map((r) => r.id as string)
   const view = await latestApprovalRequestFor(f.db, f.system, LAUNCH_SUBJECT, launchId, { version: (await launchBriefKey(f.db, f.ws, launchId))! })
   assert.ok(view, `${note}: every launch has a request, answered or not`)
   assert.equal(view.status, 'open', `${note}: a launch's request never closes`)
@@ -78,7 +65,7 @@ async function agree(f: Awaited<ReturnType<typeof fixture>>, launchId: string, n
   assert.equal(summary, old.summary.state, `${note}: the launch's decision`)
   assert.deepEqual(view.history.map((d) => d.id).sort(), answers, `${note}: the same answers, by id`)
   for (const d of view.history) {
-    const a = (await f.db.query(`select step, answer, rationale, brief_key from delivery.launch_answers where id = $1`, [d.id])).rows[0]
+    const a = (await f.db.query(`select step, answer, rationale, brief_key from delivery.launch_approval_answers where id = $1`, [d.id])).rows[0]
     assert.deepEqual([d.stageKey, launchAnswerFor(d.stageKey, d.outcome), d.reason, d.subjectVersion], [a.step, a.answer, a.rationale, a.brief_key], `${note}: answer ${d.id}`)
   }
   await waitingAgrees(f, note)
@@ -183,4 +170,42 @@ test('the views Launch reads keep to one workspace: another workspace sees none 
     assert.equal(await count(other, view), 0, `${view}: another workspace sees none`)
   }
   assert.equal(await count(other, 'launch_approval_steps_off'), 0)
+})
+
+test("a launch's request and answers go to the Trash with its project and come back with it; deleted for good, they go for good", async () => {
+  const f = await fixture()
+  const alex = f.as('alex')
+  const project = (await f.root.query(`select id from core.projects where name = 'Clinic booking, usability round 1'`)).rows[0].id
+  const launch = await (await f.call(alex, 'POST', `/projects/${project}/launch`, {})).json()
+  await f.reviewer('alex', ['legal'])
+  assert.equal((await f.call(alex, 'PUT', `/launches/${launch.id}/steps/legal`, { answer: 'ready' })).status, 200)
+  await agree(f, launch.id, 'answered')
+  const held = async () => (await f.root.query(`select count(*)::int n from core.approval_requests where subject_type = 'launch' and subject_id = $1`, [launch.id])).rows[0].n
+  const answers = async () => (await f.root.query(`select count(*)::int n from delivery.launch_approval_answers where launch_id = $1`, [launch.id])).rows[0].n
+  assert.equal(await answers(), 1)
+  // The route refuses a locked project; the Trash itself is what is tested here.
+  await deleteProject(f.db, f.system, project)
+  assert.equal(await held(), 0, 'the request went with the project')
+  const entry = ((await (await f.call(f.owner, 'GET', '/trash')).json()).data as { id: string }[])[0]
+  assert.equal((await f.call(f.owner, 'POST', `/trash/${entry.id}/restore`)).status, 200)
+  assert.equal(await held(), 1, 'and came back with it')
+  assert.equal(await answers(), 1, 'with its answer')
+  await agree(f, launch.id, 'restored')
+  await deleteProject(f.db, f.system, project, { permanent: true })
+  assert.equal(await held(), 0, 'deleted for good: no request is left waiting on anyone')
+})
+
+test('a launch put in the Trash before the shared tables were written directly comes back with the answers it had in the old table', async () => {
+  const f = await fixture()
+  const alex = f.as('alex')
+  const project = (await f.root.query(`select id from core.projects where name = 'Clinic booking, usability round 1'`)).rows[0].id
+  const launch = await (await f.call(alex, 'POST', `/projects/${project}/launch`, {})).json()
+  const user = (await f.root.query(`select id from core.users where email like 'alex@%'`)).rows[0].id
+  // As the previous code left it: an answer in Launch's old table only.
+  await f.root.query(`insert into delivery.launch_answers (launch_id, step, answer, rationale, brief_key, answered_by) values ($1, 'legal', 'changes_needed', 'Terms', 'k1', $2)`, [launch.id, user])
+  await deleteProject(f.db, f.system, project)
+  const entry = ((await (await f.call(f.owner, 'GET', '/trash')).json()).data as { id: string }[])[0]
+  assert.equal((await f.call(f.owner, 'POST', `/trash/${entry.id}/restore`)).status, 200)
+  const back = (await f.root.query(`select step, answer, rationale, brief_key from delivery.launch_approval_answers where launch_id = $1`, [launch.id])).rows
+  assert.deepEqual(back, [{ step: 'legal', answer: 'changes_needed', rationale: 'Terms', brief_key: 'k1' }])
 })

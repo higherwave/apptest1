@@ -3,7 +3,7 @@
 // internal section; only a step's approver writes it. Answers are never overwritten: a new answer is a new row, and an answer given on an earlier
 // brief shows as reopened. Who covers a step comes from shared/launch.mjs (reviewersFor), set up under Settings, Approvals.
 import { activeFor, isAnswerFor, isStep, LAUNCH_STEPS, rationaleRequired, reviewersFor, stepLabel, stepState, stepUsed, type Assignment } from '../shared/launch.mjs'
-import { mirrorLaunchApprovals } from './launch-approvals.js'
+import { keepLaunchRequests, recordLaunchAnswer } from './launch-approvals.js'
 import type { Db, Queryable } from './db.js'
 import type { RequestContext } from './context.js'
 import { getProjectSummary } from './projects.js'
@@ -297,8 +297,8 @@ export async function createLaunch(db: Db, ctx: RequestContext, projectId: strin
       )
     ).rows[0]
     await audit(tx, ctx, 'delivery.launches', made.id, 'created', null, { name, project: project.name })
-    // Every launch has its request in the shared approvals copy, answered or not (slice A3a).
-    await mirrorLaunchApprovals(tx, ctx.workspaceId)
+    // Every launch has its request in the shared approvals, answered or not (slice A3a).
+    await keepLaunchRequests(tx, ctx.workspaceId)
     return made.id as string
   })
 }
@@ -319,7 +319,7 @@ export async function setUpLaunch(db: Db, ctx: RequestContext, id: string, patch
     const before = { name: row.name, targetDate: row.target_date, ...(notesChanged ? { briefNotes: row.brief_notes } : {}) }
     const after = { name, targetDate: date, ...(notesChanged ? { briefNotes: notes } : {}) }
     if (JSON.stringify(before) !== JSON.stringify(after)) await audit(tx, ctx, 'delivery.launches', id, notesChanged ? 'brief changed' : 'updated', before, after)
-    await mirrorLaunchApprovals(tx, ctx.workspaceId) // the request's title follows the name
+    await keepLaunchRequests(tx, ctx.workspaceId) // the request's title follows the name
   })
 }
 
@@ -358,15 +358,9 @@ export async function answerStep(db: Db, ctx: RequestContext, launchId: string, 
       .map((s) => ({ step: s.step, label: s.label, state: s.state, rationale: s.answer?.rationale || null }))
   }
   await db.transaction(async (tx) => {
-    const made = (
-      await tx.query(
-        `insert into delivery.launch_answers (launch_id, step, answer, rationale, brief_key, open_items, answered_by) values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-        [launchId, step, input.answer, rationale, brief.key, openItems ? JSON.stringify(openItems) : null, ctx.userId],
-      )
-    ).rows[0]
-    await audit(tx, ctx, 'delivery.launch_answers', made.id, 'answered', null, { launch: row.name, step: stepLabel(step), answer: input.answer, rationale })
-    // The shared approvals copy follows, in the same transaction: Launch reads it (slice A2c).
-    await mirrorLaunchApprovals(tx, ctx.workspaceId)
+    // Into the shared approvals, which Launch reads (migration 0090). The audit entity keeps its old name: history is not re-labelled.
+    const made = await recordLaunchAnswer(tx, ctx.workspaceId, launchId, { step, answer: input.answer, rationale, briefKey: brief.key, openItems, userId: ctx.userId })
+    await audit(tx, ctx, 'delivery.launch_answers', made, 'answered', null, { launch: row.name, step: stepLabel(step), answer: input.answer, rationale })
   })
 }
 

@@ -136,6 +136,7 @@ export function createApp(options: AppOptions = {}) {
   const integrations = makeIntegrations({ env, platformDb, slack, jiraFetch: options.jiraFetch, salesforceFetch: options.salesforceFetch, hubspotFetch: options.hubspotFetch, slackFetch: options.slackFetch })
   // This workspace's own Slack client for the request (a workspace with no connection of its own gets one that is not live).
   const slackOf = async (c: Context) => (await integrations(c.get('ctx').workspaceId)).slack
+  const slackFor = async (workspaceId: string) => (await integrations(workspaceId)).slack
   // null switches capture off (a test); undefined builds the real one. DESIGN_CAPTURE=false switches it off at request time.
   const capture = options.capture === null ? undefined : options.capture ?? makeCapture(env)
   const captureOn = () => !!capture && env.DESIGN_CAPTURE !== 'false'
@@ -1487,7 +1488,7 @@ export function createApp(options: AppOptions = {}) {
   // Every release goes through approval (slice A5): an owner asks, the stakeholders answer, and the last approval writes the version.
   const tellApproval = async (ctx: RequestContext) => {
     const a = await currentApproval(getDb(), ctx)
-    if (a) await sendApprovalMessages({ db: getDb(), env, mailer }, ctx.workspaceId, a.requestId)
+    if (a) await sendApprovalMessages({ db: getDb(), env, mailer, slackFor }, ctx.workspaceId, a.requestId)
   }
   const afterDraftEdit = async (ctx: RequestContext) => {
     if ((await timbreErrors(() => followDraft(getDb(), ctx))) !== 'none') await tellApproval(ctx)
@@ -2782,7 +2783,7 @@ export function createApp(options: AppOptions = {}) {
       return null
     })
     // Shared approvals: messages for kinds of item that do not send their own (a stage reached, a retry of a held or failed email). Never fails the reminders.
-    const approvals = await runApprovalMessages({ db: platformDb(), env, mailer }).catch((err) => {
+    const approvals = await runApprovalMessages({ db: platformDb(), env, mailer, slackFor }).catch((err) => {
       console.error('approval messages failed', err instanceof Error ? err.message : err)
       return null
     })

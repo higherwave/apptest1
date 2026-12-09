@@ -114,8 +114,7 @@ test('the hourly run starts the watch of a launch approved before watches existe
   await f.approve()
   await f.pg.query(`delete from delivery.launch_watches`)
   // The go was ten days ago; one signal was said before it, one after.
-  await f.pg.query(`update delivery.launch_answers set answered_at = now() - interval '10 days' where launch_id = $1 and step = 'final_decision'`, [f.launch.id])
-  await f.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [f.launch.id]) // the copy Launch reads follows
+  await f.pg.query(`update core.approval_decisions set created_at = now() - interval '10 days' where stage_key = 'final_decision' and request_id = (select id from core.approval_requests where subject_type = 'launch' and subject_id = $1)`, [f.launch.id])
   await f.signal(t, 15, 'Northwind Logistics')
   await f.signal(t, 2, 'Contoso Health')
   assert.equal(await startMissingWatches(f.wdb, f.ws), 1)
@@ -182,8 +181,7 @@ test('the hourly run reads a due watch, keeps the reading once a day, and marks 
   const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
   for (let i = 0; i < 12; i++) await f.signal(t, 45 + i * 4, accounts[i % 4])
   await f.approve()
-  await f.pg.query(`update delivery.launch_answers set answered_at = now() - interval '40 days' where launch_id = $1 and step = 'final_decision'`, [f.launch.id])
-  await f.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [f.launch.id]) // the copy Launch reads follows
+  await f.pg.query(`update core.approval_decisions set created_at = now() - interval '40 days' where stage_key = 'final_decision' and request_id = (select id from core.approval_requests where subject_type = 'launch' and subject_id = $1)`, [f.launch.id])
   await f.pg.query(`delete from delivery.launch_watches`)
   // Since the go: two signals (an expected 8).
   await f.signal(t, 20, 'Northwind Logistics')
@@ -222,8 +220,7 @@ test('the verdict sets the status of the launch’s feedback measure itself; a p
   const saved = await alex.request(`/api/v1/launches/${f.launch.id}/measures`, { method: 'PUT', headers: { ...headers, 'if-match': '0' }, body: JSON.stringify({ measures: [{ metricKind: 'feedback', comparison: 'change', detail: 'complaints about the score' }, { metricKind: 'adoption', comparison: 'reach', valueA: '40' }] }) })
   assert.equal(saved.status, 200, 'measures set before the go')
   await f.approve()
-  await f.pg.query(`update delivery.launch_answers set answered_at = now() - interval '40 days' where launch_id = $1 and step = 'final_decision'`, [f.launch.id])
-  await f.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [f.launch.id]) // the copy Launch reads follows
+  await f.pg.query(`update core.approval_decisions set created_at = now() - interval '40 days' where stage_key = 'final_decision' and request_id = (select id from core.approval_requests where subject_type = 'launch' and subject_id = $1)`, [f.launch.id])
   await f.pg.query(`delete from delivery.launch_watches`)
   await f.signal(t, 20, 'Northwind Logistics')
   await f.signal(t, 5, 'Contoso Health')
@@ -265,8 +262,7 @@ test('a verdict that moves is told to the owner, the people who sign off and who
   const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
   for (let i = 0; i < 12; i++) await f.signal(t, 45 + i * 4, accounts[i % 4])
   await f.approve()
-  await f.pg.query(`update delivery.launch_answers set answered_at = now() - interval '40 days' where launch_id = $1 and step = 'final_decision'`, [f.launch.id])
-  await f.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [f.launch.id]) // the copy Launch reads follows
+  await f.pg.query(`update core.approval_decisions set created_at = now() - interval '40 days' where stage_key = 'final_decision' and request_id = (select id from core.approval_requests where subject_type = 'launch' and subject_id = $1)`, [f.launch.id])
   await f.pg.query(`delete from delivery.launch_watches`)
   await f.pg.query(`insert into core.workspace_features (workspace_id, feature, enabled) values ($1, 'pulse', true)`, [f.ws])
   await f.signal(t, 20, 'Northwind Logistics')
@@ -307,8 +303,7 @@ test('a person who switched launch results off gets no email about a verdict, bu
   const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
   for (let i = 0; i < 12; i++) await f.signal(t, 45 + i * 4, accounts[i % 4])
   await f.approve()
-  await f.pg.query(`update delivery.launch_answers set answered_at = now() - interval '40 days' where launch_id = $1 and step = 'final_decision'`, [f.launch.id])
-  await f.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [f.launch.id]) // the copy Launch reads follows
+  await f.pg.query(`update core.approval_decisions set created_at = now() - interval '40 days' where stage_key = 'final_decision' and request_id = (select id from core.approval_requests where subject_type = 'launch' and subject_id = $1)`, [f.launch.id])
   await f.pg.query(`delete from delivery.launch_watches`)
   await f.pg.query(`insert into core.workspace_features (workspace_id, feature, enabled) values ($1, 'pulse', true)`, [f.ws])
   await f.signal(t, 20, 'Northwind Logistics')
@@ -390,8 +385,7 @@ test('Measure lists a launch that has a watch reading even when none of its meas
   for (let i = 0; i < 12; i++) await f.signal(t, 45 + i * 4, accounts[i % 4])
   const results = async () => (await (await f.call(f.owner, 'GET', '/measure/results')).json()) as any
   await f.approve()
-  await f.pg.query(`update delivery.launch_answers set answered_at = now() - interval '40 days' where launch_id = $1 and step = 'final_decision'`, [f.launch.id])
-  await f.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [f.launch.id]) // the copy Launch reads follows
+  await f.pg.query(`update core.approval_decisions set created_at = now() - interval '40 days' where stage_key = 'final_decision' and request_id = (select id from core.approval_requests where subject_type = 'launch' and subject_id = $1)`, [f.launch.id])
   await f.pg.query(`delete from delivery.launch_watches`)
   await f.signal(t, 20, 'Northwind Logistics')
   await f.signal(t, 5, 'Contoso Health')

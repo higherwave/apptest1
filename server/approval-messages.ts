@@ -3,13 +3,18 @@
 // right after an action, and the hourly job (runApprovalMessages) catches anything reached since and retries held or failed emails. Every message is
 // stored first (core.notifications, which the bell lists), once per recipient and key, then emailed with the same rules as Launch's: held, never dropped,
 // for the temporary recipient limit and placeholder addresses; titles and names only; a failed email never fails the action behind it.
+// A person who has linked their Slack account (core.slack_links) also gets the message as a direct message from the app, when their workspace has a
+// Slack connection: sent once, right after the email (never for a held one), with the same title and a button into the app. Slack only points to the app.
 import type { Db, Env } from './db.js'
 import type { Mailer } from './mailer.js'
 import { baseUrlFor } from './workspace-urls.js'
 import { holdReason } from './launch-notices.js'
 import { approvalMessagesDue, kindsWithMessages, type DueMessage } from './approvals.js'
+import { linkCard } from './launch-slack.js'
+import { slackText, type SlackClient } from './slack.js'
 
-export type MessageDeps = { db: Db; env: Env; mailer: Mailer }
+/** `slackFor` gives a workspace's Slack connection (left out, nothing goes to Slack). */
+export type MessageDeps = { db: Db; env: Env; mailer: Mailer; slackFor?: (workspaceId: string) => Promise<SlackClient | undefined> }
 export type MessageResult = { sent: number; held: number; failed: number }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
@@ -77,12 +82,28 @@ async function deliverOne(deps: MessageDeps, workspaceId: string, m: DueMessage)
     const html = [`<p>Hi ${esc(first(to.display_name))},</p>`, ...t.lines.map((l) => `<p>${esc(l)}</p>`), `<p><a href="${esc(link)}">${esc(t.linkText)}</a></p>`].join('\n')
     await mailer.send({ to: to.email, subject: t.subject, text, html })
     await db.query(`update core.notifications set status = 'sent', sent_at = now() where id = $1`, [claimed.id])
+    await directMessage(deps, workspaceId, m, t, link)
     return 'sent'
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('approval email failed', err instanceof Error ? err.name : 'error', message)
     if (claimed) await db.query(`update core.notifications set status = 'failed', error = $2 where id = $1`, [claimed.id, message.slice(0, 500)]).catch(() => undefined)
     return 'failed'
+  }
+}
+
+/** The same message in Slack, for a person who linked their account. Never throws: Slack is a convenience, the email and the bell are the record. */
+async function directMessage(deps: MessageDeps, workspaceId: string, m: DueMessage, t: { subject: string; lines: string[]; linkText: string }, link: string): Promise<void> {
+  try {
+    if (!deps.slackFor) return
+    const linked = (await deps.db.query(`select slack_user_id from core.slack_links where user_id = $1 and workspace_id = $2`, [m.to, workspaceId])).rows[0]
+    if (!linked) return
+    const slack = await deps.slackFor(workspaceId)
+    if (!slack?.live) return
+    const card = linkCard({ title: slackText(t.subject.replace(/^Signal Flow: /, '')), line: slackText(t.lines.join(' ')), url: link, button: t.linkText })
+    await slack.post(linked.slack_user_id as string, card.text, undefined, card.blocks)
+  } catch (err) {
+    console.error('approval slack message failed', err instanceof Error ? err.name : 'error', err instanceof Error ? err.message : err)
   }
 }
 

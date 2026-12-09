@@ -91,7 +91,7 @@ export async function fillDemoLaunch(db: Db, slug: string, projectName: string, 
     }
 
     const approverId = apply ? await memberOf(s.email) : undefined
-    const answered = (await wdb.query('select 1 from delivery.launch_answers where launch_id = $1 and step = $2 limit 1', [launchId, s.step])).rows.length > 0
+    const answered = (await wdb.query('select 1 from delivery.launch_approval_answers where launch_id = $1 and step = $2 limit 1', [launchId, s.step])).rows.length > 0
     if (answered) say(`${s.step}: already answered; leaving it.`)
     else {
       say(`${s.step}: would record "${s.answer}" as ${s.name}.`)

@@ -2,7 +2,7 @@
 import type { Db, Queryable } from './db.js'
 import type { RequestContext } from './context.js'
 import type { Role } from './teams.js'
-import { mirrorLaunchApprovals } from './launch-approvals.js'
+import { keepLaunchRequests } from './launch-approvals.js'
 
 export type TeamMember = { memberId: string; email: string; displayName: string; role: Role }
 export type TeamProject = { id: string; name: string }
@@ -143,7 +143,7 @@ export async function saveTeam(
       await tx.query(`update core.projects set team_id = $2, updated_by = $3 where id = $1`, [projectId, to, ctx.userId])
       await audit(tx, ctx, 'core.teams', projectId, 'project_moved', { project: p.name, team: name }, { project: p.name, team: target.name })
     }
-    if (Object.keys(input.moveProjects ?? {}).length) await mirrorLaunchApprovals(tx, ctx.workspaceId) // a launch's approval request follows its project's team
+    if (Object.keys(input.moveProjects ?? {}).length) await keepLaunchRequests(tx, ctx.workspaceId) // a launch's approval request follows its project's team
   })
 }
 
@@ -204,6 +204,6 @@ export async function moveProject(db: Db, ctx: RequestContext, teamId: string, p
     if (p.team_id === teamId) return
     await tx.query(`update core.projects set team_id = $2, updated_by = $3 where id = $1`, [projectId, teamId, ctx.userId])
     await audit(tx, ctx, 'core.teams', projectId, 'project_moved', { project: p.name, team: p.team_name }, { project: p.name, team: to.name })
-    await mirrorLaunchApprovals(tx, ctx.workspaceId) // a launch's approval request follows its project's team
+    await keepLaunchRequests(tx, ctx.workspaceId) // a launch's approval request follows its project's team
   })
 }

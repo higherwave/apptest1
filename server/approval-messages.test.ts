@@ -10,6 +10,7 @@ import type { RequestContext } from './context.js'
 import { decideApproval, kindsWithMessages, openApprovalRequest, registerApprovalSubject, saveApprovalWorkflow, setApprovalSubjectVersion, setStageReviewers, withdrawApprovalRequest } from './approvals.js'
 import { approvalMessageText, runApprovalMessages, sendApprovalMessages } from './approval-messages.js'
 import { listInbox } from './inbox.js'
+import type { SlackClient } from './slack.js'
 import './launch-approvals.js'
 
 registerApprovalSubject({ type: 'msg_version', label: 'Design system version', path: (r, stage) => `/things/${r.subjectId}?stage=${stage}` })
@@ -136,4 +137,36 @@ test('the hourly job catches a request nobody sent for, retries a failed email, 
   await f.send(mine)
   assert.equal(f.mailer.sent.length, before)
   assert.ok(id)
+})
+
+test('a person who linked Slack also gets each message there, once, as a link into the app; nobody else does, and a Slack failure leaves the email sent', async () => {
+  const f = await fixture()
+  await f.root.query(`insert into core.slack_links (user_id, workspace_id, slack_team_id, slack_user_id) values ($1, $2, 'T1', 'U_ANA')`, [f.ana.userId, f.ws])
+  const posts: { channel: string; text: string; blocks: unknown }[] = []
+  let failing = false
+  const slack = {
+    live: true,
+    post: async (channel: string, text: string, _ts?: string, blocks?: unknown) => {
+      if (failing) throw new Error('ratelimited')
+      posts.push({ channel, text, blocks })
+      return { channel, ts: '1' }
+    },
+  } as unknown as SlackClient
+  const deps = { ...f.deps, slackFor: async () => slack }
+  const id = await f.ask('Spring <release>')
+  assert.equal((await sendApprovalMessages(deps, f.ws, id)).sent, 1)
+  assert.equal(posts.length, 1)
+  assert.equal(posts[0].channel, 'U_ANA')
+  assert.match(posts[0].text, /Spring &lt;release&gt;/)
+  assert.match(posts[0].text, /<https:\/\/app\.acme\.co\/things\/v\d+\?stage=design\|Open it>/)
+  // Sending again sends nothing, in Slack either.
+  await sendApprovalMessages(deps, f.ws, id)
+  assert.equal(posts.length, 1)
+  // Ben has no link: email only. A Slack failure does not fail the email.
+  failing = true
+  await decideApproval(f.db, f.ana, id, 'design', { outcome: 'approve', reason: '' })
+  const r = await sendApprovalMessages(deps, f.ws, id)
+  assert.equal(r.failed, 0)
+  assert.ok(r.sent >= 2)
+  assert.equal(posts.length, 1)
 })

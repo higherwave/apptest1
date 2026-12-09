@@ -106,6 +106,8 @@ export async function loadAnchorCx(db, { workspaceId: WS, userId: USER, replaceH
   }
 
   // Remove an earlier load of this story (cascades to everything under it).
+  // A launch's approval request names the launch by id (no foreign key), so it goes first, with its answers.
+  await q(`delete from core.approval_requests where subject_type = 'launch' and subject_id in (select id::text from delivery.launches where project_id = any($1::uuid[]))`, [ANCHOR_PROJECT_IDS]);
   await q('delete from core.projects where id = any($1::uuid[])', [ANCHOR_PROJECT_IDS]);
   await q('delete from insights.platform_themes where id = any($1::uuid[])', [PLATFORM_IDS]);
   await q('delete from insights.recommendations where id = any($1::uuid[])', [REC_IDS]);
@@ -242,15 +244,19 @@ export async function loadAnchorCx(db, { workspaceId: WS, userId: USER, replaceH
     const L = D.LAUNCH;
     await insert(db, 'delivery.launches', [{ id: LAUNCH, workspace_id: WS, project_id: P, name: L.name, target_date: L.targetDate, brief_notes: L.notes, created_by: USER, updated_by: USER }]);
     const team = (await q('select team_id from core.projects where id = $1', [P])).rows[0].team_id;
-    let assigns = (await q('select user_id, step, team_id, role from core.reviewer_assignments where workspace_id = $1', [WS])).rows;
+    // Launch's approvals live in the shared approvals (migration 0090): the 'launch' workflow and this launch's request are made here.
+    const wf = (await q('select delivery.launch_requests($1) as id', [WS])).rows[0].id;
+    const stageOf = new Map((await q('select key, id from core.approval_workflow_stages where workflow_id = $1', [wf])).rows.map((r) => [r.key, r.id]));
+    const requestId = (await q(`select id from core.approval_requests where subject_type = 'launch' and subject_id = $1 and status = 'open'`, [LAUNCH])).rows[0].id;
+    let assigns = (await q('select user_id, step, team_id, role from delivery.launch_approval_reviewers where workspace_id = $1', [WS])).rows;
     if (assigns.length === 0) {
       const people = (await q(`select m.user_id, m.role from core.memberships m where m.workspace_id = $1 order by m.created_at`, [WS])).rows;
       const owner = people.find((p) => p.role === 'owner')?.user_id ?? USER;
       const editor = people.find((p) => p.role === 'editor')?.user_id ?? owner;
       const other = people.find((p) => p.role !== 'owner' && p.user_id !== editor)?.user_id ?? editor;
       const demo = [[owner, 'product_leadership'], [owner, 'final_decision'], [editor, 'legal'], [editor, 'sales'], [editor, 'marketing'], [other, 'documentation']];
-      await insert(db, 'core.reviewer_assignments', demo.map(([user_id, step]) => ({ workspace_id: WS, user_id, step, team_id: null, role: 'primary', created_by: USER })));
-      assigns = (await q('select user_id, step, team_id, role from core.reviewer_assignments where workspace_id = $1', [WS])).rows;
+      await insert(db, 'core.approval_reviewers', demo.map(([user_id, step]) => ({ workspace_id: WS, stage_id: stageOf.get(step), user_id, team_id: null, role: 'primary', created_by: USER })));
+      assigns = (await q('select user_id, step, team_id, role from delivery.launch_approval_reviewers where workspace_id = $1', [WS])).rows;
     }
     const cover = assigns.map((r) => ({ userId: r.user_id, step: r.step, teamId: r.team_id, role: r.role }));
     // The brief the answers are given on: the published document and the launch's notes, as the server reads them.
@@ -268,7 +274,13 @@ export async function loadAnchorCx(db, { workspaceId: WS, userId: USER, replaceH
     const final = L.final;
     const finalBy = reviewersFor(cover, team, final.step).primary[0];
     if (finalBy) answerRows.push({ id: aid('launch-answer:' + final.step), launch_id: LAUNCH, step: final.step, answer: final.answer, rationale: final.rationale, brief_key: briefKey, open_items: JSON.stringify(final.open.map((o) => ({ ...o, label: stepLabel(o.step) }))), answered_by: finalBy, answered_at: new Date(Date.now() - final.daysAgo * 86400000) });
-    await insert(db, 'delivery.launch_answers', answerRows);
+    const OUTCOME = { ready: 'approve', go: 'approve', ready_with_conditions: 'approve_with_conditions', go_with_conditions: 'approve_with_conditions', changes_needed: 'request_changes', not_applicable: 'not_applicable', no_go: 'reject' };
+    const names = new Map((await q('select id, display_name from core.users where id = any($1::uuid[])', [answerRows.map((a) => a.answered_by)])).rows.map((r) => [r.id, r.display_name]));
+    await insert(db, 'core.approval_decisions', answerRows.map((a) => ({
+      id: a.id, workspace_id: WS, request_id: requestId, stage_key: a.step, user_id: a.answered_by, user_name: names.get(a.answered_by) || 'Someone',
+      outcome: OUTCOME[a.answer], reason: a.rationale, subject_version: a.brief_key, open_items: a.open_items ?? null, created_at: a.answered_at,
+    })));
+    if (answerRows.length) await q('update core.approval_requests set subject_version = $2 where id = $1', [requestId, briefKey]);
     await insert(db, 'delivery.launch_links', linkRows);
     // The launch's measures, with the readings the review points have produced so far (simulated).
     const day = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10);
@@ -294,8 +306,6 @@ export async function loadAnchorCx(db, { workspaceId: WS, userId: USER, replaceH
   }
 
   await relinkExampleWorkflow(db, WS, USER);
-  // The shared approvals copy of the launch's approvers and answers (migration 0086).
-  await q('select delivery.mirror_launch_approvals($1)', [WS]);
 
   return summarize(db);
 }

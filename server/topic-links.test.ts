@@ -1,5 +1,6 @@
 // The closed loop, Slice A: the topics a project is about, found by the system and confirmed by a person. Run with: npm run test:api
 import { test } from 'node:test'
+import { recordLaunchAnswer } from './launch-approvals.js'
 import assert from 'node:assert/strict'
 import { createApp } from './app.js'
 import { recordingMailer } from './mailer.js'
@@ -172,8 +173,8 @@ test('two launches on one topic each say so', async () => {
   const l2 = (await f.pg.query<any>(`insert into delivery.launches (workspace_id, project_id, name) values ($1, $2, 'Second release') returning id`, [f.ws, second])).rows[0] as { id: string }
   await f.pg.query(`insert into core.pulse_project_links (workspace_id, project_id, topic_id, topic_title) values ($1, $2, $3, 'Clinic booking')`, [f.ws, second, f.strong])
   await f.approve()
-  await f.pg.query(`insert into delivery.launch_answers (launch_id, step, answer, rationale, brief_key, answered_by) select $1, 'final_decision', 'go', '', 'k', user_id from core.memberships where role = 'owner' limit 1`, [l2.id])
-  await f.pg.query(`select delivery.mirror_launch_approvals(workspace_id) from delivery.launches where id = $1`, [l2.id]) // the copy Launch reads follows
+  const owner = ((await f.pg.query<any>(`select user_id from core.memberships where workspace_id = $1 and role = 'owner' limit 1`, [f.ws])).rows[0] as { user_id: string }).user_id
+  await recordLaunchAnswer(f.wdb, f.ws, l2.id, { step: 'final_decision', answer: 'go', rationale: '', briefKey: 'k', openItems: null, userId: owner })
   const { startWatch } = await import('./closed-loop.js')
   assert.equal(await startWatch(f.wdb, f.ws, l2.id), 'created')
   const d = (await (await f.call(f.owner, 'GET', `/launches/${f.launch.id}/success`)).json()) as any

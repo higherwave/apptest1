@@ -41,6 +41,6 @@ test('the demo script fills Sales, Legal and Documentation with invented people 
 
   const again = await fillDemoLaunch(db, slug, project, true)
   assert.equal(again.changed, false, 'a second run changes nothing')
-  const answers = ((await pg.query<any>(`select count(*)::int as n from delivery.launch_answers where launch_id = $1`, [launchId])).rows[0] as { n: number }).n
+  const answers = ((await pg.query<any>(`select count(*)::int as n from delivery.launch_approval_answers where launch_id = $1`, [launchId])).rows[0] as { n: number }).n
   assert.equal(answers, 3)
 })

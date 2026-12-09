@@ -157,15 +157,24 @@ export async function saveApprovalWorkflow(db: Db, ctx: RequestContext, subjectT
   if (subjectFor(subjectType).ownSettings) throw new SettingsElsewhere()
   const problem = workflowProblem(input)
   if (problem) throw new BadWorkflow(problem)
-  const clean: WorkflowInput = {
-    name: input.name.trim(),
-    decidedBy: input.decidedBy,
-    inOrder: !!input.inOrder,
-    stages: input.stages.map((s) => ({ key: s.key, name: s.name.trim(), needs: s.needs, isFinal: !!s.isFinal, answers: s.answers.map((a) => ({ outcome: a.outcome, label: a.label.trim(), needsReason: a.needsReason })) })),
-  }
   return db.transaction(async (tx) => {
     const before = await loadWorkflow(tx, ctx.workspaceId, subjectType)
     if (before && expectedVersion !== undefined && before.version !== expectedVersion) throw new WorkflowChanged()
+    return writeWorkflow(tx, ctx, subjectType, cleanWorkflow(input), before, before ? 'updated' : 'created')
+  })
+}
+
+/** A workflow in one form (trimmed, every field named), so two can be compared and one can be stored. */
+const cleanWorkflow = (input: WorkflowInput): WorkflowInput => ({
+  name: input.name.trim(),
+  decidedBy: input.decidedBy,
+  inOrder: !!input.inOrder,
+  stages: input.stages.map((s) => ({ key: s.key, name: s.name.trim(), needs: s.needs, isFinal: !!s.isFinal, answers: s.answers.map((a) => ({ outcome: a.outcome, label: a.label.trim(), needsReason: !!a.needsReason })) })),
+})
+const strip = (w: WorkflowInput | null) => (w ? { name: w.name, decidedBy: w.decidedBy, inOrder: w.inOrder, stages: w.stages } : null)
+
+async function writeWorkflow(tx: Queryable, ctx: RequestContext, subjectType: string, clean: WorkflowInput, before: ApprovalWorkflow | null, verb: string): Promise<ApprovalWorkflow> {
+  {
     let id: string
     if (before) {
       id = before.id
@@ -192,10 +201,25 @@ export async function saveApprovalWorkflow(db: Db, ctx: RequestContext, subjectT
       )
     }
     const after = (await loadWorkflow(tx, ctx.workspaceId, subjectType))!
-    const strip = (w: ApprovalWorkflow | null) => (w ? { name: w.name, decidedBy: w.decidedBy, inOrder: w.inOrder, stages: w.stages } : null)
-    await audit(tx, ctx, 'core.approval_workflows', id, before ? 'updated' : 'created', strip(before), strip(after))
+    await audit(tx, ctx, 'core.approval_workflows', id, verb, strip(before), strip(after))
     return after
-  })
+  }
+}
+
+/**
+ * Brings a workspace's saved copy in line with the workflow its app now defines in code (a stage added, renamed or removed, an answer reworded). Stages are
+ * matched by key, so a kept stage keeps its reviewers and team settings; a removed one goes with them. Requests already asked keep the rules they were asked
+ * on. Run before a request is opened and before settings change; audited as 'updated from the app'. Does nothing when there is no saved copy or it matches.
+ */
+export async function syncWorkflowFromCode(tx: Queryable, ctx: RequestContext, subjectType: string): Promise<boolean> {
+  const subject = subjectFor(subjectType)
+  if (!subject.workflow || subject.ownSettings) return false
+  const saved = await loadWorkflow(tx, ctx.workspaceId, subjectType)
+  if (!saved) return false
+  const code = cleanWorkflow(subject.workflow)
+  if (JSON.stringify(strip(cleanWorkflow(saved))) === JSON.stringify(strip(code))) return false
+  await writeWorkflow(tx, ctx, subjectType, code, saved, 'updated from the app')
+  return true
 }
 
 async function stageId(db: Queryable, workspaceId: string, subjectType: string, stageKey: string): Promise<{ id: string; isFinal: boolean; workflowId: string }> {
@@ -216,7 +240,9 @@ async function stageId(db: Queryable, workspaceId: string, subjectType: string, 
 async function workflowFromCode(db: Db, ctx: RequestContext, subjectType: string): Promise<void> {
   const subject = subjectFor(subjectType)
   if (subject.ownSettings) throw new SettingsElsewhere()
-  if (subject.workflow && !(await loadWorkflow(db, ctx.workspaceId, subjectType))) await saveApprovalWorkflow(db, ctx, subjectType, subject.workflow)
+  if (!subject.workflow) return
+  if (!(await loadWorkflow(db, ctx.workspaceId, subjectType))) await saveApprovalWorkflow(db, ctx, subjectType, subject.workflow)
+  else await db.transaction((tx) => syncWorkflowFromCode(tx, ctx, subjectType))
 }
 
 /**
@@ -396,6 +422,7 @@ async function rulesNow(db: Queryable, workspaceId: string, request: StoredReque
 
 async function openIn(tx: Queryable, ctx: RequestContext, subject: ApprovalSubject, input: OpenInput): Promise<string> {
   const title = input.title.trim().slice(0, 200) || subject.label
+  await syncWorkflowFromCode(tx, ctx, input.subjectType)
   const workflow = await loadWorkflow(tx, ctx.workspaceId, input.subjectType)
   if (!workflow) throw new WorkflowNotFound()
   const rules = await rulesFor(tx, workflow, input.teamId)
@@ -782,7 +809,8 @@ export async function approvalSettings(db: Queryable, ctx: RequestContext, subje
   const subject = subjectFor(subjectType)
   if (subject.ownSettings) throw new SettingsElsewhere()
   const saved = await loadWorkflow(db, ctx.workspaceId, subjectType)
-  const workflow = saved ?? subject.workflow
+  // The app's workflow as it is in code: a saved copy catches up on the next change (syncWorkflowFromCode), and reading writes nothing.
+  const workflow = subject.workflow ?? saved
   if (!workflow) throw new WorkflowNotFound()
   const reviewers = saved
     ? (

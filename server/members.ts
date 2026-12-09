@@ -1,7 +1,6 @@
 // Who can use the workspace. A member is an invitation: a core.users row (the email) plus a core.memberships row (the
 // role). The person's first Google sign-in links it to their account (see context.ts). Only owners change anything.
 import type { Db, Queryable } from './db.js'
-import { mirrorLaunchApprovals } from './launch-approvals.js'
 import { handOverApprovalRoles } from './approvals.js'
 import type { RequestContext } from './context.js'
 import { ApiError } from './errors.js'
@@ -167,31 +166,6 @@ export async function updateMember(db: Db, ctx: RequestContext, id: string, inpu
   })
 }
 
-/**
- * Ends a person's approvals when they leave: where they were the workspace's approver for a step, its backup takes over (so the step is still covered);
- * where they were a backup, they are simply dropped; a team's own approver (and backup) for a step is dropped, so that team uses the workspace's. Returns
- * how many steps passed to a backup, so the audit entry can say.
- */
-async function handOverApprovals(tx: Queryable, workspaceId: string, userId: string): Promise<{ promoted: number; ended: number }> {
-  const mine = (await tx.query(`select id, step, team_id, role from core.reviewer_assignments where workspace_id = $1 and user_id = $2`, [workspaceId, userId])).rows
-  let promoted = 0
-  for (const a of mine) {
-    if (a.role !== 'primary') continue
-    if (a.team_id) {
-      // The team goes back to the workspace's approver: its own backup goes too, because a team's backup alone counts for nothing.
-      await tx.query(`delete from core.reviewer_assignments where workspace_id = $1 and step = $2 and team_id = $3 and id <> $4`, [workspaceId, a.step, a.team_id, a.id])
-    } else {
-      const backup = (await tx.query(`select id from core.reviewer_assignments where workspace_id = $1 and step = $2 and team_id is null and role = 'alternate' and user_id <> $3 limit 1`, [workspaceId, a.step, userId])).rows[0]
-      if (backup) {
-        await tx.query(`update core.reviewer_assignments set role = 'primary' where id = $1`, [backup.id])
-        promoted += 1
-      }
-    }
-  }
-  await tx.query(`delete from core.reviewer_assignments where workspace_id = $1 and user_id = $2`, [workspaceId, userId])
-  return { promoted, ended: mine.length }
-}
-
 export async function removeMember(db: Db, ctx: RequestContext, id: string): Promise<void> {
   await db.transaction(async (tx) => {
     const before = await getMember(tx, ctx.workspaceId, id)
@@ -201,13 +175,9 @@ export async function removeMember(db: Db, ctx: RequestContext, id: string): Pro
     await tx.query(`delete from core.memberships where workspace_id = $1 and id = $2`, [ctx.workspaceId, id])
     // Out of the workspace means out of every team.
     if (user) await tx.query(`delete from core.team_memberships where workspace_id = $1 and user_id = $2`, [ctx.workspaceId, user.id])
-    // And out of every approval: a backup takes over from an approver who leaves, and a step nobody else covers shows as "approver missing".
-    const handed = user ? await handOverApprovals(tx, ctx.workspaceId, user.id) : { promoted: 0, ended: 0 }
-    if (user) {
-      // The shared approvals: Launch's copy follows its tables; any other workflow hands over by the same rule.
-      await mirrorLaunchApprovals(tx, ctx.workspaceId)
-      await handOverApprovalRoles(tx, ctx.workspaceId, user.id)
-    }
+    // And out of every approval (Launch's and every other workflow's): where they were the workspace's approver, its backup takes over; a team's own
+    // approver goes with the team's backup, so the team uses the workspace's; a step nobody else covers shows as "approver missing".
+    const handed = user ? await handOverApprovalRoles(tx, ctx.workspaceId, user.id) : { promoted: 0, ended: 0 }
     // Their open sessions end now, not when the cookie expires.
     if (user?.auth_subject) await tx.query(`delete from public.auth_session where user_id = $1`, [user.auth_subject])
     await audit(tx, ctx, 'removed', id, { email: before.email, role: before.role, ...(handed.ended ? { approvals: handed.ended, passedToBackup: handed.promoted } : {}) }, null)

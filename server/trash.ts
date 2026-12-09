@@ -8,12 +8,16 @@
 import type { Db, Queryable } from './db.js'
 import { ApiError } from './errors.js'
 import { assertNotHeld, trashProjectId } from './retention.js'
-import { mirrorLaunchApprovals } from './launch-approvals.js'
+import { keepLaunchRequests } from './launch-approvals.js'
 
 export type TrashKind = 'project' | 'document' | 'journey'
 export const RETENTION_DAYS = 90
 const ROOT: Record<TrashKind, string> = { project: 'core.projects', document: 'delivery.specs', journey: 'insights.workflows' }
 const KEPT_ALIVE = new Set(['core.users', 'core.workspaces'])
+
+// Rows that belong to an item without a foreign key to it: the shared approvals name their item by type and id (core.approval_requests.subject_id is
+// text, so any app's item can be approved). A launch's request, with its answers (which cascade from it), goes to the Trash with the launch.
+const BY_SUBJECT: { parent: string; type: string }[] = [{ parent: 'delivery.launches', type: 'launch' }]
 
 type Row = Record<string, unknown>
 type Edge = { child: string; parent: string; cols: string[]; refs: string[]; rule: string; nullable: boolean }
@@ -46,8 +50,25 @@ async function collect(db: Queryable, root: string, rootId: string): Promise<Map
   if (!rootRow) return tables
   tables.set(root, new Map([[JSON.stringify(rootRow), rootRow]]))
   const seen = new Map<string, number>() // edge -> how many parent rows it has already followed
+  const subjectSeen = new Map<string, number>()
   for (let again = true; again; ) {
     again = false
+    for (const link of BY_SUBJECT) {
+      const parent = tables.get(link.parent)
+      if (!parent || parent.size === 0 || subjectSeen.get(link.parent) === parent.size) continue
+      subjectSeen.set(link.parent, parent.size)
+      const ids = [...parent.values()].map((r) => String(r.id))
+      const found = (await db.query(`select to_jsonb(t) as j from core.approval_requests t where t.subject_type = $1 and t.subject_id = any($2::text[])`, [link.type, ids])).rows
+      const mine = tables.get('core.approval_requests') ?? new Map<string, Row>()
+      for (const f of found) {
+        const k = JSON.stringify(f.j)
+        if (!mine.has(k)) {
+          mine.set(k, f.j as Row)
+          again = true
+        }
+      }
+      tables.set('core.approval_requests', mine)
+    }
     for (const e of edges) {
       const parent = tables.get(e.parent)
       const key = `${e.child}|${e.cols.join(',')}`
@@ -93,6 +114,9 @@ export async function moveToTrash(tx: Queryable, ctx: { workspaceId: string; use
     )
   ).rows[0].id as string
   await tx.query(`delete from ${q(root)} where id = $1`, [rootId])
+  // What hangs off the item by its id rather than a foreign key goes too (it is in the snapshot).
+  const requests = [...(tables.get('core.approval_requests')?.values() ?? [])].map((r) => String(r.id))
+  if (requests.length) await tx.query(`delete from core.approval_requests where id = any($1::uuid[])`, [requests])
   return entry
 }
 
@@ -189,8 +213,28 @@ export async function restoreFromTrash(db: Db, who: Who, id: string): Promise<Re
       const cols = Object.keys(rows[0]).map((c) => q(c)).join(', ')
       await tx.query(`insert into ${q(table)} (${cols}) select ${cols} from jsonb_populate_recordset(null::${q(table)}, $1::jsonb)`, [JSON.stringify(rows)])
     }
-    // A restored launch and its answers are back in Launch's tables: bring the shared approvals copy, which Launch reads, in step (slices A2c, A3a).
-    if (names.includes('delivery.launches')) await mirrorLaunchApprovals(tx, who.workspaceId)
+    // A restored launch came back with its approval request and answers; one restored without them (an older snapshot) gets its request.
+    if (names.includes('delivery.launches')) {
+      await keepLaunchRequests(tx, who.workspaceId)
+      // A snapshot taken before migration 0090 holds the answers in Launch's old table: give them to the request, with the same ids.
+      const old = (payload.tables['delivery.launch_answers'] ?? []).map((r) => String(r.id))
+      if (old.length) {
+        await tx.query(
+          `insert into core.approval_decisions (id, workspace_id, request_id, stage_key, user_id, user_name, outcome, reason, subject_version, open_items, created_at)
+           select a.id, r.workspace_id, r.id, a.step, a.answered_by, coalesce(u.display_name, 'Someone'),
+             case a.answer when 'ready' then 'approve' when 'go' then 'approve' when 'ready_with_conditions' then 'approve_with_conditions'
+                           when 'go_with_conditions' then 'approve_with_conditions' when 'changes_needed' then 'request_changes'
+                           when 'not_applicable' then 'not_applicable' else 'reject' end,
+             a.rationale, a.brief_key, a.open_items, a.answered_at
+             from delivery.launch_answers a
+             join core.approval_requests r on r.subject_type = 'launch' and r.subject_id = a.launch_id::text and r.status = 'open'
+             left join core.users u on u.id = a.answered_by
+            where a.id = any($1::uuid[])
+           on conflict (id) do nothing`,
+          [old],
+        )
+      }
+    }
     await tx.query(`delete from core.trash where id = $1`, [id])
     await audit(tx, who, 'restored', e, { kind: e.kind, leftOut })
     return { name: e.name as string, kind: e.kind as TrashKind, leftOut }

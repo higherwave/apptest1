@@ -6,7 +6,7 @@ import type { RequestContext } from './context.js'
 import { MemberNotFound } from './members.js'
 import { TeamNotFound } from './team-admin.js'
 import { T } from '../shared/terms.mjs'
-import { mirrorLaunchApprovals } from './launch-approvals.js'
+import { setLaunchReviewers, setLaunchStepUsed, type LaunchReviewer } from './launch-approvals.js'
 
 export class ExternalAllTeams extends Error {}
 export class BadStep extends Error {}
@@ -136,29 +136,27 @@ export async function saveApprovalStep(db: Db, ctx: RequestContext, step: string
     }
 
     const before = summary(await approvalsOverview(tx, ctx.workspaceId), step)
-    await tx.query(`delete from core.reviewer_assignments where workspace_id = $1 and step = $2`, [ctx.workspaceId, step])
-    const add = async (userId: string | null | undefined, teamId: string | null, role: ReviewerRole) => {
-      if (!userId) return
-      await tx.query(`insert into core.reviewer_assignments (workspace_id, user_id, step, team_id, role, created_by) values ($1, $2, $3, $4, $5, $6)`, [ctx.workspaceId, userId, step, teamId, role, ctx.userId])
+    const next: LaunchReviewer[] = []
+    const add = (userId: string | null | undefined, teamId: string | null, role: ReviewerRole) => {
+      if (userId) next.push({ userId, teamId, role })
     }
-    await add(input.approver, null, 'primary')
-    await add(input.backup, null, 'alternate')
+    add(input.approver, null, 'primary')
+    add(input.backup, null, 'alternate')
     for (const [teamId, t] of Object.entries(input.teams)) {
       if (t.mode === 'custom') {
-        await add(t.approver, teamId, 'primary')
-        await add(t.backup, teamId, 'alternate')
+        add(t.approver, teamId, 'primary')
+        add(t.backup, teamId, 'alternate')
       }
     }
+    // Straight into the shared approvals, which Launch reads (migration 0090).
+    await setLaunchReviewers(tx, ctx.workspaceId, step, next, ctx.userId)
     // Which teams use the step: the final decision is always used, so nothing is stored for it.
     if (isOptionalStep(step)) {
       const allTeams = (await tx.query(`select id from core.teams where workspace_id = $1`, [ctx.workspaceId])).rows.map((r) => r.id as string)
       for (const teamId of allTeams) {
-        const used = input.teams[teamId]?.mode !== 'off'
-        await tx.query(`insert into core.team_launch_steps (team_id, step, used) values ($1, $2, $3) on conflict (team_id, step) do update set used = excluded.used`, [teamId, step, used])
+        await setLaunchStepUsed(tx, ctx.workspaceId, teamId, step, input.teams[teamId]?.mode !== 'off')
       }
     }
-    // The shared approvals copy follows, in the same transaction: Launch reads it (slice A2c).
-    await mirrorLaunchApprovals(tx, ctx.workspaceId)
     const after = summary(await approvalsOverview(tx, ctx.workspaceId), step)
     // terms:ignore  the verb is stored in the audit log: history is not re-worded when the vocabulary changes
     if (JSON.stringify(before) !== JSON.stringify(after)) await audit(tx, ctx, 'core.reviewer_assignments', null, 'approvers changed', { step, ...before }, { step, ...after })

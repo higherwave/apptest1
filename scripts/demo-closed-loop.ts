@@ -58,15 +58,14 @@ export async function fillDemoLoop(db: Db, slug: string, projectName: string, to
       if (!project) throw new Error(`No project named "${projectName}".`)
       const launch = (await tx.query('select id, name from delivery.launches where project_id = $1', [project.id])).rows[0]
       if (!launch) throw new Error(`"${projectName}" has no launch yet.`)
-      const go = (await tx.query(`select id, answer, answered_at from delivery.launch_answers where launch_id = $1 and step = 'final_decision' order by answered_at desc limit 1`, [launch.id])).rows[0]
+      const go = (await tx.query(`select id, answer, answered_at from delivery.launch_approval_answers where launch_id = $1 and step = 'final_decision' order by answered_at desc limit 1`, [launch.id])).rows[0]
       if (!go || !['go', 'go_with_conditions'].includes(go.answer)) throw new Error(`The launch "${launch.name}" has no final go yet. Give it one in the app, then run this again.`)
       const goDay = new Date(go.answered_at).toISOString().slice(0, 10)
       const target = addDays(new Date().toISOString().slice(0, 10), -45)
       const started = goDay > target ? target : goDay
       if (started !== goDay) {
         say(`moving the final go from ${goDay} to ${started} (45 days ago), so there is something to read`)
-        await tx.query(`update delivery.launch_answers set answered_at = $2::date + time '12:00' where id = $1`, [go.id, started])
-        await tx.query('select delivery.mirror_launch_approvals($1)', [ws.id]) // the shared approvals copy follows
+        await tx.query(`update core.approval_decisions set created_at = $2::date + time '12:00' where id = $1`, [go.id, started])
       } else say(`the final go is on ${goDay}`)
 
       const topic = (await tx.query(`select id, title from core.pulse_topics where workspace_id = $1 and status = 'active' and title ilike $2 order by created_at limit 1`, [ws.id, `%${topicWords}%`])).rows[0]

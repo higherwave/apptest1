@@ -378,3 +378,31 @@ test(`what waits on a person (A3a): stages in order wait their turn, a stage tha
   assert.deepEqual(await on(f.finn), [])
   assert.deepEqual(await approvalsWaitingOn(f.db, { ...f.alex, anonymous: true }), [])
 })
+
+// A kind whose workflow is defined in code (as Harmonic's is). The object is changed below, as a new release of the app would.
+const codeFlow: WorkflowInput = JSON.parse(JSON.stringify(everyStage))
+registerApprovalSubject({ type: 'test_coded', label: 'Test coded', onClosed: hook, workflow: codeFlow })
+
+test("a workflow defined in code reaches the saved copy: a kept stage keeps its reviewers, a removed one goes, requests already asked keep their rules", async () => {
+  const f = await fixture()
+  await setStageReviewers(f.db, f.david, 'test_coded', 'engineering', { teamId: null, primary: [f.eve.userId], alternate: [] })
+  await setStageReviewers(f.db, f.david, 'test_coded', 'design', { teamId: null, primary: [f.alex.userId], alternate: [] })
+  const before = await ask(f, f.alex, 'test_coded')
+  // The app's next release renames one stage, drops another and adds one.
+  codeFlow.stages = [{ ...everyStage.stages[1], name: 'Engineering review' }, { key: 'legal', name: 'Legal', needs: 'any', isFinal: false, answers: yesNo }]
+  try {
+    const after = await ask(f, f.alex, 'test_coded')
+    const v = await getApprovalRequest(f.db, f.alex, after)
+    assert.deepEqual(v.standing.stages.map((s) => s.key), ['engineering', 'legal'])
+    assert.deepEqual(v.standing.stages.find((s) => s.key === 'engineering')!.reviewers.primary, [f.eve.userId])
+    const old = await getApprovalRequest(f.db, f.alex, before)
+    assert.deepEqual(old.standing.stages.map((s) => s.key), ['design', 'engineering'])
+    const saved = (await getApprovalWorkflow(f.db, f.sam, 'test_coded'))!
+    assert.deepEqual(saved.stages.map((s) => s.name), ['Engineering review', 'Legal'])
+    // Asking again with nothing changed writes nothing.
+    await ask(f, f.alex, 'test_coded')
+    assert.deepEqual(await f.audits('core.approval_workflows'), ['created', 'updated from the app'])
+  } finally {
+    codeFlow.stages = JSON.parse(JSON.stringify(everyStage.stages))
+  }
+})
