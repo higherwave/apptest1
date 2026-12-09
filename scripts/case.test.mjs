@@ -1,6 +1,6 @@
 // Guards the sentence-case rule: no label, heading, column header, button or tag is set in capitals, and nothing changes the case of text with CSS.
 // Capitalise the first word and proper names in the text itself; an acronym stays as written. Applies to the app, the exports and the PDFs
-// (the rule is also in the company registry, vendor/design-rules/tokens.json). Run with: npm run test:api
+// (the rule is also in the company registry, vendor/design-rules/pack/tokens.json). Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'

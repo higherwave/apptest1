@@ -28,7 +28,7 @@ code. Your **company layer** is a brand pack, a few accounts, an identity provid
 1. Fork or copy `design-system-mcp` into your organisation. In its `package.json`, set `repository` to your repo's URL: that is the one
    line `register_pattern` needs (or set `GITHUB_OWNER` and `GITHUB_REPO`).
 2. Replace the brand data in `registry/`: `components.json` (the Carbon components you allow), `tokens.json`, and any `patterns/`.
-   Keep `lib/validateRules.ts` (the rules) as is, or adjust it deliberately.
+   Keep `packages/` (the rules, the command and the MCP tools) as is, or adjust them deliberately and run `npm run release:build`.
 3. Deploy it as its own host project with `MCP_SHARED_TOKEN` (a long random string) and `GITHUB_TOKEN` (a fine-grained token limited to
    that one repo, contents and pull requests: write).
 4. **You**, on each developer machine, add it to Claude Code (check `claude mcp add --help` for the current syntax), for example:

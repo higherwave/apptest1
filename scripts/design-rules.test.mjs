@@ -1,19 +1,24 @@
-// The pinned design rules: the copy is the one recorded in SOURCE.json, it works with no other checkout, and it still catches
-// what the design system forbids.
+// The pinned design rules: the copy is the one recorded in SOURCE.json, the pack verifies, it works with no other checkout, and it still
+// catches what the design system forbids.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { optionsFromProfile, validatePage } from '../vendor/design-rules/validateRules.ts'
+import { optionsFromProfile, validatePage } from '@higherwave/design-rules'
+import { readPack } from '@higherwave/design-rules/pack'
+import { run } from '@higherwave/design-rules-cli'
 
 const dir = join(import.meta.dirname, '..', 'vendor', 'design-rules')
 const source = JSON.parse(readFileSync(join(dir, 'SOURCE.json'), 'utf8'))
-const allowed = JSON.parse(readFileSync(join(dir, 'components.json'), 'utf8')).allowed.map((c) => c.name)
+const pack = readPack(join(dir, 'pack')) // throws if the pack is not exactly what was built
+const allowed = pack.components.allowed.map((c) => c.name)
+const appRoot = join(import.meta.dirname, '..')
 
 test('the pinned files are exactly what SOURCE.json says, so a hand edit is caught', () => {
   assert.ok(source.repo && source.commit, 'SOURCE.json names the repo and the commit the copy came from')
+  assert.equal(source.pack.id, pack.manifest.id, 'SOURCE.json names the pack that is pinned')
   for (const [file, meta] of Object.entries(source.files)) {
     const hash = createHash('sha256').update(readFileSync(join(dir, file), 'utf8')).digest('hex')
     assert.equal(hash, meta.sha256, `${file} was edited by hand: change it upstream and run npm run rules:sync`)
@@ -35,7 +40,7 @@ test('the validator passes a clean page and flags raw colors, inline styles, raw
 })
 
 test('the type roles in the registry are exactly the roles the role() mixin knows, and the validator rejects any other', () => {
-  const registry = JSON.parse(readFileSync(join(dir, 'tokens.json'), 'utf8')).airtable.type.roles.map((r) => r.token)
+  const registry = pack.tokens.airtable.type.roles.map((r) => r.token)
   const mixin = [...readFileSync(join(import.meta.dirname, '..', 'src', 'tokens.scss'), 'utf8').matchAll(/\$name == '([a-z0-9-]+)'/g)].map((m) => m[1])
   assert.deepEqual([...registry].sort(), [...mixin].sort(), 'src/tokens.scss and the registry list different roles: change both together')
   const r = validatePage(`.a { @include tokens.role('body-xl'); }`, { typeRoles: registry })
@@ -59,25 +64,33 @@ test('every --at-* token used in src is defined in theme.scss, _repoints.scss or
 
 test('the app’s own restrictions only restrict: real components, each with a reason, none that the profile already restricts', () => {
   const config = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'design-rules.config.json'), 'utf8'))
-  const profile = JSON.parse(readFileSync(join(dir, 'profile.json'), 'utf8'))
+  const profile = pack.profile
   assert.ok(Array.isArray(config.restricted))
   for (const r of config.restricted) {
     assert.ok(allowed.includes(r.name), `${r.name} is restricted here but is not a component in the list`)
     assert.ok(r.reason, `${r.name} needs a reason`)
     assert.ok(!(profile.components?.restricted ?? []).some((p) => p.name === r.name), `${r.name} is already restricted by the profile`)
   }
-  const options = optionsFromProfile(profile, JSON.parse(readFileSync(join(dir, 'components.json'), 'utf8')), JSON.parse(readFileSync(join(dir, 'tokens.json'), 'utf8')), config)
+  const options = optionsFromProfile(profile, pack.components, pack.tokens, config)
   assert.equal(options.importFrom, '@carbon/react')
   assert.deepEqual(validatePage(`import { Tabs, TabList, Tab, DataTable, Table, TableCell } from '@carbon/react'`, options).violations, [], 'tabs and tables are allowed')
 })
 
-test('validate:pages runs from the pinned copy alone', () => {
-  const out = execFileSync('node', ['--experimental-strip-types', '--no-warnings', 'scripts/validate-pages.mjs'], {
-    cwd: join(import.meta.dirname, '..'),
-    // A MCP_REPO left in the environment would point it elsewhere; the point here is that nothing else is needed.
-    env: { ...process.env, MCP_REPO: '' },
-    encoding: 'utf8',
-  })
-  assert.match(out, /Rules from vendor\/design-rules/)
-  assert.match(out, /\d+ of \d+ files pass/)
+test('validate:pages (the design-rules command) runs from the pinned pack alone and passes src/', () => {
+  const r = run(['check'], appRoot)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, new RegExp(`Rules: .* \\(pack ${pack.manifest.id.slice(0, 12)}\\)`))
+  assert.match(r.out, /(\d+) of \1 files pass/)
+})
+
+test('the design-rules command fails a page that breaks the rules, and its JSON names rules and lines, never the code', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'design-rules-planted-'))
+  writeFileSync(join(dir, 'Planted.tsx'), `export const P = () => <div style={{ color: '#aa2d00' }}>Quarterly numbers</div>\n`)
+  const r = run(['check', dir, '--json'], appRoot)
+  assert.equal(r.code, 1)
+  const out = JSON.parse(r.out)
+  const rules = out.findings.map((f) => f.rule)
+  for (const rule of ['no-inline-hex-colors', 'no-inline-style']) assert.ok(rules.includes(rule), `${rule} fires`)
+  assert.ok(out.findings.some((f) => f.rule === 'no-inline-hex-colors' && f.lines[0] === 1))
+  for (const secret of ['#aa2d00', 'Quarterly numbers']) assert.ok(!r.out.includes(secret), `the JSON output carries "${secret}"`)
 })

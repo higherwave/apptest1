@@ -1,33 +1,29 @@
-// Keeps a pinned copy of the design-system rules in vendor/design-rules/, so the linter runs with no sibling checkout
-// (a fresh clone, CI, a new company's fork). The copy is six files from the design-system-mcp repo:
-//   lib/validateRules.ts      the validator
-//   registry/components.json  the allowlist of components
-//   registry/profile.json     which design system governs the product (package, token prefix, restricted components, rules)
-//   registry/tokens.json      the design tokens, as data
-//   scripts/check-tokens.mjs  the drift check between tokens.json and src/theme.scss
-//   scripts/check-contrast.mjs  the contrast check of the colour pairs in tokens.json
-// and vendor/design-rules/SOURCE.json records where they came from and a hash of each, so a hand edit is caught by the tests.
+// Keeps a pinned copy of the design rules in vendor/design-rules/, so every check runs with no sibling checkout (a fresh clone, CI, Vercel,
+// a new company's fork). Everything comes from one commit of the design-system-mcp repo:
+//   packages/rules/  @higherwave/design-rules: the rules (page source, tokens, contrast, rendered pages) and the rule pack reader
+//   packages/cli/    @higherwave/design-rules-cli: the design-rules command (validate:pages, check:tokens, check:contrast)
+//   pack/            the rule pack: profile, components, tokens and patterns from that commit's registry/, with a manifest of hashes;
+//                    built here by the pinned pack code, and verified by every check that reads it
+// Both packages are the repo's built release/ folders (plain JavaScript), installed as file: dependencies in package.json, so the app imports
+// them by name. vendor/design-rules/SOURCE.json records the repo, the commit and a hash of every file, so a hand edit is caught by the tests.
 //
 //   npm run rules:sync                       copy from ../design-system-mcp if it is checked out, else download from `repo` in SOURCE.json
-//   npm run rules:sync -- --from /path       copy from this checkout
+//   npm run rules:sync -- --from /path       copy from this checkout (to try a rule change before it is merged)
 //   npm run rules:sync -- --ref v1.2.0       download that branch, tag or commit (default: the repo's main branch)
 //   npm run rules:sync -- --repo owner/name  use another repository (written to SOURCE.json); GITHUB_TOKEN is used if set (private repos)
 //   npm run rules:check                      compare the copy with upstream; exits 1 when they differ
+// After a sync that changes a package's package.json (a new command, a new export), run npm install.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const root = resolve(import.meta.dirname, '..')
 const dir = join(root, 'vendor', 'design-rules')
-const FILES = [
-  { upstream: 'lib/validateRules.ts', local: 'validateRules.ts' },
-  { upstream: 'registry/components.json', local: 'components.json' },
-  { upstream: 'registry/tokens.json', local: 'tokens.json' },
-  { upstream: 'scripts/check-tokens.mjs', local: 'check-tokens.mjs' },
-  { upstream: 'scripts/check-contrast.mjs', local: 'check-contrast.mjs' },
-  { upstream: 'registry/profile.json', local: 'profile.json' },
-]
+const PACKAGES = ['rules', 'cli']
+const REGISTRY = ['profile.json', 'components.json', 'tokens.json']
 const sha256 = (s) => createHash('sha256').update(s).digest('hex')
 
 const args = process.argv.slice(2)
@@ -36,10 +32,25 @@ const check = args.includes('--check')
 const current = existsSync(join(dir, 'SOURCE.json')) ? JSON.parse(readFileSync(join(dir, 'SOURCE.json'), 'utf8')) : {}
 const repo = flag('--repo') || current.repo
 const ref = flag('--ref') || current.ref || 'main'
-const localCheckout = flag('--from') || process.env.MCP_REPO || (existsSync(resolve(root, '..', 'design-system-mcp', 'lib', 'validateRules.ts')) ? resolve(root, '..', 'design-system-mcp') : undefined)
+const sibling = resolve(root, '..', 'design-system-mcp')
+const localCheckout = flag('--from') || process.env.MCP_REPO || (existsSync(join(sibling, 'packages', 'rules', 'release')) ? sibling : undefined)
+
+/** Which upstream paths to take: every file of each package's release/ folder, and the registry. */
+const wanted = (path) =>
+  PACKAGES.some((p) => path.startsWith(`packages/${p}/release/`)) ||
+  REGISTRY.some((f) => path === `registry/${f}`) ||
+  /^registry\/patterns\/[^/]+\.json$/.test(path)
+
+const walk = (base, rel = '') =>
+  readdirSync(join(base, rel)).sort().flatMap((name) => {
+    const r = rel ? `${rel}/${name}` : name
+    return statSync(join(base, r)).isDirectory() ? walk(base, r) : [r]
+  })
 
 async function fromCheckout(path) {
-  const files = Object.fromEntries(FILES.map((f) => [f.local, readFileSync(join(path, f.upstream), 'utf8')]))
+  if (!existsSync(join(path, 'packages', 'rules', 'release'))) throw new Error(`${path} has no packages/rules/release: is it a design-system-mcp checkout, at a version with packages?`)
+  const files = {}
+  for (const rel of ['packages', 'registry'].flatMap((top) => walk(path, top)).filter(wanted)) files[rel] = readFileSync(join(path, rel), 'utf8')
   let commit = 'unknown'
   try { commit = execFileSync('git', ['-C', path, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() } catch { /* not a git checkout */ }
   return { files, commit, where: path }
@@ -54,30 +65,67 @@ async function fromGitHub(repo, ref) {
     return res
   }
   const commit = (await (await get(`https://api.github.com/repos/${repo}/commits/${encodeURIComponent(ref)}`)).json()).sha
+  const tree = await (await get(`https://api.github.com/repos/${repo}/git/trees/${commit}?recursive=1`)).json()
+  if (tree.truncated) throw new Error(`The file list of ${repo}@${commit.slice(0, 7)} is too long for one request; sync from a checkout instead (--from).`)
+  const paths = tree.tree.filter((e) => e.type === 'blob' && wanted(e.path)).map((e) => e.path).sort()
+  if (!paths.some((p) => p.startsWith('packages/rules/release/'))) throw new Error(`${repo}@${commit.slice(0, 7)} has no packages/rules/release: pin a newer commit.`)
   const files = {}
-  for (const f of FILES) files[f.local] = await (await get(`https://raw.githubusercontent.com/${repo}/${commit}/${f.upstream}`)).text()
+  for (const p of paths) files[p] = await (await get(`https://raw.githubusercontent.com/${repo}/${commit}/${p}`)).text()
   return { files, commit, where: `${repo}@${commit.slice(0, 7)}` }
 }
 
+/** Lays the copy out in `out`: the packages, then the pack built from the registry by the pinned pack code. Returns the pack manifest. */
+async function stage(src, out) {
+  for (const [path, text] of Object.entries(src.files)) {
+    const pkg = PACKAGES.find((p) => path.startsWith(`packages/${p}/release/`))
+    if (!pkg) continue
+    const to = join(out, 'packages', pkg, path.slice(`packages/${pkg}/release/`.length))
+    mkdirSync(dirname(to), { recursive: true })
+    writeFileSync(to, text)
+  }
+  const registry = mkdtempSync(join(tmpdir(), 'design-rules-registry-'))
+  for (const [path, text] of Object.entries(src.files)) {
+    if (!path.startsWith('registry/')) continue
+    mkdirSync(dirname(join(registry, path.slice('registry/'.length))), { recursive: true })
+    writeFileSync(join(registry, path.slice('registry/'.length)), text)
+  }
+  const { registryFiles, writePack } = await import(pathToFileURL(join(out, 'packages', 'rules', 'pack.js')).href)
+  const files = registryFiles(registry)
+  const name = JSON.parse(files['profile.json']).name
+  const manifest = writePack(join(out, 'pack'), files, { name, version: `dev-${String(src.commit).slice(0, 7)}`, source: { repo: repo ?? null, commit: src.commit } })
+  rmSync(registry, { recursive: true, force: true })
+  return manifest
+}
+
 const src = localCheckout && !flag('--repo') && !flag('--ref') ? await fromCheckout(localCheckout) : await fromGitHub(repo, ref)
+const staged = mkdtempSync(join(tmpdir(), 'design-rules-'))
+const manifest = await stage(src, staged)
+// pack/pack.json names the commit, so it changes with every upstream commit; the pack's id (a hash of its files) is what has to match.
+const compared = walk(staged).filter((f) => f !== 'pack/pack.json')
 
 if (check) {
-  const drift = FILES.filter((f) => !existsSync(join(dir, f.local)) || readFileSync(join(dir, f.local), 'utf8') !== src.files[f.local]).map((f) => f.local)
+  const have = existsSync(dir) ? walk(dir).filter((f) => f !== 'pack/pack.json' && f !== 'SOURCE.json') : []
+  const drift = [...new Set([...compared, ...have])].filter((f) => !existsSync(join(dir, f)) || !existsSync(join(staged, f)) || readFileSync(join(dir, f), 'utf8') !== readFileSync(join(staged, f), 'utf8'))
+  if (current.pack?.id !== manifest.id && !drift.length) drift.push('pack/pack.json')
+  rmSync(staged, { recursive: true, force: true })
   if (drift.length) {
-    console.log(`Out of date with ${src.where}: ${drift.join(', ')}. Run: npm run rules:sync`)
+    console.log(`Out of date with ${src.where}: ${drift.slice(0, 8).join(', ')}${drift.length > 8 ? `, and ${drift.length - 8} more` : ''}. Run: npm run rules:sync`)
     process.exit(1)
   }
   console.log(`Up to date with ${src.where}`)
   process.exit(0)
 }
 
-mkdirSync(dir, { recursive: true })
-for (const f of FILES) writeFileSync(join(dir, f.local), src.files[f.local])
+rmSync(dir, { recursive: true, force: true })
+cpSync(staged, dir, { recursive: true })
+rmSync(staged, { recursive: true, force: true })
+const all = walk(dir)
 const source = {
   repo: repo ?? current.repo ?? null,
   ref,
   commit: src.commit,
-  files: Object.fromEntries(FILES.map((f) => [f.local, { from: f.upstream, sha256: sha256(src.files[f.local]) }])),
+  pack: { name: manifest.name, version: manifest.version, id: manifest.id },
+  files: Object.fromEntries(all.map((f) => [f, { sha256: sha256(readFileSync(join(dir, f), 'utf8')) }])),
 }
 writeFileSync(join(dir, 'SOURCE.json'), JSON.stringify(source, null, 2) + '\n')
-console.log(`Copied ${FILES.length} files from ${src.where} (commit ${String(src.commit).slice(0, 7)}) into vendor/design-rules/`)
+console.log(`Pinned ${all.length} files from ${src.where} (commit ${String(src.commit).slice(0, 7)}) into vendor/design-rules/: packages ${PACKAGES.join(', ')}, pack ${manifest.id.slice(0, 12)}`)

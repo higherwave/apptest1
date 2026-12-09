@@ -29,7 +29,7 @@ export function exportPack(appRoot, dir) {
     mkdirSync(dirname(to), { recursive: true })
     copyFileSync(join(appRoot, f.live), to)
   }
-  const registry = join(appRoot, 'vendor', 'design-rules', 'tokens.json')
+  const registry = join(appRoot, 'vendor', 'design-rules', 'pack', 'tokens.json')
   if (existsSync(registry)) copyFileSync(registry, join(dir, REGISTRY_FILE))
   return MANIFEST.map((f) => f.pack)
 }

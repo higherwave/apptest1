@@ -18,18 +18,19 @@ should work here is in `CLAUDE.md`.
 | `api/index.ts` | Vercel function entry; `vercel.json` rewrites `/api/*` to it |
 | `openapi/openapi.yaml` | The API contract. Written first; tests check the routes against it |
 | `db/` | Migrations, demo seed and their tests (see `db/README.md`) |
-| `scripts/validate-pages.mjs` | Runs the design-system rules over `src/`, from the pinned copy in `vendor/design-rules/` (no other checkout needed) |
+| `design-rules.config.json` | This app's settings for the design rules: the pinned pack, what `validate:pages` checks and skips, the stylesheet for the token and contrast checks, and the components this app chooses not to use |
 | `brand/brand.json` | The app, company and contact names, `galleryUrl` and `decisionGuidesUrl` (where the menu's Prototype gallery and Decision Guides links open, in other tabs, the guides link under the gallery; leave one out and its link is not shown). The only place a company name is written: the React app imports it, and the static pages in `public/` have `{{appName}}`-style placeholders filled in by the dev server and the build |
 | `docs/` | `SETUP.md` (new environment), `RUNBOOK.md` (operating it) |
-| `vendor/design-rules/` | A pinned copy of the validator and component allowlist from the design-system-mcp repo, with `SOURCE.json` recording where it came from and a hash of each file. Never edit by hand |
+| `vendor/design-rules/` | A pinned copy from the design-system-mcp repo, all from one commit: `packages/rules` (`@higherwave/design-rules`, the rules; the server's rendered-page rules come from it) and `packages/cli` (the `design-rules` command), installed as `file:` dependencies, and `pack/`, the rule pack (profile, components, tokens, patterns; verified on every read). `SOURCE.json` records where it came from and a hash of each file. Never edit by hand |
 
 ## Commands
 
     npm run dev          # React app on :5173 (proxies /api to :8787)
     npm run dev:api      # API on :8787; uses db/.env.local when present
     npm test             # API tests + database tests, all on an in-memory Postgres (no Neon compute)
-    npm run validate:pages   # design-system rules over src/ (uses vendor/design-rules; MCP_REPO=/path tries a checkout instead)
-    npm run rules:sync       # refresh vendor/design-rules from ../design-system-mcp, or from GitHub when it is not checked out
+    npm run validate:pages   # design-system rules over src/ (design-rules check, against the pinned pack; --json for results only)
+    npm run rules:sync       # refresh vendor/design-rules from ../design-system-mcp, or from GitHub when it is not checked out;
+                             # -- --from /path tries an unmerged rule change (then npm install if a package's package.json changed)
     npm run rules:check      # is the pinned copy behind upstream? (exits 1 if so)
     npm run check:tokens     # the token registry matches src/theme.scss
     npm run doctor [-- --db] # what is set and what is missing in this environment, with the fix for each

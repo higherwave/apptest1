@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "name": "Carbon with the Airtable layer (Signal Flow)",
+  "version": "dev-0d55cf0",
+  "id": "fb3e718987a5e411cf6ad4f2f459bed6555081de55f7049e5f9989fb3fb6a2be",
+  "source": {
+    "repo": "higherwave/design-system-mcp",
+    "commit": "0d55cf0f6e48df6a478180c470207b0c4f7aed2e"
+  },
+  "files": {
+    "components.json": {
+      "sha256": "4b56c969c7d8f922335805db0fae6068c4b4d3bdfafad76e5440ab8346184d4f",
+      "bytes": 8242
+    },
+    "patterns/carbon-smoke-test.json": {
+      "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f",
+      "bytes": 1080
+    },
+    "patterns/signal-flow-agent-step-card.json": {
+      "sha256": "ee80bfffd0aa438c0dd3de81809c192e20dff02429bbab6bb074f6903bf41526",
+      "bytes": 1416
+    },
+    "patterns/signal-flow-app-shell.json": {
+      "sha256": "3f31aa24f2f9b6b646dfb8d8f03ce7e91333a09bcdd43c2df1c257d82bfcbc30",
+      "bytes": 1495
+    },
+    "patterns/signal-flow-journey-map.json": {
+      "sha256": "4de363aa52c23f240acc4eb89db7a232ca93f61026a0aac45533787ad37e583c",
+      "bytes": 1116
+    },
+    "patterns/signal-flow-platform-matrix.json": {
+      "sha256": "ff33021330c0915de31249e7c4492a28d01936fab7b8881ed167325eb5a50801",
+      "bytes": 1255
+    },
+    "patterns/signal-flow-priority-matrix.json": {
+      "sha256": "dd7bbe24bf70e8a3c6672647cf15ca85d5370202f1f5ca1d543ffea24b526cd1",
+      "bytes": 1320
+    },
+    "patterns/signal-flow-project-cards.json": {
+      "sha256": "a790d069758c7cb5688bb92d5eae3168649ba4a4c77bc0c0c9d3f991ba6f2721",
+      "bytes": 1304
+    },
+    "patterns/signal-flow-right-panel.json": {
+      "sha256": "1e590447e10dbd6c127e8ee4f1fea7b67f759a31f0d5f0862d6b44bb9339745d",
+      "bytes": 1537
+    },
+    "patterns/signal-flow-story-board.json": {
+      "sha256": "0bcf47da70d37d2756dcf4f12db92cb0e379a05235ed88f11c99dfb9b8cec80c",
+      "bytes": 2841
+    },
+    "patterns/signal-flow-transcripts.json": {
+      "sha256": "e967083c522bee5b98897c1c454505820d6fad7297e8e3fa56580fbdb5b73cf3",
+      "bytes": 1298
+    },
+    "patterns/signal-flow-wizard.json": {
+      "sha256": "bfc70c0e1ae2a026dcc951714862e83fe75351e0d8b3d0397e11c4cf25aadb97",
+      "bytes": 1307
+    },
+    "patterns/supply-chain-flow.json": {
+      "sha256": "1394f4d2bfab94cff039358736206efabed7057768aa8857895b2caf04c3ff6e",
+      "bytes": 829
+    },
+    "profile.json": {
+      "sha256": "546cc5f6f49be5d48b9f5553173a57e880a91437edcb7e091945d1001051e1cd",
+      "bytes": 599
+    },
+    "tokens.json": {
+      "sha256": "1dd2648262990de81c49525e8878e6ba0bc348e594538e54be3f509a8159b615",
+      "bytes": 30031
+    }
+  }
+}

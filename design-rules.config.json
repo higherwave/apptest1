@@ -1,4 +1,15 @@
 {
-  "note": "This app's own restrictions, on top of the company design-system profile (vendor/design-rules/profile.json). Each entry names a component the library offers that this app chooses not to use, why, and what to use instead. It can restrict more; it cannot allow what the profile restricts. Empty today: Tabs, tables and the rest are allowed.",
+  "note": "This app's settings for the design rules (the design-rules command reads them; see @higherwave/design-rules/config). pack: the pinned rule pack (npm run rules:sync). include/exclude: what validate:pages checks; the excluded files are the token definitions (hex values and type roles, including letter-spacing in px), written once so every other file can use the tokens and the type mixin. theme: the stylesheet check:tokens and check:contrast read. restricted: components the library offers that this app chooses not to use, why, and what instead; it can restrict more than the company profile, never allow what the profile restricts. Empty today: Tabs, tables and the rest are allowed.",
+  "pack": "vendor/design-rules/pack",
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/theme.scss",
+    "src/theme-dark.scss",
+    "src/_repoints.scss",
+    "src/tokens.scss"
+  ],
+  "theme": "src/theme.scss",
   "restricted": []
 }

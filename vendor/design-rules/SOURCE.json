@@ -1,31 +1,126 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "0e6fe5717561673f8fdde0249bf67c82c28dd10e",
+  "commit": "0d55cf0f6e48df6a478180c470207b0c4f7aed2e",
+  "pack": {
+    "name": "Carbon with the Airtable layer (Signal Flow)",
+    "version": "dev-0d55cf0",
+    "id": "fb3e718987a5e411cf6ad4f2f459bed6555081de55f7049e5f9989fb3fb6a2be"
+  },
   "files": {
-    "validateRules.ts": {
-      "from": "lib/validateRules.ts",
-      "sha256": "778f5a9d4f6ba209522c8843ee5e0b28ef14d11ffe2312600e9c9c9cf13d2fe4"
-    },
-    "components.json": {
-      "from": "registry/components.json",
+    "pack/components.json": {
       "sha256": "4b56c969c7d8f922335805db0fae6068c4b4d3bdfafad76e5440ab8346184d4f"
     },
-    "tokens.json": {
-      "from": "registry/tokens.json",
+    "pack/pack.json": {
+      "sha256": "df9b499ad0a60ce4e390363855ced54859f63802f93d5d19b6124912a6131823"
+    },
+    "pack/patterns/carbon-smoke-test.json": {
+      "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
+    },
+    "pack/patterns/signal-flow-agent-step-card.json": {
+      "sha256": "ee80bfffd0aa438c0dd3de81809c192e20dff02429bbab6bb074f6903bf41526"
+    },
+    "pack/patterns/signal-flow-app-shell.json": {
+      "sha256": "3f31aa24f2f9b6b646dfb8d8f03ce7e91333a09bcdd43c2df1c257d82bfcbc30"
+    },
+    "pack/patterns/signal-flow-journey-map.json": {
+      "sha256": "4de363aa52c23f240acc4eb89db7a232ca93f61026a0aac45533787ad37e583c"
+    },
+    "pack/patterns/signal-flow-platform-matrix.json": {
+      "sha256": "ff33021330c0915de31249e7c4492a28d01936fab7b8881ed167325eb5a50801"
+    },
+    "pack/patterns/signal-flow-priority-matrix.json": {
+      "sha256": "dd7bbe24bf70e8a3c6672647cf15ca85d5370202f1f5ca1d543ffea24b526cd1"
+    },
+    "pack/patterns/signal-flow-project-cards.json": {
+      "sha256": "a790d069758c7cb5688bb92d5eae3168649ba4a4c77bc0c0c9d3f991ba6f2721"
+    },
+    "pack/patterns/signal-flow-right-panel.json": {
+      "sha256": "1e590447e10dbd6c127e8ee4f1fea7b67f759a31f0d5f0862d6b44bb9339745d"
+    },
+    "pack/patterns/signal-flow-story-board.json": {
+      "sha256": "0bcf47da70d37d2756dcf4f12db92cb0e379a05235ed88f11c99dfb9b8cec80c"
+    },
+    "pack/patterns/signal-flow-transcripts.json": {
+      "sha256": "e967083c522bee5b98897c1c454505820d6fad7297e8e3fa56580fbdb5b73cf3"
+    },
+    "pack/patterns/signal-flow-wizard.json": {
+      "sha256": "bfc70c0e1ae2a026dcc951714862e83fe75351e0d8b3d0397e11c4cf25aadb97"
+    },
+    "pack/patterns/supply-chain-flow.json": {
+      "sha256": "1394f4d2bfab94cff039358736206efabed7057768aa8857895b2caf04c3ff6e"
+    },
+    "pack/profile.json": {
+      "sha256": "546cc5f6f49be5d48b9f5553173a57e880a91437edcb7e091945d1001051e1cd"
+    },
+    "pack/tokens.json": {
       "sha256": "1dd2648262990de81c49525e8878e6ba0bc348e594538e54be3f509a8159b615"
     },
-    "check-tokens.mjs": {
-      "from": "scripts/check-tokens.mjs",
-      "sha256": "137dd15ce5029463930fc1784efee8dc84cf04cf9883a6ef08d9738b27ca7fa2"
+    "packages/cli/bin.d.ts": {
+      "sha256": "f22aeb46bc0385d2a238cfc7d743592db2ce1d0c15e7550afabbf47368cad3f1"
     },
-    "check-contrast.mjs": {
-      "from": "scripts/check-contrast.mjs",
-      "sha256": "af60f2d910ad8f32e333f063aae407e19dc7f060a4f394303e9fe652184dafd0"
+    "packages/cli/bin.js": {
+      "sha256": "4cf76135b9789e2b40c060e90a013ea9307809f636ff7702237baf36d0c5815d"
     },
-    "profile.json": {
-      "from": "registry/profile.json",
-      "sha256": "546cc5f6f49be5d48b9f5553173a57e880a91437edcb7e091945d1001051e1cd"
+    "packages/cli/cli.d.ts": {
+      "sha256": "52325cc36b2d68e74386358bf0fcfa61cf4882f52074f0a0f703c20bba67b2b4"
+    },
+    "packages/cli/cli.js": {
+      "sha256": "2e43ba62d96ace0b3ac8607b3a03078918bf51775dc83cd65f7f0a8c352645f0"
+    },
+    "packages/cli/package.json": {
+      "sha256": "44e9c0e9c1da5301f4b3254ccda3a59b8eb9a0972d2abca33f803c55e677945c"
+    },
+    "packages/rules/config.d.ts": {
+      "sha256": "255910ab0182df2584eb0a42811e519707dab12389899e7dc8db766b25827ffe"
+    },
+    "packages/rules/config.js": {
+      "sha256": "b27371156c7d8728ce38060cbca88f9693d800e828d0d00194f5d5f6001db022"
+    },
+    "packages/rules/contrast.d.ts": {
+      "sha256": "a0549a0f5e8548f02a8284f94b1f40ebc00b6830135f602b2d177089bf77e898"
+    },
+    "packages/rules/contrast.js": {
+      "sha256": "f35dcba94e0990602c616b5cdd4d804f12d0c3d77e23583b3af363b48505350f"
+    },
+    "packages/rules/index.d.ts": {
+      "sha256": "baa0737f4472e7ec5ca2aad205aac09a4af828f46ef046bb5c8dd76b87fc75ff"
+    },
+    "packages/rules/index.js": {
+      "sha256": "51c24c57941f6ccedd934651523eec2a84cef70b36e689df28e54156eea582d1"
+    },
+    "packages/rules/pack.d.ts": {
+      "sha256": "8755ea9cf005800bfb3bbb242768f53c772052d750e45b6b8468db7b96af897f"
+    },
+    "packages/rules/pack.js": {
+      "sha256": "a001fe94e6bc6f0fe821c59cb321a6ff6d3085340aed1ca13a0df8dc7a3d077a"
+    },
+    "packages/rules/package.json": {
+      "sha256": "42950d74e30f0ef4578cef8af3c724a0c6bf95fa43b2579cac037eb848a5c1fe"
+    },
+    "packages/rules/rendered.d.ts": {
+      "sha256": "95c5fd0c3edda9682d16229edd4eb5d1d0e2aae89c45ea98ff71c15a1e1bfafb"
+    },
+    "packages/rules/rendered.js": {
+      "sha256": "76bed45e7018981cac5e856f56e0e89a5d765d38d7c17c8876ca1f9e3c006237"
+    },
+    "packages/rules/scss.d.ts": {
+      "sha256": "5c6413d77f92d980de6ade33024514c97d3134b7beb69c518859d003a1672cc8"
+    },
+    "packages/rules/scss.js": {
+      "sha256": "a30b2ff2dd7faab70cde3559bf5a5958ca8a1a0e12f97d62fca59d0731937619"
+    },
+    "packages/rules/source.d.ts": {
+      "sha256": "75567a73432faf4e204f2761d86d28a8c32e2fadada46177406a4b0e0258bdc2"
+    },
+    "packages/rules/source.js": {
+      "sha256": "222c46cfb99a4c39d8a69351b592cb77888608b32f6c818ac21006ed33552e86"
+    },
+    "packages/rules/tokens.d.ts": {
+      "sha256": "4b324c4afe1ba5f1c4062c96e54e151bbd62ab54f908fb2c8c70a9bfa7d19dbf"
+    },
+    "packages/rules/tokens.js": {
+      "sha256": "17483a92a6bc76ddff625f3d8f0d1764f8a2501ad16fd9a06ee72300221bdb08"
     }
   }
 }

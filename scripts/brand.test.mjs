@@ -69,8 +69,8 @@ function sandbox() {
     mkdirSync(join(app, f.live, '..'), { recursive: true })
     cpSync(join(root, f.live), join(app, f.live))
   }
-  mkdirSync(join(app, 'vendor', 'design-rules'), { recursive: true })
-  cpSync(join(root, 'vendor', 'design-rules', 'tokens.json'), join(app, 'vendor', 'design-rules', 'tokens.json'))
+  mkdirSync(join(app, 'vendor', 'design-rules', 'pack'), { recursive: true })
+  cpSync(join(root, 'vendor', 'design-rules', 'pack', 'tokens.json'), join(app, 'vendor', 'design-rules', 'pack', 'tokens.json'))
   return { dir, app, pack: join(dir, 'pack') }
 }
 

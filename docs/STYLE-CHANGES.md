@@ -10,7 +10,7 @@ primary colour together, last.
 - **Sentence case everywhere** (2026-11-17). Every label, heading, column header, button and tag is written in sentence case: the first
   word and proper names are capitalised, acronyms stay as written (AI, PDF). Nothing changes the case of text with CSS: no
   `text-transform: uppercase | capitalize | lowercase`. Guarded by `scripts/case.test.mjs`; also a rule in the company registry
-  (`vendor/design-rules/tokens.json`, `airtable.rules`). Put `case:ignore` on the same line only for stored data that must keep its case.
+  (`vendor/design-rules/pack/tokens.json`, `airtable.rules`). Put `case:ignore` on the same line only for stored data that must keep its case.
 
 - **Heading ladder** (decided 2026-11-18, taken from the Themes page; it replaces the Requirements-page guideline): each level is one type role in `src/tokens.scss`,
   so a change to a level reaches every heading of that level. `heading-1` the page title (h1), 32px regular; `heading-2` a detail pane's heading (h2), 22px medium;

@@ -75,5 +75,6 @@ Provider keys and the MCP token can be rotated without a code change: update the
 ## Design system
 
 The linter rules and tokens are pinned in `vendor/design-rules/`. When the design-system-mcp repo changes, run `npm run rules:check`
-(CI shows it as a non-blocking warning) and `npm run rules:sync`, then commit. A failing `check:tokens` means `theme.scss` and the
+(CI shows it as a non-blocking warning) and `npm run rules:sync`, then commit. The copy is the rules package, the `design-rules` command and the
+rule pack, all from one commit; run `npm install` after a sync that changed a package's `package.json`. A failing `check:tokens` means `theme.scss` and the
 registry disagree: fix whichever is wrong, in both places.
