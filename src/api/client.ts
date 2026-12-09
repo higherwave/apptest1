@@ -183,6 +183,7 @@ export const setPulsePreview = (enabled: boolean) => request<PulsePreview>('/pul
 // Harmonic: a team's design system and the prototype gallery.
 export type TimbreDesignSystem = components['schemas']['TimbreDesignSystem']
 export type TimbreItem = components['schemas']['TimbreItem']
+export type TimbreContrast = components['schemas']['TimbreContrast']
 export type TimbreVersion = components['schemas']['TimbreVersion']
 export type TimbreChange = components['schemas']['TimbreChange']
 export type TimbreCompare = components['schemas']['TimbreCompare']

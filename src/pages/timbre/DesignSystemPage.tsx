@@ -1,76 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, InlineNotification, Modal, Select, SelectItem, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
+import { Button, InlineNotification, Modal, TextInput } from '@carbon/react'
 import { useSearchParams } from 'react-router-dom'
-import { ApiRequestError, checkTimbreChanges, friendlyMessage, type TimbreItem } from '../../api/client'
+import { ApiRequestError, checkTimbreChanges, friendlyMessage } from '../../api/client'
 import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreApproval, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
 import { ApprovalPanel, ApproverSettingsLink } from './ApprovalPanel'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
-import { ComponentsPanel } from './ComponentsPanel'
-import { LivePreview } from './LivePreview'
+import { SystemBrowser } from './SystemBrowser'
 import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
 import { VersionsPanel } from './VersionsPanel'
 import styles from './Timbre.module.scss'
 
-const TIER: Record<TimbreItem['tier'], { label: string; type: 'blue' | 'cool-gray' | 'gray'; hint: string }> = {
-  free: { label: 'Free', type: 'blue', hint: 'Change it as you like.' },
-  bounded: { label: 'Bounded', type: 'cool-gray', hint: 'Change it within a range. Like every change, it is released once Design, Engineering and Accessibility approve.' },
-  locked: { label: 'Locked', type: 'gray', hint: 'Controlled by Harmonic. It is the same for every team.' },
-}
-const CATEGORY_ORDER = ['Color', 'Type', 'Shape', 'Layout', 'Components']
-const slug = (category: string) => category.toLowerCase()
-
-function Swatch({ value }: { value: string }) {
-  return (
-    <svg className={styles.swatch} viewBox="0 0 24 24" aria-hidden focusable="false">
-      <rect x="0.5" y="0.5" width="23" height="23" rx="4" fill={value} stroke="currentColor" strokeOpacity="0.35" />
-    </svg>
-  )
-}
-
-// One item of the design system: what it is, its tier, and (for a token a person may change) a box to change it.
-function ItemRow({ item, canEdit, busy, draft, error, onChange, onReset }: { item: TimbreItem; canEdit: boolean; busy: boolean; draft: string; error: string | null; onChange: (id: string, value: string) => void; onReset: (id: string) => void }) {
-  const tier = TIER[item.tier]
-  const editable = canEdit && item.kind === 'token' && item.tier !== 'locked'
-  const changed = draft.trim() !== (item.value ?? '')
-  return (
-    <li className={styles.item} data-testid={`timbre-item-${item.id}`}>
-      <div>
-        <div className={styles.itemHead}>
-          <h4 className={styles.itemName}>{item.name}</h4>
-          <Tag type={tier.type} size="sm" title={tier.hint}>{tier.label}</Tag>
-          {item.overridden && <Tag type="outline" size="sm">Changed</Tag>}
-        </div>
-        <p className={styles.itemText}>{item.description}</p>
-        {item.kind === 'component' && <p className={styles.itemText}>Held in place: {item.locks}</p>}
-        {item.min !== undefined && item.max !== undefined && <p className={styles.itemText}>Allowed from {item.min}{item.unit ?? ''} to {item.max}{item.unit ?? ''}.</p>}
-      </div>
-      {item.kind === 'token' && (
-        <div className={styles.control}>
-          {editable ? (
-            <>
-              {item.type === 'enum' ? (
-                <Select id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" invalid={!!error} invalidText={error ?? ''} value={draft} onChange={(e) => onChange(item.id, e.target.value)}>
-                  {item.options?.map((o) => <SelectItem key={o} value={o} text={o} />)}
-                </Select>
-              ) : (
-                <TextInput id={`timbre-${item.id}`} labelText={item.name} hideLabel size="md" invalid={!!error} invalidText={error ?? ''} data-error-for={item.id} value={draft} onChange={(e) => onChange(item.id, e.target.value)} />
-              )}
-              <div className={styles.controlActions}>
-                {!changed && item.overridden && <Button size="sm" kind="ghost" disabled={busy} data-testid={`timbre-reset-${item.id}`} onClick={() => onReset(item.id)}>Back to core</Button>}
-              </div>
-            </>
-          ) : (
-            <div className={styles.value}>{item.type === 'color' && item.value && <Swatch value={item.value} />}<span>{item.value}</span></div>
-          )}
-          {item.overridden && item.releasedValue !== item.value && <p className={styles.released}>Released: {item.releasedValue}</p>}
-        </div>
-      )}
-    </li>
-  )
-}
-
-// Harmonic's home: the core design system as this team has made it. Tokens and components in groups, each with its tier; a live preview beside the list; a draft that becomes a numbered version when an
+// Harmonic's home: the core design system as this team has made it, as a browser (the catalog, the chosen item, how it is used); a draft that becomes a numbered version when an
 // owner asks and Design, Engineering and Accessibility approve (slice A5). A release never touches a page that is already in use.
 export function DesignSystemPage() {
   const me = useMe()
@@ -126,10 +67,10 @@ export function DesignSystemPage() {
   const canEdit = access === 'owner' || access === 'edit'
   const busy = setItems.isPending || clear.isPending || discard.isPending
   const tab = params.get('tab') === 'versions' ? 1 : 0
-  const groups = sys ? CATEGORY_ORDER.map((c) => ({ category: c, items: sys.items.filter((i) => i.category === c) })).filter((g) => g.items.length) : []
-
-  // The categories are sub-tabs of the Design system section; the open one is kept in the address (?group=type) so a link lands on it.
-  const groupIndex = Math.max(0, groups.findIndex((g) => slug(g.category) === params.get('group')))
+  // The chosen item is kept in the address (?item=primary, with &variant= and &state= for a component) so a link lands on it. Older links (?group=color, ?component=table) still work.
+  const legacy = params.get('component') ?? (params.get('group') && sys ? sys.items.find((i) => i.category.toLowerCase() === params.get('group'))?.id : undefined)
+  const selected = params.get('item') ?? legacy ?? 'table'
+  const choose = (next: Record<string, string>) => setParams({ ...(params.get('panel') ? { panel: params.get('panel') as string } : {}), ...next }, { replace: true })
 
   const pending = Object.keys(edits).length
   const failing = Object.keys(errors).length
@@ -206,7 +147,7 @@ export function DesignSystemPage() {
             {sys && (
               <div className={styles.page}>
                 <div className={styles.status} data-testid="timbre-status">
-                  <p className={styles.statusText}>{pending > 0 ? `${pending} ${pending === 1 ? 'change is' : 'changes are'} not saved yet.${failing > 0 ? ` ${failing === 1 ? 'One needs' : `${failing} need`} fixing first; look for the message under it.` : ''}` : statusText}</p>
+                  <p className={styles.statusText}>{pending > 0 ? `${pending} ${pending === 1 ? 'change is' : 'changes are'} not saved yet.${failing > 0 ? ` ${failing === 1 ? 'One needs' : `${failing} need`} fixing first; it is marked “Needs a fix” in the list.` : ''}` : statusText}</p>
                   {canEdit && (
                     <div className={styles.actions}>
                       {pending > 0 ? (
@@ -226,43 +167,23 @@ export function DesignSystemPage() {
                 {approval && <ApprovalPanel key={approval.requestId} approval={approval} focus={params.get('panel') === 'approval'} />}
                 {saveError && <InlineNotification lowContrast kind="error" title="Not saved" subtitle={saveError} onCloseButtonClick={() => setSaveError(null)} />}
                 {!canEdit && <InlineNotification hideCloseButton lowContrast kind="info" title="Read only" subtitle="Designers and engineers change the design system. You can look at everything here." />}
-                <div className={styles.split} data-wide={groups[groupIndex]?.category === 'Components'}>
-                  <div className={styles.page}>
-                    <Tabs selectedIndex={groupIndex} onChange={({ selectedIndex }) => setParams(selectedIndex === 0 ? {} : { group: slug(groups[selectedIndex].category) }, { replace: true })}>
-                      <TabList aria-label="Design system categories">
-                        {groups.map((g) => <Tab key={g.category} data-testid={`timbre-group-${slug(g.category)}`}>{g.category}</Tab>)}
-                      </TabList>
-                      <TabPanels>
-                        {groups.map((g) => (
-                          <TabPanel key={g.category}>
-                            {g.category === 'Components' ? (
-                              <ComponentsPanel items={g.items} values={previewValues} selected={params.get('component')} variant={params.get('variant')} onSelect={(id) => setParams({ group: 'components', component: id }, { replace: true })} onVariant={(id) => setParams({ group: 'components', component: params.get('component') ?? 'table', variant: id }, { replace: true })} />
-                            ) : (
-                            <section className={styles.group} aria-label={g.category}>
-                              <ul className={styles.changes}>
-                                {g.items.map((i) => <ItemRow key={i.id} item={i} canEdit={canEdit} busy={busy} draft={edits[i.id] ?? i.value ?? ''} error={errors[i.id] ?? null} onChange={edit} onReset={reset} />)}
-                              </ul>
-                            </section>
-                            )}
-                          </TabPanel>
-                        ))}
-                      </TabPanels>
-                    </Tabs>
-                  </div>
-                  {groups[groupIndex]?.category !== 'Components' && <aside className={styles.side} aria-label="Live preview">
-                    <h3 className={styles.groupTitle}>Live preview</h3>
-                    <LivePreview values={previewValues} />
-                    {sys.contrast.some((c) => !c.pass) && <h3 className={styles.groupTitle}>Not readable together</h3>}
-                    {sys.contrast.some((c) => !c.pass) && <ul className={styles.contrast} data-testid="timbre-contrast">
-                      {sys.contrast.filter((c) => !c.pass).map((c) => (
-                        <li key={`${c.text}-${c.on}`}>
-                          <Tag type={c.pass ? 'green' : 'red'} size="sm">{c.pass ? 'Pass' : 'Fails'}</Tag>
-                          <span>{c.label}: {c.ratio} to 1 (needs {c.needs})</span>
-                        </li>
-                      ))}
-                    </ul>}
-                  </aside>}
-                </div>
+                <SystemBrowser
+                  items={sys.items}
+                  values={previewValues}
+                  contrast={sys.contrast}
+                  canEdit={canEdit}
+                  busy={busy}
+                  edits={edits}
+                  errors={errors}
+                  selected={selected}
+                  variant={params.get('variant')}
+                  state={params.get('state')}
+                  onSelect={(id) => choose({ item: id })}
+                  onVariant={(id) => choose({ item: selected, variant: id })}
+                  onState={(id) => choose({ item: selected, ...(params.get('variant') ? { variant: params.get('variant') as string } : {}), state: id })}
+                  onChange={edit}
+                  onReset={reset}
+                />
               </div>
             )}
         </>

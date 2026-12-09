@@ -22,25 +22,8 @@
 .statusText { @include tokens.role('body-md'); margin: 0; color: var(--at-body); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); }
 
-// The list of items beside the live preview. The preview is as tall as what it shows, so it is not sticky: a sticky panel taller than the window could not be read to its end.
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--at-space-lg);
-  align-items: start;
-}
-.split[data-wide='true'] { grid-template-columns: minmax(0, 1fr); }
-.side { display: flex; flex-direction: column; gap: var(--at-space-md); }
 .preview { inline-size: 100%; block-size: 38rem; /* until the page has measured what it shows */ display: block; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
 
-// The Components view: a menu of components, and the chosen one described above a wide preview.
-.components { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--at-space-lg); align-items: start; }
-.componentMenu { display: flex; flex-direction: column; gap: var(--at-space-xxs); }
-.componentLink { inline-size: 100%; max-inline-size: none; justify-content: flex-start; }
-.componentLink[data-current='true'] { background: var(--at-surface-soft); font-weight: 600; }
-.componentMain { display: flex; flex-direction: column; gap: var(--at-space-md); min-inline-size: 0; }
-.spec { display: flex; flex-direction: column; gap: var(--at-space-xs); padding: var(--at-space-md); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-surface-soft); }
-.variants { display: flex; flex-direction: column; gap: var(--at-space-xs); align-items: flex-start; }
 .componentPreview { inline-size: 100%; block-size: 24rem; /* until the frame reports its height */ display: block; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
 
 .group { display: flex; flex-direction: column; gap: var(--at-space-sm); }
@@ -59,10 +42,8 @@
 .itemName { @include tokens.role('label-md'); margin: 0; color: var(--at-ink); }
 .itemText { @include tokens.role('meta'); margin: var(--at-space-xxs) 0 0; color: var(--at-muted); }
 .control { display: flex; flex-direction: column; gap: var(--at-space-xs); }
-.value { display: flex; align-items: center; gap: var(--at-space-xs); @include tokens.role('body-md'); color: var(--at-body); }
 .swatch { flex: none; inline-size: 1.5rem; block-size: 1.5rem; }
 .controlActions { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); }
-.released { @include tokens.role('meta'); margin: 0; color: var(--at-muted); }
 
 .contrast { display: flex; flex-direction: column; gap: var(--at-space-xxs); margin: 0; padding: 0; list-style: none; @include tokens.role('meta'); color: var(--at-body); }
 .contrast li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs); }
@@ -111,8 +92,7 @@
 .form { display: flex; flex-direction: column; gap: var(--at-space-md); }
 
 @media (max-width: 64rem) {
-  .split, .detail { grid-template-columns: minmax(0, 1fr); }
-  .side { position: static; }
+  .detail { grid-template-columns: minmax(0, 1fr); }
   .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .item { grid-template-columns: minmax(0, 1fr); }
 }

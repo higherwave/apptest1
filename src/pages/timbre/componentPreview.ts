@@ -13,6 +13,19 @@ export const COMPONENT_TOKENS: Record<string, string[]> = {
   'title-region': ['primary', 'primary-foreground', 'border', 'muted-foreground', 'font-size-base', 'type-scale', 'spacing-base', 'density'],
   banner: ['accent', 'accent-foreground', 'primary', 'destructive', 'destructive-foreground', 'border', 'radius', 'density'],
   'highlight-panel': ['accent', 'accent-foreground', 'primary', 'muted-foreground', 'border', 'radius', 'type-scale', 'density'],
+  select: ['background', 'input-border', 'ring', 'accent', 'accent-foreground', 'radius', 'density'],
+  checkbox: ['primary', 'primary-foreground', 'input-border', 'ring', 'radius'],
+  radio: ['primary', 'input-border', 'ring', 'spacing-base'],
+  switch: ['primary', 'muted', 'border', 'ring'],
+  dialog: ['background', 'foreground', 'muted', 'border', 'radius', 'primary', 'destructive', 'spacing-base'],
+  tooltip: ['foreground', 'background', 'ring', 'radius', 'font-size-base'],
+}
+
+// States a component is shown in, chosen above its preview (the first is shown at first).
+export const COMPONENT_STATES: Record<string, { id: string; label: string }[]> = {
+  table: [{ id: 'data', label: 'With data' }, { id: 'loading', label: 'Loading' }, { id: 'empty', label: 'Empty' }],
+  button: [{ id: 'default', label: 'Default' }, { id: 'focused', label: 'Focused' }, { id: 'disabled', label: 'Disabled' }],
+  input: [{ id: 'default', label: 'Default' }, { id: 'focused', label: 'Focused' }, { id: 'error', label: 'Error' }],
 }
 
 const ACCOUNTS = [
@@ -47,6 +60,19 @@ export const COMPONENT_VARIANTS: Record<string, { id: string; label: string; not
     { id: 'static', label: 'Static', note: 'Spans the page and says something about the whole page. It stays until it is dealt with.' },
     { id: 'contextual', label: 'Contextual', note: 'Sits inside the item it is about, next to what it describes, with the action that fixes it.' },
   ],
+  button: [
+    { id: 'primary', label: 'Primary', note: 'The main action on a view. One per view.' },
+    { id: 'secondary', label: 'Secondary', note: 'Supporting actions next to a primary button.' },
+    { id: 'destructive', label: 'Destructive', note: 'Actions that delete data or cannot be undone.' },
+  ],
+  dialog: [
+    { id: 'confirm', label: 'Confirm', note: 'Asks the person to confirm an action.' },
+    { id: 'destructive', label: 'Destructive', note: 'Confirms an action that deletes data.' },
+  ],
+  toast: [
+    { id: 'neutral', label: 'Neutral', note: 'Confirms an action finished.' },
+    { id: 'destructive', label: 'Destructive', note: 'Reports that an action failed.' },
+  ],
   'highlight-panel': [
     { id: 'figures', label: 'Figures', note: 'The numbers that matter first, each named so it reads without the chart.' },
     { id: 'next', label: 'With the next step', note: 'The same figures with the one thing to do next, as a single clear action.' },
@@ -54,13 +80,6 @@ export const COMPONENT_VARIANTS: Record<string, { id: string; label: string; not
 }
 
 const tableBody = (variant: string) => `
-<section id="bar-wrap">
-  <div class="toolbar row" role="group" aria-label="Show a state">
-    <button class="btn outline" data-mode="data" aria-pressed="true">With data</button>
-    <button class="btn outline" data-mode="loading" aria-pressed="false">Loading</button>
-    <button class="btn outline" data-mode="empty" aria-pressed="false">Empty</button>
-  </div>
-</section>
 ${variant === 'checkbox' ? `<section id="selbar" class="selbar" hidden><span id="selcount" aria-live="polite"></span><button class="btn secondary" data-act="export">Export</button><button class="btn outline" data-act="clear">Clear selection</button></section>` : ''}
 <section>
   <table id="t" aria-label="Accounts renewing this quarter">
@@ -75,7 +94,7 @@ ${variant === 'checkbox' ? `<section id="selbar" class="selbar" hidden><span id=
     </tr></thead>
     <tbody id="b"></tbody>
   </table>
-  <p id="note" class="muted"></p>
+  <p id="note" class="muted" aria-live="polite"></p>
 </section>`
 
 const TABLE_CSS = `
@@ -101,13 +120,13 @@ tr.detail td{background:var(--muted);color:var(--foreground);border-bottom:1px s
 .state{padding:24px;text-align:center;border:1px dashed var(--border);border-radius:8px;color:var(--muted-foreground)}
 `
 
-const tableScript = (variant: string) => `
+const tableScript = (variant: string, state: string) => `
 const variant = ${JSON.stringify(variant)};
 const rows = ${JSON.stringify(ACCOUNTS)};
 const body = document.getElementById('b'), note = document.getElementById('note');
 const heads = [...document.querySelectorAll('thead th[aria-sort]')];
 const cols = 5 + (variant === 'flat' ? 0 : 1);
-let sort = { key: null, dir: 1 }, mode = 'data', selected = new Set(), open = new Set();
+let sort = { key: null, dir: 1 }, mode = ${JSON.stringify(state)}, selected = new Set(), open = new Set();
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n) => '$' + n.toLocaleString('en-US');
 const ids = new Map(rows.map((r, i) => [r.name, 'r' + i]));
@@ -131,7 +150,6 @@ function draw() {
 const toggleSel = (n) => { selected.has(n) ? selected.delete(n) : selected.add(n); };
 document.addEventListener('click', (e) => {
   const s = e.target.closest('button.sort'); if (s) { const k = s.dataset.key; sort = { key: k, dir: sort.key === k ? -sort.dir : 1 }; draw(); return; }
-  const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b === m))); draw(); return; }
   const t = e.target.closest('[data-tog]'); if (t) { const n = t.dataset.tog; open.has(n) ? open.delete(n) : open.add(n); draw(); const again = document.querySelector('[data-tog="' + n.replace(/"/g, '\\\\"') + '"]'); again && again.focus(); return; }
   const a = e.target.closest('[data-act]'); if (a) { if (a.dataset.act === 'clear') { selected.clear(); draw(); } return; }
   if (variant === 'flat') { const r = e.target.closest('tbody tr[data-n]'); if (r) { toggleSel(r.dataset.n); draw(); } }
@@ -158,12 +176,39 @@ const bannerBody = (v: string) => v === 'contextual'
   : `<section id="banners"><div class="banner info" role="status"><div><strong>New:</strong> reminders now go out on weekdays only.</div><button class="btn outline sm" data-dismiss aria-label="Dismiss this message">Dismiss</button></div><div class="banner emphasis" role="status"><div><strong>Scheduled maintenance</strong> on Saturday from 9 to 10 pm.</div></div><div class="banner risk" role="alert"><div><strong>Salesforce is not connected.</strong> Account figures may be out of date.</div><button class="btn secondary sm">Reconnect</button></div></section><section><button class="btn outline sm" data-reset>Show the banners again</button></section>`
 const highlightBody = (v: string) => `<section class="panel"><div class="row between"><h2>Platform highlights</h2><span class="muted">Last 30 days</span></div><div class="figs"><div class="fig"><span class="n">47</span><span class="muted">customer topics</span></div><div class="fig"><span class="n">$1.2M</span><span class="muted">ARR behind them</span></div><div class="fig"><span class="n">9</span><span class="muted">launches in progress</span></div></div>${v === 'next' ? `<div class="next"><p><strong>Next:</strong> scheduling conflicts are raised by 14 customers and $380K of ARR, and nothing is planned for them yet.</p><button class="btn primary">Start a project</button></div>` : ''}</section>`
 
-const BODIES: Record<string, (variant: string) => string> = {
-  button: () => `<section class="row"><button class="btn primary">Save</button><button class="btn secondary">Cancel</button><button class="btn outline">Export</button><button class="btn destructive">Delete</button><button class="btn primary focus">Focused</button></section>`,
-  input: () => `<section><label for="n">Account name</label><input id="n" class="field" value="Anchor Health"><p class="muted">The name customers see.</p></section>`,
+const BUTTONS: Record<string, [string, string]> = { primary: ['primary', 'Publish changes'], secondary: ['secondary', 'Preview'], destructive: ['destructive', 'Delete token'] }
+const buttonBody = (v: string, s: string) => {
+  const [cls, label] = BUTTONS[v] ?? BUTTONS.primary
+  return `<section class="row"><button class="btn ${cls}${s === 'focused' ? ' focus' : ''}${s === 'disabled' ? ' off' : ''}"${s === 'disabled' ? ' aria-disabled="true"' : ''}>${label}</button></section>`
+}
+const inputBody = (_v: string, s: string) => s === 'error'
+  ? `<section><label for="n">Work email</label><input id="n" class="field invalid" value="maya.northwind.com" aria-invalid="true" aria-describedby="m" autocomplete="email"><p id="m" class="err">Enter an email address with an @.</p></section>`
+  : `<section><label for="n">Work email</label><input id="n" class="field${s === 'focused' ? ' ringed' : ''}" value="maya@northwind.com" aria-describedby="m" autocomplete="email"><p id="m" class="muted">We send the invite to this address.</p></section>`
+const selectBody = () => `<section class="narrow"><label id="sl">Density</label><div class="field ringed between row" role="combobox" aria-expanded="true" aria-labelledby="sl" aria-controls="lb" tabindex="0"><span>Comfortable</span><span aria-hidden="true">▾</span></div><ul class="listbox" id="lb" role="listbox" aria-labelledby="sl"><li class="opt" role="option" aria-selected="false">Compact</li><li class="opt" role="option" aria-selected="true">Comfortable</li><li class="opt" role="option" aria-selected="false">Spacious</li></ul></section>`
+const checkboxBody = () => `<fieldset><legend>Notifications</legend><label class="check"><input type="checkbox" checked> Email me weekly summaries</label><label class="check"><input type="checkbox" checked> Tell me when a change is asked for</label><label class="check"><input type="checkbox"> Include archived components</label></fieldset>`
+const radioBody = () => `<fieldset><legend>Who can publish changes</legend><label class="check"><input type="radio" name="r" checked> Design owners only</label><label class="check"><input type="radio" name="r"> Owners and maintainers</label><label class="check"><input type="radio" name="r"> Anyone in the workspace</label></fieldset>`
+const switchBody = () => `<section class="narrow">${[['Run validation on save', true], ['Block commits with errors', false]].map(([l, on], i) => `<div class="row between swrow"><span id="sw${i}">${l}</span><button class="sw" role="switch" aria-checked="${on}" aria-labelledby="sw${i}" data-switch></button></div>`).join('')}</section>`
+const dialogBody = (v: string) => {
+  const d = v === 'destructive'
+  return `<section class="overlay"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dt"><h3 id="dt">${d ? 'Delete the Ops Console theme?' : 'Publish Button 2.4?'}</h3><p class="muted">${d ? 'Seven apps use this theme. They fall back to the default theme.' : 'Teams on 2.3 get the update the next time they install.'}</p><div class="row end"><button class="btn secondary">Cancel</button><button class="btn ${d ? 'destructive' : 'primary'}">${d ? 'Delete theme' : 'Publish'}</button></div></div></section>`
+}
+const toastBody = (v: string) => v === 'destructive'
+  ? `<section><div class="toast risk" role="alert"><span>Could not publish. Check your connection.</span><strong>Retry</strong></div></section>`
+  : `<section><div class="toast" role="status"><span>Changes saved</span><strong>Undo</strong></div></section>`
+const tooltipBody = () => `<section class="tipwrap"><div class="tip" role="tooltip" id="tt">Copy the install command</div><button class="btn secondary focus" aria-describedby="tt">Copy</button></section>`
+
+const BODIES: Record<string, (variant: string, state: string) => string> = {
+  button: buttonBody,
+  input: inputBody,
+  select: selectBody,
+  checkbox: checkboxBody,
+  radio: radioBody,
+  switch: switchBody,
+  dialog: dialogBody,
+  tooltip: tooltipBody,
   card: cardsBody,
   tabs: () => `<section><div class="tabs"><span class="tab on">Overview</span><span class="tab">Activity</span><span class="tab">Contacts</span></div></section>`,
-  toast: () => `<section><div class="toast">Changes saved</div></section>`,
+  toast: toastBody,
   'title-region': regionBody,
   banner: bannerBody,
   'highlight-panel': highlightBody,
@@ -194,6 +239,25 @@ button.card.choice[aria-pressed=true] .muted{color:var(--accent-foreground)}
 .panel{background:var(--accent);color:var(--accent-foreground);border-radius:${px(radius * 1.5)};padding:${px(space * 6 * d)};display:flex;flex-direction:column;gap:${px(space * 4)}}
 .panel .muted{color:var(--accent-foreground);opacity:.85}
 .figs{display:flex;flex-wrap:wrap;gap:${px(space * 8)}}.fig{display:flex;flex-direction:column}.fig .n{font-size:2em;font-weight:700;line-height:1.1}
+.btn.off{opacity:.45;cursor:not-allowed}
+.field.ringed{border-color:var(--ring);box-shadow:0 0 0 2px var(--ring)}.field.invalid{border-color:var(--destructive)}
+.err{color:var(--destructive);margin-block-start:${px(space)}}
+.narrow{max-width:20rem;display:flex;flex-direction:column;gap:${px(space * 2)}}.row.end{justify-content:flex-end}
+.listbox{list-style:none;margin:0;padding:${px(space)};border:1px solid var(--input-border);border-radius:${px(radius)};box-shadow:0 6px 16px rgba(15,23,42,.08)}
+.opt{padding:${px(pad)} ${px(pad * 1.5)};border-radius:${px(radius)}}.opt[aria-selected=true]{background:var(--accent);color:var(--accent-foreground);font-weight:600}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:${px(space * 2)}}legend{font-weight:600;margin-bottom:${px(space * 2)}}
+label.check{display:flex;align-items:center;gap:${px(space * 2)};font-weight:400;margin:0}
+input[type=checkbox],input[type=radio]{accent-color:var(--primary);inline-size:1.1em;block-size:1.1em;margin:0}
+input:focus-visible,.sw:focus-visible,[role=combobox]:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.swrow{padding:${px(space * 3)} 0;border-bottom:1px solid var(--border)}
+.sw{all:unset;cursor:pointer;position:relative;inline-size:2.25em;block-size:1.25em;border-radius:9999px;background:var(--muted);box-shadow:inset 0 0 0 1px var(--border)}
+.sw::after{content:"";position:absolute;inset-block-start:.125em;inset-inline-start:.125em;inline-size:1em;block-size:1em;border-radius:9999px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .12s}
+.sw[aria-checked=true]{background:var(--primary)}.sw[aria-checked=true]::after{transform:translateX(1em)}
+.overlay{background:var(--muted);padding:${px(space * 6)};border-radius:${px(radius)};display:flex;justify-content:center}
+.dialog{width:100%;max-width:26rem;background:var(--background);border:1px solid var(--border);border-radius:${px(radius)};padding:${px(space * 6)};display:flex;flex-direction:column;gap:${px(space * 4)};box-shadow:0 8px 24px rgba(15,23,42,.12)}
+.toast{justify-content:space-between;min-width:18rem}.toast.risk{background:var(--destructive);color:var(--destructive-foreground)}
+.tipwrap{display:flex;flex-direction:column;align-items:flex-start;gap:${px(space * 1.5)}}
+.tip{padding:${px(space * 1.5)} ${px(space * 2.5)};border-radius:${px(radius)};background:var(--foreground);color:var(--background);font-size:.875em}
 .next{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:${px(space * 4)};border-block-start:1px solid var(--border);padding-block-start:${px(space * 4)}}
 `
 }
@@ -203,6 +267,7 @@ document.addEventListener('click', (e) => {
   const d = e.target.closest('[data-dismiss]'); if (d) { d.closest('.banner').remove(); return; }
   const r = e.target.closest('[data-reset]'); if (r) { document.querySelector('main').innerHTML = window.__main; return; }
   const sel = e.target.closest('[data-select]'); if (sel) { sel.setAttribute('aria-pressed', String(sel.getAttribute('aria-pressed') !== 'true')); return; }
+  const w = e.target.closest('[data-switch]'); if (w) { w.setAttribute('aria-checked', String(w.getAttribute('aria-checked') !== 'true')); return; }
   const t = e.target.closest('[data-tab]'); if (t) { document.querySelectorAll('[data-tab]').forEach((x) => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); }
 });
 document.addEventListener('keydown', (e) => { const t = e.target.closest && e.target.closest('[data-tab]'); if (!t || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return; const all = [...document.querySelectorAll('[data-tab]')]; const n = all[(all.indexOf(t) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; n.focus(); n.click(); });
@@ -212,13 +277,14 @@ window.__main = document.querySelector('main').innerHTML;
 /** Whether a component has a drawn preview yet. */
 export const hasComponentPreview = (id: string) => id in BODIES || id === 'table'
 
-const SIZER = `const post=()=>parent.postMessage({timbre:'height',h:document.documentElement.scrollHeight},'*');new ResizeObserver(post).observe(document.body);addEventListener('load',post);post();`
+const SIZER = `const post=()=>parent.postMessage({timbre:'height',h:Math.ceil(document.body.getBoundingClientRect().height)},'*');new ResizeObserver(post).observe(document.body);addEventListener('load',post);post();`
 
-export function componentDocument(id: string, values: Record<string, string>, variant?: string): string {
+export function componentDocument(id: string, values: Record<string, string>, variant?: string, state?: string): string {
   const v = variant ?? COMPONENT_VARIANTS[id]?.[0]?.id ?? ''
+  const st = state ?? COMPONENT_STATES[id]?.[0]?.id ?? ''
   const isTable = id === 'table'
   const extra = isTable ? TABLE_CSS : extraCss(values)
-  const script = (isTable ? tableScript(v) : MINI_SCRIPT) + SIZER
-  const body = isTable ? tableBody(v) : (BODIES[id]?.(v) ?? '')
+  const script = (isTable ? tableScript(v, st || 'data') : MINI_SCRIPT) + SIZER
+  const body = isTable ? tableBody(v) : (BODIES[id]?.(v, st) ?? '')
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Preview</title><style>${themeCss(values)}${extra}</style></head><body><main>${body}</main><script>${script}</script></body></html>`
 }
