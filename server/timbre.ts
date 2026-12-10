@@ -229,15 +229,16 @@ export type Prototype = { id: string; title: string; url: string; product: strin
 export type PrototypeFilter = { status?: string; owner?: string; product?: string; pattern?: string; tag?: string; q?: string }
 export type PrototypeInput = { title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; why?: string | null; principles?: string[]; waysToExtend?: string[]; status: PrototypeStatus; tags: string[]; ownerId: string | null }
 
-export type CheckSummary = { id: string; score: number; errors: number; warnings: number; checkedAt: string; dsVersion: number | null; rulePack: string }
+/** `hasImage`: the check kept a picture of the page's first screen (the gallery's thumbnail). */
+export type CheckSummary = { id: string; score: number; errors: number; warnings: number; checkedAt: string; dsVersion: number | null; rulePack: string; hasImage: boolean }
 const shape = (r: Record<string, any>): Prototype => ({
   id: r.id, title: r.title, url: r.url, product: r.product ?? null, pattern: r.pattern ?? null, usageNotes: r.usage_notes ?? null, why: r.why ?? null, principles: r.principles ?? [], waysToExtend: r.ways_to_extend ?? [], status: r.status, tags: r.tags ?? [],
   ownerId: r.owner_id ?? null, ownerName: r.display_name ?? r.email ?? null, createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
-  check: r.check_id ? { id: r.check_id, score: r.check_score, errors: r.check_errors, warnings: r.check_warnings, checkedAt: new Date(r.check_at).toISOString(), dsVersion: r.check_ds_version ?? null, rulePack: r.check_pack } : null,
+  check: r.check_id ? { id: r.check_id, score: r.check_score, errors: r.check_errors, warnings: r.check_warnings, checkedAt: new Date(r.check_at).toISOString(), dsVersion: r.check_ds_version ?? null, rulePack: r.check_pack, hasImage: !!r.check_has_image } : null,
 })
-const SELECT = `select p.*, u.display_name, u.email, c.id as check_id, c.score as check_score, c.errors as check_errors, c.warnings as check_warnings, c.checked_at as check_at, c.ds_version as check_ds_version, c.rule_pack as check_pack
+const SELECT = `select p.*, u.display_name, u.email, c.id as check_id, c.score as check_score, c.errors as check_errors, c.warnings as check_warnings, c.checked_at as check_at, c.ds_version as check_ds_version, c.rule_pack as check_pack, c.has_image as check_has_image
   from core.timbre_prototypes p left join core.users u on u.id = p.owner_id
-  left join lateral (select id, score, errors, warnings, checked_at, ds_version, rule_pack from core.timbre_checks k where k.prototype_id = p.id order by k.checked_at desc, k.id limit 1) c on true`
+  left join lateral (select id, score, errors, warnings, checked_at, ds_version, rule_pack, image is not null as has_image from core.timbre_checks k where k.prototype_id = p.id order by k.checked_at desc, k.id limit 1) c on true`
 
 /** The gallery, filtered, plus the values each filter can take (from everything in the gallery, so a filter never hides its own other choices). */
 export async function listPrototypes(db: Queryable, ctx: RequestContext, f: PrototypeFilter): Promise<{ prototypes: Prototype[]; facets: { statuses: string[]; owners: { id: string; name: string }[]; products: string[]; patterns: string[]; tags: string[] } }> {

@@ -54,6 +54,8 @@ test('a check keeps the findings, a score and a picture; an editor can run one, 
   assert.equal(check.rulePack, '1.1')
   assert.equal(check.dsVersion, null, 'no version released yet: the core colors were used')
   assert.equal(check.hasImage, true)
+  const listed = (await (await f.call(f.sam, 'GET', '/timbre/prototypes')).json()).prototypes.find((x: any) => x.id === f.proto.id)
+  assert.deepEqual([listed.check.id, listed.check.hasImage], [check.id, true], 'the gallery knows the newest check has a picture, for its thumbnail')
   // The picture comes back as the same bytes, to anyone who can read Harmonic.
   const img = await f.call(f.sam, 'GET', `/timbre/prototypes/${f.proto.id}/checks/${check.id}/image`)
   assert.equal(img.headers.get('content-type'), 'image/jpeg')

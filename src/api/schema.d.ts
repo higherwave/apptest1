@@ -4206,6 +4206,8 @@ export interface components {
             checkedAt: string;
             dsVersion: number | null;
             rulePack: string;
+            /** @description The check kept a picture of the page's first screen. */
+            hasImage: boolean;
         };
         TimbreFinding: {
             rule: string;

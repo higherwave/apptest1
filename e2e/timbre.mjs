@@ -567,6 +567,13 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.goto(`${BASE}/timbre/gallery`, { waitUntil: 'networkidle0' })
   await page.waitForSelector(`[data-testid="gallery-score-${good.id}"]`, { timeout: 8000 })
   ok('the gallery cards carry the scores', (await page.$eval(`[data-testid="gallery-score-${good.id}"]`, (e) => e.innerText)).includes('100') && !!(await page.$(`[data-testid="gallery-score-${bad.id}"]`)))
+  await page.waitForFunction((id) => { const i = document.querySelector(`[data-testid="gallery-thumb-${id}"] img`); return !!i && i.complete && i.naturalWidth > 100 }, { timeout: 8000 }, good.id).catch(() => undefined)
+  ok('a checked prototype\'s card has a thumbnail of its page across the top; one never checked says it has no picture yet', await page.evaluate((ids) => {
+    const img = document.querySelector(`[data-testid="gallery-thumb-${ids.good}"] img`)
+    const card = document.querySelector(`[data-testid="gallery-card-${ids.good}"]`)
+    const none = [...document.querySelectorAll('[data-testid^="gallery-thumb-"]')].find((t) => !t.querySelector('img'))
+    return !!img && img.naturalWidth > 100 && img.alt === '' && card.firstElementChild.contains(img) && !!none && none.innerText.includes('No picture until it is checked')
+  }, { good: good.id }))
   // The chart rules on a real page, then the prototype is removed again so the counts below stay as they were.
   const charted = await (await api('POST', '/timbre/prototypes', { title: 'Charts page', url: `${origin}/charts.html`, pattern: 'Report', status: 'exploring', tags: [] })).json()
   await page.goto(`${BASE}/timbre/gallery/${charted.id}`, { waitUntil: 'networkidle0' })
