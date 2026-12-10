@@ -6,7 +6,7 @@ import { ApiRequestError, friendlyMessage, type TimbreImport } from '../../api/c
 import { useMe, useSubmitTimbreImport, useTimbreImport, useTimbreRules, useUploadTimbreImport } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
-import { COMMANDS, howFound, SYSTEM_NAME } from './importText'
+import { COMMANDS, contrastNote, howFound, SYSTEM_NAME } from './importText'
 import { GROUP_LABEL, MAPPINGS, SLOTS, slotName } from './slotData'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Import.module.scss'
@@ -172,6 +172,9 @@ function TokensStep({ data }: { data: TimbreImport }) {
           </TableBody>
         </Table>
       </TableContainer>
+      <InlineNotification kind={failing.length ? 'warning' : 'success'} lowContrast hideCloseButton className={styles.notice} data-testid="import-contrast"
+        title={failing.length ? `${failing.length} of ${data.contrast.length} colour pairs miss WCAG 2 AA` : `All ${data.contrast.length} colour pairs meet WCAG 2 AA`}
+        subtitle={contrastNote(fileOf(data).system, failing.length > 0)} />
       {failing.length > 0 && <Problems title="Not readable together" items={failing.map((c) => `${c.label}: ${c.ratio} to 1, needs ${c.needs}`)} />}
       {notes.length > 0 && (
         <div className={styles.notes}>

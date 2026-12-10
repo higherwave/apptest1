@@ -45,7 +45,7 @@ export const CORE_ITEMS: CoreItem[] = [
   color('destructive', 'Destructive', '#dc2626', 'Delete and error actions.'),
   color('destructive-foreground', 'Destructive foreground', '#ffffff', 'Text on destructive actions.'),
   color('border', 'Border', '#e2e8f0', 'Dividers and outlines.'),
-  color('input-border', 'Input border', '#e2e8f0', 'The outline of a field.'),
+  color('input-border', 'Input border', '#7d8ba0', 'The outline of a field, checkbox, radio or switch track: it must show against the page.'),
   color('ring', 'Focus ring', '#2563eb', 'The visible focus outline.'),
   { id: 'font-sans', kind: 'token', category: 'Type', name: 'Font family', tier: 'free', type: 'font', default: 'Inter, system-ui, sans-serif', description: 'The typeface for all text.' },
   { id: 'radius', kind: 'token', category: 'Shape', name: 'Corner radius', tier: 'free', type: 'length', default: '8px', min: 0, max: 16, unit: 'px', description: 'How rounded buttons, fields and cards are.' },
@@ -86,7 +86,12 @@ export const CONTRAST_PAIRS: { text: string; on: string; label: string; needs: n
   { text: 'accent-foreground', on: 'accent', label: 'Text on a hover or selected state', needs: 4.5 },
   { text: 'destructive-foreground', on: 'destructive', label: 'Text on a destructive button', needs: 4.5 },
   { text: 'muted-foreground', on: 'muted', label: 'Supporting text on a muted area', needs: 4.5 },
-  // Non-text parts that must still be seen (WCAG 1.4.11: 3 to 1). The focus ring must show against the page.
+  { text: 'destructive', on: 'background', label: 'Error text on the background', needs: 4.5 },
+  // Non-text parts that must still be seen (WCAG 1.4.11: 3 to 1), each against the colour next to it: the page. A field's border is what shows where
+  // the field is (fields are drawn on the page, so the page is the colour beside the border), the primary colour fills a checked box, radio or switch,
+  // and the focus ring shows where the keyboard is.
+  { text: 'input-border', on: 'background', label: 'A field\'s border against the page', needs: 3 },
+  { text: 'primary', on: 'background', label: 'A checked box, radio or switch against the page', needs: 3 },
   { text: 'ring', on: 'background', label: 'The focus ring against the page', needs: 3 },
 ]
 

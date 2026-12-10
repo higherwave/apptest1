@@ -1,10 +1,10 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "46b186cbeb7aac3a3b3eaf01bec6a91a62c18516",
+  "commit": "200f5dd27da85d3d10d4d8574ba472ee520c845e",
   "pack": {
     "name": "Carbon with the Airtable layer (Signal Flow)",
-    "version": "dev-46b186c",
+    "version": "dev-200f5dd",
     "id": "3c8574d8148e51446a1f339b0c263ed37172da569363540b2bd59b90bb616aab"
   },
   "files": {
@@ -66,7 +66,7 @@
       "sha256": "c8d2b47bd9a11200c831d1b1e295a361d1fceaac856c46cf584ae9901391b3f5"
     },
     "pack/pack.json": {
-      "sha256": "9ff81b6c41ce13f960bce902758621410ae721bf67bf28de8bfcebee69736453"
+      "sha256": "462503c5e7847f105f535b82bdcb480136aca18593d7a3ef7f8e89815481f4e8"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -162,7 +162,7 @@
       "sha256": "20f158ac177a1734748c02b7e47fae0491f37d6147a9204627e40ad65bf2649d"
     },
     "packages/rules/coreTokens.js": {
-      "sha256": "1759669ef9a9441ec973946b9353a2ef9c6c6664b11c07e141a3d9ea20be500c"
+      "sha256": "caa9770b515188bca9ceef49053a4b70ce56a944904f92a2316950fa8debed09"
     },
     "packages/rules/importFile.d.ts": {
       "sha256": "874aeaf8edaac73f56233d8febdd5fbd7a9a3809ca7b461a3976676ea80befd4"
@@ -294,13 +294,13 @@
       "sha256": "2ee99236ad2e129197fc745621ff988a4e8793ff2815d8668cea3accd0bf7c08"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "2131a4f8b2c05b33f48a0bfad7b0ca7cc6a7ec1e455062f75689b890051ac9fa"
+      "sha256": "f565fa09a5f7d3385e504629f8e6e799462d4f9396415a77442bd10e5deacbaa"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"
     },
     "starters/shadcn/pack/tokens.json": {
-      "sha256": "53183e6590a355ee84729d3d95dd3cff94a7a4672e54456b0420c40b1d662648"
+      "sha256": "4287a530d3b1d42135e35458e7269fabb758ff900135361def98a2bc522c53b8"
     },
     "starters/shadcn/src/components/ui/alert-dialog.tsx": {
       "sha256": "1ed66fde7c31989138f810a0d2bf84246cf95521d5df528a3b2f1039f00b5794"
@@ -378,10 +378,10 @@
       "sha256": "4fdbd0466d7480ab3c6d233a7497d5cb1afece6b56e93a582b9f735d3f265203"
     },
     "starters/shadcn/src/styles/tokens-dark.css": {
-      "sha256": "5e380c5e0d5f489c12bc9a51424b26316c79196dd2f311bab24f599844f75c4a"
+      "sha256": "c4d3a62f5dfcf4c1b4499e7d227d438627914df5e7b84011bcb268eadc9e6276"
     },
     "starters/shadcn/src/styles/tokens.css": {
-      "sha256": "ae239e665c4bccac8b4fad32b748b63d0e774a4f3556fd9c900653ee1a447d07"
+      "sha256": "9dc15c57d6c3dfd3d45379e3453100eb42ae980f477f48dc3166702fa64305f3"
     }
   }
 }

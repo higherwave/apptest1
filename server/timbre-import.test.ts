@@ -24,8 +24,8 @@ const carbonFile = () => JSON.parse(JSON.stringify(buildImportFile({
   tokens: { files: ['theme.scss'], result: importTokens([{ name: 'theme.scss', text: read('src/theme.scss') }], { set: { radius: '0' } }) },
   inventories: [{ source: 'package', from: '@carbon/react@1.121.0', problems: [], components: ['Button', 'DataTable', 'Modal', 'Tabs'].map((name) => ({ name, import: '@carbon/react', kind: 'component' as const, status: 'stable' as const, file: 'lib/index.d.ts' })) }],
 })))
-const shadcnFile = () => JSON.parse(JSON.stringify(buildImportFile({
-  tokens: { files: ['tokens.css'], result: importTokens([{ name: 'tokens.css', text: read('vendor/design-rules/starters/shadcn/src/styles/tokens.css') }]) },
+const shadcnFile = (css = read('vendor/design-rules/starters/shadcn/src/styles/tokens.css')) => JSON.parse(JSON.stringify(buildImportFile({
+  tokens: { files: ['tokens.css'], result: importTokens([{ name: 'tokens.css', text: css }]) },
   inventories: [readFolderInventory(new URL('vendor/design-rules/starters/shadcn/src/components/ui', root).pathname, '@/components/ui')],
 })))
 
@@ -95,12 +95,25 @@ test('Signal Flow\'s Carbon imports with no hand fixes, records its sources, and
   assert.deepEqual(audit.map((a: any) => a.verb), ['submitted'])
 })
 
-test('the shadcn starter imports with no file problems, but its known contrast gaps block submitting until they are fixed', async () => {
+test('the shadcn starter imports with no file problems and every colour pair passing, so it can be submitted', async () => {
   const f = await fixture()
   const imp = await (await f.call(f.alex, 'POST', '/timbre/imports', shadcnFile())).json()
   assert.equal(imp.system, 'shadcn')
   assert.deepEqual(imp.fileProblems, [])
-  assert.ok(imp.blockers.length >= 1 && imp.blockers.every((b: string) => b.includes('contrast')), imp.blockers.join(' | '))
+  assert.deepEqual(imp.blockers, [])
+  assert.ok(imp.contrast.every((c: any) => c.pass), 'every pair passes')
+  await davidApprovesAll(f)
+  assert.equal((await f.call(f.owner, 'POST', `/timbre/imports/${imp.id}/submit`)).status, 202)
+})
+
+test('shadcn with its default colours: the three WCAG 2 AA gaps (muted text, field border, focus ring) block submitting until they are fixed', async () => {
+  const f = await fixture()
+  const defaults = shadcnFile(read('vendor/design-rules/starters/shadcn/src/styles/tokens.css').replace(/--muted-foreground: #6b6b6b/, '--muted-foreground: #737373').replace(/--input: #8a8a8a/, '--input: #e5e5e5').replace(/--ring: #171717/, '--ring: #a1a1a1'))
+  const imp = await (await f.call(f.alex, 'POST', '/timbre/imports', defaults)).json()
+  assert.deepEqual(imp.contrast.filter((c: any) => !c.pass).map((c: any) => [c.label, c.ratio]), [
+    ['Supporting text on a muted area', 4.35], ["A field's border against the page", 1.26], ['The focus ring against the page', 2.58],
+  ])
+  assert.equal(imp.blockers.length, 3)
   await davidApprovesAll(f)
   const r = await f.call(f.owner, 'POST', `/timbre/imports/${imp.id}/submit`)
   assert.equal(r.status, 409)

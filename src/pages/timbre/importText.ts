@@ -21,3 +21,11 @@ export const COMMANDS = {
   shadcn: 'npx design-rules import --tokens src/styles/tokens.css --folder src/components/ui --import-base @/components/ui',
   dtcg: 'npx design-rules import --tokens tokens/design-tokens.json --package @your-company/ui',
 }
+
+/** What the contrast check on the Tokens step is for: text, field borders, checked controls and the focus ring, each against the colour next to it. */
+export function contrastNote(system: string | null, failing: boolean): string {
+  const why = 'Harmonic checks every pair before a version is released, so a gap is fixed once, in the tokens, not on every page that uses them.'
+  const shadcn = 'shadcn/ui’s default colours miss in three places: supporting text on a muted area, field borders and the focus ring.'
+  if (failing) return `${system === 'shadcn' ? `${shadcn} ` : ''}${why} Change the values below in your token file and import again.`
+  return system === 'shadcn' ? `${shadcn} These values fix all three. ${why}` : why
+}

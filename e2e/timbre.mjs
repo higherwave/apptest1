@@ -475,8 +475,8 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   server.close()
 
   // Step 2b's gate: each system is read with the real `design-rules import` (the pinned command, as a team would run it), uploaded through the wizard, and
-  // needs no hand fixes. Signal Flow's own Carbon is submitted and approved as the next version; the shadcn starter reads cleanly and its known contrast gaps
-  // are shown, so it cannot be submitted until its owner fixes them.
+  // needs no hand fixes. Signal Flow's own Carbon is submitted and approved as the next version; the shadcn starter (shadcn's colours with its three WCAG
+  // gaps fixed) reads cleanly, says what Harmonic's check caught, and is ready to submit.
   const work = mkdtempSync(join(tmpdir(), 'harmonic-import-'))
   const readWith = (out, args) => spawnSync(process.execPath, ['vendor/design-rules/packages/cli/bin.js', 'import', ...args, '--out', join(work, out)], { encoding: 'utf8' })
   const carbonRun = readWith('carbon.json', ['--tokens', 'src/theme.scss', '--set', 'radius=0', '--package', '@carbon/react'])
@@ -494,9 +494,14 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   }
   await upload('shadcn.json')
   ok('gate: the shadcn file uploads, is recognised, and has no file problems', (await text(page)).includes('Recognised as Tailwind + shadcn/ui') && !(await page.$('[data-testid="import-problems"]')))
-  await page.goto(`${page.url().split('?')[0]}?step=submit`, { waitUntil: 'networkidle0' })
-  await page.waitForSelector('[data-testid="import-problems"]', { timeout: 8000 })
-  ok('gate: its known contrast gaps are listed before submitting, and Submit is not offered', (await page.$eval('[data-testid="import-problems"]', (e) => e.innerText)).includes('contrast') && await page.$eval('[data-testid="import-submit"]', (b) => b.disabled))
+  const shadcnAt = page.url().split('?')[0]
+  await page.goto(`${shadcnAt}?step=tokens`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="import-contrast"]', { timeout: 8000 })
+  const contrastNote = await page.$eval('[data-testid="import-contrast"]', (e) => e.innerText)
+  ok('gate: every shadcn colour pair meets WCAG 2 AA, and the page says what shadcn\'s defaults miss and why Harmonic checks', /All \d+ colour pairs meet WCAG 2 AA/.test(contrastNote) && contrastNote.includes('field borders and the focus ring') && contrastNote.includes('fixed once, in the tokens'), contrastNote)
+  await page.goto(`${shadcnAt}?step=submit`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="import-ready"]', { timeout: 8000 })
+  ok('gate: the shadcn starter needs nothing fixed by hand and could be submitted', !(await page.$('[data-testid="import-problems"]')) && !(await page.$eval('[data-testid="import-submit"]', (b) => b.disabled)))
   await upload('carbon.json')
   ok('gate: the Carbon file uploads, is recognised, and has no file problems', (await text(page)).includes('Recognised as Carbon') && !(await page.$('[data-testid="import-problems"]')))
   await click(page, 'import-next')

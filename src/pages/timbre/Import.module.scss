@@ -78,3 +78,6 @@
   white-space: nowrap;
 }
 .swatch { flex: none; inline-size: 1.25rem; block-size: 1.25rem; color: var(--at-ink); }
+
+// The contrast result on the Tokens step spans the section like the table above it.
+.notice { max-inline-size: none; margin: 0; }
