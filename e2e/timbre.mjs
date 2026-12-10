@@ -109,7 +109,12 @@ try {
   }
   await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-slot-preview"]')?.offsetParent, { timeout: 8000 })
   ok('it opens on the data table slot, with the slots section open and the token sections closed', await page.evaluate(() => document.querySelector('[data-testid="timbre-slot-data-table"]')?.getAttribute('aria-current') === 'true' && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 18 + 1 && !document.querySelector('[data-testid^="timbre-token-"]') && document.querySelector('[data-testid="timbre-section-slots"]').getAttribute('aria-expanded') === 'true'))
-  ok('How it’s mapped names the components, what does not fit, the props, the states and the accessibility the slot asks for', await page.$eval('[data-testid="timbre-mapping"]', (e) => ['Components', 'What it can’t do yet', 'Props', 'States', 'Accessibility the slot asks for', 'TableContainer', '@carbon/react'].every((t) => e.innerText.includes(t))))
+  ok('the mapping sits under the preview, not beside it, so the preview has the width', await page.evaluate(() => { const m = document.querySelector('[data-testid="timbre-mapping"]').getBoundingClientRect(); const f = document.querySelector('[data-testid="timbre-slot-preview"]').getBoundingClientRect(); return m.top > f.bottom && f.width > 800 }))
+  ok('its Usage tab names the components, what does not fit, the props and the states, and nothing else shows', await page.$eval('[data-testid="timbre-mapping"]', (e) => ['Usage', 'Accessibility', 'Components', 'What it can’t do yet', 'Props', 'States', 'TableContainer', '@carbon/react'].every((t) => e.innerText.includes(t)) && !e.innerText.includes('What the slot asks for')))
+  await click(page, 'timbre-mapping-a11y')
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-mapping-a11y-panel"]')?.innerText.includes('A real table with header cells'), { timeout: 8000 })
+  ok('its Accessibility tab says what the slot asks of every system, in place of the usage', await page.$eval('[data-testid="timbre-mapping"]', (e) => !e.innerText.includes('What it can’t do yet')))
+  await click(page, 'timbre-mapping-usage')
   let tf = await slotFrame('carbon', '.cds--data-table tbody tr')
   ok('Carbon draws the data table with the sample accounts', (await tf.evaluate(() => document.querySelectorAll('.cds--data-table tbody tr').length)) === 6)
   await tf.evaluate(() => [...document.querySelectorAll('th button')].find((b) => b.innerText.includes('Health')).click())

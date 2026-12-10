@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, ContentSwitcher, Select, SelectItem, Switch, Tag, TextInput } from '@carbon/react'
+import { Button, ContentSwitcher, Select, SelectItem, Switch, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
 import { ChevronDown, ChevronRight } from '@carbon/icons-react'
 import type { SlotState } from '@higherwave/design-rules'
 import type { TimbreContrast, TimbreItem } from '../../api/client'
@@ -73,7 +73,7 @@ export function SystemBrowser(p: BrowserProps) {
 
   return (
     <div className={styles.frame}>
-      <div className={styles.browser} data-testid="timbre-browser">
+      <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot ? 'slot' : 'token'}>
         <nav className={styles.nav} aria-label="Design system">
           {groups.map((g) => (
             <div key={g.section} className={styles.section}>
@@ -185,32 +185,43 @@ function SlotView({ slotId, system, state, values, onSystem, onState }: BrowserP
         </div>
       </section>
       <aside className={styles.rail} aria-labelledby="timbre-usage-title" data-testid="timbre-mapping">
-        <h2 id="timbre-usage-title" className={styles.railTitle}>How it’s mapped</h2>
+        <h2 id="timbre-usage-title" className={styles.railTitle}>How it’s mapped in {SYSTEM_LABEL[system]}</h2>
         {mapping ? (
-          <div className={styles.railBody}>
-            <div className={styles.fact}>
-              <h3 className={styles.factTitle}>Components</h3>
-              <ul className={styles.defs}>
-                {mapping.components.map((c) => <li key={c.name}><span className={styles.term}>{c.name}</span><span className={styles.code}>{c.import}</span></li>)}
-              </ul>
-            </div>
-            <div className={styles.fact}>
-              <h3 className={styles.factTitle}>What it can’t do yet</h3>
-              {mapping.gaps.length ? <ul className={styles.bullets} data-testid="timbre-gaps">{mapping.gaps.map((g) => <li key={g}>{g}</li>)}</ul> : <p className={styles.factText}>Nothing: a full fit.</p>}
-            </div>
-            <div className={styles.fact}>
-              <h3 className={styles.factTitle}>Props</h3>
-              <ul className={styles.defs}>{Object.entries(mapping.props).map(([k, v]) => <li key={k}><span className={styles.term}>{k}</span><span className={styles.factText}>{v}</span></li>)}</ul>
-            </div>
-            <div className={styles.fact}>
-              <h3 className={styles.factTitle}>States</h3>
-              <ul className={styles.defs}>{Object.entries(mapping.states).map(([k, v]) => <li key={k}><span className={styles.term}>{STATE_LABEL[k] ?? k}</span><span className={styles.factText}>{v}</span></li>)}</ul>
-            </div>
-            <div className={styles.a11y}>
-              <h3 className={styles.factTitle}>Accessibility the slot asks for</h3>
-              <ul className={styles.bullets}>{slot.a11y.map((a) => <li key={a}>{a}</li>)}</ul>
-            </div>
-          </div>
+          <Tabs>
+            <TabList aria-label={`${name}: usage and accessibility`}>
+              <Tab data-testid="timbre-mapping-usage">Usage</Tab>
+              <Tab data-testid="timbre-mapping-a11y">Accessibility</Tab>
+            </TabList>
+            <TabPanels>
+              <TabPanel className={styles.panelBody} data-testid="timbre-mapping-usage-panel">
+                <div className={styles.fact}>
+                  <h3 className={styles.factTitle}>Components</h3>
+                  <ul className={styles.defs}>
+                    {mapping.components.map((c) => <li key={c.name}><span className={styles.term}>{c.name}</span><span className={styles.code}>{c.import}</span></li>)}
+                  </ul>
+                </div>
+                <div className={styles.fact}>
+                  <h3 className={styles.factTitle}>What it can’t do yet</h3>
+                  {mapping.gaps.length ? <ul className={styles.bullets} data-testid="timbre-gaps">{mapping.gaps.map((g) => <li key={g}>{g}</li>)}</ul> : <p className={styles.factText}>Nothing: a full fit.</p>}
+                </div>
+                <div className={styles.fact}>
+                  <h3 className={styles.factTitle}>Props</h3>
+                  <ul className={styles.defs}>{Object.entries(mapping.props).map(([k, v]) => <li key={k}><span className={styles.term}>{k}</span><span className={styles.factText}>{v}</span></li>)}</ul>
+                </div>
+                <div className={styles.fact}>
+                  <h3 className={styles.factTitle}>States</h3>
+                  <ul className={styles.defs}>{Object.entries(mapping.states).map(([k, v]) => <li key={k}><span className={styles.term}>{STATE_LABEL[k] ?? k}</span><span className={styles.factText}>{v}</span></li>)}</ul>
+                </div>
+              </TabPanel>
+              <TabPanel className={styles.panelBody} data-testid="timbre-mapping-a11y-panel">
+                <div className={styles.fact}>
+                  <h3 className={styles.factTitle}>What the slot asks for</h3>
+                  <p className={styles.factText}>Every system that fills this slot must do these, whatever its components.</p>
+                  <ul className={styles.bullets}>{slot.a11y.map((a) => <li key={a}>{a}</li>)}</ul>
+                </div>
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
         ) : (
           <p className={styles.factText}>Not mapped yet.</p>
         )}

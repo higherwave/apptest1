@@ -15,11 +15,14 @@
 .main { display: flex; flex-direction: column; gap: var(--at-space-lg); padding: var(--at-space-xl) var(--at-space-lg); min-inline-size: 0; }
 .rail { display: flex; flex-direction: column; gap: var(--at-space-lg); padding: var(--at-space-xl) var(--at-space-lg); border-block-start: 1px solid var(--at-hairline); min-inline-size: 0; }
 
+// A slot keeps its panel under the preview at every width, so the preview has the whole width for tables and grids.
 @container (min-width: 72rem) {
-  .browser { grid-template-columns: 16rem minmax(0, 1fr) 20rem; }
-  .nav { grid-row: auto; }
+  .browser:not([data-view='slot']) { grid-template-columns: 16rem minmax(0, 1fr) 20rem; }
+  .browser:not([data-view='slot']) .nav { grid-row: auto; }
+  .browser:not([data-view='slot']) .rail { border-block-start: 0; border-inline-start: 1px solid var(--at-hairline); }
+  .browser[data-view='slot'] { grid-template-columns: 16rem minmax(0, 1fr); }
   .main { padding-inline: var(--at-space-xl); }
-  .rail { border-block-start: 0; border-inline-start: 1px solid var(--at-hairline); }
+  .browser[data-view='slot'] .rail { padding-inline: var(--at-space-xl); }
 }
 
 // The catalog.
@@ -73,3 +76,6 @@
 .defs li { display: flex; flex-direction: column; gap: var(--at-space-xxs); }
 .term { @include tokens.role('label-md'); color: var(--at-ink); }
 .bullets { display: flex; flex-direction: column; gap: var(--at-space-xs); margin: 0; padding-inline-start: var(--at-space-md); @include tokens.role('body-md'); color: var(--at-body); }
+.railTabs { display: flex; flex-direction: column; gap: var(--at-space-lg); }
+.panelBody { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--at-space-lg) var(--at-space-xl); padding-block-start: var(--at-space-lg); }
+.panelBody[hidden] { display: none; }
