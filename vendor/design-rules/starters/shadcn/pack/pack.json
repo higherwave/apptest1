@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Tailwind and shadcn/ui starter",
-  "version": "dev-c973adf",
-  "id": "46c5443fa4c6745d4e8573717c0b964ea532118ee626685bb554ccab2009d4e9",
+  "version": "dev-5a1bb59",
+  "id": "ae3b6de927e9faa10037b119c142d77e994850284acfc74a1f552ffd74cf5561",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "c973adf7d98536ef52f3ecaf36f47f293dc8442a"
+    "commit": "5a1bb598b81f40854366edf40eb068849f8c94ca"
   },
   "files": {
     "components.json": {
@@ -13,8 +13,8 @@
       "bytes": 10097
     },
     "mappings/bulk-action-table.json": {
-      "sha256": "9dc8b90be3aa9ae5a21a23eb1518f43f1da05278fe2c94c93cf5341106ee9c2c",
-      "bytes": 2277
+      "sha256": "87d438aeb9ed758ba8b48e3e56ceaea8d46616d2afef9a1f5d735b0c014a911b",
+      "bytes": 2647
     },
     "mappings/choice-cards.json": {
       "sha256": "47e77cc7ab1b2ed57741708e06d0f19206f4277c62a223e8b033eca19bbd8a31",
@@ -29,8 +29,8 @@
       "bytes": 1333
     },
     "mappings/data-table.json": {
-      "sha256": "c9c70e77794ab5d53fa4158e2d11e70d8d442114999e47e80d0bf11b1f83cec0",
-      "bytes": 1802
+      "sha256": "4fa29ffe1e9c69ad4c305a267298f114417337352b5056603ed70cf046615be9",
+      "bytes": 2172
     },
     "mappings/detail-panel.json": {
       "sha256": "ea39d3973cb01603dbfa3b8ef49699685d6b46712965fd08f4642db116822e9c",
@@ -45,8 +45,8 @@
       "bytes": 562
     },
     "mappings/expandable-table.json": {
-      "sha256": "696b78f031d6a9ae2f15b6d24f0bfd4684aff774f79d63cbf954ef5fdbf4187f",
-      "bytes": 2300
+      "sha256": "975938cd35b0334ce9e1d6e03c4c0dcdfbcca0ec46ef61299c3c76f4390f73fe",
+      "bytes": 2670
     },
     "mappings/filter-rail.json": {
       "sha256": "63b6236be7e3f5527ab55f6336e1be6ce39759b5c571adb97ccb1e91103f30b6",
@@ -61,8 +61,8 @@
       "bytes": 728
     },
     "mappings/key-figures.json": {
-      "sha256": "e7dc0ff1a24cd8c8ca1db08019f50822651fe4ca19b48e3bd2b528d71baf669c",
-      "bytes": 890
+      "sha256": "4a895e7bb234b592a2453dcb9e3fb792dd31d4d6fbce4cc418223ae1b5fce6ef",
+      "bytes": 1218
     },
     "mappings/loading-skeleton.json": {
       "sha256": "cc309dffad7e8f0411c5b7be5c15a42c0d738b28d034081be3458b22e5f592f4",
@@ -73,8 +73,12 @@
       "bytes": 1070
     },
     "mappings/page-title-region.json": {
-      "sha256": "0e796b1f12137d67126a5fcba2cdb0eadc80037624e466b29e55391def439958",
-      "bytes": 834
+      "sha256": "89a9b078be9f82e90a516a17137702f20d99a777b6d6ecffd6019d48a8bffbb8",
+      "bytes": 1463
+    },
+    "mappings/part-of-whole.json": {
+      "sha256": "aceaa41c44f3c3d1c97a16398301e47fe784a34c6fce133086fcf6c81de715ba",
+      "bytes": 3271
     },
     "mappings/people-and-roles.json": {
       "sha256": "89b87dac5101be4bbccc8eb3c84df448119e0095175ff792ccb5d5c41e1af7e7",

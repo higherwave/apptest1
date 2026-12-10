@@ -9,6 +9,8 @@ import {
 } from '@/components/ui'
 import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
 import { STATE_TEXT, flag, list, num, text } from '../protocol'
+import { historyOf } from '../charts'
+import { Sparkline, TrendCell } from './charts'
 
 // The 18 starter slots drawn with the Tailwind + shadcn/ui starter (vendor/design-rules/starters/shadcn), following its mappings. Each takes
 // the slot's props (sample data) and the state to show. Interactions work (sort, expand, select, choose) so a reviewer can try them.
@@ -22,9 +24,11 @@ export type SlotProps = {
 }
 
 type Row = Record<string, PropValue>
-type Column = { key: string; label: string; sortable: boolean; end: boolean }
-const columnsOf = (v: PropValue | undefined): Column[] => list(v).map((c) => ({ key: text(c.key), label: text(c.label), sortable: flag(c.sortable), end: c.align === 'end' }))
+type Column = { key: string; label: string; sortable: boolean; end: boolean; trend: boolean }
+const columnsOf = (v: PropValue | undefined): Column[] => list(v).map((c) => ({ key: text(c.key), label: text(c.label), sortable: flag(c.sortable), end: c.align === 'end', trend: c.kind === 'trend' }))
 const cell = (row: Row, key: string) => text(row[key])
+// What a column shows in a row: its text, or for a trend column the small line with the latest value and its direction in words.
+const show = (row: Row, c: Column) => (c.trend ? <TrendCell values={historyOf(row[c.key])} /> : cell(row, c.key))
 const endClass = (c: Column) => (c.end ? 'text-right' : undefined)
 const many = (rows: Row[], times = 3) => Array.from({ length: times }, () => rows).flat().map((r, i): Row => ({ ...r, id: `${text(r.id)}-${i}` }))
 
@@ -79,6 +83,7 @@ const errorNote = (state: SlotState) =>
 
 export function PageTitleRegion({ props }: SlotProps) {
   const tabs = list(props.tabs)
+  const ranges = list(props.ranges).map((r) => ({ id: text(r.id), label: text(r.label) }))
   return (
     <header className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -86,7 +91,18 @@ export function PageTitleRegion({ props }: SlotProps) {
           <h1 className="text-2xl font-semibold tracking-tight">{text(props.title)}</h1>
           {props.description && <p className="text-muted-foreground">{text(props.description)}</p>}
         </div>
-        {props.primaryAction && <Button>{text(props.primaryAction)}</Button>}
+        <div className="flex flex-wrap items-end gap-3">
+          {ranges.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="page-range">Time range</Label>
+              <Select defaultValue={text(props.selectedRange, ranges[0].id)}>
+                <SelectTrigger id="page-range" className="w-44" data-testid="page-range"><SelectValue /></SelectTrigger>
+                <SelectContent>{ranges.map((r) => <SelectItem key={r.id} value={r.id}>{r.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          )}
+          {props.primaryAction && <Button>{text(props.primaryAction)}</Button>}
+        </div>
       </div>
       {tabs.length > 0 && (
         <Tabs defaultValue={text(props.selectedTab, text(tabs[0].id))}>
@@ -227,7 +243,7 @@ export function DataTableSlot({ props, state, render }: SlotProps) {
           <TableBody>
             {sorted.map((r) => (
               <TableRow key={text(r.id)}>
-                {columns.map((c, i) => <TableCell key={c.key} className={endClass(c)}>{i === 0 && props.open ? <Button variant="link" className="h-auto p-0">{cell(r, c.key)}</Button> : cell(r, c.key)}</TableCell>)}
+                {columns.map((c, i) => <TableCell key={c.key} className={endClass(c)}>{i === 0 && props.open ? <Button variant="link" className="h-auto p-0">{cell(r, c.key)}</Button> : show(r, c)}</TableCell>)}
               </TableRow>
             ))}
           </TableBody>
@@ -262,7 +278,7 @@ export function ExpandableTable({ props, state, render }: SlotProps) {
                         <Button variant="ghost" size="icon" aria-label={`Show details for ${cell(r, columns[0]?.key ?? 'id')}`}>{isOpen ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}</Button>
                       </CollapsibleTrigger>
                     </TableCell>
-                    {columns.map((c) => <TableCell key={c.key} className={endClass(c)}>{cell(r, c.key)}</TableCell>)}
+                    {columns.map((c) => <TableCell key={c.key} className={endClass(c)}>{show(r, c)}</TableCell>)}
                   </TableRow>
                   <CollapsibleContent asChild>
                     <TableRow className="bg-muted/50 hover:bg-muted/50"><TableCell colSpan={columns.length + 1} className="whitespace-normal">{cell(r, text(props.detailKey))}</TableCell></TableRow>
@@ -303,7 +319,7 @@ export function BulkActionTable({ props, state, render }: SlotProps) {
               return (
                 <TableRow key={id} data-state={on ? 'selected' : undefined}>
                   <TableCell><Checkbox aria-label={`Select ${cell(r, columns[0]?.key ?? 'id')}`} checked={on} onCheckedChange={() => setChosen((x) => (on ? x.filter((y) => y !== id) : [...x, id]))} /></TableCell>
-                  {columns.map((c) => <TableCell key={c.key} className={endClass(c)}>{cell(r, c.key)}</TableCell>)}
+                  {columns.map((c) => <TableCell key={c.key} className={endClass(c)}>{show(r, c)}</TableCell>)}
                 </TableRow>
               )
             })}
@@ -351,6 +367,7 @@ export function KeyFigures({ props, state }: SlotProps) {
             <CardDescription>{text(f.label)}</CardDescription>
             {state === 'loading' ? <Skeleton className="h-9 w-16" /> : <p className="text-3xl font-semibold tabular-nums">{text(f.value)}</p>}
           </CardHeader>
+          {state !== 'loading' && historyOf(f.history).length > 1 && <CardContent><Sparkline values={historyOf(f.history)} /></CardContent>}
           {state !== 'loading' && f.change && <CardContent className="text-sm text-muted-foreground">{f.trend ? `${TREND[text(f.trend) as keyof typeof TREND]}: ` : ''}{text(f.change)}</CardContent>}
         </Card>
       ))}

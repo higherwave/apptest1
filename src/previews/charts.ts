@@ -3,7 +3,7 @@
 import type { PropValue } from '@higherwave/design-rules'
 import { list, num, text } from './protocol'
 
-export type Series = { key: string; name: string }
+export type Series = { key: string; name: string; /** Units for this column of the table when they differ from the chart's (a share is %). */ units?: string }
 export type ChartRow = Record<string, PropValue>
 
 const MAX_SERIES = 8
@@ -52,6 +52,39 @@ export function valueAxis(rows: ChartRow[], series: Series[], opts: { zero: bool
 }
 
 export const heading = (name: string, units: string) => (units ? `${name} (${units})` : name)
+
+/** Recent values (a list of numbers, or of { value }), oldest first. */
+export const historyOf = (v: PropValue | undefined): number[] =>
+  Array.isArray(v) ? v.map((x) => (typeof x === 'number' ? x : x && typeof x === 'object' && !Array.isArray(x) ? num((x as Record<string, PropValue>).value, NaN) : NaN)).filter((n) => Number.isFinite(n)) : []
+
+/** The latest value and its direction over the period, in words: "63, up 8". */
+export function trendWords(values: number[]): string {
+  if (!values.length) return ''
+  const last = values[values.length - 1]
+  const d = Math.round((last - values[0]) * 10) / 10
+  return `${last}, ${d > 0 ? `up ${d}` : d < 0 ? `down ${-d}` : 'no change'}`
+}
+
+/** Points for a small line in a 100 x 24 box. */
+export function sparkPoints(values: number[]): string {
+  if (values.length < 2) return ''
+  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1
+  return values.map((v, i) => `${(i / (values.length - 1)) * 100},${22 - ((v - lo) / span) * 20}`).join(' ')
+}
+
+export type Part = { name: string; value: number; share: number; status?: 'good' | 'warning' | 'bad' }
+const MAX_PARTS = 5
+/** The parts of a whole, largest first; past five the smallest fold into "Other". Each carries its share in whole percent. */
+export function partsOf(rows: ChartRow[], category: string, key: string, statusKey: string): Part[] {
+  const all = rows.map((r) => {
+    const st = text(r[statusKey])
+    return { name: text(r[category]), value: num(r[key]), ...(st === 'good' || st === 'warning' || st === 'bad' ? { status: st } : {}) } as Omit<Part, 'share'>
+  })
+  const kept = all.length <= MAX_PARTS ? all : [...[...all].sort((a, b) => b.value - a.value).slice(0, MAX_PARTS - 1), { name: 'Other', value: [...all].sort((a, b) => b.value - a.value).slice(MAX_PARTS - 1).reduce((t, p) => t + p.value, 0) }]
+  const total = kept.reduce((t, p) => t + p.value, 0) || 1
+  return kept.map((p) => ({ ...p, share: Math.round((p.value / total) * 100) }))
+}
+
 export const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export function asOfText(v: PropValue | undefined): string {

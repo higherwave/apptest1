@@ -5,7 +5,7 @@ import { Fragment, StrictMode, useLayoutEffect, useSyncExternalStore, type React
 import { createRoot } from 'react-dom/client'
 import type { PatternNode, SlotState } from '@higherwave/design-rules'
 import { pageAreas, serveFrame, stateInPage } from '../protocol'
-import { CompareCategories, TrendOverTime } from './charts'
+import { CompareCategories, PartOfWhole, TrendOverTime } from './charts'
 import { BulkActionTable, ChoiceCards, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterRail, FormSection, InlineNotice, KeyFigures, LoadingSkeleton, PageBanner, PageTitleRegion, PeopleAndRoles, SetupWizard, StatusCardGrid, type SlotProps } from './slots'
 
 function render(node: PatternNode, state: SlotState, inPage = false): ReactNode {
@@ -38,6 +38,7 @@ const SHADCN_SLOTS: Record<string, (p: SlotProps) => ReactNode> = {
   'key-figures': KeyFigures,
   'trend-over-time': TrendOverTime,
   'compare-categories': CompareCategories,
+  'part-of-whole': PartOfWhole,
   'choice-cards': ChoiceCards,
   'confirm-dialog': ConfirmDialog,
   'setup-wizard': SetupWizard,

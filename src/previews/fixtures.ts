@@ -19,6 +19,53 @@ const COLUMNS: Record<string, PropValue>[] = [
 
 export type Fixture = { props: Record<string, PropValue>; children?: PatternNode[] }
 
+const hist = (...values: number[]) => values.map((value) => ({ value }))
+const HEALTH_FIGURES: Record<string, PropValue>[] = [
+  { label: 'Median health', value: '72', change: '4 more than last month', trend: 'up', history: hist(64, 66, 67, 68, 70, 72) },
+  { label: 'Accounts at risk', value: '7', change: '2 fewer than last quarter', trend: 'down', history: hist(10, 9, 9, 8, 9, 7) },
+  { label: 'Renewals this quarter', value: '11', change: 'The same as last quarter', trend: 'flat', history: hist(11, 10, 12, 11, 11, 11) },
+  { label: 'Revenue at risk', value: '$184k', change: '$36k less than last quarter', trend: 'down', history: hist(240, 232, 226, 220, 214, 184) },
+]
+const TREND: Record<string, PropValue> = {
+  title: 'Median account health by plan',
+  summary: 'Every plan is up since July; Enterprise passed the target of 75 in November, while Starter is still at 63.',
+  units: 'health score', x: 'month',
+  series: [{ key: 'starter', name: 'Starter' }, { key: 'growth', name: 'Growth' }, { key: 'enterprise', name: 'Enterprise' }],
+  rows: [
+    { month: 'Jul', starter: 55, growth: 64, enterprise: 71 },
+    { month: 'Aug', starter: 57, growth: 65, enterprise: 72 },
+    { month: 'Sep', starter: 58, growth: 67, enterprise: 73 },
+    { month: 'Oct', starter: 60, growth: 68, enterprise: 74 },
+    { month: 'Nov', starter: 61, growth: 70, enterprise: 76 },
+    { month: 'Dec', starter: 63, growth: 71, enterprise: 78 },
+  ],
+  target: 75, targetLabel: 'Target 75',
+}
+const COMPARE: Record<string, PropValue> = {
+  title: 'Accounts at risk by owner',
+  summary: 'Alex Kim holds the most accounts at risk, 3, one fewer than last quarter; 7 in all, down from 9.',
+  units: 'accounts', category: 'owner',
+  series: [{ key: 'last', name: 'Last quarter' }, { key: 'now', name: 'This quarter' }],
+  rows: [
+    { owner: 'Sam Rivera', last: 3, now: 2 },
+    { owner: 'Dana Ortiz', last: 1, now: 0 },
+    { owner: 'Alex Kim', last: 4, now: 3 },
+    { owner: 'Priya Shah', last: 1, now: 2 },
+  ],
+}
+const SPLIT: Record<string, PropValue> = {
+  title: 'Accounts by health',
+  summary: '29 of 48 accounts are healthy; 7 are at risk, down from 9 last quarter.',
+  units: 'accounts', category: 'band', status: 'status',
+  series: [{ key: 'accounts', name: 'Accounts' }],
+  rows: [
+    { band: 'Healthy', status: 'good', accounts: 29 },
+    { band: 'Watch', status: 'warning', accounts: 12 },
+    { band: 'At risk', status: 'bad', accounts: 7 },
+  ],
+}
+const AS_OF = '2026-12-01'
+
 export const FIXTURES: Record<string, Fixture> = {
   'page-title-region': {
     props: {
@@ -66,49 +113,11 @@ export const FIXTURES: Record<string, Fixture> = {
       open: 'Open account',
     },
   },
-  'key-figures': {
-    props: {
-      figures: [
-        { label: 'Accounts at risk', value: '7', change: '2 fewer than last month', trend: 'down' },
-        { label: 'Renewals this quarter', value: '11', change: 'The same as last quarter', trend: 'flat' },
-        { label: 'Median health', value: '72', change: 'Up 4 on last month', trend: 'up' },
-        { label: 'Open requests', value: '17' },
-      ],
-    },
-  },
+  'key-figures': { props: { figures: HEALTH_FIGURES } },
   // Charts: the Anchor CX account-health story, the same numbers the Monitor performance page pattern will show.
-  'trend-over-time': {
-    props: {
-      title: 'Median account health by plan',
-      summary: 'Every plan is up since July; Enterprise passed the target of 75 in November, while Starter is still at 63.',
-      units: 'health score', x: 'month',
-      series: [{ key: 'starter', name: 'Starter' }, { key: 'growth', name: 'Growth' }, { key: 'enterprise', name: 'Enterprise' }],
-      rows: [
-        { month: 'Jul', starter: 55, growth: 64, enterprise: 71 },
-        { month: 'Aug', starter: 57, growth: 65, enterprise: 72 },
-        { month: 'Sep', starter: 58, growth: 67, enterprise: 73 },
-        { month: 'Oct', starter: 60, growth: 68, enterprise: 74 },
-        { month: 'Nov', starter: 61, growth: 70, enterprise: 76 },
-        { month: 'Dec', starter: 63, growth: 71, enterprise: 78 },
-      ],
-      target: 75, targetLabel: 'Target 75', asOf: '2026-12-01',
-    },
-  },
-  'compare-categories': {
-    props: {
-      title: 'Accounts at risk by owner',
-      summary: 'Alex Kim holds the most accounts at risk, 3, one fewer than last quarter; 7 in all, down from 9.',
-      units: 'accounts', category: 'owner',
-      series: [{ key: 'last', name: 'Last quarter' }, { key: 'now', name: 'This quarter' }],
-      rows: [
-        { owner: 'Sam Rivera', last: 3, now: 2 },
-        { owner: 'Dana Ortiz', last: 1, now: 0 },
-        { owner: 'Alex Kim', last: 4, now: 3 },
-        { owner: 'Priya Shah', last: 1, now: 2 },
-      ],
-      sort: 'value', asOf: '2026-12-01',
-    },
-  },
+  'trend-over-time': { props: { ...TREND, asOf: AS_OF } },
+  'compare-categories': { props: { ...COMPARE, sort: 'value', asOf: AS_OF } },
+  'part-of-whole': { props: { ...SPLIT, asOf: AS_OF } },
   'choice-cards': {
     props: {
       label: 'How should we follow up with Cobalt Labs?',
@@ -192,5 +201,31 @@ export const PAGE_DATA: Record<string, Record<string, unknown>> = {
     ],
     selected: { title: 'Cobalt Labs: hold the price for a year', open: true, note: 'Cobalt Labs renews on December 20; their champion left in November.' },
     confirm: { message: 'Rejected requests go back to their owners with your reason.', open: false },
+  },
+  'monitor-performance': {
+    title: 'Account health',
+    description: 'How customer accounts are doing, and which need attention first.',
+    ranges: [{ id: '3m', label: 'Last 3 months' }, { id: '6m', label: 'Last 6 months' }, { id: '12m', label: 'Last 12 months' }],
+    selectedRange: '6m',
+    asOf: AS_OF,
+    figures: HEALTH_FIGURES,
+    trend: TREND,
+    compare: COMPARE,
+    split: SPLIT,
+    table: {
+      title: 'Accounts that need attention',
+      columns: [
+        { key: 'account', label: 'Account', sortable: true },
+        { key: 'owner', label: 'Owner' },
+        { key: 'history', label: 'Health, last 6 months', kind: 'trend' },
+        { key: 'renewal', label: 'Renews', sortable: true },
+      ],
+      rows: [
+        { id: 'a6', account: 'Mesa Family Clinic', owner: 'Alex Kim', history: [52, 50, 47, 44, 41, 38], renewal: '2026-12-28' },
+        { id: 'a2', account: 'Cobalt Labs', owner: 'Alex Kim', history: [61, 60, 58, 55, 49, 47], renewal: '2026-12-20' },
+        { id: 'a5', account: 'Juniper Physio', owner: 'Priya Shah', history: [58, 57, 57, 56, 55, 55], renewal: '2027-01-30' },
+        { id: 'a4', account: 'Northwind Vision', owner: 'Sam Rivera', history: [70, 69, 68, 66, 64, 63], renewal: '2027-02-08' },
+      ],
+    },
   },
 }

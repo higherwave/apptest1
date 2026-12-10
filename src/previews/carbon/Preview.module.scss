@@ -145,3 +145,22 @@
 .viewSwitch {
   inline-size: 12rem;
 }
+
+// A small line of recent values (a key figure's history, a trend column): text-coloured, sized to sit beside text.
+.spark {
+  display: block;
+  inline-size: 6rem;
+  block-size: 1.5rem;
+  color: var(--at-ink);
+}
+
+.trendCell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--at-space-xs);
+}
+
+// The time range at the end of the title row.
+.range {
+  min-inline-size: 12rem;
+}

@@ -1,12 +1,12 @@
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ReferenceLine, XAxis, YAxis } from 'recharts'
 import {
   Alert, AlertDescription, AlertTitle, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, ChartContainer, ChartLegend,
   ChartLegendContent, ChartTooltip, ChartTooltipContent, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList,
   TabsTrigger,
 } from '@/components/ui'
 import { num, text } from '../protocol'
-import { CHART_TEXT, asOfText, capitalise, heading, rowsOf, seriesOf, sortRows, valueAxis, type ChartRow, type Series } from '../charts'
+import { CHART_TEXT, asOfText, capitalise, heading, partsOf, rowsOf, seriesOf, sortRows, trendWords, valueAxis, type ChartRow, type Series } from '../charts'
 import type { SlotProps } from './slots'
 
 // The chart slots drawn with the starter's chart.tsx (shadcn's own) around Recharts, following the starter's mappings: a Card with the
@@ -44,7 +44,7 @@ function ChartCard({ props, state, label, labelName, rows, series, tools, plot }
             </TabsContent>
             <TabsContent value="table">
               <Table aria-label={`${text(props.title)}, as a table`} data-testid="chart-table">
-                <TableHeader><TableRow><TableHead>{labelName}</TableHead>{series.map((s) => <TableHead key={s.key} className="text-right">{heading(s.name, units)}</TableHead>)}</TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>{labelName}</TableHead>{series.map((s) => <TableHead key={s.key} className="text-right">{heading(s.name, s.units ?? units)}</TableHead>)}</TableRow></TableHeader>
                 <TableBody>
                   {rows.map((r) => (
                     <TableRow key={text(r[label])}>
@@ -116,4 +116,49 @@ export function CompareCategories(p: SlotProps) {
     </div>
   )
   return <ChartCard {...p} label={category} labelName={capitalise(category)} rows={rows} series={series} tools={tools} plot={plot} />
+}
+
+export function PartOfWhole(p: SlotProps) {
+  const { props } = p
+  const series = seriesOf(props.series).slice(0, 1)
+  const category = text(props.category)
+  const units = text(props.units)
+  const parts = partsOf(rowsOf(props.rows, series, props.series), category, series[0]?.key ?? '', text(props.status))
+  const rows: ChartRow[] = parts.map((x) => ({ [category]: x.name, value: x.value, share: x.share }))
+  const tableSeries: Series[] = [{ key: 'value', name: series[0]?.name ?? capitalise(units) }, { key: 'share', name: 'Share', units: '%' }]
+  // A part's colour: its status colour when the parts are statuses, else --chart-1, --chart-2... in order.
+  const config: Config = Object.fromEntries(parts.map((x, i) => [`p${i + 1}`, { label: x.name, color: x.status ? `var(--status-${x.status})` : `var(--chart-${i + 1})` }]))
+  const data = parts.map((x, i) => ({ part: `p${i + 1}`, name: x.name, value: x.value, share: x.share }))
+  const plot = (
+    <ChartContainer config={config} className="mx-auto aspect-auto h-72 w-full">
+      <PieChart>
+        <ChartTooltip content={<ChartTooltipContent nameKey="part" hideLabel formatter={(v, _n, item) => `${(item.payload as { name: string }).name}: ${String(v)} ${units} (${(item.payload as { share: number }).share}%)`} />} />
+        <Pie data={data} dataKey="value" nameKey="part" innerRadius="55%" outerRadius="85%" stroke="var(--background)" strokeWidth={2} label={({ payload }) => `${(payload as { share: number }).share}%`}>
+          {data.map((d) => <Cell key={d.part} fill={`var(--color-${d.part})`} />)}
+        </Pie>
+        <ChartLegend content={<ChartLegendContent nameKey="part" />} itemSorter={null} />
+      </PieChart>
+    </ChartContainer>
+  )
+  return <ChartCard {...p} label={category} labelName={capitalise(category)} rows={rows} series={tableSeries} plot={plot} />
+}
+
+/** A small line of recent values in --chart-1: decoration (aria-hidden), what it shows is said beside it. */
+export function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null
+  return (
+    <div aria-hidden="true">
+      <ChartContainer config={{ v: { label: 'Recent values', color: 'var(--chart-1)' } }} className="aspect-auto h-6 w-24">
+        <LineChart data={values.map((v) => ({ v }))} margin={{ top: 2, bottom: 2, left: 2, right: 2 }} accessibilityLayer={false}>
+          <YAxis hide domain={['dataMin', 'dataMax']} />
+          <Line dataKey="v" type="linear" stroke="var(--color-v)" strokeWidth={2} dot={false} isAnimationActive={false} />
+        </LineChart>
+      </ChartContainer>
+    </div>
+  )
+}
+
+/** A table cell for a trend column: the small line, then the latest value and its direction in words. */
+export function TrendCell({ values }: { values: number[] }) {
+  return <span className="inline-flex items-center gap-2"><Sparkline values={values} /><span className="tabular-nums">{trendWords(values)}</span></span>
 }

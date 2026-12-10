@@ -1,8 +1,8 @@
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import { Button, ContentSwitcher, InlineNotification, SkeletonPlaceholder, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@carbon/react'
-import { ChartTheme, GroupedBarChart, LineChart, ScaleTypes, SimpleBarChart } from '@carbon/charts-react'
+import { ChartTheme, DonutChart, GroupedBarChart, LineChart, ScaleTypes, SimpleBarChart } from '@carbon/charts-react'
 import { num, text } from '../protocol'
-import { CHART_TEXT, asOfText, capitalise, heading, longForm, rowsOf, seriesOf, sortRows, valueAxis, type ChartRow, type Series } from '../charts'
+import { CHART_TEXT, asOfText, capitalise, heading, longForm, partsOf, rowsOf, seriesOf, sortRows, sparkPoints, trendWords, valueAxis, type ChartRow, type Series } from '../charts'
 import type { SlotProps } from './slots'
 import styles from './Preview.module.scss'
 
@@ -41,7 +41,7 @@ function ChartFrame({ props, state, label, labelName, rows, series, tools, plot 
         : view === 'table' ? (
           <TableContainer>
             <Table aria-label={`${text(props.title)}, as a table`} data-testid="chart-table">
-              <TableHead><TableRow><TableHeader>{labelName}</TableHeader>{series.map((s) => <TableHeader key={s.key} className={styles.end}>{heading(s.name, units)}</TableHeader>)}</TableRow></TableHead>
+              <TableHead><TableRow><TableHeader>{labelName}</TableHeader>{series.map((s) => <TableHeader key={s.key} className={styles.end}>{heading(s.name, s.units ?? units)}</TableHeader>)}</TableRow></TableHead>
               <TableBody>
                 {rows.map((r) => (
                   <TableRow key={text(r[label])}>
@@ -125,4 +125,47 @@ export function CompareCategories(p: SlotProps) {
     <ChartFrame {...p} label={category} labelName={labelName} rows={rows} series={series} tools={tools}
       plot={series.length > 1 ? <GroupedBarChart key={by} data={data} options={options} /> : <SimpleBarChart key={by} data={data} options={options} />} />
   )
+}
+
+export function PartOfWhole(p: SlotProps) {
+  const { props } = p
+  const values = useContext(ChartColours)
+  const series = seriesOf(props.series).slice(0, 1)
+  const category = text(props.category)
+  const units = text(props.units)
+  const parts = partsOf(rowsOf(props.rows, series, props.series), category, series[0]?.key ?? '', text(props.status))
+  const rows: ChartRow[] = parts.map((x) => ({ [category]: x.name, value: x.value, share: x.share }))
+  const tableSeries: Series[] = [{ key: 'value', name: series[0]?.name ?? capitalise(units) }, { key: 'share', name: 'Share', units: '%' }]
+  // Each part's colour: its status colour when the parts are statuses, else chart-1, chart-2... in order. Values, not CSS variables (see above).
+  const pairs = parts.map((x, i) => [x.name, values[x.status ? `status-${x.status}` : `chart-${i + 1}`]] as const)
+  const color = pairs.every(([, v]) => !!v) ? { scale: Object.fromEntries(pairs) } : {}
+  const options = {
+    theme: ChartTheme.WHITE,
+    height: '20rem',
+    toolbar: { enabled: false },
+    legend: { clickable: true },
+    color,
+    resizable: true,
+    pie: { labels: { formatter: (d: { value?: number; data?: { group?: string } }) => `${parts.find((x) => x.name === d.data?.group)?.share ?? ''}%` } },
+    donut: { center: { label: capitalise(units) } },
+    tooltip: { valueFormatter: (v: unknown) => `${String(v)} ${units}` },
+  }
+  const data = parts.map((x) => ({ group: x.name, value: x.value }))
+  return <ChartFrame {...p} label={category} labelName={capitalise(category)} rows={rows} series={tableSeries} plot={<DonutChart data={data} options={options} />} />
+}
+
+/** A small line of recent values: decoration (aria-hidden), what it shows is said beside it. Carbon has no sparkline component. */
+export function Sparkline({ values }: { values: number[] }) {
+  const points = sparkPoints(values)
+  if (!points) return null
+  return (
+    <svg className={styles.spark} viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** A table cell for a trend column: the small line, then the latest value and its direction in words. */
+export function TrendCell({ values }: { values: number[] }) {
+  return <span className={styles.trendCell}><Sparkline values={values} /><span>{trendWords(values)}</span></span>
 }

@@ -1,18 +1,18 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "c973adf7d98536ef52f3ecaf36f47f293dc8442a",
+  "commit": "5a1bb598b81f40854366edf40eb068849f8c94ca",
   "pack": {
     "name": "Carbon with the Airtable layer (Signal Flow)",
-    "version": "dev-c973adf",
-    "id": "63e6f023b5baa5ebfaed0c9507532cebfd7c682c62b5f45bc104973b1a95dc10"
+    "version": "dev-5a1bb59",
+    "id": "401e03a0172d1bba1e3f67e0265a2536b99a5a29967419a74f240e1d62e8dedb"
   },
   "files": {
     "pack/components.json": {
       "sha256": "13c46e47657173e973b11cc6d1a0fcaf6825214bbd0447ea15e614e13380598b"
     },
     "pack/mappings/bulk-action-table.json": {
-      "sha256": "453a24178c9205a9527e362d922767044ffd5023d0f315a5ae03c0fb9d2268d9"
+      "sha256": "3b70104adfaaf50e5ec7c6bf42f55c9e4fddfa8ac3c4d5503767a7b81ced9149"
     },
     "pack/mappings/choice-cards.json": {
       "sha256": "038caa50c05056850c7e51d5274ba79407c307f6a742536a5bc399e4a65a9705"
@@ -24,7 +24,7 @@
       "sha256": "a51ecb578b251a098d08ac73f528a779bc6cd738c46c3117dc4714848d6d1d6e"
     },
     "pack/mappings/data-table.json": {
-      "sha256": "e9b7f7a20bcd3a242d945b6e289705a501d6467aec699fae37ea7800e817c5c3"
+      "sha256": "3234a193461064cbb4fcaf116844255a02b36cc69602afedc93864693200e6bf"
     },
     "pack/mappings/detail-panel.json": {
       "sha256": "3f53ed0eb6b500951f6bd75a5be8b742339a1d6bbdfdc309fc224b13b2b84698"
@@ -36,7 +36,7 @@
       "sha256": "1507aa342e010ba6a7c5e38896d3ce906fed44910cae1c8ac1b9115ede423427"
     },
     "pack/mappings/expandable-table.json": {
-      "sha256": "e9acdd098e3887e372dcd818b8aa2e2caaaf251b8ca74903bc91ada81b136ca8"
+      "sha256": "859cfbf3c49ea5f811841484755075ed5e9270bf2ccdde338717018689b8be36"
     },
     "pack/mappings/filter-rail.json": {
       "sha256": "c728c1f51b8e3738e909e700233ca92226e79f7b5633c65ed05c8544a872dc9a"
@@ -48,7 +48,7 @@
       "sha256": "0de75c3db31a83f090c1d368d9da8dc375a21712578cc99b04c14af520bdeddc"
     },
     "pack/mappings/key-figures.json": {
-      "sha256": "b6664feff1e8f24b139f093f9178a5f9e430c6d961a8af145f81aa8dbf0bde31"
+      "sha256": "af99540b5a6874ec919a8d8ddfd059e4dc7a4571aecef56ff31705c77ef3139f"
     },
     "pack/mappings/loading-skeleton.json": {
       "sha256": "cb5d8b70070000a783b586432e4f4c4833d0722d3d341557a407949c88721c45"
@@ -57,7 +57,10 @@
       "sha256": "d6a4aaab15db46b823f837d5d293bee8978c45601a328e862322c10c6f7792d1"
     },
     "pack/mappings/page-title-region.json": {
-      "sha256": "362a1956e076a32581a57a109c973766bce3fe91e55f3df6c1a72f709bb42366"
+      "sha256": "46f88cd46dc0d91e29ac0bc37583f7d261b0de8814778fb0fe05a823fcb1412e"
+    },
+    "pack/mappings/part-of-whole.json": {
+      "sha256": "80efa6ab9a3a93835e0a1abd37d3aa7bf81a12089c5065e7f98bf98d420596f5"
     },
     "pack/mappings/people-and-roles.json": {
       "sha256": "c58ba7048abbe6e0d449c9b6be9bd28f732b75fccd5db45fa9a99c8c0492ccad"
@@ -72,7 +75,7 @@
       "sha256": "3eb9b675ffe72f7227aba8548947973e054c55b06bd8a31061cd9347e9062be0"
     },
     "pack/pack.json": {
-      "sha256": "5eab420407f5d9e3db492df5db629d80d4655ab37c2deb8f625890c9a66896e9"
+      "sha256": "c559273c04014a16c381c234e68b87b6fe696a2582d6c989e18f547ba4f6c16d"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -237,7 +240,7 @@
       "sha256": "530b43a5d1f0a0d203d100bf36d1a6faf689486690d8f7620c93f31ce347f80b"
     },
     "packages/rules/starterSlots.js": {
-      "sha256": "455158635adb8212509b514a33f2bcfdfcf7b4c504fedaf1ca655aa2cd276122"
+      "sha256": "e7f3678897faea1a5b2769476035bd93ec76c263bc4c0d2e9cbac0480c66367a"
     },
     "packages/rules/tokens.d.ts": {
       "sha256": "4b324c4afe1ba5f1c4062c96e54e151bbd62ab54f908fb2c8c70a9bfa7d19dbf"
@@ -252,7 +255,7 @@
       "sha256": "98fbc4c40ef46ea856f63b9bca8645e96fd5dbe2d3cfe52d7325194c9dd1408b"
     },
     "starters/shadcn/pack/mappings/bulk-action-table.json": {
-      "sha256": "9dc8b90be3aa9ae5a21a23eb1518f43f1da05278fe2c94c93cf5341106ee9c2c"
+      "sha256": "87d438aeb9ed758ba8b48e3e56ceaea8d46616d2afef9a1f5d735b0c014a911b"
     },
     "starters/shadcn/pack/mappings/choice-cards.json": {
       "sha256": "47e77cc7ab1b2ed57741708e06d0f19206f4277c62a223e8b033eca19bbd8a31"
@@ -264,7 +267,7 @@
       "sha256": "b0099ccbb988d8078121b134e9d05e21ca119874fc544c278e9ccfe5ba1848e7"
     },
     "starters/shadcn/pack/mappings/data-table.json": {
-      "sha256": "c9c70e77794ab5d53fa4158e2d11e70d8d442114999e47e80d0bf11b1f83cec0"
+      "sha256": "4fa29ffe1e9c69ad4c305a267298f114417337352b5056603ed70cf046615be9"
     },
     "starters/shadcn/pack/mappings/detail-panel.json": {
       "sha256": "ea39d3973cb01603dbfa3b8ef49699685d6b46712965fd08f4642db116822e9c"
@@ -276,7 +279,7 @@
       "sha256": "b9b73218faf0483e2d3c3086ab3c6e3c3960e48167194b31bc27b72f065f5ef7"
     },
     "starters/shadcn/pack/mappings/expandable-table.json": {
-      "sha256": "696b78f031d6a9ae2f15b6d24f0bfd4684aff774f79d63cbf954ef5fdbf4187f"
+      "sha256": "975938cd35b0334ce9e1d6e03c4c0dcdfbcca0ec46ef61299c3c76f4390f73fe"
     },
     "starters/shadcn/pack/mappings/filter-rail.json": {
       "sha256": "63b6236be7e3f5527ab55f6336e1be6ce39759b5c571adb97ccb1e91103f30b6"
@@ -288,7 +291,7 @@
       "sha256": "3b29ba3854284c17697dee573285cfdcaee771f3747493757d287af1b5eca5d8"
     },
     "starters/shadcn/pack/mappings/key-figures.json": {
-      "sha256": "e7dc0ff1a24cd8c8ca1db08019f50822651fe4ca19b48e3bd2b528d71baf669c"
+      "sha256": "4a895e7bb234b592a2453dcb9e3fb792dd31d4d6fbce4cc418223ae1b5fce6ef"
     },
     "starters/shadcn/pack/mappings/loading-skeleton.json": {
       "sha256": "cc309dffad7e8f0411c5b7be5c15a42c0d738b28d034081be3458b22e5f592f4"
@@ -297,7 +300,10 @@
       "sha256": "9d2857f20b818b30420756350ed10b27d9c1e3f71ce150510410fcb1c8089007"
     },
     "starters/shadcn/pack/mappings/page-title-region.json": {
-      "sha256": "0e796b1f12137d67126a5fcba2cdb0eadc80037624e466b29e55391def439958"
+      "sha256": "89a9b078be9f82e90a516a17137702f20d99a777b6d6ecffd6019d48a8bffbb8"
+    },
+    "starters/shadcn/pack/mappings/part-of-whole.json": {
+      "sha256": "aceaa41c44f3c3d1c97a16398301e47fe784a34c6fce133086fcf6c81de715ba"
     },
     "starters/shadcn/pack/mappings/people-and-roles.json": {
       "sha256": "89b87dac5101be4bbccc8eb3c84df448119e0095175ff792ccb5d5c41e1af7e7"
@@ -312,7 +318,7 @@
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "86526d06e6be4ad8063b1f015f002fa2bc66216dd193df00bf5cd4fc114f5af8"
+      "sha256": "72678e68e4b393464880c8271fdcf6feef6bd278e8ab00de3e968a233234f59a"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"

@@ -97,3 +97,13 @@ test('both preview bundles can draw a whole page', () => {
     assert.match(main, /render\(n, stateInPage\(n\), true\)/, system)
   }
 })
+
+test('gate: monitor-performance is one header with its time range, then figures, three charts and the rows to act on', () => {
+  const { pattern } = bindPattern(STARTER_PATTERNS.find((p) => p.id === 'monitor-performance')!, PAGE_DATA['monitor-performance'], STARTER_SLOTS)
+  const areas = pageAreas(pattern.slots)
+  assert.deepEqual(areas.header.map((n) => n.slot), ['page-title-region'])
+  assert.equal((areas.header[0].props?.ranges as unknown[]).length, 3)
+  assert.deepEqual(areas.aside, [])
+  assert.deepEqual(areas.main.map((n) => n.slot), ['key-figures', 'trend-over-time', 'compare-categories', 'part-of-whole', 'data-table'])
+  for (const n of pattern.slots) assert.equal(stateInPage(n), 'default', n.slot)
+})

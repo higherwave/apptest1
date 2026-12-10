@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Carbon with the Airtable layer (Signal Flow)",
-  "version": "dev-c973adf",
-  "id": "63e6f023b5baa5ebfaed0c9507532cebfd7c682c62b5f45bc104973b1a95dc10",
+  "version": "dev-5a1bb59",
+  "id": "401e03a0172d1bba1e3f67e0265a2536b99a5a29967419a74f240e1d62e8dedb",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "c973adf7d98536ef52f3ecaf36f47f293dc8442a"
+    "commit": "5a1bb598b81f40854366edf40eb068849f8c94ca"
   },
   "files": {
     "components.json": {
@@ -13,8 +13,8 @@
       "bytes": 10255
     },
     "mappings/bulk-action-table.json": {
-      "sha256": "453a24178c9205a9527e362d922767044ffd5023d0f315a5ae03c0fb9d2268d9",
-      "bytes": 2240
+      "sha256": "3b70104adfaaf50e5ec7c6bf42f55c9e4fddfa8ac3c4d5503767a7b81ced9149",
+      "bytes": 2451
     },
     "mappings/choice-cards.json": {
       "sha256": "038caa50c05056850c7e51d5274ba79407c307f6a742536a5bc399e4a65a9705",
@@ -29,8 +29,8 @@
       "bytes": 651
     },
     "mappings/data-table.json": {
-      "sha256": "e9b7f7a20bcd3a242d945b6e289705a501d6467aec699fae37ea7800e817c5c3",
-      "bytes": 1852
+      "sha256": "3234a193461064cbb4fcaf116844255a02b36cc69602afedc93864693200e6bf",
+      "bytes": 2063
     },
     "mappings/detail-panel.json": {
       "sha256": "3f53ed0eb6b500951f6bd75a5be8b742339a1d6bbdfdc309fc224b13b2b84698",
@@ -45,8 +45,8 @@
       "bytes": 549
     },
     "mappings/expandable-table.json": {
-      "sha256": "e9acdd098e3887e372dcd818b8aa2e2caaaf251b8ca74903bc91ada81b136ca8",
-      "bytes": 1919
+      "sha256": "859cfbf3c49ea5f811841484755075ed5e9270bf2ccdde338717018689b8be36",
+      "bytes": 2130
     },
     "mappings/filter-rail.json": {
       "sha256": "c728c1f51b8e3738e909e700233ca92226e79f7b5633c65ed05c8544a872dc9a",
@@ -61,8 +61,8 @@
       "bytes": 433
     },
     "mappings/key-figures.json": {
-      "sha256": "b6664feff1e8f24b139f093f9178a5f9e430c6d961a8af145f81aa8dbf0bde31",
-      "bytes": 645
+      "sha256": "af99540b5a6874ec919a8d8ddfd059e4dc7a4571aecef56ff31705c77ef3139f",
+      "bytes": 847
     },
     "mappings/loading-skeleton.json": {
       "sha256": "cb5d8b70070000a783b586432e4f4c4833d0722d3d341557a407949c88721c45",
@@ -73,8 +73,12 @@
       "bytes": 532
     },
     "mappings/page-title-region.json": {
-      "sha256": "362a1956e076a32581a57a109c973766bce3fe91e55f3df6c1a72f709bb42366",
-      "bytes": 838
+      "sha256": "46f88cd46dc0d91e29ac0bc37583f7d261b0de8814778fb0fe05a823fcb1412e",
+      "bytes": 1089
+    },
+    "mappings/part-of-whole.json": {
+      "sha256": "80efa6ab9a3a93835e0a1abd37d3aa7bf81a12089c5065e7f98bf98d420596f5",
+      "bytes": 2361
     },
     "mappings/people-and-roles.json": {
       "sha256": "c58ba7048abbe6e0d449c9b6be9bd28f732b75fccd5db45fa9a99c8c0492ccad",

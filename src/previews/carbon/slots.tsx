@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import {
-  ActionableNotification, Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Form, FormGroup, Grid, InlineLoading,
+  ActionableNotification, Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading,
   InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Tab, Table, TableBatchAction,
   TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll,
   TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tabs, TabList, Tag, TextArea, TextInput, Tile, TileGroup,
@@ -9,6 +9,8 @@ import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules
 import { RightPanel } from '../../components/RightPanel'
 import { SkeletonCard, SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { STATE_TEXT, flag, list, num, text } from '../protocol'
+import { historyOf } from '../charts'
+import { Sparkline, TrendCell } from './charts'
 import styles from './Preview.module.scss'
 
 // The 18 starter slots drawn with Carbon as Signal Flow uses it, following vendor/design-rules/pack/mappings (the Carbon mappings). Each takes
@@ -23,9 +25,11 @@ export type SlotProps = {
 }
 
 type Row = Record<string, PropValue>
-type Column = { key: string; label: string; sortable: boolean; end: boolean }
-const columnsOf = (v: PropValue | undefined): Column[] => list(v).map((c) => ({ key: text(c.key), label: text(c.label), sortable: flag(c.sortable), end: c.align === 'end' }))
+type Column = { key: string; label: string; sortable: boolean; end: boolean; trend: boolean }
+const columnsOf = (v: PropValue | undefined): Column[] => list(v).map((c) => ({ key: text(c.key), label: text(c.label), sortable: flag(c.sortable), end: c.align === 'end', trend: c.kind === 'trend' }))
 const cell = (row: Record<string, PropValue>, key: string) => text(row[key])
+// What a column shows in a row: its text, or for a trend column the small line with the latest value and its direction in words.
+const show = (row: Record<string, PropValue>, c: Column) => (c.trend ? <TrendCell values={historyOf(row[c.key])} /> : cell(row, c.key))
 
 function useSort(rows: Record<string, PropValue>[]) {
   const [sort, setSort] = useState<{ key: string; dir: 'ASC' | 'DESC' } | null>(null)
@@ -54,6 +58,7 @@ const errorNote = (state: SlotState) => state === 'error' && <InlineNotification
 export function PageTitleRegion({ props }: SlotProps) {
   const tabs = list(props.tabs)
   const at = Math.max(0, tabs.findIndex((t) => t.id === props.selectedTab))
+  const ranges = list(props.ranges).map((r) => ({ id: text(r.id), label: text(r.label) }))
   return (
     <header className={styles.step}>
       <div className={styles.between}>
@@ -61,7 +66,13 @@ export function PageTitleRegion({ props }: SlotProps) {
           <h1 className={styles.title}>{text(props.title)}</h1>
           {props.description && <p className={styles.description}>{text(props.description)}</p>}
         </div>
-        {props.primaryAction && <Button kind="primary">{text(props.primaryAction)}</Button>}
+        <div className={styles.row}>
+          {ranges.length > 0 && (
+            <Dropdown id="page-range" className={styles.range} titleText="Time range" label="Time range" items={ranges} itemToString={(r) => r?.label ?? ''}
+              initialSelectedItem={ranges.find((r) => r.id === text(props.selectedRange)) ?? ranges[0]} data-testid="page-range" />
+          )}
+          {props.primaryAction && <Button kind="primary">{text(props.primaryAction)}</Button>}
+        </div>
       </div>
       {tabs.length > 0 && (
         <Tabs defaultSelectedIndex={at}>
@@ -168,7 +179,7 @@ export function DataTableSlot({ props, state, render }: SlotProps) {
               {sorted.map((r) => (
                 <TableRow key={text(r.id)}>
                   {columns.map((c, i) => (
-                    <TableCell key={c.key} className={c.end ? styles.end : undefined}>{i === 0 && props.open ? <Button kind="ghost" size="sm">{cell(r, c.key)}</Button> : cell(r, c.key)}</TableCell>
+                    <TableCell key={c.key} className={c.end ? styles.end : undefined}>{i === 0 && props.open ? <Button kind="ghost" size="sm">{cell(r, c.key)}</Button> : show(r, c)}</TableCell>
                   ))}
                 </TableRow>
               ))}
@@ -199,7 +210,7 @@ export function ExpandableTable({ props, state, render }: SlotProps) {
                 return (
                   <Fragment key={id}>
                     <TableExpandRow isExpanded={isOpen} aria-label={`${isOpen ? 'Hide' : 'Show'} details for ${cell(r, columns[0]?.key ?? 'id')}`} onExpand={() => setOpen((x) => (isOpen ? x.filter((y) => y !== id) : [...x, id]))}>
-                      {columns.map((c) => <TableCell key={c.key} className={c.end ? styles.end : undefined}>{cell(r, c.key)}</TableCell>)}
+                      {columns.map((c) => <TableCell key={c.key} className={c.end ? styles.end : undefined}>{show(r, c)}</TableCell>)}
                     </TableExpandRow>
                     {isOpen && <TableExpandedRow colSpan={columns.length + 1}><p className={styles.body}>{cell(r, text(props.detailKey))}</p></TableExpandedRow>}
                   </Fragment>
@@ -245,7 +256,7 @@ export function BulkActionTable({ props, state, render }: SlotProps) {
                 return (
                   <TableRow key={id} isSelected={on}>
                     <TableSelectRow id={`select-${id}`} name={`select-${id}`} aria-label={`Select ${cell(r, columns[0]?.key ?? 'id')}`} checked={on} onSelect={() => setChosen((x) => (on ? x.filter((y) => y !== id) : [...x, id]))} />
-                    {columns.map((c) => <TableCell key={c.key} className={c.end ? styles.end : undefined}>{cell(r, c.key)}</TableCell>)}
+                    {columns.map((c) => <TableCell key={c.key} className={c.end ? styles.end : undefined}>{show(r, c)}</TableCell>)}
                   </TableRow>
                 )
               })}
@@ -290,6 +301,7 @@ export function KeyFigures({ props, state }: SlotProps) {
           <Tile className={styles.tile}>
             <p className={styles.label}>{text(f.label)}</p>
             {state === 'loading' ? <SkeletonText heading /> : <p className={styles.figure}>{text(f.value)}</p>}
+            {state !== 'loading' && <Sparkline values={historyOf(f.history)} />}
             {state !== 'loading' && f.change && <p className={styles.muted}>{f.trend ? `${TREND[text(f.trend) as keyof typeof TREND]}: ` : ''}{text(f.change)}</p>}
           </Tile>
         </Column>
@@ -395,7 +407,7 @@ export function FormSection({ props, state }: SlotProps) {
 }
 
 export function PeopleAndRoles({ props, state, render }: SlotProps) {
-  const columns: Column[] = [{ key: 'name', label: 'Name', sortable: false, end: false }, { key: 'email', label: 'Email', sortable: false, end: false }, { key: 'role', label: 'Role', sortable: false, end: false }]
+  const columns: Column[] = [{ key: 'name', label: 'Name', sortable: false, end: false, trend: false }, { key: 'email', label: 'Email', sortable: false, end: false, trend: false }, { key: 'role', label: 'Role', sortable: false, end: false, trend: false }]
   const people = list(props.people)
   const shown = state === 'many' ? [...people, ...people, ...people].map((p, i): Row => ({ ...p, id: `${text(p.id)}-${i}` })) : people
   const [said, setSaid] = useState('')

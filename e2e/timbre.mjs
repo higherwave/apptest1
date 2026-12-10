@@ -100,7 +100,7 @@ try {
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
   await waitText(page, 'Nothing is released yet')
   ok('Harmonic opens on the design system, with Harmonic as the app and Design system and Gallery as its items', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Harmonic')
-  ok('the catalog\'s sections are tabs, Color, Type, Shape, Layout, Slots, Data visualization and Page patterns, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 17|Data visualization 19|Page patterns 1'))
+  ok('the catalog\'s sections are tabs, Color, Type, Shape, Layout, Slots, Data visualization and Page patterns, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 17|Data visualization 20|Page patterns 2'))
   await click(page, 'timbre-section-color')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-background"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
   ok('a tab opens on its first item, and the menu then lists that tab\'s items only', await page.evaluate(() => document.querySelectorAll('[data-testid^="timbre-token-"]').length === 15 && !document.querySelector('[data-testid="timbre-slot-data-table"]')))
@@ -113,7 +113,7 @@ try {
   // Data visualization: chart colours by job (series, scales, status), then Key figures, which moved here from Slots.
   await click(page, 'timbre-section-data-visualization')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-chart-1"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
-  ok('the Data visualization tab lists the 16 chart colours under Series, Scales and Status, then Key figures and the two charts under Slots', await page.evaluate(() => { const nav = document.querySelector('[data-testid="timbre-token-chart-1"]').closest('ul').parentElement.parentElement.innerText; return document.querySelectorAll('[data-testid^="timbre-token-"]').length === 16 && ['key-figures', 'trend-over-time', 'compare-categories'].every((id) => !!document.querySelector(`[data-testid="timbre-slot-${id}"]`)) && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 3 && ['Series', 'Scales', 'Status', 'Slots'].every((w) => nav.includes(w)) }))
+  ok('the Data visualization tab lists the 16 chart colours under Series, Scales and Status, then Key figures and the three charts under Slots', await page.evaluate(() => { const nav = document.querySelector('[data-testid="timbre-token-chart-1"]').closest('ul').parentElement.parentElement.innerText; return document.querySelectorAll('[data-testid^="timbre-token-"]').length === 16 && ['key-figures', 'trend-over-time', 'compare-categories', 'part-of-whole'].every((id) => !!document.querySelector(`[data-testid="timbre-slot-${id}"]`)) && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 4 && ['Series', 'Scales', 'Status', 'Slots'].every((w) => nav.includes(w)) }))
   ok('a chart colour shows the palette as charts use it and its checks, and Carbon\'s defaults block nothing', await page.evaluate(() => !!document.querySelector('[data-testid="timbre-palette"]') && document.querySelectorAll('[data-testid^="timbre-chart-check-"]').length === 11 && !document.querySelector('[data-testid^="timbre-chart-check-"][data-state="error"]') && document.querySelector('[data-testid="timbre-chart-check-series-contrast"]').dataset.state === 'pass'))
   await click(page, 'timbre-slot-key-figures')
   await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-slot-preview"]')?.offsetParent, { timeout: 8000 })
@@ -162,7 +162,8 @@ try {
   await tf.evaluate(() => document.querySelector('tbody input[type="checkbox"]').click())
   ok('choosing a row in the bulk-action table shows the batch actions with the count', await tf.evaluate(() => /1 item selected/i.test(document.querySelector('main').innerText) && document.querySelector('main').innerText.includes('Approve')))
   await click(page, 'timbre-slot-status-card-grid')
-  await page.waitForSelector('[data-testid="timbre-gaps"]', { timeout: 8000 })
+  // Wait for this slot's own gaps: the table before it has a gap list too.
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-slot-status-card-grid"]')?.getAttribute('aria-current') === 'true' && document.querySelector('[data-testid="timbre-gaps"]')?.innerText.includes('amber'), { timeout: 8000 }).catch(() => {})
   ok('a slot that does not fit the system fully says what it cannot do yet, in the catalog and beside the preview', await page.$eval('[data-testid="timbre-gaps"]', (e) => e.innerText.includes('amber')) && await page.$eval('[data-testid="timbre-slot-status-card-grid"]', (b) => b.innerText.includes('1 gap')))
   // The first release's gate: the review-a-list page pattern, as the rules package ships it, renders in both systems with only its data filled in.
   const frameErrors = []
@@ -233,6 +234,48 @@ try {
   await click(page, 'timbre-system-carbon')
   cf = await slotFrame('carbon', '[data-testid="chart-plot"] svg', 'Accounts at risk by owner')
   ok('the compare chart draws in Carbon too, with the gaps it has listed beside it', await page.$eval('[data-testid="timbre-mapping"]', (e) => e.innerText.includes('hover only')))
+  await pick(page, 'timbre-slot-part-of-whole', 'data-visualization')
+  cf = await slotFrame('carbon', '[data-testid="chart-plot"] svg', 'Accounts by health')
+  ok('part of a whole draws in Carbon: each part with its share, status parts in the status colours', await cf.evaluate(() => {
+    const t = document.querySelector('main').innerText
+    const fills = [...document.querySelectorAll('[data-testid="chart-plot"] path.slice')].map((e) => getComputedStyle(e).fill)
+    return ['Healthy', 'Watch', 'At risk', '60%', '25%', '15%'].every((w) => t.includes(w)) && fills.includes('rgb(25, 128, 56)') && fills.includes('rgb(218, 30, 40)')
+  }))
+  await click(page, 'timbre-system-shadcn')
+  sf = await slotFrame('shadcn', '[data-testid="chart-plot"] svg', 'Accounts by health')
+  ok('and with the shadcn starter, its table giving each part\'s size and share', await sf.evaluate(async () => {
+    ;[...document.querySelectorAll('[data-testid="chart-view"] button')].find((b) => b.innerText === 'Table').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 300))
+    const t = document.querySelector('[data-testid="chart-table"]')?.innerText ?? ''
+    return t.includes('Accounts (accounts)') && t.includes('Share (%)') && t.includes('60')
+  }))
+  await click(page, 'timbre-system-carbon')
+
+  // The dashboard: monitor-performance, as the rules package ships it, draws in both systems with only its data filled in.
+  const dashErrors = []
+  const onDashError = (m) => { if (m.type() === 'error') dashErrors.push(m.text()) }
+  page.on('console', onDashError)
+  await pick(page, 'timbre-pattern-monitor-performance', 'page-patterns')
+  for (const system of ['carbon', 'shadcn']) {
+    await click(page, `timbre-system-${system}`)
+    const df = await slotFrame(system, 'main tbody tr', 'Accounts that need attention')
+    await df.waitForFunction(() => document.querySelectorAll('[data-testid="chart-plot"] svg').length >= 3, { timeout: 15000 }).catch(() => {})
+    const d = await df.evaluate(() => {
+      const t = document.querySelector('main').innerText
+      return {
+        h1: [...document.querySelectorAll('h1')].map((h) => h.innerText.trim()).join(),
+        range: t.includes('Time range') && !!document.querySelector('[data-testid="page-range"]'),
+        figures: ['Median health', 'Accounts at risk', 'Renewals this quarter', 'Revenue at risk'].every((w) => t.includes(w)),
+        charts: document.querySelectorAll('[data-testid="chart-plot"]').length,
+        rows: document.querySelectorAll('main tbody tr').length,
+        trends: ['38, down 14', '47, down 14', '55, down 3', '63, down 7'].every((w) => t.includes(w)),
+      }
+    })
+    ok(`gate: ${system} draws the whole Monitor performance page, unedited: one time range, four figures, three charts and the rows with their trends`, d.h1 === 'Account health' && d.range && d.figures && d.charts === 3 && d.rows === 4 && d.trends, JSON.stringify(d))
+  }
+  page.off('console', onDashError)
+  ok('gate: neither system logged an error while drawing the dashboard', !dashErrors.length, dashErrors.join(' | ').slice(0, 400))
+  await click(page, 'timbre-system-carbon')
 
   // An edit that is not saved yet already shows in the slots the shadcn starter draws (its tokens go by the core names).
   await token(page, 'primary')
@@ -567,7 +610,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('Components: the package read cleanly, and every component in Carbon\'s allowlist was found', (await page.$eval('[data-testid="import-allowlist"]', (e) => e.innerText)).includes('Every allowed component was found'))
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-slots"]', { timeout: 8000 })
-  ok('Slot mapping: the 20 slots with Carbon\'s fit, each a link to its drawing', (await page.$$('[data-testid="import-slots"] tbody tr')).length === 20 && (await page.$$('[data-testid="import-slots"] tbody a[href*="system=carbon"]')).length === 20)
+  ok('Slot mapping: the 21 slots with Carbon\'s fit, each a link to its drawing', (await page.$$('[data-testid="import-slots"] tbody tr')).length === 21 && (await page.$$('[data-testid="import-slots"] tbody a[href*="system=carbon"]')).length === 21)
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-rules"] li', { timeout: 8000 })
   ok('Rule modes: every rule starts in warn', await page.$$eval('[data-testid="import-rules"] li', (lis) => lis.length >= 10 && lis.every((li) => li.innerText.includes('Warn'))))
