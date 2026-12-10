@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight } from '@carbon/icons-react'
 import { Button, ContentSwitcher, Select, SelectItem, Switch, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
 import { CATEGORICAL, DIVERGING, SEQUENTIAL, STARTER_PATTERNS, STARTER_SLOTS, STATUS, bindPattern, checkChartColours, slotsUsed, type ChartCheck, type SlotState } from '@higherwave/design-rules'
 import type { TimbreContrast, TimbreItem } from '../../api/client'
@@ -88,7 +89,7 @@ export function SystemBrowser(p: BrowserProps) {
     {
       section: VIZ_SECTION, count: vizItems.length + VIZ_SLOTS.length,
       flag: vizItems.some((i) => p.errors[i.id]) ? 'Needs a fix' : vizItems.some((i) => p.edits[i.id] !== undefined) ? 'Not saved' : null,
-      open: () => { const at = last.current[VIZ_SECTION]; if (at && VIZ_SLOTS.some((s) => s.id === at)) p.onSlot(at); else p.onSelect(at || vizItems[0]?.id || CATEGORICAL[0]) },
+      open: () => { const at = last.current[VIZ_SECTION]; if (at && !VIZ_SLOTS.some((s) => s.id === at)) p.onSelect(at); else p.onSlot(at || VIZ_SLOTS[0].id) },
     },
     { section: PATTERN_SECTION, count: STARTER_PATTERNS.length, flag: null, open: () => p.onPattern(last.current[PATTERN_SECTION] || STARTER_PATTERNS[0].id) },
   ]
@@ -389,9 +390,29 @@ function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onCha
   )
 }
 
-// The Data visualization tab's menu: its colours by job, then the slots that show data.
+// The Data visualization tab's menu: an accordion of the colours by job (Series, Scales, Status) and the slots that show data. Slots is open
+// at first, the rest closed; a group holding the chosen item opens with it, so a link to a colour shows it in the menu.
 function VizNav(p: BrowserProps & { items: TimbreItem[]; current: string | null; slotOn: string | null }) {
   const byId = new Map(p.items.map((i) => [i.id, i]))
+  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const holds = (label: string) => (label === 'Slots' ? !!p.slotOn : VIZ_GROUPS.find((g) => g.label === label)!.ids.includes(p.current ?? ''))
+  const isOpen = (label: string) => open[label] ?? (label === 'Slots' || holds(label))
+  const toggle = (label: string, count: number, flag: string | null, body: ReactNode) => {
+    const key = label.toLowerCase()
+    const on = isOpen(label)
+    return (
+      <li key={label} className={styles.navGroup}>
+        <Button kind="ghost" size="sm" className={styles.groupToggle} aria-expanded={on} aria-controls={`timbre-viz-${key}`} data-testid={`timbre-viz-group-${key}`} onClick={() => setOpen((o) => ({ ...o, [label]: !on }))}>
+          {on ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+          <span className={styles.groupName}>{label}</span>
+          {flag && !on && <span className={styles.flag} data-kind={flag === 'Needs a fix' ? 'error' : undefined}>{flag}</span>}
+          <span className={styles.count}>{count}</span>
+        </Button>
+        {on && <ul id={`timbre-viz-${key}`} className={styles.groupItems}>{body}</ul>}
+      </li>
+    )
+  }
+  const flagOf = (ids: readonly string[]) => (ids.some((id) => p.errors[id]) ? 'Needs a fix' : ids.some((id) => p.edits[id] !== undefined) ? 'Not saved' : null)
   const item = (i: TimbreItem) => {
     const on = i.id === p.current
     return (
@@ -406,27 +427,20 @@ function VizNav(p: BrowserProps & { items: TimbreItem[]; current: string | null;
   }
   return (
     <>
-      {VIZ_GROUPS.map((g) => (
-        <li key={g.label} className={styles.navGroup}>
-          <p className={styles.navGroupLabel}>{g.label}</p>
-          <ul className={styles.navItems}>{g.ids.map((id) => byId.get(id)).filter((i): i is TimbreItem => !!i).map(item)}</ul>
-        </li>
-      ))}
-      <li className={styles.navGroup}>
-        <p className={styles.navGroupLabel}>Slots</p>
-        <ul className={styles.navItems}>
-          {VIZ_SLOTS.map((s) => {
-            const on = s.id === p.slotOn
-            return (
-              <li key={s.id}>
-                <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-slot-${s.id}`} onClick={() => p.onSlot(s.id)}>
-                  <span>{slotName(s.id)}</span>
-                </Button>
-              </li>
-            )
-          })}
-        </ul>
-      </li>
+      {VIZ_GROUPS.map((g) => {
+        const items = g.ids.map((id) => byId.get(id)).filter((i): i is TimbreItem => !!i)
+        return toggle(g.label, items.length, flagOf(g.ids), items.map(item))
+      })}
+      {toggle('Slots', VIZ_SLOTS.length, null, VIZ_SLOTS.map((s) => {
+        const on = s.id === p.slotOn
+        return (
+          <li key={s.id}>
+            <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-slot-${s.id}`} onClick={() => p.onSlot(s.id)}>
+              <span>{slotName(s.id)}</span>
+            </Button>
+          </li>
+        )
+      }))}
     </>
   )
 }

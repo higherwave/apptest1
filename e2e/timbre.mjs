@@ -110,10 +110,25 @@ try {
   await click(page, 'timbre-section-color')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-primary"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
   ok('going back to a tab returns to the item last chosen in it', true)
-  // Data visualization: chart colours by job (series, scales, status), then Key figures, which moved here from Slots.
+  // Data visualization: an accordion of Series, Scales, Status and Slots. It opens on the slots (what people look for here), with only Slots
+  // expanded; the colours are a click away.
   await click(page, 'timbre-section-data-visualization')
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-slot-key-figures"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
+  ok('the Data visualization tab opens on Key figures, with Slots expanded and Series, Scales and Status collapsed', await page.evaluate(() => {
+    const expanded = (k) => document.querySelector(`[data-testid="timbre-viz-group-${k}"]`)?.getAttribute('aria-expanded')
+    return expanded('slots') === 'true' && ['series', 'scales', 'status'].every((k) => expanded(k) === 'false')
+      && ['key-figures', 'trend-over-time', 'compare-categories', 'part-of-whole'].every((id) => !!document.querySelector(`[data-testid="timbre-slot-${id}"]`))
+      && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 4 + 1 && !document.querySelector('[data-testid^="timbre-token-"]')
+      && ['Series 8', 'Scales 5', 'Status 3', 'Slots 4'].every((w) => (document.querySelector('nav[aria-label="Data visualization"]')?.innerText ?? '').replace(/\s+/g, ' ').includes(w))
+  }))
+  await click(page, 'timbre-viz-group-series')
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid^="timbre-token-"]').length === 8, { timeout: 8000 })
+  await click(page, 'timbre-viz-group-scales')
+  await click(page, 'timbre-viz-group-status')
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid^="timbre-token-"]').length === 16, { timeout: 8000 })
+  ok('expanding Series, Scales and Status shows the 16 chart colours', true)
+  await click(page, 'timbre-token-chart-1')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-chart-1"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
-  ok('the Data visualization tab lists the 16 chart colours under Series, Scales and Status, then Key figures and the three charts under Slots', await page.evaluate(() => { const nav = document.querySelector('[data-testid="timbre-token-chart-1"]').closest('ul').parentElement.parentElement.innerText; return document.querySelectorAll('[data-testid^="timbre-token-"]').length === 16 && ['key-figures', 'trend-over-time', 'compare-categories', 'part-of-whole'].every((id) => !!document.querySelector(`[data-testid="timbre-slot-${id}"]`)) && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 4 && ['Series', 'Scales', 'Status', 'Slots'].every((w) => nav.includes(w)) }))
   ok('a chart colour shows the palette as charts use it and its checks, and Carbon\'s defaults block nothing', await page.evaluate(() => !!document.querySelector('[data-testid="timbre-palette"]') && document.querySelectorAll('[data-testid^="timbre-chart-check-"]').length === 11 && !document.querySelector('[data-testid^="timbre-chart-check-"][data-state="error"]') && document.querySelector('[data-testid="timbre-chart-check-series-contrast"]').dataset.state === 'pass'))
   await click(page, 'timbre-slot-key-figures')
   await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-slot-preview"]')?.offsetParent, { timeout: 8000 })
