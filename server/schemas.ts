@@ -122,11 +122,16 @@ export const timbrePrototypeSchema = z.object({
   product: optionalText(80),
   pattern: optionalText(120),
   usageNotes: optionalText(4000),
+  // The detail page's three cards: why it is useful, the design principles it follows, ways to extend it (up to eight short points each).
+  why: optionalText(1000),
+  principles: z.array(text(200).min(1)).max(8, 'Up to eight principles.').optional(),
+  waysToExtend: z.array(text(200).min(1)).max(8, 'Up to eight ways to extend it.').optional(),
   status: z.enum(['exploring', 'chosen', 'built', 'retired']).default('exploring'),
   tags: z.array(tag).max(12).default([]),
   ownerId: z.string().uuid().nullish().transform((v) => v ?? null),
 })
-export const timbrePrototypePatchSchema = timbrePrototypeSchema.partial()
+// A change names only what it changes: no defaults here, or leaving out status or tags would reset them.
+export const timbrePrototypePatchSchema = timbrePrototypeSchema.extend({ status: z.enum(['exploring', 'chosen', 'built', 'retired']), tags: z.array(tag).max(12) }).partial()
 export const timbreRuleSchema = z.object({
   name: text(120).min(1, 'Give the rule a name.'),
   template: text(40).min(1, 'Choose a template.'),

@@ -222,6 +222,12 @@ test('the gallery: registered by link, filtered, read by everyone, written by ow
   assert.equal(upd.status, 'built')
   assert.equal(upd.pattern, null)
   assert.equal(upd.title, 'Renewal workspace', 'a change names only what it changes')
+  // The detail page's three cards: empty until written, kept as written, and limited to eight points each.
+  assert.deepEqual([one.why, one.principles, one.waysToExtend], [null, [], []])
+  const story = await (await f.call(f.alex, 'PATCH', `/timbre/prototypes/${a.id}`, { why: 'One place for every renewal.', principles: ['Show who is responsible', 'Progress at each level'], waysToExtend: ['Hand off to a teammate'] })).json()
+  assert.deepEqual([story.why, story.principles, story.waysToExtend], ['One place for every renewal.', ['Show who is responsible', 'Progress at each level'], ['Hand off to a teammate']])
+  assert.deepEqual([story.status, story.tags, story.usageNotes, story.ownerId], ['built', ['tables', 'accounts'], 'Used for account lists.', a.ownerId], 'writing the story leaves the rest alone')
+  assert.equal((await f.call(f.alex, 'PATCH', `/timbre/prototypes/${a.id}`, { principles: Array.from({ length: 9 }, (_, i) => `Point ${i}`) })).status, 422, 'up to eight points')
   assert.equal((await f.call(f.alex, 'GET', '/timbre/prototypes/00000000-0000-0000-0000-000000000000')).status, 404)
   assert.equal((await f.call(f.sam, 'DELETE', `/timbre/prototypes/${a.id}`)).status, 403)
   assert.equal((await f.call(f.alex, 'DELETE', `/timbre/prototypes/${a.id}`)).status, 204)

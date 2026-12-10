@@ -21,7 +21,7 @@ function Findings({ check, rules, canSetAside, onSetAside }: { check: TimbreChec
         return (
           <li key={f.rule} className={`${styles.finding} ${f.excepted ? styles.excepted : ''}`} data-testid={`finding-${f.rule}`}>
             <div className={styles.itemHead}>
-              <h4 className={styles.itemName}>{title}</h4>
+              <h3 className={styles.itemName}>{title}</h3>
               <Tag type={f.severity === 'error' ? 'red' : 'warm-gray'} size="sm">{f.severity === 'error' ? 'Error' : 'Warning'}</Tag>
               {f.excepted && <Tag type="blue" size="sm">Set aside until {new Date(f.excepted.until).toLocaleDateString(undefined, { dateStyle: 'medium' })}</Tag>}
               <span className={styles.itemText} data-testid={`finding-count-${f.rule}`}>{f.count} found</span>
@@ -37,7 +37,7 @@ function Findings({ check, rules, canSetAside, onSetAside }: { check: TimbreChec
   )
 }
 
-// A prototype's rendered checks: run one (owners and editors), see the picture, the score and the findings of the newest, and the earlier scores.
+// A prototype's rendered checks: the picture of the page from the newest check, enlarged, first; then running one (owners and editors), the score and the findings of the newest, and the earlier scores.
 export function ChecksPanel({ id, title, canRun, isOwner, enabled }: { id: string; title: string; canRun: boolean; isOwner: boolean; enabled: boolean }) {
   const checks = useTimbreChecks(id, enabled)
   const rules = useTimbreRules(enabled)
@@ -47,8 +47,14 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled }: { id: strin
   const latest = list[0]
   const image = useTimbreCheckImage(id, latest?.hasImage ? latest.id : undefined, enabled)
   return (
-    <section aria-label="Checks" className={styles.group} data-testid="proto-checks">
-      <h3 className={styles.groupTitle}>Rendered checks</h3>
+    <section aria-labelledby="proto-checks-title" className={styles.group} data-testid="proto-checks">
+      {checks.data && (latest?.hasImage
+        ? image.data
+          ? <img className={styles.checkImage} src={image.data} alt="The first screen of the page when it was last checked" data-testid="check-image" />
+          : <SkeletonRegion label="Loading the picture of the page"><SkeletonCard lines={6} /></SkeletonRegion>
+        : <div className={styles.noImage} data-testid="check-no-image"><p className={styles.itemText}>A picture of the page shows here once it has been checked.</p></div>)}
+      <div className={styles.checksHead}>
+        <h2 id="proto-checks-title" className={styles.groupTitle}>Rendered checks</h2>
       {canRun && (
         <div className={styles.actions}>
           <Button kind={latest ? 'tertiary' : 'primary'} size="md" renderIcon={Renew} disabled={run.isPending} data-testid="check-run" onClick={() => run.mutate(id)}>
@@ -56,6 +62,7 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled }: { id: strin
           </Button>
         </div>
       )}
+      </div>
       <p className={styles.itemText}>Harmonic opens the page in its own browser and measures colors, sizes, names and structure against the core rules. It reads no text from the page, and it can only open public web addresses.</p>
       {run.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not checked" subtitle={friendlyMessage(run.error)} data-testid="check-error" />}
       {checks.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(checks.error)} />}
@@ -69,11 +76,10 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled }: { id: strin
             <span className={styles.itemText}>Checked {when(latest.checkedAt)}{latest.checkedByName ? ` by ${latest.checkedByName}` : ''} against {latest.dsVersion ? `design system version ${latest.dsVersion}` : 'the core colors (nothing released yet)'}, rules {latest.rulePack}.</span>
           </div>
           {latest.truncated && <InlineNotification hideCloseButton lowContrast kind="info" title="A large page" subtitle="This page has more elements than a check reads, so the counts are a minimum." />}
-          {image.data && <img className={styles.checkImage} src={image.data} alt="The first screen of the page when it was last checked" data-testid="check-image" />}
           <Findings check={latest} rules={rules.data?.rules ?? []} canSetAside={isOwner} onSetAside={(rule, t) => setAside({ rule, title: t })} />
           {list.length > 1 && (
             <div data-testid="check-history">
-              <h4 className={styles.itemName}>Earlier checks</h4>
+              <h3 className={styles.itemName}>Earlier checks</h3>
               <ul className={styles.history}>
                 {list.slice(1).map((c) => <li key={c.id}>{when(c.checkedAt)}: score {c.score}, {c.errors} errors, {c.warnings} warnings</li>)}
               </ul>

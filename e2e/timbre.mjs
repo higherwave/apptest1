@@ -461,6 +461,18 @@ try {
   await page.waitForSelector('[data-testid="proto-open"]', { timeout: 8000 })
   ok('saving a prototype opens its page', (await text(page)).includes('Renewal workspace') && (await text(page)).includes('Used for account lists.'))
   ok('Open the prototype is a link that opens a new tab', await page.$eval('[data-testid="proto-open"]', (a) => a.getAttribute('href') === 'https://example.com/renewal' && a.getAttribute('target') === '_blank' && /noopener/.test(a.getAttribute('rel') || '')))
+  ok('the page reads like the reference: the pattern above the title, three cards, then the checks with a place for the picture', await page.evaluate(() => {
+    const t = (id) => document.querySelector(`[data-testid="${id}"]`)?.innerText ?? ''
+    return t('proto-pattern') === 'Data table' && document.querySelector('h1')?.innerText === 'Renewal workspace' && ['proto-card-why', 'proto-card-principles', 'proto-card-extend'].every((id) => t(id).includes('Not written yet'))
+      && !!document.querySelector('[data-testid="check-no-image"]') && document.querySelector('[data-testid="proto-card-extend"]').compareDocumentPosition(document.querySelector('[data-testid="proto-checks"]')) & Node.DOCUMENT_POSITION_FOLLOWING
+  }))
+  await click(page, 'proto-edit')
+  await page.waitForSelector('#proto-why', { visible: true, timeout: 8000 })
+  await page.type('#proto-why', 'Every renewal in one place.')
+  await page.type('#proto-principles', 'Show who is responsible\nProgress at each level')
+  await modalButton(page, 'Save')
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="proto-card-principles"] li').length === 2, { timeout: 8000 }).catch(() => undefined)
+  ok('Change details writes the cards: a paragraph, and one point per line', await page.evaluate(() => document.querySelector('[data-testid="proto-card-why"]').innerText.includes('Every renewal in one place.') && [...document.querySelectorAll('[data-testid="proto-card-principles"] li')].map((l) => l.innerText).join('|') === 'Show who is responsible|Progress at each level'))
   const made = await api('POST', '/timbre/prototypes', { title: 'Health score card', url: 'https://example.com/health', pattern: 'Card', product: 'Anchor', status: 'built', tags: ['cards'] })
   ok('a second prototype is added through the API', made.status === 201, String(made.status))
   await click(page, 'proto-back')
@@ -539,6 +551,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('and the four errors are reported', ['text-contrast', 'image-alt', 'control-name', 'page-language'].every((r) => found.includes(r)) && (await page.$eval('[data-testid="check-score"]', (e) => e.innerText)).includes('4 errors'))
   await page.waitForFunction(() => { const i = document.querySelector('[data-testid="check-image"]'); return !!i && i.complete && i.naturalWidth > 100 }, { timeout: 10000 }).catch(() => undefined)
   ok('the picture of the first screen is drawn', await page.$eval('[data-testid="check-image"]', (i) => i.complete && i.naturalWidth > 100))
+  ok('the picture is enlarged to the page width, above what the rules found', await page.evaluate(() => { const i = document.querySelector('[data-testid="check-image"]'); const f = document.querySelector('[data-testid="check-findings"]'); return i.getBoundingClientRect().width >= document.querySelector('[data-testid="proto-checks"]').getBoundingClientRect().width - 2 && !!(i.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) }))
   await page.goto(`${BASE}/timbre/gallery/${good.id}`, { waitUntil: 'networkidle0' })
   await click(page, 'check-run')
   await page.waitForSelector('[data-testid="check-clean"]', { timeout: 60000 })

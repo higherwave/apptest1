@@ -4190,6 +4190,9 @@ export interface components {
             product?: string | null;
             pattern?: string | null;
             usageNotes?: string | null;
+            why?: string | null;
+            principles?: string[];
+            waysToExtend?: string[];
             /** @enum {string} */
             status?: "exploring" | "chosen" | "built" | "retired";
             tags?: string[];
@@ -4403,6 +4406,9 @@ export interface components {
             product: string | null;
             pattern: string | null;
             usageNotes: string | null;
+            why: string | null;
+            principles: string[];
+            waysToExtend: string[];
             /** @enum {string} */
             status: "exploring" | "chosen" | "built" | "retired";
             tags: string[];

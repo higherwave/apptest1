@@ -102,7 +102,7 @@
 .finding { display: flex; flex-direction: column; gap: var(--at-space-xs); padding: var(--at-space-md); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
 .examples { display: flex; flex-direction: column; gap: var(--at-space-xxs); margin: 0; padding-inline-start: var(--at-space-lg); @include tokens.role('meta'); color: var(--at-body); overflow-wrap: anywhere; }
 .score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs) var(--at-space-md); }
-.checkImage { display: block; inline-size: 100%; max-inline-size: 60rem; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); }
+.checkImage { display: block; inline-size: 100%; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); }
 .excepted { border-style: dashed; background: var(--at-surface-soft); }
 .dry { padding: var(--at-space-md); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-surface-soft); }
 .history { margin: 0; padding-inline-start: var(--at-space-lg); @include tokens.role('meta'); color: var(--at-muted); }
@@ -124,3 +124,50 @@
 
 // A Design system tab's own line under the shared title region: what this tab is for.
 .intro { @include tokens.role('body-md'); margin: 0; color: var(--at-body); max-inline-size: 75rem; }
+
+// -- A prototype's page (the reference layout of 2026-12-10) ------------------------------------------------------------------------
+.protoBack { @include tokens.role('body-md'); display: inline-flex; align-items: center; gap: var(--at-space-xxs); color: var(--at-link); fill: currentColor; }
+
+// The title block: what pattern it shows, the title, a summary and the facts, with the actions at the right. (A header, so the page's width rule skips it: it sets its own.)
+.protoHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--at-space-lg);
+  inline-size: 100%;
+  max-inline-size: 75rem;
+  margin-inline: auto;
+}
+.protoHeadText { display: flex; flex: 1 1 32rem; flex-direction: column; gap: var(--at-space-xs); min-inline-size: 0; }
+.protoEyebrow { @include tokens.role('eyebrow'); margin: 0; color: var(--at-muted); }
+.protoTitle { @include tokens.role('heading-1'); margin: 0; color: var(--at-ink); font-weight: 400; }
+.protoSummary { @include tokens.role('page-description'); max-inline-size: 48rem; margin: 0; color: var(--at-body); }
+.protoMeta { @include tokens.role('body-md'); display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs) var(--at-space-md); margin-block-start: var(--at-space-xxs); color: var(--at-muted); }
+
+// Why it's useful, Design principles, Ways to extend: three equal cards, one column on a narrow screen.
+.protoCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--at-space-lg); }
+.protoCard { display: flex; flex-direction: column; gap: var(--at-space-sm); padding: var(--at-space-lg); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
+.protoCardTitle { @include tokens.role('eyebrow'); margin: 0; color: var(--at-muted); }
+.protoText { @include tokens.role('reading-md'); margin: 0; color: var(--at-ink); }
+.protoPoints {
+  @include tokens.role('reading-md');
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  margin: 0;
+  padding-inline-start: var(--at-space-md);
+  color: var(--at-ink);
+  list-style: disc;
+
+  li::marker { color: var(--at-link); }
+}
+.protoEmpty { @include tokens.role('body-md'); margin: 0; color: var(--at-muted); }
+
+// Where the picture of the page goes before it has been checked.
+.noImage { display: grid; place-items: center; min-block-size: 16rem; padding: var(--at-space-lg); border: 1px dashed var(--at-border-strong); border-radius: var(--at-radius-lg); background: var(--at-surface-soft); text-align: center; }
+.checksHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--at-space-md); margin-block-start: var(--at-space-md); }
+
+@media (max-width: 56.25rem) {
+  .protoCards { grid-template-columns: minmax(0, 1fr); }
+}

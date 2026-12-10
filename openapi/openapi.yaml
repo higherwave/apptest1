@@ -5547,6 +5547,9 @@ components:
         product: { type: [string, 'null'] }
         pattern: { type: [string, 'null'] }
         usageNotes: { type: [string, 'null'] }
+        why: { type: [string, 'null'] }
+        principles: { type: array, items: { type: string }, maxItems: 8 }
+        waysToExtend: { type: array, items: { type: string }, maxItems: 8 }
         status: { type: string, enum: [exploring, chosen, built, retired] }
         tags: { type: array, items: { type: string } }
         ownerId: { type: [string, 'null'] }
@@ -5781,7 +5784,7 @@ components:
             blockers: { type: array, items: { type: string }, description: 'Why submitting would be refused right now; empty when it can go ahead.' }
     TimbrePrototype:
       type: object
-      required: [id, title, url, product, pattern, usageNotes, status, tags, ownerId, ownerName, createdAt, updatedAt, check]
+      required: [id, title, url, product, pattern, usageNotes, why, principles, waysToExtend, status, tags, ownerId, ownerName, createdAt, updatedAt, check]
       properties:
         id: { type: string }
         title: { type: string }
@@ -5789,6 +5792,9 @@ components:
         product: { type: [string, 'null'] }
         pattern: { type: [string, 'null'] }
         usageNotes: { type: [string, 'null'] }
+        why: { type: [string, 'null'] }
+        principles: { type: array, items: { type: string } }
+        waysToExtend: { type: array, items: { type: string } }
         status: { type: string, enum: [exploring, chosen, built, retired] }
         tags: { type: array, items: { type: string } }
         ownerId: { type: [string, 'null'] }

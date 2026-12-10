@@ -225,13 +225,13 @@ export { CONTRAST_PAIRS }
 
 export const PROTOTYPE_STATUSES = ['exploring', 'chosen', 'built', 'retired'] as const
 export type PrototypeStatus = (typeof PROTOTYPE_STATUSES)[number]
-export type Prototype = { id: string; title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; status: PrototypeStatus; tags: string[]; ownerId: string | null; ownerName: string | null; createdAt: string; updatedAt: string; check: CheckSummary | null }
+export type Prototype = { id: string; title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; why: string | null; principles: string[]; waysToExtend: string[]; status: PrototypeStatus; tags: string[]; ownerId: string | null; ownerName: string | null; createdAt: string; updatedAt: string; check: CheckSummary | null }
 export type PrototypeFilter = { status?: string; owner?: string; product?: string; pattern?: string; tag?: string; q?: string }
-export type PrototypeInput = { title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; status: PrototypeStatus; tags: string[]; ownerId: string | null }
+export type PrototypeInput = { title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; why?: string | null; principles?: string[]; waysToExtend?: string[]; status: PrototypeStatus; tags: string[]; ownerId: string | null }
 
 export type CheckSummary = { id: string; score: number; errors: number; warnings: number; checkedAt: string; dsVersion: number | null; rulePack: string }
 const shape = (r: Record<string, any>): Prototype => ({
-  id: r.id, title: r.title, url: r.url, product: r.product ?? null, pattern: r.pattern ?? null, usageNotes: r.usage_notes ?? null, status: r.status, tags: r.tags ?? [],
+  id: r.id, title: r.title, url: r.url, product: r.product ?? null, pattern: r.pattern ?? null, usageNotes: r.usage_notes ?? null, why: r.why ?? null, principles: r.principles ?? [], waysToExtend: r.ways_to_extend ?? [], status: r.status, tags: r.tags ?? [],
   ownerId: r.owner_id ?? null, ownerName: r.display_name ?? r.email ?? null, createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
   check: r.check_id ? { id: r.check_id, score: r.check_score, errors: r.check_errors, warnings: r.check_warnings, checkedAt: new Date(r.check_at).toISOString(), dsVersion: r.check_ds_version ?? null, rulePack: r.check_pack } : null,
 })
@@ -281,8 +281,8 @@ export async function createPrototype(db: Db, ctx: RequestContext, input: Protot
   const id = await db.transaction(async (tx) => {
     const row = (
       await tx.query(
-        `insert into core.timbre_prototypes (workspace_id, title, url, product, pattern, usage_notes, status, tags, owner_id, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
-        [ctx.workspaceId, input.title, input.url, input.product, input.pattern, input.usageNotes, input.status, input.tags, input.ownerId ?? ctx.userId, ctx.userId],
+        `insert into core.timbre_prototypes (workspace_id, title, url, product, pattern, usage_notes, status, tags, owner_id, created_by, why, principles, ways_to_extend) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id`,
+        [ctx.workspaceId, input.title, input.url, input.product, input.pattern, input.usageNotes, input.status, input.tags, input.ownerId ?? ctx.userId, ctx.userId, input.why ?? null, input.principles ?? [], input.waysToExtend ?? []],
       )
     ).rows[0]
     await insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity: 'core.timbre_prototypes', entity_id: row.id, verb: 'added', after: { title: input.title } }])
@@ -294,7 +294,7 @@ export async function createPrototype(db: Db, ctx: RequestContext, input: Protot
 export async function updatePrototype(db: Db, ctx: RequestContext, id: string, input: Partial<PrototypeInput>): Promise<Prototype> {
   const sets: string[] = []
   const params: unknown[] = [ctx.workspaceId, id]
-  const col: Record<keyof PrototypeInput, string> = { title: 'title', url: 'url', product: 'product', pattern: 'pattern', usageNotes: 'usage_notes', status: 'status', tags: 'tags', ownerId: 'owner_id' }
+  const col: Record<keyof PrototypeInput, string> = { title: 'title', url: 'url', product: 'product', pattern: 'pattern', usageNotes: 'usage_notes', why: 'why', principles: 'principles', waysToExtend: 'ways_to_extend', status: 'status', tags: 'tags', ownerId: 'owner_id' }
   for (const [k, v] of Object.entries(input) as [keyof PrototypeInput, unknown][]) {
     if (v === undefined) continue
     params.push(v)
