@@ -1,10 +1,12 @@
 // The apps' marks in one colour, for the dark header (the full-colour icons are used in the launcher). Drawn from the same strokes as the icon set:
-// Signal Flow is five vertical bars, Pulse is a heartbeat line. They take the colour of the text around them.
+// Pulse is a heartbeat line and Harmonic three waves; they take the colour of the text around them. Signal Flow is five staggered bars in its brand colours.
 import type { AppKey } from './apps'
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 export function AppMark({ app, size = 28 }: { app: AppKey; size?: number }) {
+  // Signal Flow's mark is in its brand colours (green, a white centre for the dark header, pink), so it is a picture rather than a one-colour drawing.
+  if (app !== 'timbre' && app !== 'pulse') return <img src="/app-icons/signal-flow-mark.svg" alt="" width={size} height={size} />
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable="false">
       {app === 'timbre' ? (
@@ -19,13 +21,7 @@ export function AppMark({ app, size = 28 }: { app: AppKey; size?: number }) {
           <path {...line} d="M8 9l3.5 10 3-14" />
           <path {...line} d="M14.5 5l2 8h5" />
         </>
-      ) : (
-        <>
-          <path {...line} d="M4 10v4 M8 7v10" />
-          <path {...line} d="M12 3.5v17" />
-          <path {...line} d="M16 7v10 M20 10v4" />
-        </>
-      )}
+      ) : null}
     </svg>
   )
 }
