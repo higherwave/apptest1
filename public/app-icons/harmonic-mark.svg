@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round">
+  <!-- The Harmonic mark for the dark header: five staggered bars, green rising, a white centre, pink falling. -->
+  <path stroke="#22A36C" d="M3.45 7.2v9.6" />
+  <path stroke="#22A36C" d="M7.73 2.05v9.65" />
+  <path stroke="#FFFFFF" d="M12 7.2v9.6" />
+  <path stroke="#E5489E" d="M16.27 12.3v9.65" />
+  <path stroke="#E5489E" d="M20.55 7.2v9.6" />
+</svg>

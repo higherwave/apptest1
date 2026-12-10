@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round">
-  <!-- The Signal Flow mark for the dark header: five staggered bars, green rising, a white centre, pink falling. -->
-  <path stroke="#22A36C" d="M3.45 7.2v9.6" />
-  <path stroke="#22A36C" d="M7.73 2.05v9.65" />
-  <path stroke="#FFFFFF" d="M12 7.2v9.6" />
-  <path stroke="#E5489E" d="M16.27 12.3v9.65" />
-  <path stroke="#E5489E" d="M20.55 7.2v9.6" />
+  <!-- The Signal Flow mark for the dark header: five bars rising to a white centre, green on the left, pink on the right. -->
+  <path stroke="#22A36C" d="M3.45 9.6v4.43" />
+  <path stroke="#22A36C" d="M7.73 6.6v10.73" />
+  <path stroke="#FFFFFF" d="M12 3v17.93" />
+  <path stroke="#E5489E" d="M16.27 6.6v10.73" />
+  <path stroke="#E5489E" d="M20.55 9.6v4.43" />
 </svg>
