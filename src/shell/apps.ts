@@ -52,7 +52,7 @@ export const APPS: Record<AppKey, AppDef> = {
     key: 'timbre',
     name: 'Harmonic',
     blurb: 'Your design system, in use',
-    icon: '/app-icons/timbre.svg',
+    icon: '/app-icons/harmonic.svg',
     items: [
       { to: '/timbre', label: 'Design system', match: (p) => p === '/timbre' },
       { to: '/timbre/sources', label: 'Sources', match: (p) => startsWith('/timbre/sources')(p) || startsWith('/timbre/import')(p) },
