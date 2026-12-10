@@ -26,6 +26,7 @@ export function ExceptionForm({ rule, ruleTitle, prototypeId, prototypeTitle, on
       size="sm"
       modalLabel="Exception"
       modalHeading="Set this rule aside"
+      selectorPrimaryFocus="#exception-reason"
       primaryButtonText={create.isPending ? 'Saving…' : 'Set aside'}
       secondaryButtonText="Cancel"
       primaryButtonDisabled={create.isPending || reason.trim().length < 3 || !until}

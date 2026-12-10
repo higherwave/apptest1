@@ -166,7 +166,15 @@
 
 // Where the picture of the page goes before it has been checked.
 .noImage { display: grid; place-items: center; min-block-size: 16rem; padding: var(--at-space-lg); border: 1px dashed var(--at-border-strong); border-radius: var(--at-radius-lg); background: var(--at-surface-soft); text-align: center; }
-.checksHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--at-space-md); margin-block-start: var(--at-space-md); }
+// The Rendered checks card: three totals side by side, then when, then View details.
+.checkCounts { display: flex; flex-wrap: wrap; gap: var(--at-space-lg); margin: 0; }
+.checkCounts dt { @include tokens.role('label-md'); color: var(--at-muted); font-weight: 400; }
+.checkCounts dd {
+  @include tokens.role('display-sm'); // not-a-heading: a large number, a total
+  margin: 0;
+  color: var(--at-ink);
+}
+.viewDetails.viewDetails { padding-inline-start: 0; color: var(--at-link); }
 
 @media (max-width: 56.25rem) {
   .protoCards { grid-template-columns: minmax(0, 1fr); }

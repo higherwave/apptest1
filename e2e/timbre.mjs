@@ -71,6 +71,11 @@ const pick = async (page, testid, section) => {
   await click(page, testid)
   await page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-current') === 'true', { timeout: 8000 }, testid)
 }
+// What the rendered checks found is in a drawer, opened from the Rendered checks card's View details.
+const openChecks = async (page) => {
+  await click(page, 'proto-checks-open')
+  await page.waitForSelector('.cds--modal.is-visible [data-testid="proto-checks"]', { timeout: 8000 })
+}
 const SECTION_OF = { primary: 'color', 'primary-foreground': 'color', radius: 'shape' }
 const token = async (page, id) => {
   await pick(page, `timbre-token-${id}`, SECTION_OF[id] ?? 'color')
@@ -461,10 +466,10 @@ try {
   await page.waitForSelector('[data-testid="proto-open"]', { timeout: 8000 })
   ok('saving a prototype opens its page', (await text(page)).includes('Renewal workspace') && (await text(page)).includes('Used for account lists.'))
   ok('Open the prototype is a link that opens a new tab', await page.$eval('[data-testid="proto-open"]', (a) => a.getAttribute('href') === 'https://example.com/renewal' && a.getAttribute('target') === '_blank' && /noopener/.test(a.getAttribute('rel') || '')))
-  ok('the page reads like the reference: the pattern above the title, three cards, then the checks with a place for the picture', await page.evaluate(() => {
+  ok('the page reads like the reference: the pattern above the title, the cards Why it\'s useful, Where it\'s used and Rendered checks, then a place for the picture', await page.evaluate(() => {
     const t = (id) => document.querySelector(`[data-testid="${id}"]`)?.innerText ?? ''
-    return t('proto-pattern') === 'Data table' && document.querySelector('h1')?.innerText === 'Renewal workspace' && ['proto-card-why', 'proto-card-principles', 'proto-card-extend'].every((id) => t(id).includes('Not written yet'))
-      && !!document.querySelector('[data-testid="check-no-image"]') && document.querySelector('[data-testid="proto-card-extend"]').compareDocumentPosition(document.querySelector('[data-testid="proto-checks"]')) & Node.DOCUMENT_POSITION_FOLLOWING
+    return t('proto-pattern') === 'Data table' && document.querySelector('h1')?.innerText === 'Renewal workspace' && ['proto-card-why', 'proto-card-principles'].every((id) => t(id).includes('Not written yet')) && t('proto-card-principles').startsWith("Where it's used")
+      && t('check-card-none') === 'Not checked yet.' && !!document.querySelector('[data-testid="check-no-image"]') && !!(document.querySelector('[data-testid="proto-card-checks"]').compareDocumentPosition(document.querySelector('[data-testid="check-no-image"]')) & Node.DOCUMENT_POSITION_FOLLOWING)
   }))
   await click(page, 'proto-edit')
   await page.waitForSelector('#proto-why', { visible: true, timeout: 8000 })
@@ -531,6 +536,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   const good = await (await api('POST', '/timbre/prototypes', { title: 'Clean page', url: `${origin}/clean.html`, pattern: 'Report', status: 'exploring', tags: [] })).json()
 
   await page.goto(`${BASE}/timbre/gallery/${bad.id}`, { waitUntil: 'networkidle0' })
+  await openChecks(page)
   await page.waitForSelector('[data-testid="check-none"]', { timeout: 8000 })
   ok('a prototype that was never checked says so and offers to check it', (await text(page)).includes('has not been checked yet') && !!(await page.$('[data-testid="check-run"]')))
   await click(page, 'check-run')
@@ -551,8 +557,10 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('and the four errors are reported', ['text-contrast', 'image-alt', 'control-name', 'page-language'].every((r) => found.includes(r)) && (await page.$eval('[data-testid="check-score"]', (e) => e.innerText)).includes('4 errors'))
   await page.waitForFunction(() => { const i = document.querySelector('[data-testid="check-image"]'); return !!i && i.complete && i.naturalWidth > 100 }, { timeout: 10000 }).catch(() => undefined)
   ok('the picture of the first screen is drawn', await page.$eval('[data-testid="check-image"]', (i) => i.complete && i.naturalWidth > 100))
-  ok('the picture is enlarged to the page width, above what the rules found', await page.evaluate(() => { const i = document.querySelector('[data-testid="check-image"]'); const f = document.querySelector('[data-testid="check-findings"]'); return i.getBoundingClientRect().width >= document.querySelector('[data-testid="proto-checks"]').getBoundingClientRect().width - 2 && !!(i.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) }))
+  ok('the picture is on the page, as wide as the cards, and what the rules found is in the drawer', await page.evaluate(() => { const i = document.querySelector('[data-testid="check-image"]'); const f = document.querySelector('[data-testid="check-findings"]'); return !i.closest('.cds--modal') && !!f.closest('.cds--modal.is-visible') && i.getBoundingClientRect().width >= document.querySelector('[data-testid="proto-card-why"]').parentElement.getBoundingClientRect().width - 2 }))
+  ok('the Rendered checks card shows the totals: four errors', await page.evaluate(() => document.querySelector('[data-testid="check-card-errors"]')?.innerText === '4' && !!document.querySelector('[data-testid="check-card-warnings"]')))
   await page.goto(`${BASE}/timbre/gallery/${good.id}`, { waitUntil: 'networkidle0' })
+  await openChecks(page)
   await click(page, 'check-run')
   await page.waitForSelector('[data-testid="check-clean"]', { timeout: 60000 })
   ok('the page built from the design system scores 100 with nothing found', (await page.$eval('[data-testid="check-score"]', (e) => e.innerText)).includes('Score 100'))
@@ -562,6 +570,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   // The chart rules on a real page, then the prototype is removed again so the counts below stay as they were.
   const charted = await (await api('POST', '/timbre/prototypes', { title: 'Charts page', url: `${origin}/charts.html`, pattern: 'Report', status: 'exploring', tags: [] })).json()
   await page.goto(`${BASE}/timbre/gallery/${charted.id}`, { waitUntil: 'networkidle0' })
+  await openChecks(page)
   await click(page, 'check-run')
   await page.waitForSelector('[data-testid="check-score"]', { timeout: 60000 })
   const chartCounts = { alt: await count('chart-text-alternative'), legend: await count('chart-legend'), zero: await count('bars-from-zero'), pie: await count('pie-slices') }
@@ -590,6 +599,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.waitForSelector('[data-testid^="custom-rule-"]', { timeout: 8000 })
   ok('the saved rule is listed with its limit', (await text(page)).includes('Larger targets') && (await text(page)).includes('Larger touch targets: 44'))
   await page.goto(`${BASE}/timbre/gallery/${bad.id}`, { waitUntil: 'networkidle0' })
+  await openChecks(page)
   await page.waitForSelector('[data-testid="check-findings"]', { timeout: 8000 })
   const custom = (await (await api('GET', '/timbre/rules')).json()).custom[0]
   ok('the flawed page now shows the new rule flagged on it with no new check (2 controls under 44)', (await count(`custom:${custom.id}`)) === 2)
@@ -598,9 +608,11 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await click(page, 'set-aside-page-language')
   await page.waitForSelector('#exception-reason', { timeout: 8000 })
   await page.type('#exception-reason', 'A prototype that will never ship')
+  ok('the drawer closes for the form, so only one dialog is open', await page.evaluate(() => document.querySelectorAll('.cds--modal.is-visible').length === 1 && !document.querySelector('.cds--modal.is-visible [data-testid="proto-checks"]')))
   await modalButton(page, 'Set aside')
+  await page.waitForSelector('.cds--modal.is-visible [data-testid="proto-checks"]', { timeout: 8000 })
   await page.waitForSelector('[data-testid="excepted-reason-page-language"]', { timeout: 8000 })
-  ok('a rule set aside is still listed, with its reason, and no longer counts as an error', (await text(page)).includes('A prototype that will never ship') && errorsBefore.includes('4 errors') && (await page.$eval('[data-testid="check-score"]', (e) => e.innerText)).includes('3 errors'))
+  ok('the drawer opens again on saving, and a rule set aside is still listed, with its reason, and no longer counts as an error', (await text(page)).includes('A prototype that will never ship') && errorsBefore.includes('4 errors') && (await page.$eval('[data-testid="check-score"]', (e) => e.innerText)).includes('3 errors'))
   await page.goto(`${BASE}/timbre/rules`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid^="exception-"]', { timeout: 8000 })
   ok('the exception is listed on the Rules page with its prototype and end date', (await text(page)).includes('Flawed page') && (await text(page)).includes('Until'))
@@ -617,6 +629,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   // A page that cannot be reached says why and keeps nothing.
   const lost = await (await api('POST', '/timbre/prototypes', { title: 'Missing page', url: 'http://127.0.0.1:9/none.html', status: 'exploring', tags: [] })).json()
   await page.goto(`${BASE}/timbre/gallery/${lost.id}`, { waitUntil: 'networkidle0' })
+  await openChecks(page)
   await click(page, 'check-run')
   await page.waitForSelector('[data-testid="check-error"]', { timeout: 60000 })
   ok('a page that cannot be opened says so and leaves no score', (await text(page)).includes('could not be opened') && !(await page.$('[data-testid="check-score"]')))

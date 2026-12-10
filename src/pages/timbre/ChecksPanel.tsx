@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, InlineNotification, Tag } from '@carbon/react'
-import { Renew } from '@carbon/icons-react'
+import { ArrowRight, Renew } from '@carbon/icons-react'
 import { friendlyMessage, type TimbreCheck, type TimbreRule } from '../../api/client'
 import { useCheckTimbrePrototype, useTimbreCheckImage, useTimbreChecks, useTimbreRules } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
@@ -37,24 +37,53 @@ function Findings({ check, rules, canSetAside, onSetAside }: { check: TimbreChec
   )
 }
 
-// A prototype's rendered checks: the picture of the page from the newest check, enlarged, first; then running one (owners and editors), the score and the findings of the newest, and the earlier scores.
-export function ChecksPanel({ id, title, canRun, isOwner, enabled }: { id: string; title: string; canRun: boolean; isOwner: boolean; enabled: boolean }) {
+// The picture of the page from its newest check, enlarged on the prototype's page; a placeholder until it has been checked.
+export function CheckPicture({ id, enabled }: { id: string; enabled: boolean }) {
+  const checks = useTimbreChecks(id, enabled)
+  const latest = checks.data?.checks[0]
+  const image = useTimbreCheckImage(id, latest?.hasImage ? latest.id : undefined, enabled)
+  if (!checks.data) return null
+  if (!latest?.hasImage) return <div className={styles.noImage} data-testid="check-no-image"><p className={styles.itemText}>A picture of the page shows here once it has been checked.</p></div>
+  if (!image.data) return <SkeletonRegion label="Loading the picture of the page"><SkeletonCard lines={6} /></SkeletonRegion>
+  return <img className={styles.checkImage} src={image.data} alt="The first screen of the page when it was last checked" data-testid="check-image" />
+}
+
+// The Rendered checks card: the newest check's totals (a rule set aside does not count) and the link to the drawer with everything else.
+export function CheckSummary({ id, enabled, onOpen }: { id: string; enabled: boolean; onOpen: () => void }) {
+  const checks = useTimbreChecks(id, enabled)
+  const latest = checks.data?.checks[0]
+  return (
+    <>
+      {!checks.data ? (
+        <SkeletonCard lines={2} />
+      ) : latest ? (
+        <>
+          <dl className={styles.checkCounts} data-testid="check-card-counts">
+            <div><dt>Errors</dt><dd data-testid="check-card-errors">{latest.errors}</dd></div>
+            <div><dt>Warnings</dt><dd data-testid="check-card-warnings">{latest.warnings}</dd></div>
+            <div><dt>Score</dt><dd data-testid="check-card-score">{latest.score}</dd></div>
+          </dl>
+          <p className={styles.protoEmpty}>Checked {when(latest.checkedAt)}</p>
+        </>
+      ) : (
+        <p className={styles.protoEmpty} data-testid="check-card-none">Not checked yet.</p>
+      )}
+      <div><Button kind="ghost" size="sm" renderIcon={ArrowRight} className={styles.viewDetails} data-testid="proto-checks-open" onClick={onOpen}>View details</Button></div>
+    </>
+  )
+}
+
+// A prototype's rendered checks, the drawer's content: running one (owners and editors), the score and the findings of the newest, and the earlier scores.
+// `onSetAside`, when given, hands Set aside to the caller (the drawer closes, so its form is not a dialog inside a dialog); without it the form opens here.
+export function ChecksPanel({ id, title, canRun, isOwner, enabled, onSetAside }: { id: string; title: string; canRun: boolean; isOwner: boolean; enabled: boolean; onSetAside?: (rule: string, title: string) => void }) {
   const checks = useTimbreChecks(id, enabled)
   const rules = useTimbreRules(enabled)
   const run = useCheckTimbrePrototype()
   const [aside, setAside] = useState<{ rule: string; title: string } | null>(null)
   const list = checks.data?.checks ?? []
   const latest = list[0]
-  const image = useTimbreCheckImage(id, latest?.hasImage ? latest.id : undefined, enabled)
   return (
-    <section aria-labelledby="proto-checks-title" className={styles.group} data-testid="proto-checks">
-      {checks.data && (latest?.hasImage
-        ? image.data
-          ? <img className={styles.checkImage} src={image.data} alt="The first screen of the page when it was last checked" data-testid="check-image" />
-          : <SkeletonRegion label="Loading the picture of the page"><SkeletonCard lines={6} /></SkeletonRegion>
-        : <div className={styles.noImage} data-testid="check-no-image"><p className={styles.itemText}>A picture of the page shows here once it has been checked.</p></div>)}
-      <div className={styles.checksHead}>
-        <h2 id="proto-checks-title" className={styles.groupTitle}>Rendered checks</h2>
+    <section aria-label="Rendered checks" className={styles.group} data-testid="proto-checks">
       {canRun && (
         <div className={styles.actions}>
           <Button kind={latest ? 'tertiary' : 'primary'} size="md" renderIcon={Renew} disabled={run.isPending} data-testid="check-run" onClick={() => run.mutate(id)}>
@@ -62,7 +91,6 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled }: { id: strin
           </Button>
         </div>
       )}
-      </div>
       <p className={styles.itemText}>Harmonic opens the page in its own browser and measures colors, sizes, names and structure against the core rules. It reads no text from the page, and it can only open public web addresses.</p>
       {run.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not checked" subtitle={friendlyMessage(run.error)} data-testid="check-error" />}
       {checks.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(checks.error)} />}
@@ -76,7 +104,7 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled }: { id: strin
             <span className={styles.itemText}>Checked {when(latest.checkedAt)}{latest.checkedByName ? ` by ${latest.checkedByName}` : ''} against {latest.dsVersion ? `design system version ${latest.dsVersion}` : 'the core colors (nothing released yet)'}, rules {latest.rulePack}.</span>
           </div>
           {latest.truncated && <InlineNotification hideCloseButton lowContrast kind="info" title="A large page" subtitle="This page has more elements than a check reads, so the counts are a minimum." />}
-          <Findings check={latest} rules={rules.data?.rules ?? []} canSetAside={isOwner} onSetAside={(rule, t) => setAside({ rule, title: t })} />
+          <Findings check={latest} rules={rules.data?.rules ?? []} canSetAside={isOwner} onSetAside={(rule, t) => (onSetAside ? onSetAside(rule, t) : setAside({ rule, title: t }))} />
           {list.length > 1 && (
             <div data-testid="check-history">
               <h3 className={styles.itemName}>Earlier checks</h3>

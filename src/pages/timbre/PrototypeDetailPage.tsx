@@ -5,14 +5,20 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { friendlyMessage } from '../../api/client'
 import { useDeleteTimbrePrototype, useMe, useTimbrePrototype } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
-import { ChecksPanel } from './ChecksPanel'
+import { CheckPicture, CheckSummary, ChecksPanel } from './ChecksPanel'
+import { ExceptionForm } from './ExceptionForm'
+import { RightPanel } from '../../components/RightPanel'
 import { PrototypeForm } from './PrototypeForm'
 import { STATUS_LABEL } from './statusLabels'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
 
 // One prototype (layout of 2026-12-10): the pattern it shows above its title, a summary, the facts in one line and the link that opens it in a new tab; three cards (why it is useful,
-// design principles, ways to extend); then the page's picture from its latest check, enlarged, with what the rules found under it. Owners and editors change or remove it.
+// where it is used, and the rendered checks' totals with View details, which opens everything the checks found in a drawer); then the page's picture from its latest check, enlarged.
+// Owners and editors change or remove it. (Where it's used is stored as `principles`, its first name.)
+// How long the drawer takes to close; the Set aside form opens after it, because the closing drawer hands focus back to the page and would take it from the form.
+const CLOSE_MS = 300
+
 export function PrototypeDetailPage() {
   const { id } = useParams()
   const me = useMe()
@@ -22,6 +28,9 @@ export function PrototypeDetailPage() {
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [checksOpen, setChecksOpen] = useState(false)
+  // Set aside, from the drawer: the drawer closes for the form and opens again after it, so only one dialog is ever open.
+  const [aside, setAside] = useState<{ rule: string; title: string } | null>(null)
   if (!me.data) return null
   if (!access) return <TimbreNotFound />
   if (proto.isError) return <TimbreNotFound />
@@ -63,10 +72,14 @@ export function PrototypeDetailPage() {
           </header>
           <div className={styles.protoCards}>
             {card('proto-card-why', "Why it's useful", p.why ? <p className={styles.protoText}>{p.why}</p> : <p className={styles.protoEmpty}>{empty}</p>)}
-            {card('proto-card-principles', 'Design principles', points(p.principles))}
-            {card('proto-card-extend', 'Ways to extend', points(p.waysToExtend))}
+            {card('proto-card-principles', "Where it's used", points(p.principles))}
+            {card('proto-card-checks', 'Rendered checks', <CheckSummary id={p.id} enabled={!!access} onOpen={() => setChecksOpen(true)} />)}
           </div>
-          <ChecksPanel id={p.id} title={p.title} canRun={canEdit} isOwner={access === 'owner'} enabled={!!access} />
+          <CheckPicture id={p.id} enabled={!!access} />
+          <RightPanel open={checksOpen} wide heading="Rendered checks" label={p.title} onClose={() => setChecksOpen(false)}>
+            {checksOpen && <ChecksPanel id={p.id} title={p.title} canRun={canEdit} isOwner={access === 'owner'} enabled={!!access} onSetAside={(rule, title) => { setChecksOpen(false); setTimeout(() => setAside({ rule, title }), CLOSE_MS) }} />}
+          </RightPanel>
+          {aside && <ExceptionForm rule={aside.rule} ruleTitle={aside.title} prototypeId={p.id} prototypeTitle={p.title} onClose={() => { setAside(null); setChecksOpen(true) }} />}
           {canEdit && <div><Button kind="danger--ghost" size="md" data-testid="proto-remove" onClick={() => setRemoving(true)}>Remove from the gallery</Button></div>}
         </>
       )}
