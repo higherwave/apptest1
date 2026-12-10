@@ -2036,6 +2036,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the team has connected (token files, packages and component folders known from the imports that read them, with their health; Storybook links), the latest imports, and the import in force. Everyone with Harmonic access may read. */
+        get: operations["listTimbreSources"];
+        put?: never;
+        /** Saves a Storybook link so people can find it. Harmonic never fetches it. Owners and editors. */
+        post: operations["addTimbreStorybook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes a source from the list (an import that read it is kept). Owners and editors. */
+        delete: operations["removeTimbreSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Uploads the results file `design-rules import` wrote on the team's machine (token values, component names and import paths, problems; never code). It is read strictly and refused whole when it is the wrong shape or holds anything but plain design data (422 invalid_import, with the problems). At most 1 MB (422 too_large). Owners and editors. */
+        post: operations["uploadTimbreImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One import with its review - each core token found, the draft's value now, what would be refused, the colour pairs as the draft would stand, and why submitting would be refused. Everyone with Harmonic access may read. */
+        get: operations["getTimbreImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/imports/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes the import's token values the draft (the draft becomes exactly what was imported) and asks for version approval. Refused with 409 while the import has blockers, a version is already waiting, or no one is named to approve a stage; a refused submit leaves the draft as it was. Owners only. */
+        post: operations["submitTimbreImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/prototypes": {
         parameters: {
             query?: never;
@@ -4213,6 +4299,88 @@ export interface components {
                 id: string;
                 title: string;
             }[];
+        };
+        TimbreSource: {
+            id: string;
+            /** @enum {string} */
+            kind: "tokens" | "package" | "folder" | "storybook";
+            /** @description A token file's name, a package's name, a folder's import path, or a Storybook link's label. */
+            name: string;
+            /** @description Storybook only. */
+            url: string | null;
+            /** @description What the latest import found in it. */
+            summary: {
+                version?: string;
+                read?: number;
+                components?: number;
+                problems?: number;
+            };
+            lastImportId: string | null;
+            /** Format: date-time */
+            lastImportedAt: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TimbreStorybookInput: {
+            name: string;
+            /** @description An https:// link. */
+            url: string;
+        };
+        TimbreImportSummary: {
+            id: string;
+            /**
+             * @description The known system the components were recognised as.
+             * @enum {string|null}
+             */
+            system: "carbon" | "shadcn" | null;
+            problems: number;
+            /** @enum {string} */
+            status: "uploaded" | "submitted";
+            /** Format: date-time */
+            uploadedAt: string;
+            uploadedBy: string | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** @description Core tokens found (not left at the core default). */
+            tokenCount: number;
+            componentCount: number;
+        };
+        TimbreSources: {
+            sources: components["schemas"]["TimbreSource"][];
+            imports: components["schemas"]["TimbreImportSummary"][];
+            /** @description The latest submitted import, whose system is the workspace's source. */
+            current: components["schemas"]["TimbreImportSummary"] | null;
+        };
+        /** @description The results file of `design-rules import` (format 1). Its exact shape is checked by readImportFile in @higherwave/design-rules. */
+        TimbreImportFile: {
+            /** @enum {integer} */
+            harmonicImport: 1;
+            tokens: Record<string, never> | null;
+            components: Record<string, never>[];
+            system: string | null;
+        };
+        TimbreTokenReview: {
+            id: string;
+            name: string;
+            value: string;
+            /** @enum {string} */
+            how: "set" | "mapped" | "found" | "derived" | "default";
+            from: string | null;
+            note: string | null;
+            /** @description The draft's value now. */
+            current: string;
+            /** @description Whether submitting changes the draft for this token. */
+            changes: boolean;
+            /** @description Why the value would be refused, in words. */
+            refused: string | null;
+        };
+        TimbreImport: components["schemas"]["TimbreImportSummary"] & {
+            file: components["schemas"]["TimbreImportFile"];
+            fileProblems: string[];
+            tokens: components["schemas"]["TimbreTokenReview"][];
+            contrast: components["schemas"]["TimbreContrast"][];
+            /** @description Why submitting would be refused right now; empty when it can go ahead. */
+            blockers: string[];
         };
         TimbrePrototype: {
             id: string;
@@ -10173,6 +10341,157 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    listTimbreSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sources and imports. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreSources"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    addTimbreStorybook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimbreStorybookInput"];
+            };
+        };
+        responses: {
+            /** @description The source. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreSource"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    removeTimbreSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    uploadTimbreImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimbreImportFile"];
+            };
+        };
+        responses: {
+            /** @description The import, with its review. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreImport"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getTimbreImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreImport"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    submitTimbreImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import, now submitted. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreImport"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listTimbrePrototypes: {

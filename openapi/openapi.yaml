@@ -2739,6 +2739,96 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /timbre/sources:
+    get:
+      operationId: listTimbreSources
+      summary: What the team has connected (token files, packages and component folders known from the imports that read them, with their health; Storybook links), the latest imports, and the import in force. Everyone with Harmonic access may read.
+      responses:
+        '200':
+          description: The sources and imports.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreSources' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addTimbreStorybook
+      summary: Saves a Storybook link so people can find it. Harmonic never fetches it. Owners and editors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimbreStorybookInput' }
+      responses:
+        '201':
+          description: The source.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreSource' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/sources/{id}:
+    delete:
+      operationId: removeTimbreSource
+      summary: Removes a source from the list (an import that read it is kept). Owners and editors.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/imports:
+    post:
+      operationId: uploadTimbreImport
+      summary: Uploads the results file `design-rules import` wrote on the team's machine (token values, component names and import paths, problems; never code). It is read strictly and refused whole when it is the wrong shape or holds anything but plain design data (422 invalid_import, with the problems). At most 1 MB (422 too_large). Owners and editors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TimbreImportFile' }
+      responses:
+        '201':
+          description: The import, with its review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreImport' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/imports/{id}:
+    get:
+      operationId: getTimbreImport
+      summary: One import with its review - each core token found, the draft's value now, what would be refused, the colour pairs as the draft would stand, and why submitting would be refused. Everyone with Harmonic access may read.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The import.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreImport' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/imports/{id}/submit:
+    post:
+      operationId: submitTimbreImport
+      summary: Makes the import's token values the draft (the draft becomes exactly what was imported) and asks for version approval. Refused with 409 while the import has blockers, a version is already waiting, or no one is named to approve a stage; a refused submit leaves the draft as it was. Owners only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '202':
+          description: The import, now submitted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreImport' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /timbre/prototypes:
     get:
       operationId: listTimbrePrototypes
@@ -5594,6 +5684,88 @@ components:
             properties:
               id: { type: string }
               title: { type: string }
+    TimbreSource:
+      type: object
+      required: [id, kind, name, url, summary, lastImportId, lastImportedAt, updatedAt]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [tokens, package, folder, storybook] }
+        name: { type: string, description: "A token file's name, a package's name, a folder's import path, or a Storybook link's label." }
+        url: { type: [string, 'null'], description: 'Storybook only.' }
+        summary:
+          type: object
+          description: What the latest import found in it.
+          properties:
+            version: { type: string }
+            read: { type: integer }
+            components: { type: integer }
+            problems: { type: integer }
+        lastImportId: { type: [string, 'null'] }
+        lastImportedAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TimbreStorybookInput:
+      type: object
+      required: [name, url]
+      properties:
+        name: { type: string, maxLength: 200 }
+        url: { type: string, maxLength: 2000, description: 'An https:// link.' }
+    TimbreImportSummary:
+      type: object
+      required: [id, system, problems, status, uploadedAt, uploadedBy, submittedAt, tokenCount, componentCount]
+      properties:
+        id: { type: string }
+        system: { type: [string, 'null'], enum: [carbon, shadcn, null], description: 'The known system the components were recognised as.' }
+        problems: { type: integer }
+        status: { type: string, enum: [uploaded, submitted] }
+        uploadedAt: { type: string, format: date-time }
+        uploadedBy: { type: [string, 'null'] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        tokenCount: { type: integer, description: 'Core tokens found (not left at the core default).' }
+        componentCount: { type: integer }
+    TimbreSources:
+      type: object
+      required: [sources, imports, current]
+      properties:
+        sources: { type: array, items: { $ref: '#/components/schemas/TimbreSource' } }
+        imports: { type: array, items: { $ref: '#/components/schemas/TimbreImportSummary' } }
+        current:
+          description: The latest submitted import, whose system is the workspace's source.
+          oneOf:
+            - { $ref: '#/components/schemas/TimbreImportSummary' }
+            - { type: 'null' }
+    TimbreImportFile:
+      type: object
+      description: The results file of `design-rules import` (format 1). Its exact shape is checked by readImportFile in @higherwave/design-rules.
+      required: [harmonicImport, tokens, components, system]
+      properties:
+        harmonicImport: { type: integer, enum: [1] }
+        tokens: { type: [object, 'null'] }
+        components: { type: array, items: { type: object } }
+        system: { type: [string, 'null'] }
+    TimbreTokenReview:
+      type: object
+      required: [id, name, value, how, from, note, current, changes, refused]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        value: { type: string }
+        how: { type: string, enum: [set, mapped, found, derived, default] }
+        from: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        current: { type: string, description: "The draft's value now." }
+        changes: { type: boolean, description: 'Whether submitting changes the draft for this token.' }
+        refused: { type: [string, 'null'], description: 'Why the value would be refused, in words.' }
+    TimbreImport:
+      allOf:
+        - { $ref: '#/components/schemas/TimbreImportSummary' }
+        - type: object
+          required: [file, fileProblems, tokens, contrast, blockers]
+          properties:
+            file: { $ref: '#/components/schemas/TimbreImportFile' }
+            fileProblems: { type: array, items: { type: string } }
+            tokens: { type: array, items: { $ref: '#/components/schemas/TimbreTokenReview' } }
+            contrast: { type: array, items: { $ref: '#/components/schemas/TimbreContrast' } }
+            blockers: { type: array, items: { type: string }, description: 'Why submitting would be refused right now; empty when it can go ahead.' }
     TimbrePrototype:
       type: object
       required: [id, title, url, product, pattern, usageNotes, status, tags, ownerId, ownerName, createdAt, updatedAt, check]

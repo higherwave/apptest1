@@ -75,7 +75,7 @@ registerApprovalSubject({
   },
 })
 
-async function openProposalId(db: Queryable, workspaceId: string): Promise<string | null> {
+export async function openProposalId(db: Queryable, workspaceId: string): Promise<string | null> {
   return ((await db.query(`select subject_id from core.approval_requests where workspace_id = $1 and subject_type = $2 and status = 'open' limit 1`, [workspaceId, DS_SUBJECT])).rows[0]?.subject_id as string | undefined) ?? null
 }
 

@@ -53,7 +53,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   CannotUndo, getBoard, getStory, moveStory, NoBoard, NothingToUndo, patchStory, saveChecklist, StoryNotFound, StoryVersionConflict, undoMove, UnknownChecklistItem,
 } from './stories.js'
@@ -76,6 +76,7 @@ import { acceptProposal, dismissProposal, ProposalMissing, proposeAreas } from '
 import { AreaConflict, AreaDuplicate, AreaMissing, AreaSimilar, createArea, listAreas, mergeAreas, retireArea, updateArea } from './areas.js'
 import { CaptureError, capturePreflight, makeCapture, type CaptureService } from './capture.js'
 import { makeCheck } from './timbre-check.js'
+import { addStorybook, getImport, listTimbreSources, MAX_IMPORT_BYTES, removeTimbreSource, submitImport, uploadImport } from './timbre-import.js'
 import { exportFileName, launchRecordHtml } from './launch-export.js'
 import { requirementsHtml, storyboardHtml } from './launch-documents.js'
 import { launchSuccess } from './launch-success.js'
@@ -1421,7 +1422,7 @@ export function createApp(options: AppOptions = {}) {
       return await run()
     } catch (err) {
       if (err instanceof TimbreNotFound) throw new ApiError(404, 'not_found', 'Not found.')
-      if (err instanceof TimbreRefused) throw new ApiError(err.code === 'invalid_value' || err.code === 'contrast' ? 422 : 409, err.code === 'invalid_value' ? 'validation_failed' : err.code, err.message, err.field, err.extra)
+      if (err instanceof TimbreRefused) throw new ApiError(err.code === 'invalid_value' || err.code === 'contrast' || err.code === 'invalid_import' ? 422 : 409, err.code === 'invalid_value' ? 'validation_failed' : err.code, err.message, err.field, err.extra)
       throw err
     }
   }
@@ -1563,6 +1564,49 @@ export function createApp(options: AppOptions = {}) {
     c.header('Cache-Control', 'private, no-store')
     return c.json(await listPrototypes(getDb(), c.get('ctx'), { status: q('status'), owner: q('owner'), product: q('product'), pattern: q('pattern'), tag: q('tag'), q: q('q') }))
   })
+  // Connecting and importing a team's design system (step 2b, timbre-import.ts): only the results file `design-rules import` wrote on their machine is uploaded.
+  app.get('/timbre/sources', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await listTimbreSources(getDb(), c.get('ctx')))
+  })
+  app.post('/timbre/sources', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    const input = parseBody(timbreStorybookSchema, await readJson(c))
+    return c.json(await addStorybook(getDb(), c.get('ctx'), input), 201)
+  })
+  app.delete('/timbre/sources/:id', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    const id = c.req.param('id') ?? ''
+    if (!UUID.test(id)) throw new ApiError(404, 'not_found', 'Not found.')
+    await timbreErrors(() => removeTimbreSource(getDb(), c.get('ctx'), id))
+    return c.body(null, 204)
+  })
+  app.post('/timbre/imports', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    const text = await c.req.text()
+    if (text.length > MAX_IMPORT_BYTES) throw new ApiError(422, 'too_large', 'The import file is larger than 1 MB. Import fewer packages or folders at a time.')
+    let body: unknown
+    try { body = JSON.parse(text) } catch { throw new ApiError(422, 'invalid_import', 'The file is not a Harmonic import (not JSON): make it with design-rules import.') }
+    return c.json(await timbreErrors(() => uploadImport(getDb(), c.get('ctx'), body)), 201)
+  })
+  const importId = (c: Context) => {
+    const id = c.req.param('id') ?? ''
+    if (!UUID.test(id)) throw new ApiError(404, 'not_found', 'Not found.')
+    return id
+  }
+  app.get('/timbre/imports/:id', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await timbreErrors(() => getImport(getDb(), c.get('ctx'), importId(c))))
+  })
+  app.post('/timbre/imports/:id/submit', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const detail = await timbreErrors(() => submitImport(getDb(), c.get('ctx'), importId(c)))
+    await tellApproval(c.get('ctx'))
+    return c.json(detail, 202)
+  })
+
   app.post('/timbre/prototypes', withContext, async (c) => {
     await timbreOnly(c, 'edit')
     const input = parseBody(timbrePrototypeSchema, await readJson(c))
