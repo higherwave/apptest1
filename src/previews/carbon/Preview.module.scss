@@ -1,0 +1,127 @@
+@use '../../tokens' as tokens;
+
+// Layout for the Carbon slot previews: Carbon's components and Signal Flow's theme do the rest.
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-md);
+  padding: var(--at-space-lg);
+}
+
+// A slot that opens over the page (a panel, a dialog) needs room in the frame, which only grows to what is in the flow.
+.overlay {
+  min-block-size: 34rem;
+}
+
+.title {
+  @include tokens.role('heading-1');
+}
+
+.description {
+  @include tokens.role('page-description');
+  color: var(--at-muted);
+}
+
+.heading {
+  @include tokens.role('heading-section');
+}
+
+.muted {
+  @include tokens.role('body-md');
+  color: var(--at-muted);
+}
+
+.body {
+  @include tokens.role('body-md');
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-sm);
+}
+
+.between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--at-space-md);
+}
+
+.end {
+  text-align: end;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--at-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  block-size: 100%;
+}
+
+.cardTitle {
+  @include tokens.role('heading-3');
+}
+
+.figure {
+  // not-a-heading: a key figure's value is a number, not a heading
+  @include tokens.role('display-sm');
+}
+
+.label {
+  @include tokens.role('label-md');
+  color: var(--at-muted);
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-lg);
+  max-inline-size: 18rem;
+}
+
+.wizard {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  gap: var(--at-space-xl);
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-md);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-xxl) var(--at-space-lg);
+  text-align: center;
+}
+
+.live {
+  @include tokens.role('body-md');
+  color: var(--at-muted);
+}
+
+.sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

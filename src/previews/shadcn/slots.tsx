@@ -1,0 +1,527 @@
+import { Fragment, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-react'
+import {
+  Alert, AlertDescription, AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
+  AlertDialogTitle, Avatar, AvatarFallback, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Collapsible, CollapsibleContent,
+  CollapsibleTrigger, Input, Label, Progress, RadioGroup, RadioGroupItem, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Separator, Sheet,
+  SheetClose, SheetContent, SheetHeader, SheetTitle, Skeleton, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsList,
+  TabsTrigger, Textarea, AlertTitle,
+} from '@/components/ui'
+import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
+import { STATE_TEXT, flag, list, num, text } from '../protocol'
+
+// The 18 starter slots drawn with the Tailwind + shadcn/ui starter (vendor/design-rules/starters/shadcn), following its mappings. Each takes
+// the slot's props (sample data) and the state to show. Interactions work (sort, expand, select, choose) so a reviewer can try them.
+export type SlotProps = { props: Record<string, PropValue>; state: SlotState; nested?: PatternNode[]; render: (node: PatternNode, state: SlotState) => ReactNode }
+
+type Row = Record<string, PropValue>
+type Column = { key: string; label: string; sortable: boolean; end: boolean }
+const columnsOf = (v: PropValue | undefined): Column[] => list(v).map((c) => ({ key: text(c.key), label: text(c.label), sortable: flag(c.sortable), end: c.align === 'end' }))
+const cell = (row: Row, key: string) => text(row[key])
+const endClass = (c: Column) => (c.end ? 'text-right' : undefined)
+const many = (rows: Row[], times = 3) => Array.from({ length: times }, () => rows).flat().map((r, i): Row => ({ ...r, id: `${text(r.id)}-${i}` }))
+
+function useSort(rows: Row[]) {
+  const [sort, setSort] = useState<{ key: string; dir: 'ascending' | 'descending' } | null>(null)
+  const sorted = !sort ? rows : [...rows].sort((a, b) => {
+    const x = a[sort.key], y = b[sort.key]
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : text(x).localeCompare(text(y))
+    return sort.dir === 'ascending' ? c : -c
+  })
+  const head = (c: Column) => {
+    const dir = sort?.key === c.key ? sort.dir : undefined
+    if (!c.sortable) return { aria: undefined, label: c.label }
+    const Icon = dir === 'ascending' ? ArrowUp : dir === 'descending' ? ArrowDown : ArrowUpDown
+    return {
+      aria: dir ?? ('none' as const),
+      label: (
+        <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setSort((s) => (s?.key === c.key && s.dir === 'ascending' ? { key: c.key, dir: 'descending' } : { key: c.key, dir: 'ascending' }))}>
+          {c.label}<Icon aria-hidden className="size-4" />
+        </Button>
+      ),
+    }
+  }
+  return { sorted, head }
+}
+
+function Heads({ columns, head, lead }: { columns: Column[]; head: ReturnType<typeof useSort>['head']; lead?: ReactNode }) {
+  return (
+    <TableHeader>
+      <TableRow>
+        {lead}
+        {columns.map((c) => {
+          const h = head(c)
+          return <TableHead key={c.key} aria-sort={h.aria} className={endClass(c)}>{h.label}</TableHead>
+        })}
+      </TableRow>
+    </TableHeader>
+  )
+}
+
+/** What every table shows for its non-data states, or null when it shows rows. */
+function tableState(state: SlotState, render: SlotProps['render'], rows = 5) {
+  if (state === 'loading') return render({ slot: 'loading-skeleton', props: { shape: 'table', rows } }, 'loading')
+  if (state === 'empty') return render({ slot: 'empty-state', props: { title: STATE_TEXT.empty.title, message: STATE_TEXT.empty.message } }, 'default')
+  return null
+}
+
+const errorNote = (state: SlotState) =>
+  state === 'error' && (
+    <Alert variant="destructive"><CircleAlert aria-hidden /><AlertDescription>{STATE_TEXT.error}</AlertDescription></Alert>
+  )
+
+export function PageTitleRegion({ props }: SlotProps) {
+  const tabs = list(props.tabs)
+  return (
+    <header className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{text(props.title)}</h1>
+          {props.description && <p className="text-muted-foreground">{text(props.description)}</p>}
+        </div>
+        {props.primaryAction && <Button>{text(props.primaryAction)}</Button>}
+      </div>
+      {tabs.length > 0 && (
+        <Tabs defaultValue={text(props.selectedTab, text(tabs[0].id))}>
+          <TabsList aria-label={`${text(props.title)} views`}>{tabs.map((t) => <TabsTrigger key={text(t.id)} value={text(t.id)}>{text(t.label)}</TabsTrigger>)}</TabsList>
+        </Tabs>
+      )}
+    </header>
+  )
+}
+
+export function DetailPanel({ props, state, nested, render }: SlotProps) {
+  const [open, setOpen] = useState(state === 'open')
+  return (
+    <div className="min-h-[34rem]">
+      <p className="text-muted-foreground">The list stays behind the panel.</p>
+      {!open && <Button variant="outline" className="mt-4" onClick={() => setOpen(true)}>Open {text(props.title)}</Button>}
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" showCloseButton={false}>
+          <SheetHeader className="flex-row items-center justify-between">
+            <SheetTitle>{text(props.title)}</SheetTitle>
+            <SheetClose asChild><Button variant="ghost" size="icon" aria-label={text(props.closeLabel, 'Close')}><X aria-hidden /></Button></SheetClose>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 px-4">{nested?.map((c, i) => <Fragment key={i}>{render(c, 'default')}</Fragment>)}</div>
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+export function EditBar({ props, state }: SlotProps) {
+  const n = num(props.changes)
+  const saving = state === 'saving'
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted px-4 py-3">
+        <p className="text-sm text-muted-foreground" aria-live="polite">{n} unsaved {n === 1 ? 'change' : 'changes'}</p>
+        <div className="flex gap-2">
+          <Button variant="outline" disabled={saving}>{text(props.cancel)}</Button>
+          <Button disabled={saving}>{saving ? STATE_TEXT.saving : text(props.save)}</Button>
+        </div>
+      </div>
+      {state === 'error' && <Alert variant="destructive"><CircleAlert aria-hidden /><AlertTitle>Not saved</AlertTitle><AlertDescription>{text(props.error, STATE_TEXT.error)}</AlertDescription></Alert>}
+    </div>
+  )
+}
+
+const KIND_ICON = { info: Info, success: CircleCheck, warning: TriangleAlert, error: CircleAlert } as const
+const KIND_WORD = { info: 'Information', success: 'Done', warning: 'Warning', error: 'Error' } as const
+
+export function PageBanner({ props }: SlotProps) {
+  const kind = text(props.kind, 'info') as keyof typeof KIND_ICON
+  const Icon = KIND_ICON[kind] ?? Info
+  const [shown, setShown] = useState(true)
+  if (!shown) return <p className="text-muted-foreground">The banner was dismissed.</p>
+  return (
+    <Alert variant={kind === 'error' ? 'destructive' : 'default'} role={kind === 'error' ? 'alert' : 'status'}>
+      <Icon role="img" aria-label={KIND_WORD[kind]} />
+      <AlertTitle>{text(props.title)}</AlertTitle>
+      <AlertDescription>
+        <p>{text(props.message)}</p>
+        <div className="mt-2 flex gap-2">
+          {props.action && <Button size="sm" variant="outline">{text(props.action)}</Button>}
+          {flag(props.dismissible) && <Button size="sm" variant="ghost" onClick={() => setShown(false)}>Dismiss</Button>}
+        </div>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+export function InlineNotice({ props }: SlotProps) {
+  const kind = text(props.kind, 'info') as 'info' | 'warning' | 'error'
+  const Icon = KIND_ICON[kind] ?? Info
+  return (
+    <div className="flex max-w-sm flex-col gap-2">
+      <Label htmlFor="notice-field">Renews on</Label>
+      <Input id="notice-field" defaultValue="2027-02-01" aria-describedby="notice" aria-invalid={kind === 'error'} />
+      <Alert id="notice" variant={kind === 'error' ? 'destructive' : 'default'} role={kind === 'error' ? 'alert' : 'status'} className="py-2">
+        <Icon role="img" aria-label={KIND_WORD[kind]} />
+        <AlertDescription>{text(props.message)} {text(props.fix)}</AlertDescription>
+      </Alert>
+    </div>
+  )
+}
+
+export function FilterRail({ props, state }: SlotProps) {
+  const facets = list(props.facets)
+  const [on, setOn] = useState<string[]>(state === 'selected' ? list(props.applied).map((a) => `${text(a.facet)}:${text(a.value)}`) : [])
+  if (state === 'empty' || !facets.length) return <p className="text-muted-foreground">No filters for this list.</p>
+  const label = (key: string) => {
+    const [f, v] = key.split(':')
+    return text(list(facets.find((x) => x.id === f)?.options).find((o) => o.value === v)?.label)
+  }
+  return (
+    <aside className="flex max-w-xs flex-col gap-4" aria-label="Filters">
+      {on.length > 0 && <div className="flex flex-wrap gap-2">{on.map((k) => <Badge key={k} variant="secondary">{label(k)}</Badge>)}</div>}
+      <p className="text-sm text-muted-foreground" aria-live="polite">{on.length ? `${on.length} ${on.length === 1 ? 'filter' : 'filters'} on` : 'No filters on'}</p>
+      {facets.map((f, i) => (
+        <Fragment key={text(f.id)}>
+          {i > 0 && <Separator />}
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 text-sm font-medium">{text(f.label)}</legend>
+            {list(f.options).map((o) => {
+              const key = `${text(f.id)}:${text(o.value)}`
+              return (
+                <div key={key} className="flex items-center gap-2">
+                  <Checkbox id={key} checked={on.includes(key)} onCheckedChange={(c) => setOn((x) => (c === true ? [...x, key] : x.filter((y) => y !== key)))} />
+                  <Label htmlFor={key} className="font-normal">{text(o.label)}{o.count !== undefined && <span className="text-muted-foreground"> ({num(o.count)})</span>}</Label>
+                </div>
+              )
+            })}
+          </fieldset>
+        </Fragment>
+      ))}
+      {props.clear && <Button variant="ghost" size="sm" className="self-start" disabled={!on.length} onClick={() => setOn([])}>{text(props.clear)}</Button>}
+    </aside>
+  )
+}
+
+export function DataTableSlot({ props, state, render }: SlotProps) {
+  const columns = columnsOf(props.columns)
+  const rows = list(props.rows)
+  const { sorted, head } = useSort(state === 'many' ? many(rows) : rows)
+  const other = tableState(state, render)
+  return (
+    <div className="flex flex-col gap-3">
+      {errorNote(state)}
+      {state === 'many' && <Input className="max-w-xs" aria-label="Find an account" placeholder="Find an account" />}
+      {other ?? (
+        <Table>
+          <TableCaption className="caption-top text-left text-base font-semibold text-foreground">{text(props.title)}</TableCaption>
+          <Heads columns={columns} head={head} />
+          <TableBody>
+            {sorted.map((r) => (
+              <TableRow key={text(r.id)}>
+                {columns.map((c, i) => <TableCell key={c.key} className={endClass(c)}>{i === 0 && props.open ? <Button variant="link" className="h-auto p-0">{cell(r, c.key)}</Button> : cell(r, c.key)}</TableCell>)}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  )
+}
+
+export function ExpandableTable({ props, state, render }: SlotProps) {
+  const columns = columnsOf(props.columns)
+  const rows = list(props.rows)
+  const { sorted, head } = useSort(state === 'many' ? many(rows) : rows)
+  const [open, setOpen] = useState<string[]>(state === 'expanded' ? [text(rows[1]?.id)] : [])
+  const other = tableState(state, render)
+  return (
+    <div className="flex flex-col gap-3">
+      {errorNote(state)}
+      {other ?? (
+        <Table>
+          <TableCaption className="caption-top text-left text-base font-semibold text-foreground">{text(props.title)}</TableCaption>
+          <Heads columns={columns} head={head} lead={<TableHead className="w-10"><span className="sr-only">Details</span></TableHead>} />
+          {sorted.map((r) => {
+            const id = text(r.id)
+            const isOpen = open.includes(id)
+            return (
+              <Collapsible key={id} asChild open={isOpen} onOpenChange={(o) => setOpen((x) => (o ? [...x, id] : x.filter((y) => y !== id)))}>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>
+                      <CollapsibleTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label={`Show details for ${cell(r, columns[0]?.key ?? 'id')}`}>{isOpen ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}</Button>
+                      </CollapsibleTrigger>
+                    </TableCell>
+                    {columns.map((c) => <TableCell key={c.key} className={endClass(c)}>{cell(r, c.key)}</TableCell>)}
+                  </TableRow>
+                  <CollapsibleContent asChild>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50"><TableCell colSpan={columns.length + 1} className="whitespace-normal">{cell(r, text(props.detailKey))}</TableCell></TableRow>
+                  </CollapsibleContent>
+                </TableBody>
+              </Collapsible>
+            )
+          })}
+        </Table>
+      )}
+    </div>
+  )
+}
+
+export function BulkActionTable({ props, state, render }: SlotProps) {
+  const columns = columnsOf(props.columns)
+  const rows = list(props.rows)
+  const { sorted, head } = useSort(state === 'many' ? many(rows) : rows)
+  const [chosen, setChosen] = useState<string[]>(state === 'selected' ? rows.slice(1, 4).map((r) => text(r.id)) : [])
+  const all = chosen.length === sorted.length && sorted.length > 0
+  const other = tableState(state, render)
+  return (
+    <div className="flex flex-col gap-3">
+      {errorNote(state)}
+      <div className="flex min-h-10 flex-wrap items-center gap-2 rounded-lg border bg-muted px-3 py-2">
+        <p className="mr-auto text-sm" aria-live="polite">{chosen.length ? `${chosen.length} selected` : 'Choose rows to act on them.'}</p>
+        {chosen.length > 0 && list(props.bulkActions).map((a) => <Button key={text(a.label)} size="sm" variant={a.intent === 'danger' ? 'destructive' : 'default'}>{text(a.label)}</Button>)}
+        {chosen.length > 0 && <Button size="sm" variant="ghost" onClick={() => setChosen([])}>Cancel</Button>}
+      </div>
+      {other ?? (
+        <Table>
+          <TableCaption className="caption-top text-left text-base font-semibold text-foreground">{text(props.title)}</TableCaption>
+          <Heads columns={columns} head={head} lead={<TableHead className="w-10"><Checkbox aria-label="Select all rows" checked={all ? true : chosen.length ? 'indeterminate' : false} onCheckedChange={() => setChosen(all ? [] : sorted.map((r) => text(r.id)))} /></TableHead>} />
+          <TableBody>
+            {sorted.map((r) => {
+              const id = text(r.id)
+              const on = chosen.includes(id)
+              return (
+                <TableRow key={id} data-state={on ? 'selected' : undefined}>
+                  <TableCell><Checkbox aria-label={`Select ${cell(r, columns[0]?.key ?? 'id')}`} checked={on} onCheckedChange={() => setChosen((x) => (on ? x.filter((y) => y !== id) : [...x, id]))} /></TableCell>
+                  {columns.map((c) => <TableCell key={c.key} className={endClass(c)}>{cell(r, c.key)}</TableCell>)}
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  )
+}
+
+const TONE = { neutral: 'outline', info: 'secondary', success: 'secondary', warning: 'secondary', error: 'destructive' } as const
+
+export function StatusCardGrid({ props, state, render }: SlotProps) {
+  if (state === 'loading') return render({ slot: 'loading-skeleton', props: { shape: 'cards', rows: 4 } }, 'loading')
+  if (state === 'empty') return render({ slot: 'empty-state', props: { title: STATE_TEXT.empty.title, message: STATE_TEXT.empty.message } }, 'default')
+  const cards = list(props.cards)
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {(state === 'many' ? many(cards, 2) : cards).map((c) => (
+        <li key={text(c.id)}>
+          <Card className="relative h-full transition-colors hover:bg-accent/50">
+            <CardHeader>
+              <CardTitle><h3><a href="#" className="after:absolute after:inset-0 focus-visible:outline-none" onClick={(e) => e.preventDefault()}>{text(c.title)}</a></h3></CardTitle>
+              {c.meta && <CardDescription>{text(c.meta)}</CardDescription>}
+            </CardHeader>
+            <CardContent className="flex flex-col items-start gap-2">
+              {c.status && <Badge variant={TONE[(text(c.statusKind, 'neutral') as keyof typeof TONE)] ?? 'outline'}>{text(c.status)}</Badge>}
+              {c.description && <p className="text-sm">{text(c.description)}</p>}
+            </CardContent>
+          </Card>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const TREND = { up: 'Up', down: 'Down', flat: 'No change' } as const
+
+export function KeyFigures({ props, state }: SlotProps) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {list(props.figures).map((f) => (
+        <Card key={text(f.label)}>
+          <CardHeader>
+            <CardDescription>{text(f.label)}</CardDescription>
+            {state === 'loading' ? <Skeleton className="h-9 w-16" /> : <p className="text-3xl font-semibold tabular-nums">{text(f.value)}</p>}
+          </CardHeader>
+          {state !== 'loading' && f.change && <CardContent className="text-sm text-muted-foreground">{f.trend ? `${TREND[text(f.trend) as keyof typeof TREND]}: ` : ''}{text(f.change)}</CardContent>}
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+export function ChoiceCards({ props, state }: SlotProps) {
+  const [value, setValue] = useState(state === 'selected' || state === 'disabled' ? text(props.selected) : '')
+  return (
+    <div className="flex flex-col gap-3">
+      <p id="choice-label" className="font-medium">{text(props.label)}</p>
+      <RadioGroup aria-labelledby="choice-label" value={value} onValueChange={setValue} disabled={state === 'disabled'} className="grid gap-3 sm:grid-cols-3">
+        {list(props.options).map((o) => (
+          <Label key={text(o.id)} htmlFor={`choice-${text(o.id)}`} className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 font-normal has-[[data-state=checked]]:border-primary has-[[data-disabled]]:cursor-not-allowed has-[[data-disabled]]:opacity-60">
+            <RadioGroupItem id={`choice-${text(o.id)}`} value={text(o.id)} className="mt-0.5" />
+            <span className="flex flex-col gap-1"><span className="font-medium">{text(o.title)}</span>{o.description && <span className="text-sm text-muted-foreground">{text(o.description)}</span>}</span>
+          </Label>
+        ))}
+      </RadioGroup>
+    </div>
+  )
+}
+
+export function ConfirmDialog({ props, state }: SlotProps) {
+  const [open, setOpen] = useState(state !== 'closed')
+  const saving = state === 'saving'
+  return (
+    <div className="min-h-[34rem]">
+      <p className="text-muted-foreground">The page stays behind the dialog.</p>
+      {!open && <Button variant="outline" className="mt-4" onClick={() => setOpen(true)}>{text(props.confirm)}</Button>}
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{text(props.title)}</AlertDialogTitle>
+            <AlertDialogDescription>{text(props.message)}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving}>{text(props.cancel, 'Cancel')}</AlertDialogCancel>
+            <AlertDialogAction variant={flag(props.danger) ? 'destructive' : 'default'} disabled={saving} onClick={(e) => e.preventDefault()}>{saving ? STATE_TEXT.saving : text(props.confirm)}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
+
+const STEP_WORD = { todo: 'To do', current: 'Current', done: 'Done', error: 'Needs a fix' } as const
+
+export function SetupWizard({ props, state, nested, render }: SlotProps) {
+  const steps = list(props.steps)
+  const current = state === 'done' ? steps.length - 1 : Math.max(0, steps.findIndex((s) => s.status === 'current'))
+  const statusOf = (s: Row, i: number): keyof typeof STEP_WORD => (state === 'done' ? 'done' : state === 'error' && i === current ? 'error' : (text(s.status, 'todo') as keyof typeof STEP_WORD))
+  const done = steps.filter((s, i) => statusOf(s, i) === 'done').length
+  return (
+    <div className="grid gap-8 sm:grid-cols-[14rem_1fr]">
+      <ol className="flex flex-col gap-3">
+        {steps.map((s, i) => {
+          const st = statusOf(s, i)
+          return (
+            <li key={text(s.id)} aria-current={i === current && state !== 'done' ? 'step' : undefined} className="flex items-center justify-between gap-2 rounded-md px-2 py-1 aria-[current=step]:bg-accent">
+              <span className="text-sm">{text(s.title)}</span>
+              <Badge variant={st === 'error' ? 'destructive' : st === 'done' ? 'secondary' : 'outline'}>{STEP_WORD[st]}</Badge>
+            </li>
+          )
+        })}
+      </ol>
+      <section className="flex flex-col gap-4" aria-labelledby="step-title">
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">Step {current + 1} of {steps.length}</p>
+          <Progress value={(done / Math.max(1, steps.length)) * 100} aria-label={`${done} of ${steps.length} steps done`} />
+        </div>
+        <h2 id="step-title" className="text-lg font-semibold" tabIndex={-1}>{state === 'done' ? 'All set' : text(steps[current]?.title)}</h2>
+        {state === 'done' ? <p>Your CRM is connected and the health fields are mapped.</p> : nested?.map((c, i) => <Fragment key={i}>{render(c, 'selected')}</Fragment>)}
+        {state === 'error' && <Alert variant="destructive"><CircleAlert aria-hidden /><AlertTitle>This step needs a fix</AlertTitle><AlertDescription>{STATE_TEXT.error}</AlertDescription></Alert>}
+        {state !== 'done' && (
+          <div className="flex gap-2">
+            {props.back && <Button variant="outline" disabled={current === 0}>{text(props.back)}</Button>}
+            {props.next && <Button disabled={state === 'saving'}>{state === 'saving' ? STATE_TEXT.saving : text(props.next)}</Button>}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+export function FormSection({ props, state }: SlotProps) {
+  const off = state === 'disabled' || state === 'saving'
+  return (
+    <form className="flex max-w-lg flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
+      <fieldset className="flex flex-col gap-4" disabled={off}>
+        <legend className="text-lg font-semibold">{text(props.title)}</legend>
+        {props.description && <p className="-mt-2 text-sm text-muted-foreground">{text(props.description)}</p>}
+        {list(props.fields).map((f) => {
+          const id = `field-${text(f.name)}`
+          const label = `${text(f.label)}${flag(f.required) ? ' (required)' : ''}`
+          const invalid = state === 'error' && !!f.error
+          const help = text(f.help) ? `${id}-help` : undefined
+          const err = invalid ? `${id}-error` : undefined
+          const described = [help, err].filter(Boolean).join(' ') || undefined
+          const notes = (
+            <>
+              {help && <p id={help} className="text-sm text-muted-foreground">{text(f.help)}</p>}
+              {err && <p id={err} className="text-sm text-destructive">{text(f.error)}</p>}
+            </>
+          )
+          if (f.kind === 'checkbox') {
+            return <div key={id} className="flex flex-col gap-1"><div className="flex items-center gap-2"><Checkbox id={id} disabled={off} aria-describedby={described} /><Label htmlFor={id} className="font-normal">{label}</Label></div>{notes}</div>
+          }
+          const control =
+            f.kind === 'textarea' ? <Textarea id={id} aria-invalid={invalid} aria-describedby={described} />
+            : f.kind === 'select' ? (
+              <Select disabled={off}>
+                <SelectTrigger id={id} className="w-full" aria-invalid={invalid} aria-describedby={described}><SelectValue placeholder="Choose…" /></SelectTrigger>
+                <SelectContent><SelectItem value="starter">Starter</SelectItem><SelectItem value="growth">Growth</SelectItem></SelectContent>
+              </Select>
+            )
+            : <Input id={id} type={f.kind === 'number' ? 'number' : f.kind === 'date' ? 'date' : 'text'} aria-invalid={invalid} aria-describedby={described} defaultValue={f.kind === 'number' ? 25 : undefined} />
+          return <div key={id} className="flex flex-col gap-2"><Label htmlFor={id}>{label}</Label>{control}{notes}</div>
+        })}
+        {props.submit && <Button type="submit" className="self-start">{state === 'saving' ? STATE_TEXT.saving : text(props.submit)}</Button>}
+      </fieldset>
+    </form>
+  )
+}
+
+export function PeopleAndRoles({ props, state, render }: SlotProps) {
+  const people = list(props.people)
+  const roles = list(props.roles)
+  const [said, setSaid] = useState('')
+  const initials = (n: string) => n.split(' ').map((w) => w[0]).join('').slice(0, 2)
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {state === 'many' ? <Input className="max-w-xs" aria-label="Find a person" placeholder="Find a person" /> : <span />}
+        {props.invite && <Button>{text(props.invite)}</Button>}
+      </div>
+      <p className="sr-only" aria-live="polite">{said}</p>
+      {tableState(state, render, 4) ?? (
+        <Table>
+          <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Role</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {(state === 'many' ? many(people) : people).map((p) => (
+              <TableRow key={text(p.id)}>
+                <TableCell><span className="flex items-center gap-2"><Avatar className="size-7"><AvatarFallback className="text-xs">{initials(text(p.name))}</AvatarFallback></Avatar>{text(p.name)}</span></TableCell>
+                <TableCell>{text(p.email)}</TableCell>
+                <TableCell>
+                  <Select defaultValue={text(p.role)} onValueChange={(v) => setSaid(`${text(p.name)} is now ${text(roles.find((r) => r.id === v)?.label, v).toLowerCase()}.`)}>
+                    <SelectTrigger size="sm" aria-label={`Role for ${text(p.name)}`}><SelectValue /></SelectTrigger>
+                    <SelectContent>{roles.map((r) => <SelectItem key={text(r.id)} value={text(r.id)}>{text(r.label)}</SelectItem>)}</SelectContent>
+                  </Select>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  )
+}
+
+export function EmptyState({ props }: SlotProps) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+      <h2 className="text-lg font-semibold">{text(props.title)}</h2>
+      <p className="max-w-md text-muted-foreground">{text(props.message)}</p>
+      {props.action && <Button className="mt-2">{text(props.action)}</Button>}
+    </div>
+  )
+}
+
+export function LoadingSkeleton({ props }: SlotProps) {
+  const rows = num(props.rows, 5)
+  const shape = text(props.shape, 'table')
+  const bar = 'motion-reduce:animate-none'
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-3">
+      <span className="sr-only">{STATE_TEXT.loading}</span>
+      <div aria-hidden className="flex flex-col gap-3">
+        {shape === 'table' && <><Skeleton className={`h-8 w-full ${bar}`} />{Array.from({ length: rows }, (_, i) => <Skeleton key={i} className={`h-10 w-full ${bar}`} />)}</>}
+        {shape === 'cards' && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: rows }, (_, i) => <Skeleton key={i} className={`h-32 ${bar}`} />)}</div>}
+        {shape === 'panel' && <><Skeleton className={`h-6 w-1/3 ${bar}`} />{Array.from({ length: rows }, (_, i) => <Skeleton key={i} className={`h-4 w-full ${bar}`} />)}</>}
+        {shape === 'form' && Array.from({ length: rows }, (_, i) => <div key={i} className="flex flex-col gap-2"><Skeleton className={`h-4 w-24 ${bar}`} /><Skeleton className={`h-9 w-full ${bar}`} /></div>)}
+      </div>
+    </div>
+  )
+}

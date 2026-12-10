@@ -26,7 +26,7 @@ test('the content security policy refuses everything it does not need', () => {
   assert.deepEqual(policy['object-src'], ["'none'"])
   assert.deepEqual(policy['frame-ancestors'], ["'none'"])
   assert.deepEqual(policy['connect-src'], ["'self'"], 'the app talks only to itself')
-  assert.deepEqual(policy['frame-src'], ['https://www.youtube-nocookie.com'], 'only the privacy-enhanced YouTube player may be embedded (the landing page video)')
+  assert.deepEqual(policy['frame-src'], ["'self'", 'https://www.youtube-nocookie.com'], 'only this site (Harmonic\'s slot previews) and the privacy-enhanced YouTube player (the landing page video) may be embedded')
   assert.deepEqual(policy['base-uri'], ["'self'"])
 })
 
@@ -39,4 +39,22 @@ test('the landing page’s one inline script is allowed by hash, and it is the o
   for (const page of ['about.html', 'privacy.html']) {
     assert.ok(!/<script(?![^>]*\ssrc=)/.test(readFileSync(join(root, 'public', page), 'utf8')), `${page} has an inline script`)
   }
+})
+
+test('the slot preview pages may be framed by this site only, and may fetch, frame and submit nothing', () => {
+  const rule = config.headers.find((h) => h.source === '/preview/(.*)')
+  assert.ok(rule, 'vercel.json needs a header rule for /preview/')
+  assert.ok(config.headers.indexOf(rule) > config.headers.findIndex((h) => h.source === '/(.*)'), 'the preview rule comes after the site-wide one, so its values win')
+  const h = Object.fromEntries(rule.headers.map((x) => [x.key.toLowerCase(), x.value]))
+  const policy = Object.fromEntries(h['content-security-policy'].split(';').map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]))
+  assert.deepEqual(policy['frame-ancestors'], ["'self'"])
+  assert.deepEqual(policy['script-src'], ["'self'"], 'no inline scripts, not even the landing page\'s')
+  assert.deepEqual(policy['connect-src'], ["'none'"], 'a preview draws what it is sent; it calls nothing')
+  assert.deepEqual(policy['frame-src'], ["'none'"])
+  assert.deepEqual(policy['form-action'], ["'none'"])
+  assert.equal(h['x-frame-options'], 'SAMEORIGIN')
+  // The previews run with an opaque origin, so their scripts, styles and fonts are cross-origin requests: the public build files allow them.
+  const assets = config.headers.find((x) => x.source === '/assets/(.*)')
+  assert.equal(assets?.headers.find((x) => x.key === 'Access-Control-Allow-Origin')?.value, '*')
+  assert.ok(config.rewrites.find((r) => r.destination === '/app.html').source.includes('preview/'), 'the preview pages are not rewritten to the app')
 })

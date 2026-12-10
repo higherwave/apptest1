@@ -1,18 +1,72 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "b2d3a23cef0f986714d4f8f5aa39bacdc14c935f",
+  "commit": "691f7d00f93f5632cf2127f26343e95d1bbb4b50",
   "pack": {
     "name": "Carbon with the Airtable layer (Signal Flow)",
-    "version": "dev-b2d3a23",
-    "id": "fb3e718987a5e411cf6ad4f2f459bed6555081de55f7049e5f9989fb3fb6a2be"
+    "version": "dev-691f7d0",
+    "id": "3c8574d8148e51446a1f339b0c263ed37172da569363540b2bd59b90bb616aab"
   },
   "files": {
     "pack/components.json": {
-      "sha256": "4b56c969c7d8f922335805db0fae6068c4b4d3bdfafad76e5440ab8346184d4f"
+      "sha256": "13c46e47657173e973b11cc6d1a0fcaf6825214bbd0447ea15e614e13380598b"
+    },
+    "pack/mappings/bulk-action-table.json": {
+      "sha256": "453a24178c9205a9527e362d922767044ffd5023d0f315a5ae03c0fb9d2268d9"
+    },
+    "pack/mappings/choice-cards.json": {
+      "sha256": "038caa50c05056850c7e51d5274ba79407c307f6a742536a5bc399e4a65a9705"
+    },
+    "pack/mappings/confirm-dialog.json": {
+      "sha256": "a51ecb578b251a098d08ac73f528a779bc6cd738c46c3117dc4714848d6d1d6e"
+    },
+    "pack/mappings/data-table.json": {
+      "sha256": "e9b7f7a20bcd3a242d945b6e289705a501d6467aec699fae37ea7800e817c5c3"
+    },
+    "pack/mappings/detail-panel.json": {
+      "sha256": "3f53ed0eb6b500951f6bd75a5be8b742339a1d6bbdfdc309fc224b13b2b84698"
+    },
+    "pack/mappings/edit-bar.json": {
+      "sha256": "3677888ed03cb9324403dae2da8d78cd503b07eb3172cf4943f73399d179f493"
+    },
+    "pack/mappings/empty-state.json": {
+      "sha256": "1507aa342e010ba6a7c5e38896d3ce906fed44910cae1c8ac1b9115ede423427"
+    },
+    "pack/mappings/expandable-table.json": {
+      "sha256": "e9acdd098e3887e372dcd818b8aa2e2caaaf251b8ca74903bc91ada81b136ca8"
+    },
+    "pack/mappings/filter-rail.json": {
+      "sha256": "c728c1f51b8e3738e909e700233ca92226e79f7b5633c65ed05c8544a872dc9a"
+    },
+    "pack/mappings/form-section.json": {
+      "sha256": "b8d2c0e01322221329e95d014839f8fc02084e72e571081cc3a6566585e94db6"
+    },
+    "pack/mappings/inline-notice.json": {
+      "sha256": "0de75c3db31a83f090c1d368d9da8dc375a21712578cc99b04c14af520bdeddc"
+    },
+    "pack/mappings/key-figures.json": {
+      "sha256": "b6664feff1e8f24b139f093f9178a5f9e430c6d961a8af145f81aa8dbf0bde31"
+    },
+    "pack/mappings/loading-skeleton.json": {
+      "sha256": "cb5d8b70070000a783b586432e4f4c4833d0722d3d341557a407949c88721c45"
+    },
+    "pack/mappings/page-banner.json": {
+      "sha256": "d6a4aaab15db46b823f837d5d293bee8978c45601a328e862322c10c6f7792d1"
+    },
+    "pack/mappings/page-title-region.json": {
+      "sha256": "362a1956e076a32581a57a109c973766bce3fe91e55f3df6c1a72f709bb42366"
+    },
+    "pack/mappings/people-and-roles.json": {
+      "sha256": "c58ba7048abbe6e0d449c9b6be9bd28f732b75fccd5db45fa9a99c8c0492ccad"
+    },
+    "pack/mappings/setup-wizard.json": {
+      "sha256": "481650ee0bf0811bb4f98ad112c7117b9bb6ecc3a48f597a1af80f3b66d865eb"
+    },
+    "pack/mappings/status-card-grid.json": {
+      "sha256": "c8d2b47bd9a11200c831d1b1e295a361d1fceaac856c46cf584ae9901391b3f5"
     },
     "pack/pack.json": {
-      "sha256": "ec2073f7f067cf0eefc060f02dbd128ce76c64a8cd2a9be147d581fe85457746"
+      "sha256": "a7ec6bcbbdd0dd8f59b71d998ee8d6daaabe86e0acc62f3a20b4bf55b04aaa4b"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -66,7 +120,7 @@
       "sha256": "52325cc36b2d68e74386358bf0fcfa61cf4882f52074f0a0f703c20bba67b2b4"
     },
     "packages/cli/cli.js": {
-      "sha256": "2e43ba62d96ace0b3ac8607b3a03078918bf51775dc83cd65f7f0a8c352645f0"
+      "sha256": "01ca29e0ddc53110787a730c5d7e810b71dd8857295b7a7f832d689288b5e237"
     },
     "packages/cli/package.json": {
       "sha256": "44e9c0e9c1da5301f4b3254ccda3a59b8eb9a0972d2abca33f803c55e677945c"
@@ -86,6 +140,12 @@
     "packages/mcp/tools.js": {
       "sha256": "69c04c9452a679ea52a366aa409a6014fc1570953fafc60c51ed7d324b4e1ceb"
     },
+    "packages/rules/color.d.ts": {
+      "sha256": "678b1678d792d98eac991bf6ac6dcab1100608706aa5561fed944911edbff2cb"
+    },
+    "packages/rules/color.js": {
+      "sha256": "ce98a82d3ead6f62206dac19838715eb5859d83efcb680cd03d5eb1d4ae3076a"
+    },
     "packages/rules/config.d.ts": {
       "sha256": "255910ab0182df2584eb0a42811e519707dab12389899e7dc8db766b25827ffe"
     },
@@ -98,20 +158,38 @@
     "packages/rules/contrast.js": {
       "sha256": "f35dcba94e0990602c616b5cdd4d804f12d0c3d77e23583b3af363b48505350f"
     },
+    "packages/rules/coreTokens.d.ts": {
+      "sha256": "20f158ac177a1734748c02b7e47fae0491f37d6147a9204627e40ad65bf2649d"
+    },
+    "packages/rules/coreTokens.js": {
+      "sha256": "1759669ef9a9441ec973946b9353a2ef9c6c6664b11c07e141a3d9ea20be500c"
+    },
+    "packages/rules/importTokens.d.ts": {
+      "sha256": "41d434c65b113dc21d87d8c023c4d8a9722d9f1b8e31f9bab300c17dc94e8bb2"
+    },
+    "packages/rules/importTokens.js": {
+      "sha256": "a0deb81a4a9f7fa9b784b9eadf646af9e3f832d9fdbcaba8652200392db4ce8f"
+    },
     "packages/rules/index.d.ts": {
-      "sha256": "baa0737f4472e7ec5ca2aad205aac09a4af828f46ef046bb5c8dd76b87fc75ff"
+      "sha256": "1b08629fcbcfe8bf50ab5bb845c12cf02d010a03aeb97755bc54989d8b302432"
     },
     "packages/rules/index.js": {
-      "sha256": "51c24c57941f6ccedd934651523eec2a84cef70b36e689df28e54156eea582d1"
+      "sha256": "781133aab8dc0b08031f82a66c6b39fa343c243ee17fa31767010025968b79ec"
+    },
+    "packages/rules/inventory.d.ts": {
+      "sha256": "762ba08090724471be1c3e0cc5b4fd9f49ea80db3a627681fa6e50476aa8eed4"
+    },
+    "packages/rules/inventory.js": {
+      "sha256": "cd99b5f56b94ec1b04f5efba9ef91f17d061a2663ddf048988b196410d491854"
     },
     "packages/rules/pack.d.ts": {
-      "sha256": "8755ea9cf005800bfb3bbb242768f53c772052d750e45b6b8468db7b96af897f"
+      "sha256": "4695a2ce9a68a2a5dec292b96dfd2c0fd9a82e5fff3c618b6af8cba15ab99d65"
     },
     "packages/rules/pack.js": {
-      "sha256": "a001fe94e6bc6f0fe821c59cb321a6ff6d3085340aed1ca13a0df8dc7a3d077a"
+      "sha256": "7baa715366c8a309a6dc7592cf795a8e23e333821c8b78b9a1aaedf66b72536c"
     },
     "packages/rules/package.json": {
-      "sha256": "42950d74e30f0ef4578cef8af3c724a0c6bf95fa43b2579cac037eb848a5c1fe"
+      "sha256": "63346ce9eaf1eaacb8e51200bbcd750eb892fbd03254e82e400b59455aa5100e"
     },
     "packages/rules/rendered.d.ts": {
       "sha256": "95c5fd0c3edda9682d16229edd4eb5d1d0e2aae89c45ea98ff71c15a1e1bfafb"
@@ -125,17 +203,179 @@
     "packages/rules/scss.js": {
       "sha256": "a30b2ff2dd7faab70cde3559bf5a5958ca8a1a0e12f97d62fca59d0731937619"
     },
+    "packages/rules/slots.d.ts": {
+      "sha256": "1d4c58a8fad9a65834c98a1fef12d1c5b0feac9d3949cecbf1e18e432d938803"
+    },
+    "packages/rules/slots.js": {
+      "sha256": "c6d361b09bfd487bd3a00200e26edd1138e68437a52b2aba0ffec8318d5add62"
+    },
     "packages/rules/source.d.ts": {
       "sha256": "75567a73432faf4e204f2761d86d28a8c32e2fadada46177406a4b0e0258bdc2"
     },
     "packages/rules/source.js": {
       "sha256": "222c46cfb99a4c39d8a69351b592cb77888608b32f6c818ac21006ed33552e86"
     },
+    "packages/rules/starterSlots.d.ts": {
+      "sha256": "b080f8cd398f8144130459e8d06ba61c2884661ce6aecf648e58c58629c888d0"
+    },
+    "packages/rules/starterSlots.js": {
+      "sha256": "0d08d5331c52491153cfaab9fbff7d20f73574e33df89d4660ec4484a9552295"
+    },
     "packages/rules/tokens.d.ts": {
       "sha256": "4b324c4afe1ba5f1c4062c96e54e151bbd62ab54f908fb2c8c70a9bfa7d19dbf"
     },
     "packages/rules/tokens.js": {
       "sha256": "17483a92a6bc76ddff625f3d8f0d1764f8a2501ad16fd9a06ee72300221bdb08"
+    },
+    "starters/shadcn/LICENSE-shadcn": {
+      "sha256": "f53ad597976365ac88c30886f0593c2363d5071ce470108a16cd915afc2f2e22"
+    },
+    "starters/shadcn/pack/components.json": {
+      "sha256": "9b450553357d1c5307a38b5c4f30e92a8ac39bde8cc9b213323ded1ed05daf23"
+    },
+    "starters/shadcn/pack/mappings/bulk-action-table.json": {
+      "sha256": "9dc8b90be3aa9ae5a21a23eb1518f43f1da05278fe2c94c93cf5341106ee9c2c"
+    },
+    "starters/shadcn/pack/mappings/choice-cards.json": {
+      "sha256": "47e77cc7ab1b2ed57741708e06d0f19206f4277c62a223e8b033eca19bbd8a31"
+    },
+    "starters/shadcn/pack/mappings/confirm-dialog.json": {
+      "sha256": "b0099ccbb988d8078121b134e9d05e21ca119874fc544c278e9ccfe5ba1848e7"
+    },
+    "starters/shadcn/pack/mappings/data-table.json": {
+      "sha256": "c9c70e77794ab5d53fa4158e2d11e70d8d442114999e47e80d0bf11b1f83cec0"
+    },
+    "starters/shadcn/pack/mappings/detail-panel.json": {
+      "sha256": "ea39d3973cb01603dbfa3b8ef49699685d6b46712965fd08f4642db116822e9c"
+    },
+    "starters/shadcn/pack/mappings/edit-bar.json": {
+      "sha256": "0e1b4a83d654a955100d05db63b113b6b4fa0210b21983138c4d34c40ce0bdef"
+    },
+    "starters/shadcn/pack/mappings/empty-state.json": {
+      "sha256": "b9b73218faf0483e2d3c3086ab3c6e3c3960e48167194b31bc27b72f065f5ef7"
+    },
+    "starters/shadcn/pack/mappings/expandable-table.json": {
+      "sha256": "696b78f031d6a9ae2f15b6d24f0bfd4684aff774f79d63cbf954ef5fdbf4187f"
+    },
+    "starters/shadcn/pack/mappings/filter-rail.json": {
+      "sha256": "63b6236be7e3f5527ab55f6336e1be6ce39759b5c571adb97ccb1e91103f30b6"
+    },
+    "starters/shadcn/pack/mappings/form-section.json": {
+      "sha256": "bdde0715557a41b5f47136f6676d2913a1be27ebe7dc3286800590669f5f8a8e"
+    },
+    "starters/shadcn/pack/mappings/inline-notice.json": {
+      "sha256": "3b29ba3854284c17697dee573285cfdcaee771f3747493757d287af1b5eca5d8"
+    },
+    "starters/shadcn/pack/mappings/key-figures.json": {
+      "sha256": "e7dc0ff1a24cd8c8ca1db08019f50822651fe4ca19b48e3bd2b528d71baf669c"
+    },
+    "starters/shadcn/pack/mappings/loading-skeleton.json": {
+      "sha256": "cc309dffad7e8f0411c5b7be5c15a42c0d738b28d034081be3458b22e5f592f4"
+    },
+    "starters/shadcn/pack/mappings/page-banner.json": {
+      "sha256": "9d2857f20b818b30420756350ed10b27d9c1e3f71ce150510410fcb1c8089007"
+    },
+    "starters/shadcn/pack/mappings/page-title-region.json": {
+      "sha256": "0e796b1f12137d67126a5fcba2cdb0eadc80037624e466b29e55391def439958"
+    },
+    "starters/shadcn/pack/mappings/people-and-roles.json": {
+      "sha256": "89b87dac5101be4bbccc8eb3c84df448119e0095175ff792ccb5d5c41e1af7e7"
+    },
+    "starters/shadcn/pack/mappings/setup-wizard.json": {
+      "sha256": "84d2463249408bf215e94c2c5ca5bfe126ed47f8f101f68114431e675f0c7525"
+    },
+    "starters/shadcn/pack/mappings/status-card-grid.json": {
+      "sha256": "2ee99236ad2e129197fc745621ff988a4e8793ff2815d8668cea3accd0bf7c08"
+    },
+    "starters/shadcn/pack/pack.json": {
+      "sha256": "c374cd718c348fb09ef951a2a072e45990232adfbbb18967d6045ec4f7de8a70"
+    },
+    "starters/shadcn/pack/profile.json": {
+      "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"
+    },
+    "starters/shadcn/pack/tokens.json": {
+      "sha256": "53183e6590a355ee84729d3d95dd3cff94a7a4672e54456b0420c40b1d662648"
+    },
+    "starters/shadcn/src/components/ui/alert-dialog.tsx": {
+      "sha256": "1ed66fde7c31989138f810a0d2bf84246cf95521d5df528a3b2f1039f00b5794"
+    },
+    "starters/shadcn/src/components/ui/alert.tsx": {
+      "sha256": "afeb8ee000195794ccffbf82ab1860bf083e61d355cbe1385fc6ad73fdecfae8"
+    },
+    "starters/shadcn/src/components/ui/avatar.tsx": {
+      "sha256": "d6b19fe40f7e7d5fd4ba8a4dc38632defa4df0e2a82adde6347773427148f882"
+    },
+    "starters/shadcn/src/components/ui/badge.tsx": {
+      "sha256": "0311bb21a5dc8c1e3d70ffc35cccc375c90e2f08bb0f0dd943dad72c19ed45ff"
+    },
+    "starters/shadcn/src/components/ui/breadcrumb.tsx": {
+      "sha256": "38b323cd1ab64e41cb19958ad6bc0282beeaabaf0cf400f076781bbcdc5228b0"
+    },
+    "starters/shadcn/src/components/ui/button.tsx": {
+      "sha256": "557e27d5d3159c338da761c5aec138dcd32d313b5a55774ea8001c3f3bfc620c"
+    },
+    "starters/shadcn/src/components/ui/card.tsx": {
+      "sha256": "39480d5b63e46554f1cfcedaa91052c848bda5c45d7a5dda80fe91e7be604fb0"
+    },
+    "starters/shadcn/src/components/ui/checkbox.tsx": {
+      "sha256": "a7068fe7b1840081a0dfdb62a29a39bda24e3cff6752a8788249301a8a79e331"
+    },
+    "starters/shadcn/src/components/ui/collapsible.tsx": {
+      "sha256": "c6598e5584f4258b5d9fefadbc5ad6a66888ad58729f4b634a0bb2d9c513188b"
+    },
+    "starters/shadcn/src/components/ui/dropdown-menu.tsx": {
+      "sha256": "c84b54bc6c8ae8f3ec5a8999000623b25776318739f2e91de3c70d85bb56e95a"
+    },
+    "starters/shadcn/src/components/ui/index.ts": {
+      "sha256": "e97d18050585e66d39107d64e99d7c626c4a18f5ae5d175577745a12b08c7393"
+    },
+    "starters/shadcn/src/components/ui/input.tsx": {
+      "sha256": "7bfd0eff6c53a38c99184394a09f55e7a86c725de12d6a300fa46b3765114091"
+    },
+    "starters/shadcn/src/components/ui/label.tsx": {
+      "sha256": "db5dfcd98a78c5b7c3c01e0bb7726a3adbf0470f4d552e777ccf4751b51e6a56"
+    },
+    "starters/shadcn/src/components/ui/progress.tsx": {
+      "sha256": "1f6eb12292b38dd1601319ff7d6fc7dfefb8b988813962d688b3a9782000980a"
+    },
+    "starters/shadcn/src/components/ui/radio-group.tsx": {
+      "sha256": "f495c56ce09167fbdd3d463b3544cbc91874e5028cc6f8fbf165300dbb342a24"
+    },
+    "starters/shadcn/src/components/ui/select.tsx": {
+      "sha256": "a25676a80cb8ea9b90a1daad062dbbd84cafba68d72dd868f390c3bf487e230c"
+    },
+    "starters/shadcn/src/components/ui/separator.tsx": {
+      "sha256": "f9ec8dde26a5c3f2af1c48a0c588c164e350567cddc5c4070cf5ba780e984f26"
+    },
+    "starters/shadcn/src/components/ui/sheet.tsx": {
+      "sha256": "1431af1f2a0f4cd2623cf888241715fa312db1bc54af038d4518b0130b136993"
+    },
+    "starters/shadcn/src/components/ui/skeleton.tsx": {
+      "sha256": "ba48dd5be5a6a1378bd4e011028654b5bf419f1e7d20ee4b9f8330c1264e7239"
+    },
+    "starters/shadcn/src/components/ui/switch.tsx": {
+      "sha256": "62bd507d11a7abe5d0fc0b0bb805c794dcff5f75cff8c63e7dd58aec763d9cf5"
+    },
+    "starters/shadcn/src/components/ui/table.tsx": {
+      "sha256": "84be8055e88e5aebcc3f0d14ec68a03129b0eb65c7619e18866fe74a3a8b81e1"
+    },
+    "starters/shadcn/src/components/ui/tabs.tsx": {
+      "sha256": "bc6b1c115fcc9d63d8f14cecd4fcb43cd0b8b201a5d295419296fe9e0ba1623f"
+    },
+    "starters/shadcn/src/components/ui/textarea.tsx": {
+      "sha256": "7c7122fc969c62228c691388aa1fe8b1eafe787ac25305a7a768f77d87d3c567"
+    },
+    "starters/shadcn/src/lib/utils.ts": {
+      "sha256": "7c8c3dfc0cdd370d44932828eb067ef771c8fe7996693221d5d4b90af6d54f2d"
+    },
+    "starters/shadcn/src/styles/globals.css": {
+      "sha256": "4fdbd0466d7480ab3c6d233a7497d5cb1afece6b56e93a582b9f735d3f265203"
+    },
+    "starters/shadcn/src/styles/tokens-dark.css": {
+      "sha256": "5e380c5e0d5f489c12bc9a51424b26316c79196dd2f311bab24f599844f75c4a"
+    },
+    "starters/shadcn/src/styles/tokens.css": {
+      "sha256": "ae239e665c4bccac8b4fad32b748b63d0e774a4f3556fd9c900653ee1a447d07"
     }
   }
 }

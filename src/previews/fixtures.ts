@@ -1,0 +1,133 @@
+// The sample data every slot preview draws, in both design systems: the Anchor CX story (customer accounts, their health and renewals).
+// Each set is checked against its slot's props contract (scripts/slot-previews.test.mjs), so a preview never shows something a real page could not.
+import type { PatternNode, PropValue } from '@higherwave/design-rules'
+
+const ACCOUNTS: Record<string, PropValue>[] = [
+  { id: 'a1', account: 'Brightside Dental', owner: 'Sam Rivera', health: 82, renewal: '2027-01-15', status: 'Healthy', summary: 'Uses scheduling daily; asked for a second location in November.' },
+  { id: 'a2', account: 'Cobalt Labs', owner: 'Alex Kim', health: 47, renewal: '2026-12-20', status: 'At risk', summary: 'Support tickets doubled after the November release; the champion left.' },
+  { id: 'a3', account: 'Harbor Pediatrics', owner: 'Dana Ortiz', health: 91, renewal: '2027-03-02', status: 'Healthy', summary: 'Expanding to three clinics; wants the reporting add-on.' },
+  { id: 'a4', account: 'Northwind Vision', owner: 'Sam Rivera', health: 63, renewal: '2027-02-08', status: 'Watch', summary: 'Usage dipped over the holidays; renewal call booked.' },
+  { id: 'a5', account: 'Juniper Physio', owner: 'Priya Shah', health: 55, renewal: '2027-01-30', status: 'Watch', summary: 'Asked about pricing for fewer seats.' },
+  { id: 'a6', account: 'Mesa Family Clinic', owner: 'Alex Kim', health: 38, renewal: '2026-12-28', status: 'At risk', summary: 'Two outages reported; waiting on a fix date.' },
+]
+const COLUMNS: Record<string, PropValue>[] = [
+  { key: 'account', label: 'Account', sortable: true },
+  { key: 'owner', label: 'Owner' },
+  { key: 'health', label: 'Health', sortable: true, align: 'end' },
+  { key: 'renewal', label: 'Renews', sortable: true },
+]
+
+export type Fixture = { props: Record<string, PropValue>; children?: PatternNode[] }
+
+export const FIXTURES: Record<string, Fixture> = {
+  'page-title-region': {
+    props: {
+      title: 'Renewal requests', description: 'Accounts asking for a change before they renew.',
+      tabs: [{ id: 'open', label: 'Open' }, { id: 'decided', label: 'Decided' }, { id: 'all', label: 'All' }], selectedTab: 'open', primaryAction: 'New request',
+    },
+  },
+  'detail-panel': {
+    props: { title: 'Cobalt Labs', open: true, closeLabel: 'Close details' },
+    children: [{ slot: 'inline-notice', props: { kind: 'warning', message: 'The renewal is in 11 days and the champion has left.', fix: 'Name a new contact before the call.' } }],
+  },
+  'edit-bar': { props: { changes: 3, save: 'Save changes', cancel: 'Cancel', error: 'The connection dropped. Your changes are still here.' } },
+  'page-banner': {
+    props: { kind: 'warning', title: 'Three renewals are due this week', message: 'Review them before Friday so each owner hears back in time.', action: 'Review renewals', dismissible: true },
+  },
+  'inline-notice': { props: { kind: 'error', message: 'The renewal date is before the contract start.', fix: 'Pick a date after 1 March 2027.' } },
+  'filter-rail': {
+    props: {
+      facets: [
+        { id: 'status', label: 'Status', options: [{ value: 'at-risk', label: 'At risk', count: 2 }, { value: 'watch', label: 'Watch', count: 2 }, { value: 'healthy', label: 'Healthy', count: 2 }] },
+        { id: 'owner', label: 'Owner', options: [{ value: 'sam', label: 'Sam Rivera', count: 2 }, { value: 'alex', label: 'Alex Kim', count: 2 }, { value: 'dana', label: 'Dana Ortiz', count: 1 }, { value: 'priya', label: 'Priya Shah', count: 1 }] },
+      ],
+      applied: [{ facet: 'status', value: 'at-risk' }, { facet: 'owner', value: 'alex' }],
+      clear: 'Clear filters',
+    },
+  },
+  'data-table': { props: { title: 'Accounts', columns: COLUMNS, rows: ACCOUNTS, open: 'Open account' } },
+  'expandable-table': { props: { title: 'Accounts', columns: COLUMNS, rows: ACCOUNTS, detailKey: 'summary' } },
+  'bulk-action-table': {
+    props: {
+      title: 'Renewal requests',
+      columns: [{ key: 'account', label: 'Account' }, { key: 'owner', label: 'Owner' }, { key: 'status', label: 'Status' }, { key: 'renewal', label: 'Renews' }],
+      rows: ACCOUNTS,
+      bulkActions: [{ label: 'Approve', intent: 'primary' }, { label: 'Reject', intent: 'danger' }],
+    },
+  },
+  'status-card-grid': {
+    props: {
+      cards: [
+        { id: 'c1', title: 'Cobalt Labs', status: 'At risk', statusKind: 'error', meta: 'Renews 20 Dec · Alex Kim', description: 'Support tickets doubled after the November release.' },
+        { id: 'c2', title: 'Northwind Vision', status: 'Watch', statusKind: 'warning', meta: 'Renews 8 Feb · Sam Rivera', description: 'Usage dipped over the holidays.' },
+        { id: 'c3', title: 'Harbor Pediatrics', status: 'Healthy', statusKind: 'success', meta: 'Renews 2 Mar · Dana Ortiz', description: 'Expanding to three clinics.' },
+        { id: 'c4', title: 'Juniper Physio', status: 'New owner', statusKind: 'info', meta: 'Renews 30 Jan · Priya Shah', description: 'Handed over from Sam this week.' },
+      ],
+      open: 'Open account',
+    },
+  },
+  'key-figures': {
+    props: {
+      figures: [
+        { label: 'Accounts at risk', value: '7', change: '2 fewer than last month', trend: 'down' },
+        { label: 'Renewals this quarter', value: '11', change: 'The same as last quarter', trend: 'flat' },
+        { label: 'Median health', value: '72', change: 'Up 4 on last month', trend: 'up' },
+        { label: 'Open requests', value: '17' },
+      ],
+    },
+  },
+  'choice-cards': {
+    props: {
+      label: 'How should we follow up with Cobalt Labs?',
+      options: [
+        { id: 'call', title: 'Book a call', description: 'The owner calls this week and logs what they hear.' },
+        { id: 'email', title: 'Send the renewal pack', description: 'An email with the plan options and a reply-by date.' },
+        { id: 'wait', title: 'Wait for the fix', description: 'Hold until the outage fix ships, then follow up.' },
+      ],
+      selected: 'call',
+    },
+  },
+  'confirm-dialog': {
+    props: { title: 'Reject 3 requests?', message: 'Each owner is told at once, and a rejected request cannot be reopened.', confirm: 'Reject 3 requests', cancel: 'Keep them', danger: true, open: true },
+  },
+  'setup-wizard': {
+    props: {
+      steps: [
+        { id: 'connect', title: 'Connect your CRM', status: 'done' },
+        { id: 'fields', title: 'Choose the health fields', status: 'current' },
+        { id: 'owners', title: 'Match account owners', status: 'todo' },
+        { id: 'review', title: 'Review and finish', status: 'todo' },
+      ],
+      next: 'Next', back: 'Back',
+    },
+    children: [{ slot: 'choice-cards', props: { label: 'Which field holds the health score?', options: [{ id: 'health', title: 'Health score', description: 'A number from 0 to 100.' }, { id: 'tier', title: 'Health tier', description: 'Green, yellow or red.' }], selected: 'health' } }],
+  },
+  'form-section': {
+    props: {
+      title: 'Account details', description: 'What the account team sees on every page about this account.',
+      fields: [
+        { name: 'name', label: 'Account name', kind: 'text', required: true, error: 'Enter the account’s name.' },
+        { name: 'seats', label: 'Seats', kind: 'number', help: 'People who can sign in.' },
+        { name: 'plan', label: 'Plan', kind: 'select' },
+        { name: 'renews', label: 'Renews on', kind: 'date' },
+        { name: 'notes', label: 'Notes', kind: 'textarea', help: 'Only the account team sees these.' },
+        { name: 'notify', label: 'Tell the owner about changes', kind: 'checkbox' },
+      ],
+      submit: 'Save details',
+    },
+  },
+  'people-and-roles': {
+    props: {
+      people: [
+        { id: 'p1', name: 'Sam Rivera', email: 'sam@example.com', role: 'owner' },
+        { id: 'p2', name: 'Alex Kim', email: 'alex@example.com', role: 'editor' },
+        { id: 'p3', name: 'Dana Ortiz', email: 'dana@example.com', role: 'editor' },
+        { id: 'p4', name: 'Priya Shah', email: 'priya@example.com', role: 'viewer' },
+      ],
+      roles: [{ id: 'owner', label: 'Owner' }, { id: 'editor', label: 'Editor' }, { id: 'viewer', label: 'Viewer' }],
+      invite: 'Invite someone',
+    },
+  },
+  'empty-state': { props: { title: 'No renewal requests yet', message: 'Requests appear here when an account asks for a change before it renews.', action: 'Add a request' } },
+  'loading-skeleton': { props: { shape: 'table', rows: 5 } },
+}

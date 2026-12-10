@@ -6,7 +6,9 @@
 //   profile.json         which design system governs the product (library, token prefix, restricted components, rules)
 //   components.json      the allowlist of components
 //   tokens.json          the design tokens, as data
-//   patterns/*.json      registered page patterns (optional)
+//   patterns/*.json      registered page patterns, as source snippets in this system (optional)
+//   page-patterns/*.json page patterns as arrangements of slots, which render in any system that maps them (optional; slots.ts)
+//   mappings/*.json      how this system fills each slot (optional; slots.ts)
 //
 // `version` is the producer's name for the release (a design-system version number, a tag). `id` is computed from the files, so two
 // packs with the same id hold the same bytes, whatever they are called. Lives apart from index.ts because it reads files (node:fs).
@@ -14,6 +16,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { optionsFromProfile } from './source.js';
+import { checkMappings, validatePattern } from './slots.js';
+import { STARTER_SLOTS } from './starterSlots.js';
 export const PACK_FORMAT = 1;
 export const MANIFEST = 'pack.json';
 export const REQUIRED_FILES = ['profile.json', 'components.json', 'tokens.json'];
@@ -73,14 +77,34 @@ export function readPack(dir) {
     if (problems.length)
         throw new PackError(dir, problems);
     const json = (name) => JSON.parse(files[name]);
-    const patterns = Object.keys(files).filter((f) => f.startsWith('patterns/') && f.endsWith('.json')).sort().map(json);
-    return { manifest, profile: json('profile.json'), components: json('components.json'), tokens: json('tokens.json'), patterns };
+    const folder = (name) => Object.keys(files).filter((f) => f.startsWith(`${name}/`) && f.endsWith('.json')).sort().map(json);
+    return { manifest, profile: json('profile.json'), components: json('components.json'), tokens: json('tokens.json'), patterns: folder('patterns'), pagePatterns: folder('page-patterns'), mappings: folder('mappings') };
 }
 /** The source-rule options a pack describes, with an app's own extra restrictions on top (it can restrict more, never allow more). */
 export function optionsFromPack(pack, local = {}) {
     return optionsFromProfile(pack.profile, pack.components, pack.tokens, local);
 }
-/** A registry folder's pack files: the required files and patterns/*.json, as pack paths -> text. What a pack is built from. */
+/** What a pack's slot data says: its mappings checked against the starter slots and its own allowlist, its page patterns against the
+ *  slots, and which slots it has not mapped yet. Works on the files before they are a pack, so a build can refuse bad data. */
+export function slotReport(files) {
+    const json = (name) => JSON.parse(files[name]);
+    const folder = (name) => Object.keys(files).filter((f) => f.startsWith(`${name}/`) && f.endsWith('.json')).sort().map((f) => ({ file: f, data: json(f) }));
+    const profile = json('profile.json');
+    const allowed = json('components.json').allowed.map((a) => a.name);
+    const mappings = folder('mappings');
+    const r = checkMappings(mappings.map((m) => m.data), STARTER_SLOTS, { package: profile.library.package, allowed });
+    const problems = [...r.problems];
+    for (const m of mappings)
+        if (`mappings/${m.data.slot}.json` !== m.file)
+            problems.push(`${m.file}: names the slot ${m.data.slot}; name the file after it`);
+    for (const p of folder('page-patterns'))
+        problems.push(...validatePattern(p.data, STARTER_SLOTS).map((x) => `${p.file}: ${x}`));
+    const withGaps = mappings.filter((m) => m.data.gaps?.length).map((m) => m.data.slot);
+    return { problems, mapped: r.mapped, unmapped: r.unmapped, withGaps };
+}
+/** The optional folders of JSON files a pack can carry. */
+export const PACK_FOLDERS = ['patterns', 'page-patterns', 'mappings'];
+/** A registry folder's pack files: the required files and the optional folders' *.json, as pack paths -> text. What a pack is built from. */
 export function registryFiles(registryDir) {
     const files = {};
     for (const name of REQUIRED_FILES) {
@@ -89,10 +113,12 @@ export function registryFiles(registryDir) {
             throw new PackError(registryDir, [`the registry has no ${name}`]);
         files[name] = readFileSync(path, 'utf8');
     }
-    const patterns = join(registryDir, 'patterns');
-    if (existsSync(patterns))
-        for (const f of readdirSync(patterns).filter((f) => f.endsWith('.json')).sort())
-            files[`patterns/${f}`] = readFileSync(join(patterns, f), 'utf8');
+    for (const folder of PACK_FOLDERS) {
+        const dir = join(registryDir, folder);
+        if (existsSync(dir))
+            for (const f of readdirSync(dir).filter((f) => f.endsWith('.json')).sort())
+                files[`${folder}/${f}`] = readFileSync(join(dir, f), 'utf8');
+    }
     return files;
 }
 /** Writes a pack folder: the files and their manifest. */

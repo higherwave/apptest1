@@ -1,0 +1,5 @@
+/* The shadcn slot preview's one stylesheet: the starter's globals (Tailwind v4, its tokens light and dark, the names Tailwind's classes use),
+   with this preview's renderers added to what Tailwind scans for class names. */
+@import "../../../vendor/design-rules/starters/shadcn/src/styles/globals.css";
+@source "./";
+@source "../../../vendor/design-rules/starters/shadcn/src";

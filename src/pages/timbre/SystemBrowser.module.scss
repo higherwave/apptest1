@@ -51,7 +51,8 @@
 .note { @include tokens.role('body-md'); margin: 0; color: var(--at-body); }
 .stage { display: flex; flex-direction: column; gap: var(--at-space-lg); padding: var(--at-space-lg); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); overflow-x: auto; }
 .states { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); }
-.componentPreview { inline-size: 100%; block-size: 24rem; /* until the frame reports its height */ display: block; border: 0; background: var(--at-canvas); }
+.slotFrame { inline-size: 100%; block-size: 24rem; /* until the frame reports its height */ display: block; border: 0; background: var(--at-canvas); }
+.switcher { max-inline-size: 28rem; }
 .contrast { display: flex; flex-direction: column; gap: var(--at-space-xxs); margin: 0; padding: 0; list-style: none; @include tokens.role('meta'); color: var(--at-body); }
 .contrast li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs); }
 
@@ -63,14 +64,12 @@
 .factText { @include tokens.role('body-md'); margin: 0; color: var(--at-body); }
 .code { @include tokens.role('meta'); color: var(--at-ink); }
 .codeBlock { @include tokens.role('meta'); margin: 0; padding: var(--at-space-xs) var(--at-space-sm); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-md); background: var(--at-surface-soft); color: var(--at-ink); overflow-wrap: anywhere; }
-.links { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.linkRow { inline-size: 100%; max-inline-size: none; justify-content: space-between; color: var(--at-ink); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); }
-.chip { min-block-size: 0; }
 .a11y { display: flex; flex-direction: column; gap: var(--at-space-md); padding-block-start: var(--at-space-lg); border-block-start: 1px solid var(--at-hairline); }
 .criteria { display: flex; flex-direction: column; gap: var(--at-space-sm); margin: 0; padding: 0; list-style: none; }
-.criterion { @include tokens.role('label-md'); margin: 0 0 var(--at-space-xxs); color: var(--at-ink); }
-.keys { display: flex; flex-direction: column; gap: var(--at-space-xs); padding: var(--at-space-sm) var(--at-space-md); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-surface-soft); }
-.keyList { display: flex; flex-direction: column; gap: var(--at-space-xs); margin: 0; padding: 0; list-style: none; @include tokens.role('meta'); color: var(--at-body); }
-.keyList li { display: flex; align-items: baseline; gap: var(--at-space-sm); }
-.kbd { flex: none; @include tokens.role('caption'); padding: 0 var(--at-space-xxs); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-sm); background: var(--at-canvas); color: var(--at-ink); }
+
+// How a slot is mapped.
+.defs { display: flex; flex-direction: column; gap: var(--at-space-xs); margin: 0; padding: 0; list-style: none; }
+.defs li { display: flex; flex-direction: column; gap: var(--at-space-xxs); }
+.term { @include tokens.role('label-md'); color: var(--at-ink); }
+.bullets { display: flex; flex-direction: column; gap: var(--at-space-xs); margin: 0; padding-inline-start: var(--at-space-md); @include tokens.role('body-md'); color: var(--at-body); }

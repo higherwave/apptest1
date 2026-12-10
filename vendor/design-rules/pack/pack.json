@@ -1,16 +1,88 @@
 {
   "format": 1,
   "name": "Carbon with the Airtable layer (Signal Flow)",
-  "version": "dev-b2d3a23",
-  "id": "fb3e718987a5e411cf6ad4f2f459bed6555081de55f7049e5f9989fb3fb6a2be",
+  "version": "dev-691f7d0",
+  "id": "3c8574d8148e51446a1f339b0c263ed37172da569363540b2bd59b90bb616aab",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "b2d3a23cef0f986714d4f8f5aa39bacdc14c935f"
+    "commit": "691f7d00f93f5632cf2127f26343e95d1bbb4b50"
   },
   "files": {
     "components.json": {
-      "sha256": "4b56c969c7d8f922335805db0fae6068c4b4d3bdfafad76e5440ab8346184d4f",
-      "bytes": 8242
+      "sha256": "13c46e47657173e973b11cc6d1a0fcaf6825214bbd0447ea15e614e13380598b",
+      "bytes": 10255
+    },
+    "mappings/bulk-action-table.json": {
+      "sha256": "453a24178c9205a9527e362d922767044ffd5023d0f315a5ae03c0fb9d2268d9",
+      "bytes": 2240
+    },
+    "mappings/choice-cards.json": {
+      "sha256": "038caa50c05056850c7e51d5274ba79407c307f6a742536a5bc399e4a65a9705",
+      "bytes": 563
+    },
+    "mappings/confirm-dialog.json": {
+      "sha256": "a51ecb578b251a098d08ac73f528a779bc6cd738c46c3117dc4714848d6d1d6e",
+      "bytes": 651
+    },
+    "mappings/data-table.json": {
+      "sha256": "e9b7f7a20bcd3a242d945b6e289705a501d6467aec699fae37ea7800e817c5c3",
+      "bytes": 1852
+    },
+    "mappings/detail-panel.json": {
+      "sha256": "3f53ed0eb6b500951f6bd75a5be8b742339a1d6bbdfdc309fc224b13b2b84698",
+      "bytes": 555
+    },
+    "mappings/edit-bar.json": {
+      "sha256": "3677888ed03cb9324403dae2da8d78cd503b07eb3172cf4943f73399d179f493",
+      "bytes": 849
+    },
+    "mappings/empty-state.json": {
+      "sha256": "1507aa342e010ba6a7c5e38896d3ce906fed44910cae1c8ac1b9115ede423427",
+      "bytes": 549
+    },
+    "mappings/expandable-table.json": {
+      "sha256": "e9acdd098e3887e372dcd818b8aa2e2caaaf251b8ca74903bc91ada81b136ca8",
+      "bytes": 1919
+    },
+    "mappings/filter-rail.json": {
+      "sha256": "c728c1f51b8e3738e909e700233ca92226e79f7b5633c65ed05c8544a872dc9a",
+      "bytes": 986
+    },
+    "mappings/form-section.json": {
+      "sha256": "b8d2c0e01322221329e95d014839f8fc02084e72e571081cc3a6566585e94db6",
+      "bytes": 1732
+    },
+    "mappings/inline-notice.json": {
+      "sha256": "0de75c3db31a83f090c1d368d9da8dc375a21712578cc99b04c14af520bdeddc",
+      "bytes": 433
+    },
+    "mappings/key-figures.json": {
+      "sha256": "b6664feff1e8f24b139f093f9178a5f9e430c6d961a8af145f81aa8dbf0bde31",
+      "bytes": 645
+    },
+    "mappings/loading-skeleton.json": {
+      "sha256": "cb5d8b70070000a783b586432e4f4c4833d0722d3d341557a407949c88721c45",
+      "bytes": 857
+    },
+    "mappings/page-banner.json": {
+      "sha256": "d6a4aaab15db46b823f837d5d293bee8978c45601a328e862322c10c6f7792d1",
+      "bytes": 532
+    },
+    "mappings/page-title-region.json": {
+      "sha256": "362a1956e076a32581a57a109c973766bce3fe91e55f3df6c1a72f709bb42366",
+      "bytes": 838
+    },
+    "mappings/people-and-roles.json": {
+      "sha256": "c58ba7048abbe6e0d449c9b6be9bd28f732b75fccd5db45fa9a99c8c0492ccad",
+      "bytes": 1802
+    },
+    "mappings/setup-wizard.json": {
+      "sha256": "481650ee0bf0811bb4f98ad112c7117b9bb6ecc3a48f597a1af80f3b66d865eb",
+      "bytes": 1006
+    },
+    "mappings/status-card-grid.json": {
+      "sha256": "c8d2b47bd9a11200c831d1b1e295a361d1fceaac856c46cf584ae9901391b3f5",
+      "bytes": 982
     },
     "patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f",

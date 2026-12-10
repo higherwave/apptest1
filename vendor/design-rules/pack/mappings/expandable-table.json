@@ -1,0 +1,69 @@
+{
+  "slot": "expandable-table",
+  "components": [
+    {
+      "name": "TableContainer",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "Table",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "TableHead",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "TableRow",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "TableHeader",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "TableBody",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "TableCell",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "TableExpandHeader",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "TableExpandRow",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "TableExpandedRow",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "DataTableSkeleton",
+      "import": "@carbon/react"
+    },
+    {
+      "name": "InlineNotification",
+      "import": "@carbon/react"
+    }
+  ],
+  "props": {
+    "title": "TableContainer title",
+    "columns": "One TableHeader per column: label -> its text; sortable -> isSortable and sortDirection on that TableHeader, the page keeping the sort; align end -> a CSS Module class on TableHeader and TableCell (Carbon has no align prop)",
+    "rows": "One TableRow per row (key = its id), a TableCell per column key",
+    "detailKey": "TableExpandedRow colSpan = columns + 1, showing that row field"
+  },
+  "states": {
+    "default": "The table",
+    "empty": "The empty-state slot in place of the table body, inside TableContainer",
+    "loading": "DataTableSkeleton with the same headers",
+    "error": "InlineNotification kind=\"error\" above the table, the last rows kept",
+    "many": "The table scrolls inside TableContainer",
+    "expanded": "TableExpandRow isExpanded, its TableExpandedRow after it; the expand button's aria-label names the row (ariaLabel)"
+  },
+  "gaps": [],
+  "confirmedBy": null
+}

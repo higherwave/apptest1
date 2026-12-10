@@ -3,8 +3,10 @@
 //   packages/rules/  @higherwave/design-rules: the rules (page source, tokens, contrast, rendered pages) and the rule pack reader
 //   packages/cli/    @higherwave/design-rules-cli: the design-rules command (validate:pages, check:tokens, check:contrast)
 //   packages/mcp/    @higherwave/design-rules-mcp: the local MCP server (design-rules-mcp, started by Claude Code from .mcp.json)
-//   pack/            the rule pack: profile, components, tokens and patterns from that commit's registry/, with a manifest of hashes;
-//                    built here by the pinned pack code, and verified by every check that reads it
+//   pack/            the rule pack: profile, components, tokens, patterns and slot mappings from that commit's registry/, with a manifest
+//                    of hashes; built here by the pinned pack code, and verified by every check that reads it
+//   starters/shadcn/ the Tailwind + shadcn/ui starter: its sources (src/, which Harmonic's shadcn preview is built from), its licence, and
+//                    its own pack built from its registry/ the same way
 // Both packages are the repo's built release/ folders (plain JavaScript), installed as file: dependencies in package.json, so the app imports
 // them by name. vendor/design-rules/SOURCE.json records the repo, the commit and a hash of every file, so a hand edit is caught by the tests.
 //
@@ -40,7 +42,8 @@ const localCheckout = flag('--from') || process.env.MCP_REPO || (existsSync(join
 const wanted = (path) =>
   PACKAGES.some((p) => path.startsWith(`packages/${p}/release/`)) ||
   REGISTRY.some((f) => path === `registry/${f}`) ||
-  /^registry\/patterns\/[^/]+\.json$/.test(path)
+  /^registry\/(patterns|page-patterns|mappings)\/[^/]+\.json$/.test(path) ||
+  /^starters\/shadcn\/(src\/.+|registry\/.+\.json|LICENSE-shadcn)$/.test(path)
 
 const walk = (base, rel = '') =>
   readdirSync(join(base, rel)).sort().flatMap((name) => {
@@ -51,7 +54,7 @@ const walk = (base, rel = '') =>
 async function fromCheckout(path) {
   if (!existsSync(join(path, 'packages', 'rules', 'release'))) throw new Error(`${path} has no packages/rules/release: is it a design-system-mcp checkout, at a version with packages?`)
   const files = {}
-  for (const rel of ['packages', 'registry'].flatMap((top) => walk(path, top)).filter(wanted)) files[rel] = readFileSync(join(path, rel), 'utf8')
+  for (const rel of ['packages', 'registry', 'starters'].filter((top) => existsSync(join(path, top))).flatMap((top) => walk(path, top)).filter(wanted)) files[rel] = readFileSync(join(path, rel), 'utf8')
   let commit = 'unknown'
   try { commit = execFileSync('git', ['-C', path, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() } catch { /* not a git checkout */ }
   return { files, commit, where: path }
@@ -85,17 +88,30 @@ async function stage(src, out) {
     writeFileSync(to, text)
     if (to.endsWith('.js') && text.startsWith('#!')) chmodSync(to, 0o755) // a command (bin): npm only marks it executable when it installs the package
   }
-  const registry = mkdtempSync(join(tmpdir(), 'design-rules-registry-'))
-  for (const [path, text] of Object.entries(src.files)) {
-    if (!path.startsWith('registry/')) continue
-    mkdirSync(dirname(join(registry, path.slice('registry/'.length))), { recursive: true })
-    writeFileSync(join(registry, path.slice('registry/'.length)), text)
-  }
   const { registryFiles, writePack } = await import(pathToFileURL(join(out, 'packages', 'rules', 'pack.js')).href)
-  const files = registryFiles(registry)
-  const name = JSON.parse(files['profile.json']).name
-  const manifest = writePack(join(out, 'pack'), files, { name, version: `dev-${String(src.commit).slice(0, 7)}`, source: { repo: repo ?? null, commit: src.commit } })
-  rmSync(registry, { recursive: true, force: true })
+  /** Builds a pack in `to` from the upstream registry folder `prefix` (registry/, or a starter's registry/). */
+  const buildPack = (prefix, to) => {
+    const registry = mkdtempSync(join(tmpdir(), 'design-rules-registry-'))
+    for (const [path, text] of Object.entries(src.files)) {
+      if (!path.startsWith(prefix)) continue
+      mkdirSync(dirname(join(registry, path.slice(prefix.length))), { recursive: true })
+      writeFileSync(join(registry, path.slice(prefix.length)), text)
+    }
+    const files = registryFiles(registry)
+    const name = JSON.parse(files['profile.json']).name
+    const manifest = writePack(to, files, { name, version: `dev-${String(src.commit).slice(0, 7)}`, source: { repo: repo ?? null, commit: src.commit } })
+    rmSync(registry, { recursive: true, force: true })
+    return manifest
+  }
+  const manifest = buildPack('registry/', join(out, 'pack'))
+  if (Object.keys(src.files).some((p) => p.startsWith('starters/shadcn/registry/'))) {
+    for (const [path, text] of Object.entries(src.files)) {
+      if (!path.startsWith('starters/shadcn/') || path.startsWith('starters/shadcn/registry/')) continue
+      mkdirSync(dirname(join(out, path)), { recursive: true })
+      writeFileSync(join(out, path), text)
+    }
+    buildPack('starters/shadcn/registry/', join(out, 'starters', 'shadcn', 'pack'))
+  }
   return manifest
 }
 
@@ -103,10 +119,10 @@ const src = localCheckout && !flag('--repo') && !flag('--ref') ? await fromCheck
 const staged = mkdtempSync(join(tmpdir(), 'design-rules-'))
 const manifest = await stage(src, staged)
 // pack/pack.json names the commit, so it changes with every upstream commit; the pack's id (a hash of its files) is what has to match.
-const compared = walk(staged).filter((f) => f !== 'pack/pack.json')
+const compared = walk(staged).filter((f) => !f.endsWith('pack/pack.json'))
 
 if (check) {
-  const have = existsSync(dir) ? walk(dir).filter((f) => f !== 'pack/pack.json' && f !== 'SOURCE.json') : []
+  const have = existsSync(dir) ? walk(dir).filter((f) => !f.endsWith('pack/pack.json') && f !== 'SOURCE.json') : []
   const drift = [...new Set([...compared, ...have])].filter((f) => !existsSync(join(dir, f)) || !existsSync(join(staged, f)) || readFileSync(join(dir, f), 'utf8') !== readFileSync(join(staged, f), 'utf8'))
   if (current.pack?.id !== manifest.id && !drift.length) drift.push('pack/pack.json')
   rmSync(staged, { recursive: true, force: true })

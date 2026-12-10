@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "name": "Tailwind and shadcn/ui starter",
+  "version": "dev-691f7d0",
+  "id": "f45420e08b41f34bc4b2133ae9960b35e3841fc75a3c22fc08069050edc0b10d",
+  "source": {
+    "repo": "higherwave/design-system-mcp",
+    "commit": "691f7d00f93f5632cf2127f26343e95d1bbb4b50"
+  },
+  "files": {
+    "components.json": {
+      "sha256": "9b450553357d1c5307a38b5c4f30e92a8ac39bde8cc9b213323ded1ed05daf23",
+      "bytes": 9070
+    },
+    "mappings/bulk-action-table.json": {
+      "sha256": "9dc8b90be3aa9ae5a21a23eb1518f43f1da05278fe2c94c93cf5341106ee9c2c",
+      "bytes": 2277
+    },
+    "mappings/choice-cards.json": {
+      "sha256": "47e77cc7ab1b2ed57741708e06d0f19206f4277c62a223e8b033eca19bbd8a31",
+      "bytes": 787
+    },
+    "mappings/confirm-dialog.json": {
+      "sha256": "b0099ccbb988d8078121b134e9d05e21ca119874fc544c278e9ccfe5ba1848e7",
+      "bytes": 1333
+    },
+    "mappings/data-table.json": {
+      "sha256": "c9c70e77794ab5d53fa4158e2d11e70d8d442114999e47e80d0bf11b1f83cec0",
+      "bytes": 1802
+    },
+    "mappings/detail-panel.json": {
+      "sha256": "ea39d3973cb01603dbfa3b8ef49699685d6b46712965fd08f4642db116822e9c",
+      "bytes": 949
+    },
+    "mappings/edit-bar.json": {
+      "sha256": "0e1b4a83d654a955100d05db63b113b6b4fa0210b21983138c4d34c40ce0bdef",
+      "bytes": 805
+    },
+    "mappings/empty-state.json": {
+      "sha256": "b9b73218faf0483e2d3c3086ab3c6e3c3960e48167194b31bc27b72f065f5ef7",
+      "bytes": 562
+    },
+    "mappings/expandable-table.json": {
+      "sha256": "696b78f031d6a9ae2f15b6d24f0bfd4684aff774f79d63cbf954ef5fdbf4187f",
+      "bytes": 2300
+    },
+    "mappings/filter-rail.json": {
+      "sha256": "63b6236be7e3f5527ab55f6336e1be6ce39759b5c571adb97ccb1e91103f30b6",
+      "bytes": 1086
+    },
+    "mappings/form-section.json": {
+      "sha256": "bdde0715557a41b5f47136f6676d2913a1be27ebe7dc3286800590669f5f8a8e",
+      "bytes": 1731
+    },
+    "mappings/inline-notice.json": {
+      "sha256": "3b29ba3854284c17697dee573285cfdcaee771f3747493757d287af1b5eca5d8",
+      "bytes": 728
+    },
+    "mappings/key-figures.json": {
+      "sha256": "e7dc0ff1a24cd8c8ca1db08019f50822651fe4ca19b48e3bd2b528d71baf669c",
+      "bytes": 890
+    },
+    "mappings/loading-skeleton.json": {
+      "sha256": "cc309dffad7e8f0411c5b7be5c15a42c0d738b28d034081be3458b22e5f592f4",
+      "bytes": 619
+    },
+    "mappings/page-banner.json": {
+      "sha256": "9d2857f20b818b30420756350ed10b27d9c1e3f71ce150510410fcb1c8089007",
+      "bytes": 1070
+    },
+    "mappings/page-title-region.json": {
+      "sha256": "0e796b1f12137d67126a5fcba2cdb0eadc80037624e466b29e55391def439958",
+      "bytes": 834
+    },
+    "mappings/people-and-roles.json": {
+      "sha256": "89b87dac5101be4bbccc8eb3c84df448119e0095175ff792ccb5d5c41e1af7e7",
+      "bytes": 1902
+    },
+    "mappings/setup-wizard.json": {
+      "sha256": "84d2463249408bf215e94c2c5ca5bfe126ed47f8f101f68114431e675f0c7525",
+      "bytes": 1127
+    },
+    "mappings/status-card-grid.json": {
+      "sha256": "2ee99236ad2e129197fc745621ff988a4e8793ff2815d8668cea3accd0bf7c08",
+      "bytes": 1313
+    },
+    "profile.json": {
+      "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8",
+      "bytes": 548
+    },
+    "tokens.json": {
+      "sha256": "53183e6590a355ee84729d3d95dd3cff94a7a4672e54456b0420c40b1d662648",
+      "bytes": 5716
+    }
+  }
+}
