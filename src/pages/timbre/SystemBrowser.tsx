@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Button, ContentSwitcher, Select, SelectItem, Switch, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
-import { ChevronDown, ChevronRight } from '@carbon/icons-react'
 import { STARTER_PATTERNS, STARTER_SLOTS, bindPattern, slotsUsed, type SlotState } from '@higherwave/design-rules'
 import type { TimbreContrast, TimbreItem } from '../../api/client'
 import { FIXTURES, PAGE_DATA } from '../../previews/fixtures'
@@ -11,7 +10,8 @@ import { GROUP_LABEL, MAPPINGS, SLOTS, STATE_LABEL, SYSTEM_LABEL, SYSTEM_NOTE, s
 import { TIER_POLICY } from './tiers'
 import styles from './SystemBrowser.module.scss'
 
-// The design system as a browser (Harmonic components design, 2026-12-08; slots 2026-12-09): the catalog on the left in collapsible sections, the chosen token or slot in the
+// The design system as a browser (Harmonic components design, 2026-12-08; slots 2026-12-09; sections as tabs 2026-12-10): the catalog's sections (Color ... Page patterns) as
+// tabs across the top, the chosen section's items on the left, the chosen token or slot in the
 // middle, and how it is used (a token) or mapped (a slot) on the right. The right panel moves under the middle one when the space is narrow. Edits to tokens are kept by the page
 // until Save, across every item, as before. A slot is drawn by a real bundle of the chosen design system's components, in a sandboxed frame (SlotFrame).
 
@@ -65,105 +65,105 @@ export function SystemBrowser(p: BrowserProps) {
   const slot = p.slot ? SLOTS.find((s) => s.id === p.slot) ?? null : null
   const current = slot || pattern ? null : p.items.find((i) => i.kind === 'token' && i.id === p.selected) ?? null
   const chosenSlot = slot ?? (current || pattern ? null : SLOTS[0])
-  // A section is open when a person opens it, and the chosen item's section is always open.
-  const [open, setOpen] = useState<Record<string, boolean>>({})
-  const isOpen = (s: string) => open[s] ?? s === (pattern ? PATTERN_SECTION : chosenSlot ? SLOT_SECTION : current?.category)
-  const toggle = (section: string) => (
-    <Button kind="ghost" size="md" className={styles.sectionToggle} aria-expanded={isOpen(section)} data-testid={`timbre-section-${section.toLowerCase().replace(/ /g, '-')}`} onClick={() => setOpen((o) => ({ ...o, [section]: !isOpen(section) }))}>
-      {isOpen(section) ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
-      <span className={styles.sectionName}>{section}</span>
-      <span className={styles.count}>{section === SLOT_SECTION ? SLOTS.length : section === PATTERN_SECTION ? STARTER_PATTERNS.length : groups.find((g) => g.section === section)?.items.length}</span>
-    </Button>
-  )
+  // A tab says when an item in it is not saved or needs a fix, since only the chosen tab's items are listed.
+  // The tab is the chosen item's section. Each tab remembers the item last chosen in it, so going back to a tab returns to it; a tab never chosen opens on its first item.
+  const active = pattern ? PATTERN_SECTION : chosenSlot ? SLOT_SECTION : current?.category ?? SECTIONS[0]
+  const last = useRef<Record<string, string>>({})
+  last.current[active] = pattern?.id ?? chosenSlot?.id ?? current?.id ?? ''
+  const tabs = [
+    ...groups.map((g) => ({ section: g.section as string, count: g.items.length, flag: g.items.some((i) => p.errors[i.id]) ? 'Needs a fix' : g.items.some((i) => p.edits[i.id] !== undefined) ? 'Not saved' : null, open: () => p.onSelect(last.current[g.section] || g.items[0].id) })),
+    { section: SLOT_SECTION, count: SLOTS.length, flag: null, open: () => p.onSlot(last.current[SLOT_SECTION] || SLOTS[0].id) },
+    { section: PATTERN_SECTION, count: STARTER_PATTERNS.length, flag: null, open: () => p.onPattern(last.current[PATTERN_SECTION] || STARTER_PATTERNS[0].id) },
+  ]
+  const at = Math.max(0, tabs.findIndex((t) => t.section === active))
+  const items = groups.find((g) => g.section === active)?.items ?? []
 
   return (
     <div className={styles.frame}>
-      <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot || pattern ? 'slot' : 'token'}>
-        <nav className={styles.nav} aria-label="Design system">
-          {groups.map((g) => (
-            <div key={g.section} className={styles.section}>
-              {toggle(g.section)}
-              {isOpen(g.section) && (
-                <ul className={styles.navItems}>
-                  {g.items.map((i) => {
-                    const on = i.id === current?.id
-                    const edited = p.edits[i.id] !== undefined
-                    return (
-                      <li key={i.id}>
-                        <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-token-${i.id}`} onClick={() => p.onSelect(i.id)}>
-                          {i.type === 'color' && <Swatch value={p.values[i.id] ?? i.value ?? ''} />}
-                          <span>{i.name}</span>
-                          {p.errors[i.id] ? <span className={styles.flag} data-kind="error">Needs a fix</span> : edited ? <span className={styles.flag}>Not saved</span> : null}
-                        </Button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </div>
+      <Tabs selectedIndex={at} onChange={({ selectedIndex }) => { if (selectedIndex !== at) tabs[selectedIndex].open() }}>
+        <TabList aria-label="Design system sections" className={styles.tabs}>
+          {tabs.map((t) => (
+            <Tab key={t.section} data-testid={`timbre-section-${t.section.toLowerCase().replace(/ /g, '-')}`}>
+              {t.section} <span className={styles.count}>{t.count}</span>{t.flag && <span className={styles.tabFlag}> · {t.flag}</span>}
+            </Tab>
           ))}
-          <div className={styles.section}>
-            {toggle(SLOT_SECTION)}
-            {isOpen(SLOT_SECTION) && (
-              <ul className={styles.navItems}>
-                {SLOTS.map((s) => {
-                  const on = s.id === chosenSlot?.id
-                  const gaps = MAPPINGS[p.system].get(s.id)?.gaps.length ?? 0
-                  return (
-                    <li key={s.id}>
-                      <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-slot-${s.id}`} onClick={() => p.onSlot(s.id)}>
-                        <span>{slotName(s.id)}</span>
-                        {gaps > 0 && <span className={styles.flag}>{gaps === 1 ? '1 gap' : `${gaps} gaps`}</span>}
-                      </Button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </div>
-          <div className={styles.section}>
-            {toggle(PATTERN_SECTION)}
-            {isOpen(PATTERN_SECTION) && (
-              <ul className={styles.navItems}>
-                {STARTER_PATTERNS.map((x) => {
-                  const on = x.id === pattern?.id
-                  return (
-                    <li key={x.id}>
-                      <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-pattern-${x.id}`} onClick={() => p.onPattern(x.id)}>
-                        <span>{x.title}</span>
-                      </Button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </div>
-        </nav>
-        {pattern ? (
-          <PatternView {...p} patternId={pattern.id} />
-        ) : chosenSlot ? (
-          <SlotView {...p} slotId={chosenSlot.id} />
-        ) : current ? (
-          <>
-            <section className={styles.main} aria-labelledby="timbre-item-title">
-              <header className={styles.head}>
-                <p className={styles.eyebrow}>{current.category}</p>
-                <div className={styles.titleRow}>
-                  <h2 id="timbre-item-title" className={styles.title}>{current.name}</h2>
-                  <Tag type={TIER[current.tier].type} size="md">{TIER[current.tier].label}</Tag>
-                  {current.overridden && <Tag type="outline" size="md">Changed</Tag>}
+        </TabList>
+        <TabPanels>
+          {tabs.map((t, i) => (
+            <TabPanel key={t.section} className={styles.tabPanel}>
+              {i === at && (
+                <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot || pattern ? 'slot' : 'token'}>
+                  <nav className={styles.nav} aria-label={active}>
+                    <ul className={styles.navItems}>
+                      {active === SLOT_SECTION
+                        ? SLOTS.map((s) => {
+                            const on = s.id === chosenSlot?.id
+                            const gaps = MAPPINGS[p.system].get(s.id)?.gaps.length ?? 0
+                            return (
+                              <li key={s.id}>
+                                <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-slot-${s.id}`} onClick={() => p.onSlot(s.id)}>
+                                  <span>{slotName(s.id)}</span>
+                                  {gaps > 0 && <span className={styles.flag}>{gaps === 1 ? '1 gap' : `${gaps} gaps`}</span>}
+                                </Button>
+                              </li>
+                            )
+                          })
+                        : active === PATTERN_SECTION
+                          ? STARTER_PATTERNS.map((x) => {
+                              const on = x.id === pattern?.id
+                              return (
+                                <li key={x.id}>
+                                  <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-pattern-${x.id}`} onClick={() => p.onPattern(x.id)}>
+                                    <span>{x.title}</span>
+                                  </Button>
+                                </li>
+                              )
+                            })
+                          : items.map((i) => {
+                              const on = i.id === current?.id
+                              const edited = p.edits[i.id] !== undefined
+                              return (
+                                <li key={i.id}>
+                                  <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-token-${i.id}`} onClick={() => p.onSelect(i.id)}>
+                                    {i.type === 'color' && <Swatch value={p.values[i.id] ?? i.value ?? ''} />}
+                                    <span>{i.name}</span>
+                                    {p.errors[i.id] ? <span className={styles.flag} data-kind="error">Needs a fix</span> : edited ? <span className={styles.flag}>Not saved</span> : null}
+                                  </Button>
+                                </li>
+                              )
+                            })}
+                    </ul>
+                  </nav>
+                  {pattern ? (
+                    <PatternView {...p} patternId={pattern.id} />
+                  ) : chosenSlot ? (
+                    <SlotView {...p} slotId={chosenSlot.id} />
+                  ) : current ? (
+                    <>
+                      <section className={styles.main} aria-labelledby="timbre-item-title">
+                        <header className={styles.head}>
+                          <p className={styles.eyebrow}>{current.category}</p>
+                          <div className={styles.titleRow}>
+                            <h2 id="timbre-item-title" className={styles.title}>{current.name}</h2>
+                            <Tag type={TIER[current.tier].type} size="md">{TIER[current.tier].label}</Tag>
+                            {current.overridden && <Tag type="outline" size="md">Changed</Tag>}
+                          </div>
+                          <p className={styles.description}>{current.description}</p>
+                        </header>
+                        <TokenMain {...p} item={current} />
+                      </section>
+                      <aside className={styles.rail} aria-labelledby="timbre-usage-title" data-testid="timbre-usage">
+                        <h2 id="timbre-usage-title" className={styles.railTitle}>How it’s used</h2>
+                        <TokenUsage item={current} />
+                      </aside>
+                    </>
+                  ) : null}
                 </div>
-                <p className={styles.description}>{current.description}</p>
-              </header>
-              <TokenMain {...p} item={current} />
-            </section>
-            <aside className={styles.rail} aria-labelledby="timbre-usage-title" data-testid="timbre-usage">
-              <h2 id="timbre-usage-title" className={styles.railTitle}>How it’s used</h2>
-              <TokenUsage item={current} />
-            </aside>
-          </>
-        ) : null}
-      </div>
+              )}
+            </TabPanel>
+          ))}
+        </TabPanels>
+      </Tabs>
     </div>
   )
 }

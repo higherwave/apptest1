@@ -1,8 +1,12 @@
 @use '../../tokens' as tokens;
 
-// The design system browser: the catalog on the left, the chosen item in the middle, how it is used on the right. The width it is given decides the columns (a container query, so the
+// The design system browser: the catalog's sections as tabs across the top, the chosen section's items on the left, the chosen item in the middle, how it is used on the right. The width it is given decides the columns (a container query, so the
 // app's own side menu counts): wide, three columns; narrower, the right panel goes under the middle one and the catalog runs down beside both.
-.frame { container-type: inline-size; }
+.frame { container-type: inline-size; display: flex; flex-direction: column; }
+// The sections, as tabs; each panel holds the browser for its section only, with no padding of its own.
+.tabs { margin-block-end: var(--at-space-md); }
+.tabPanel { padding: 0; }
+.tabPanel[hidden] { display: none; }
 .browser {
   display: grid;
   grid-template-columns: 14rem minmax(0, 1fr);
@@ -25,12 +29,12 @@
   .browser[data-view='slot'] .rail { padding-inline: var(--at-space-xl); }
 }
 
-// The catalog.
-.section { display: flex; flex-direction: column; }
-.sectionToggle { inline-size: 100%; max-inline-size: none; justify-content: flex-start; gap: var(--at-space-xs); padding-inline: var(--at-space-xs); color: var(--at-ink); }
-.sectionName { flex: 1; text-align: start; @include tokens.role('label-md'); }
-.count { @include tokens.role('meta'); color: var(--at-muted); }
-.navItems { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0 0 var(--at-space-xs) var(--at-space-lg); list-style: none; }
+// The chosen section's items.
+.count { @include tokens.role('meta'); margin-inline-start: var(--at-space-xxs); color: var(--at-muted); }
+// On the chosen tab the count takes the tab's own text colour, so it stays readable on the filled tab.
+.tabs :global([aria-selected='true']) .count { color: inherit; }
+.tabFlag { @include tokens.role('caption'); }
+.navItems { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
 .navItem { inline-size: 100%; max-inline-size: none; justify-content: flex-start; gap: var(--at-space-xs); padding-inline: var(--at-space-xs); color: var(--at-body); }
 .navItem[data-current='true'] { background: var(--at-canvas); color: var(--at-ink); box-shadow: var(--at-ring); font-weight: 600; }
 .flag { margin-inline-start: auto; @include tokens.role('caption'); color: var(--at-muted); }

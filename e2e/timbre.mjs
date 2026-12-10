@@ -57,7 +57,7 @@ const typeInto = async (page, selector, value) => {
   await page.keyboard.press('Backspace')
   await page.type(selector, value)
 }
-// The design system is a browser: the catalog on the left in sections. Choosing an item opens its section if it is closed, then waits until the item is the one shown
+// The design system is a browser: the catalog's sections are tabs, and the left menu lists the chosen tab's items. Choosing an item opens its tab if it is not shown, then waits until the item is the one shown
 // (typing before it shows goes into an input that is then replaced, and the edit is lost).
 const pick = async (page, testid, section) => {
   if (!(await page.$(`[data-testid="${testid}"]`))) await click(page, `timbre-section-${section}`)
@@ -100,7 +100,18 @@ try {
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
   await waitText(page, 'Nothing is released yet')
   ok('Harmonic opens on the design system, with Harmonic as the app and Design system and Gallery as its items', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Harmonic')
-  ok('the catalog lists Color, Type, Shape, Layout, Slots and Page patterns as sections, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 18|Page patterns 1'))
+  ok('the catalog\'s sections are tabs, Color, Type, Shape, Layout, Slots and Page patterns, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 18|Page patterns 1'))
+  await click(page, 'timbre-section-color')
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-background"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
+  ok('a tab opens on its first item, and the menu then lists that tab\'s items only', await page.evaluate(() => document.querySelectorAll('[data-testid^="timbre-token-"]').length === 15 && !document.querySelector('[data-testid="timbre-slot-data-table"]')))
+  await click(page, 'timbre-token-primary')
+  await click(page, 'timbre-section-shape')
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-radius"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
+  await click(page, 'timbre-section-color')
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-primary"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
+  ok('going back to a tab returns to the item last chosen in it', true)
+  await click(page, 'timbre-section-slots')
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-slot-data-table"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
   // Slots: each drawn by a real bundle of a design system's components (preview/<system>.html) in a sandboxed frame.
   const slotFrame = async (system, selector, words = '') => {
     for (let i = 0; i < 60; i++) {
@@ -112,7 +123,7 @@ try {
     throw new Error(`the ${system} preview did not draw ${selector}${words ? ` with "${words}"` : ''}; frames: ${seen.join(' | ') || 'none'}`)
   }
   await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-slot-preview"]')?.offsetParent, { timeout: 8000 })
-  ok('it opens on the data table slot, with the slots section open and the token sections closed', await page.evaluate(() => document.querySelector('[data-testid="timbre-slot-data-table"]')?.getAttribute('aria-current') === 'true' && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 18 + 1 && !document.querySelector('[data-testid^="timbre-token-"]') && document.querySelector('[data-testid="timbre-section-slots"]').getAttribute('aria-expanded') === 'true'))
+  ok('it opens on the data table slot, with the Slots tab chosen and only the slots in the menu', await page.evaluate(() => document.querySelector('[data-testid="timbre-slot-data-table"]')?.getAttribute('aria-current') === 'true' && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 18 + 1 && !document.querySelector('[data-testid^="timbre-token-"]') && !document.querySelector('[data-testid^="timbre-pattern-"]') && document.querySelector('[data-testid="timbre-section-slots"]').getAttribute('aria-selected') === 'true'))
   ok('the mapping sits under the preview, not beside it, so the preview has the width', await page.evaluate(() => { const m = document.querySelector('[data-testid="timbre-mapping"]').getBoundingClientRect(); const f = document.querySelector('[data-testid="timbre-slot-preview"]').getBoundingClientRect(); return m.top > f.bottom && f.width > 800 }))
   ok('its Usage tab names the components, what does not fit, the props and the states, and nothing else shows', await page.$eval('[data-testid="timbre-mapping"]', (e) => ['Usage', 'Accessibility', 'Components', 'What it can’t do yet', 'Props', 'States', 'TableContainer', '@carbon/react'].every((t) => e.innerText.includes(t)) && !e.innerText.includes('What the slot asks for')))
   await click(page, 'timbre-mapping-a11y')
@@ -190,6 +201,7 @@ try {
   await typeInto(page, '#timbre-primary', '#7c3aed')
   await page.waitForSelector('[data-testid="timbre-save"]', { timeout: 8000 })
   ok('the edited token is marked in the catalog until it is saved', await page.$eval('[data-testid="timbre-token-primary"]', (b) => b.innerText.includes('Not saved')))
+  ok('and its tab says so, since the other tabs\' items are not listed', await page.$eval('[data-testid="timbre-section-color"]', (b) => b.innerText.includes('Not saved')) && !(await page.$eval('[data-testid="timbre-section-shape"]', (b) => b.innerText.includes('Not saved'))))
   await pick(page, 'timbre-slot-data-table', 'slots')
   await click(page, 'timbre-system-shadcn')
   tf = await slotFrame('shadcn', 'tbody tr')
@@ -364,6 +376,8 @@ try {
   await click(page, 'proto-remove')
   await modalButton(page, 'Remove')
   await page.waitForSelector('[data-testid="gallery-cards"]', { timeout: 8000 })
+  // The list refetches after the removal; wait for it to settle rather than counting the first list drawn.
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid^="gallery-card-"]').length === 1, { timeout: 8000 }).catch(() => {})
   ok('removing a prototype takes it out of the gallery', (await page.$$('[data-testid^="gallery-card-"]')).length === 1)
 
   // Rendered checks: two small pages served from this machine, one with flaws counted by hand and one built from the design system's own colors. The browser opens them for real.
