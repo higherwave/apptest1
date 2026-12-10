@@ -35,6 +35,10 @@
 .tabs :global([aria-selected='true']) .count { color: inherit; }
 .tabFlag { @include tokens.role('caption'); }
 .navItems { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+// The Data visualization tab's menu: its colours by job, each under a small label.
+.navGroup { display: flex; flex-direction: column; gap: var(--at-space-xxs); list-style: none; }
+.navGroup + .navGroup { margin-block-start: var(--at-space-sm); }
+.navGroupLabel { @include tokens.role('eyebrow-sm'); margin: 0; padding-inline: var(--at-space-xs); color: var(--at-muted); }
 .navItem { inline-size: 100%; max-inline-size: none; justify-content: flex-start; gap: var(--at-space-xs); padding-inline: var(--at-space-xs); color: var(--at-body); }
 .navItem[data-current='true'] { background: var(--at-canvas); color: var(--at-ink); box-shadow: var(--at-ring); font-weight: 600; }
 .flag { margin-inline-start: auto; @include tokens.role('caption'); color: var(--at-muted); }
@@ -86,3 +90,9 @@
 // A page pattern's slots, each with what its mapping cannot do yet; a slot's name opens it.
 .slotList { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--at-space-lg) var(--at-space-xl); margin: 0; padding: 0; list-style: none; }
 .factLink { align-self: flex-start; padding-inline: 0; }
+
+// Chart colours: the palette strip and the checks under it.
+.strip { display: block; inline-size: 100%; max-inline-size: 36rem; block-size: auto; color: var(--at-ink); }
+.stripLabel { @include tokens.role('caption'); fill: var(--at-muted); }
+.checks { display: flex; flex-direction: column; gap: var(--at-space-xs); margin: 0; padding: 0; list-style: none; @include tokens.role('body-md'); color: var(--at-body); }
+.checks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--at-space-xs); }

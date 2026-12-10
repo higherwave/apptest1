@@ -270,3 +270,30 @@ test('a batch of edits is checked together and saved all or nothing; the check s
   // Viewers cannot check or save.
   assert.equal((await f.call(f.sam, 'POST', '/timbre/design-system/check', { changes: { primary: '#1d4ed8' } })).status, 403)
 })
+
+test('chart colours: every check is in the read model; an edit that breaks an error-level check is refused on that token, a warning never refuses, and a seeded failure blocks a release', async () => {
+  const f = await fixture()
+  await on(f)
+  await davidApprovesAll(f)
+  const sys = await (await f.call(f.owner, 'GET', '/timbre/design-system')).json()
+  assert.ok(sys.items.filter((i: any) => i.category === 'Data visualization').length === 16)
+  // The core defaults (Carbon's palette) pass every error-level check, with warnings said.
+  assert.deepEqual(sys.chartChecks.filter((c: any) => c.level === 'error' && !c.pass), [])
+  assert.ok(sys.chartChecks.some((c: any) => c.level === 'warning' && !c.pass))
+  assert.deepEqual(sys.blockers, [])
+  // A pale yellow series is under 3:1 against the page: refused, in words, on that token only.
+  const refused = await f.call(f.owner, 'PUT', '/timbre/design-system/items/chart-4', { value: '#ffd84d' })
+  assert.equal(refused.status, 422)
+  const rj = await refused.json()
+  assert.equal(rj.error.code, 'contrast')
+  assert.match(rj.error.message, /Series colours against the page: chart-4 [\d.]+:1/)
+  // A change that only moves a warning is saved.
+  assert.equal((await f.call(f.owner, 'PUT', '/timbre/design-system/items/chart-3', { value: '#007d79' })).status, 200)
+  // Seeded straight in (as an old draft might be), two neighbours that look alike block the release with the reason.
+  await f.pg.query(`insert into core.timbre_overrides (workspace_id, item, value, updated_by) select workspace_id, 'chart-2', '#6a2ac5', updated_by from core.timbre_overrides limit 1`)
+  const after = await (await f.call(f.owner, 'GET', '/timbre/design-system')).json()
+  assert.ok(after.blockers.some((b: string) => b.startsWith('Neighbouring series')), after.blockers.join(' | '))
+  const blocked = await f.call(f.owner, 'POST', '/timbre/design-system/release', {})
+  assert.equal(blocked.status, 409)
+  assert.equal((await blocked.json()).error.code, 'release_blocked')
+})

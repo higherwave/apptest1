@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Button, ContentSwitcher, Select, SelectItem, Switch, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
-import { STARTER_PATTERNS, STARTER_SLOTS, bindPattern, slotsUsed, type SlotState } from '@higherwave/design-rules'
+import { CATEGORICAL, DIVERGING, SEQUENTIAL, STARTER_PATTERNS, STARTER_SLOTS, STATUS, bindPattern, checkChartColours, slotsUsed, type ChartCheck, type SlotState } from '@higherwave/design-rules'
 import type { TimbreContrast, TimbreItem } from '../../api/client'
 import { FIXTURES, PAGE_DATA } from '../../previews/fixtures'
 import { SYSTEMS, type SystemId } from '../../previews/protocol'
@@ -58,21 +58,38 @@ export type BrowserProps = {
 
 const SLOT_SECTION = 'Slots'
 const PATTERN_SECTION = 'Page patterns'
+/** Charts and the slots that show data (key figures): their colours and slots share a tab. */
+const VIZ_SECTION = 'Data visualization'
+const VIZ_SLOTS = SLOTS.filter((s) => s.section === 'data-visualization')
+const PLAIN_SLOTS = SLOTS.filter((s) => s.section !== 'data-visualization')
+/** The Data visualization tab's menu, by the job each colour does. */
+const VIZ_GROUPS: { label: string; ids: readonly string[] }[] = [
+  { label: 'Series', ids: CATEGORICAL },
+  { label: 'Scales', ids: [...SEQUENTIAL, ...DIVERGING] },
+  { label: 'Status', ids: STATUS },
+]
 
 export function SystemBrowser(p: BrowserProps) {
   const groups = useMemo(() => SECTIONS.map((s) => ({ section: s, items: p.items.filter((i) => i.kind === 'token' && i.category === s) })).filter((g) => g.items.length), [p.items])
   const pattern = p.pattern ? STARTER_PATTERNS.find((x) => x.id === p.pattern) ?? null : null
   const slot = p.slot ? SLOTS.find((s) => s.id === p.slot) ?? null : null
   const current = slot || pattern ? null : p.items.find((i) => i.kind === 'token' && i.id === p.selected) ?? null
-  const chosenSlot = slot ?? (current || pattern ? null : SLOTS[0])
+  const chosenSlot = slot ?? (current || pattern ? null : PLAIN_SLOTS[0])
+  const vizSlot = !!chosenSlot && VIZ_SLOTS.some((s) => s.id === chosenSlot.id)
+  const vizItems = p.items.filter((i) => i.kind === 'token' && i.category === VIZ_SECTION)
   // A tab says when an item in it is not saved or needs a fix, since only the chosen tab's items are listed.
   // The tab is the chosen item's section. Each tab remembers the item last chosen in it, so going back to a tab returns to it; a tab never chosen opens on its first item.
-  const active = pattern ? PATTERN_SECTION : chosenSlot ? SLOT_SECTION : current?.category ?? SECTIONS[0]
+  const active = pattern ? PATTERN_SECTION : chosenSlot ? (vizSlot ? VIZ_SECTION : SLOT_SECTION) : current?.category ?? SECTIONS[0]
   const last = useRef<Record<string, string>>({})
   last.current[active] = pattern?.id ?? chosenSlot?.id ?? current?.id ?? ''
   const tabs = [
     ...groups.map((g) => ({ section: g.section as string, count: g.items.length, flag: g.items.some((i) => p.errors[i.id]) ? 'Needs a fix' : g.items.some((i) => p.edits[i.id] !== undefined) ? 'Not saved' : null, open: () => p.onSelect(last.current[g.section] || g.items[0].id) })),
-    { section: SLOT_SECTION, count: SLOTS.length, flag: null, open: () => p.onSlot(last.current[SLOT_SECTION] || SLOTS[0].id) },
+    { section: SLOT_SECTION, count: PLAIN_SLOTS.length, flag: null, open: () => p.onSlot(last.current[SLOT_SECTION] || PLAIN_SLOTS[0].id) },
+    {
+      section: VIZ_SECTION, count: vizItems.length + VIZ_SLOTS.length,
+      flag: vizItems.some((i) => p.errors[i.id]) ? 'Needs a fix' : vizItems.some((i) => p.edits[i.id] !== undefined) ? 'Not saved' : null,
+      open: () => { const at = last.current[VIZ_SECTION]; if (at && VIZ_SLOTS.some((s) => s.id === at)) p.onSlot(at); else p.onSelect(at || vizItems[0]?.id || CATEGORICAL[0]) },
+    },
     { section: PATTERN_SECTION, count: STARTER_PATTERNS.length, flag: null, open: () => p.onPattern(last.current[PATTERN_SECTION] || STARTER_PATTERNS[0].id) },
   ]
   const at = Math.max(0, tabs.findIndex((t) => t.section === active))
@@ -95,8 +112,10 @@ export function SystemBrowser(p: BrowserProps) {
                 <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot || pattern ? 'slot' : 'token'}>
                   <nav className={styles.nav} aria-label={active}>
                     <ul className={styles.navItems}>
-                      {active === SLOT_SECTION
-                        ? SLOTS.map((s) => {
+                      {active === VIZ_SECTION
+                        ? <VizNav {...p} items={vizItems} current={current?.id ?? null} slotOn={vizSlot ? chosenSlot!.id : null} />
+                        : active === SLOT_SECTION
+                        ? PLAIN_SLOTS.map((s) => {
                             const on = s.id === chosenSlot?.id
                             const gaps = MAPPINGS[p.system].get(s.id)?.gaps.length ?? 0
                             return (
@@ -150,7 +169,7 @@ export function SystemBrowser(p: BrowserProps) {
                           </div>
                           <p className={styles.description}>{current.description}</p>
                         </header>
-                        <TokenMain {...p} item={current} />
+                        {current.category === VIZ_SECTION ? <ChartColourMain {...p} item={current} /> : <TokenMain {...p} item={current} />}
                       </section>
                       <aside className={styles.rail} aria-labelledby="timbre-usage-title" data-testid="timbre-usage">
                         <h2 id="timbre-usage-title" className={styles.railTitle}>How it’s used</h2>
@@ -318,7 +337,7 @@ function PatternView({ patternId, system, values, onSystem, onSlot }: BrowserPro
 }
 
 // A token: its value (a box to change it, for those who may), then the draft drawn on sample components.
-function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onChange, onReset }: BrowserProps & { item: TimbreItem }) {
+function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onChange, onReset, preview = true }: BrowserProps & { item: TimbreItem; preview?: boolean }) {
   const editable = canEdit && item.tier !== 'locked'
   const draft = edits[item.id] ?? item.value ?? ''
   const error = errors[item.id] ?? null
@@ -350,10 +369,12 @@ function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onCha
         {range && <p className={styles.hint}>{range}</p>}
         {item.overridden && item.releasedValue !== item.value && <p className={styles.hint}>Released: {item.releasedValue ?? `the core value, ${item.default}`}</p>}
       </div>
-      <div className={styles.block}>
-        <h3 className={styles.blockTitle}>Live preview</h3>
-        <LivePreview values={values} />
-      </div>
+      {preview && (
+        <div className={styles.block}>
+          <h3 className={styles.blockTitle}>Live preview</h3>
+          <LivePreview values={values} />
+        </div>
+      )}
       {failing.length > 0 && (
         <div className={styles.block}>
           <h3 className={styles.blockTitle}>Not readable together</h3>
@@ -368,6 +389,123 @@ function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onCha
   )
 }
 
+// The Data visualization tab's menu: its colours by job, then the slots that show data.
+function VizNav(p: BrowserProps & { items: TimbreItem[]; current: string | null; slotOn: string | null }) {
+  const byId = new Map(p.items.map((i) => [i.id, i]))
+  const item = (i: TimbreItem) => {
+    const on = i.id === p.current
+    return (
+      <li key={i.id}>
+        <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-token-${i.id}`} onClick={() => p.onSelect(i.id)}>
+          <Swatch value={p.values[i.id] ?? i.value ?? ''} />
+          <span>{i.name}</span>
+          {p.errors[i.id] ? <span className={styles.flag} data-kind="error">Needs a fix</span> : p.edits[i.id] !== undefined ? <span className={styles.flag}>Not saved</span> : null}
+        </Button>
+      </li>
+    )
+  }
+  return (
+    <>
+      {VIZ_GROUPS.map((g) => (
+        <li key={g.label} className={styles.navGroup}>
+          <p className={styles.navGroupLabel}>{g.label}</p>
+          <ul className={styles.navItems}>{g.ids.map((id) => byId.get(id)).filter((i): i is TimbreItem => !!i).map(item)}</ul>
+        </li>
+      ))}
+      <li className={styles.navGroup}>
+        <p className={styles.navGroupLabel}>Slots</p>
+        <ul className={styles.navItems}>
+          {VIZ_SLOTS.map((s) => {
+            const on = s.id === p.slotOn
+            return (
+              <li key={s.id}>
+                <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-slot-${s.id}`} onClick={() => p.onSlot(s.id)}>
+                  <span>{slotName(s.id)}</span>
+                </Button>
+              </li>
+            )
+          })}
+        </ul>
+      </li>
+    </>
+  )
+}
+
+const CHECK_TAG: Record<string, { type: 'green' | 'red' | 'warm-gray'; label: string }> = {
+  pass: { type: 'green', label: 'Passes' },
+  error: { type: 'red', label: 'Blocks a release' },
+  warning: { type: 'warm-gray', label: 'To note' },
+}
+
+// A chart colour: its value, the whole palette as charts will use it, and every chart check worked out on the values being edited.
+function ChartColourMain(p: BrowserProps & { item: TimbreItem }) {
+  const checks = useMemo(() => checkChartColours(p.values), [p.values])
+  const mine = (c: ChartCheck) => c.tokens.includes(p.item.id)
+  const ordered = [...checks.filter((c) => !c.pass && mine(c)), ...checks.filter((c) => !c.pass && !mine(c)), ...checks.filter((c) => c.pass)]
+  return (
+    <>
+      <TokenMain {...p} preview={false} />
+      <div className={styles.block}>
+        <h3 className={styles.blockTitle}>The palette as charts use it</h3>
+        <p className={styles.note}>Series take these colours in order and keep them when another series is hidden. The chosen colour is outlined.</p>
+        <PaletteStrip values={p.values} chosen={p.item.id} />
+      </div>
+      <div className={styles.block}>
+        <h3 className={styles.blockTitle}>Chart checks</h3>
+        <p className={styles.note}>Worked out as you edit. A check that blocks a release must pass before a version can be asked for; one to note is said, and the chart contract (a legend, labels and a table) covers it.</p>
+        <ul className={styles.checks} data-testid="timbre-chart-checks">
+          {ordered.map((c) => {
+            const tag = CHECK_TAG[c.pass ? 'pass' : c.level]
+            return (
+              <li key={c.id} data-testid={`timbre-chart-check-${c.id}`} data-state={c.pass ? 'pass' : c.level}>
+                <Tag type={tag.type} size="sm">{tag.label}</Tag>
+                <span><span className={styles.term}>{c.label}</span>: {c.detail}</span>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </>
+  )
+}
+
+// Swatches of every chart colour, in the order charts use them; the sequential and diverging scales as bands between their ends.
+function PaletteStrip({ values, chosen }: { values: Record<string, string>; chosen: string }) {
+  const cell = (id: string, x: number, y: number, w: number, label: string) => (
+    <g key={id}>
+      <rect x={x} y={y} width={w} height={28} rx={4} fill={values[id]} stroke="currentColor" strokeOpacity={id === chosen ? 1 : 0.2} strokeWidth={id === chosen ? 2 : 1} />
+      <text x={x + w / 2} y={y + 44} textAnchor="middle" className={styles.stripLabel}>{label}</text>
+    </g>
+  )
+  const band = (id: string, ids: readonly string[], y: number, label: string) => (
+    <g key={id}>
+      <defs>
+        <linearGradient id={`timbre-${id}`} x1="0" x2="1" y1="0" y2="0">
+          {ids.map((t, i) => <stop key={t} offset={i / (ids.length - 1)} stopColor={values[t]} />)}
+        </linearGradient>
+      </defs>
+      <rect x={0} y={y} width={472} height={20} rx={4} fill={`url(#timbre-${id})`} stroke="currentColor" strokeOpacity={ids.includes(chosen) ? 1 : 0.2} strokeWidth={ids.includes(chosen) ? 2 : 1} />
+      <text x={0} y={y + 36} className={styles.stripLabel}>{label}</text>
+    </g>
+  )
+  return (
+    <svg className={styles.strip} viewBox="0 0 480 236" role="img" aria-label={`Series ${CATEGORICAL.map((id) => values[id]).join(', ')}; sequential from ${values['chart-sequential-low']} to ${values['chart-sequential-high']}; diverging ${DIVERGING.map((id) => values[id]).join(' to ')}; status ${STATUS.map((id) => values[id]).join(', ')}`} data-testid="timbre-palette">
+      {CATEGORICAL.map((id, i) => cell(id, 4 + i * 59, 4, 52, String(i + 1)))}
+      {band('sequential', SEQUENTIAL, 72, 'Sequential, low to high')}
+      {band('diverging', DIVERGING, 128, 'Diverging, negative to positive')}
+      {STATUS.map((id, i) => cell(id, 4 + i * 120, 184, 112, ['Good', 'Warning', 'Bad'][i]))}
+    </svg>
+  )
+}
+
+const VIZ_USE: Record<string, string> = {
+  series: 'In every chart, in order: the first series is chart-1, the second chart-2, and so on to chart-8; more series fold into "Other". A series keeps its colour when another is hidden.',
+  sequential: 'In charts that show how much (heatmaps, choropleths): one hue from low to high, the high end strongest against the page.',
+  diverging: 'In charts that show which side of a baseline (change, sentiment): two sides meeting at a grey middle.',
+  status: 'Wherever a status is shown (health bands, a key figure that is off track), always with an icon and a label, never alone. Kept for status: never series 4.',
+}
+const vizUse = (id: string) => VIZ_USE[id.startsWith('status-') ? 'status' : id.includes('sequential') ? 'sequential' : id.includes('diverging') ? 'diverging' : 'series']
+
 function TokenUsage({ item }: { item: TimbreItem }) {
   return (
     <div className={styles.railBody}>
@@ -381,7 +519,7 @@ function TokenUsage({ item }: { item: TimbreItem }) {
       </div>
       <div className={styles.fact}>
         <h3 className={styles.factTitle}>Where it shows</h3>
-        <p className={styles.factText}>In the live preview here, and in every slot drawn with the Tailwind + shadcn/ui starter, whose tokens go by the same names.</p>
+        <p className={styles.factText}>{item.category === VIZ_SECTION ? vizUse(item.id) : 'In the live preview here, and in every slot drawn with the Tailwind + shadcn/ui starter, whose tokens go by the same names.'}</p>
       </div>
     </div>
   )

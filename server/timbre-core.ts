@@ -30,6 +30,8 @@ export type CoreItem = {
 }
 
 const color = (id: string, name: string, def: string, description: string): CoreItem => ({ id, kind: 'token', category: 'Color', name, tier: 'free', type: 'color', default: def, description })
+export const DATA_VIZ = 'Data visualization'
+const chart = (id: string, name: string, def: string, description: string): CoreItem => ({ ...color(id, name, def, description), category: DATA_VIZ })
 
 export const CORE_ITEMS: CoreItem[] = [
   color('background', 'Background', '#ffffff', 'The page behind everything.'),
@@ -47,6 +49,23 @@ export const CORE_ITEMS: CoreItem[] = [
   color('border', 'Border', '#e2e8f0', 'Dividers and outlines.'),
   color('input-border', 'Input border', '#7d8ba0', 'The outline of a field, checkbox, radio or switch track: it must show against the page.'),
   color('ring', 'Focus ring', '#2563eb', 'The visible focus outline.'),
+  // Data visualization: series in order, two scales and status. Checked together by checkChartColours (@higherwave/design-rules); the defaults are Carbon's.
+  chart('chart-1', 'Series 1', '#6929c4', 'The first series in every chart. Series take chart-1 to chart-8 in order, never cycled.'),
+  chart('chart-2', 'Series 2', '#1192e8', 'The second series.'),
+  chart('chart-3', 'Series 3', '#005d5d', 'The third series.'),
+  chart('chart-4', 'Series 4', '#9f1853', 'The fourth series.'),
+  chart('chart-5', 'Series 5', '#fa4d56', 'The fifth series.'),
+  chart('chart-6', 'Series 6', '#570408', 'The sixth series.'),
+  chart('chart-7', 'Series 7', '#198038', 'The seventh series.'),
+  chart('chart-8', 'Series 8', '#002d9c', 'The eighth series; more series fold into "Other".'),
+  chart('chart-sequential-low', 'Sequential low', '#d0e2ff', 'The low end of a magnitude scale, such as a heatmap.'),
+  chart('chart-sequential-high', 'Sequential high', '#002d9c', 'The high end of a magnitude scale.'),
+  chart('chart-diverging-negative', 'Diverging negative', '#da1e28', 'Below the baseline in a diverging scale.'),
+  chart('chart-diverging-neutral', 'Diverging midpoint', '#e0e0e0', 'The grey middle of a diverging scale.'),
+  chart('chart-diverging-positive', 'Diverging positive', '#0072c3', 'Above the baseline in a diverging scale.'),
+  chart('status-good', 'Status good', '#198038', 'Good status, always with an icon and a label.'),
+  chart('status-warning', 'Status warning', '#f1c21b', 'Warning status, always with an icon and a label.'),
+  chart('status-bad', 'Status bad', '#da1e28', 'Bad or critical status, always with an icon and a label.'),
   { id: 'font-sans', kind: 'token', category: 'Type', name: 'Font family', tier: 'free', type: 'font', default: 'Inter, system-ui, sans-serif', description: 'The typeface for all text.' },
   { id: 'radius', kind: 'token', category: 'Shape', name: 'Corner radius', tier: 'free', type: 'length', default: '8px', min: 0, max: 16, unit: 'px', description: 'How rounded buttons, fields and cards are.' },
   { id: 'density', kind: 'token', category: 'Layout', name: 'Density', tier: 'free', type: 'enum', default: 'comfortable', options: ['compact', 'comfortable', 'spacious'], description: 'How much room components take.' },

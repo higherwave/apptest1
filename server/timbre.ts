@@ -6,6 +6,7 @@
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
+import { chartBlockers, checkChartColours, type ChartCheck } from '@higherwave/design-rules'
 import { CORE_RULES, checkRuleParams, evaluate, RULE_PACK, runCustom, TEMPLATES, type CustomRule, type Extra, type Finding, type Severity, type Snapshot } from './timbre-rules.js'
 import { CORE_ITEMS, ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
 
@@ -53,6 +54,8 @@ export type DesignSystem = {
   /** The values in force in the draft, for the preview. */
   values: Record<string, string>
   contrast: ContrastResult[]
+  /** The chart colour checks: an error stops a release, a warning is only said. */
+  chartChecks: ChartCheck[]
   latest: number | null
   /** Whether the draft differs from the latest version (or from the core, when nothing is released yet). */
   unreleased: boolean
@@ -72,10 +75,12 @@ export async function latestVersion(db: Queryable, workspaceId: string): Promise
 }
 export const same = (a: Overrides, b: Overrides) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
 
-/** Why this layer cannot be asked for: a color pair that is hard to read. (Bounded items no longer block: every release is approved, slice A5.) */
+/** Why this layer cannot be asked for: a color pair that is hard to read, or chart colours that fail an error-level check. (Bounded items no longer block: every release is approved, slice A5.) */
 export function releaseBlockers(overrides: Overrides): string[] {
   const out: string[] = []
-  for (const r of contrastReport(resolve(overrides))) if (!r.pass) out.push(`${r.label} has a contrast of ${r.ratio} to 1; it needs ${r.needs} to 1.`)
+  const values = resolve(overrides)
+  for (const r of contrastReport(values)) if (!r.pass) out.push(`${r.label} has a contrast of ${r.ratio} to 1; it needs ${r.needs} to 1.`)
+  out.push(...chartBlockers(checkChartColours(values)))
   return out
 }
 
@@ -89,6 +94,7 @@ export async function getDesignSystem(db: Queryable, ctx: RequestContext): Promi
     items: ALL_ITEMS.map((i) => ({ ...i, value: i.kind === 'token' ? values[i.id] : null, overridden: i.id in draft, releasedValue: i.kind === 'token' ? releasedValues[i.id] : null })),
     values,
     contrast: contrastReport(values),
+    chartChecks: checkChartColours(values),
     latest: latest?.number ?? null,
     unreleased: !same(draft, released),
     blockers: releaseBlockers(draft),
@@ -117,6 +123,16 @@ export async function checkChanges(db: Queryable, ctx: RequestContext, changes: 
     for (const id of [r.text, r.on]) {
       if (!(id in clean)) continue
       const say = `${r.label}: ${r.ratio} to 1, needs ${r.needs}`
+      errors[id] = errors[id] ? `${errors[id]}; ${say}` : say
+      fromContrast = true
+    }
+  }
+  // The same for chart colours: an edit that makes an error-level chart check fail is refused on the tokens it names; warnings never refuse.
+  for (const c of checkChartColours(next)) {
+    if (c.level !== 'error' || c.pass) continue
+    for (const id of c.tokens) {
+      if (!(id in clean)) continue
+      const say = `${c.label}: ${c.detail}`
       errors[id] = errors[id] ? `${errors[id]}; ${say}` : say
       fromContrast = true
     }

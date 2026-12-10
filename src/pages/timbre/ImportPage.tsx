@@ -176,6 +176,7 @@ function TokensStep({ data }: { data: TimbreImport }) {
         title={failing.length ? `${failing.length} of ${data.contrast.length} colour pairs miss WCAG 2 AA` : `All ${data.contrast.length} colour pairs meet WCAG 2 AA`}
         subtitle={contrastNote(fileOf(data).system, failing.length > 0)} />
       {failing.length > 0 && <Problems title="Not readable together" items={failing.map((c) => `${c.label}: ${c.ratio} to 1, needs ${c.needs}`)} />}
+      <ChartNotice checks={data.chartChecks} />
       {notes.length > 0 && (
         <div className={styles.notes}>
           <h3 className={styles.subheading}>Good to know</h3>
@@ -183,6 +184,28 @@ function TokensStep({ data }: { data: TimbreImport }) {
         </div>
       )}
     </section>
+  )
+}
+
+// Chart colours: errors stop a submit (they are in the blockers too); notes are said and allowed.
+function ChartNotice({ checks }: { checks: TimbreImport['chartChecks'] }) {
+  const errors = checks.filter((c) => !c.pass && c.level === 'error')
+  const notes = checks.filter((c) => !c.pass && c.level === 'warning')
+  return (
+    <>
+      <InlineNotification kind={errors.length ? 'error' : 'success'} lowContrast hideCloseButton className={styles.notice} data-testid="import-chart"
+        title={errors.length ? `${errors.length} chart colour ${errors.length === 1 ? 'check fails' : 'checks fail'}` : 'Chart colours pass every check that blocks a release'}
+        subtitle={errors.length
+          ? 'Series marks need 3 to 1 against the page and neighbouring series must stay apart for colour-blind readers. Harmonic will not release them until they are fixed.'
+          : notes.length ? `${notes.length} to note: allowed, because every chart carries a legend, labels and a table.` : 'Nothing to note.'} />
+      {errors.length > 0 && <Problems title="Chart colours to fix" items={errors.map((c) => `${c.label}: ${c.detail}`)} />}
+      {notes.length > 0 && (
+        <div className={styles.notes} data-testid="import-chart-notes">
+          <h3 className={styles.subheading}>Chart colours to note</h3>
+          <ul className={styles.bullets}>{notes.map((c) => <li key={c.id}>{c.label}: {c.detail}</li>)}</ul>
+        </div>
+      )}
+    </>
   )
 }
 

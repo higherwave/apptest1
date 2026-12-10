@@ -5427,14 +5427,26 @@ components:
         needs: { type: number }
         ratio: { type: number }
         pass: { type: boolean }
+    TimbreChartCheck:
+      type: object
+      description: One chart colour check. An error that does not pass stops a release; a warning is only said.
+      required: [id, label, level, pass, detail, tokens]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        level: { type: string, enum: [error, warning] }
+        pass: { type: boolean }
+        detail: { type: string, description: 'What was measured, with the worst case named.' }
+        tokens: { type: array, items: { type: string }, description: 'The tokens the result is about.' }
     TimbreDesignSystem:
       type: object
-      required: [coreRelease, items, values, contrast, latest, unreleased, blockers]
+      required: [coreRelease, items, values, contrast, chartChecks, latest, unreleased, blockers]
       properties:
         coreRelease: { type: string }
         items: { type: array, items: { $ref: '#/components/schemas/TimbreItem' } }
         values: { type: object, additionalProperties: { type: string } }
         contrast: { type: array, items: { $ref: '#/components/schemas/TimbreContrast' } }
+        chartChecks: { type: array, items: { $ref: '#/components/schemas/TimbreChartCheck' } }
         latest: { type: [integer, 'null'] }
         unreleased: { type: boolean }
         blockers: { type: array, items: { type: string } }
@@ -5759,12 +5771,13 @@ components:
       allOf:
         - { $ref: '#/components/schemas/TimbreImportSummary' }
         - type: object
-          required: [file, fileProblems, tokens, contrast, blockers]
+          required: [file, fileProblems, tokens, contrast, chartChecks, blockers]
           properties:
             file: { $ref: '#/components/schemas/TimbreImportFile' }
             fileProblems: { type: array, items: { type: string } }
             tokens: { type: array, items: { $ref: '#/components/schemas/TimbreTokenReview' } }
             contrast: { type: array, items: { $ref: '#/components/schemas/TimbreContrast' } }
+            chartChecks: { type: array, items: { $ref: '#/components/schemas/TimbreChartCheck' } }
             blockers: { type: array, items: { type: string }, description: 'Why submitting would be refused right now; empty when it can go ahead.' }
     TimbrePrototype:
       type: object

@@ -4094,6 +4094,18 @@ export interface components {
             ratio: number;
             pass: boolean;
         };
+        /** @description One chart colour check. An error that does not pass stops a release; a warning is only said. */
+        TimbreChartCheck: {
+            id: string;
+            label: string;
+            /** @enum {string} */
+            level: "error" | "warning";
+            pass: boolean;
+            /** @description What was measured, with the worst case named. */
+            detail: string;
+            /** @description The tokens the result is about. */
+            tokens: string[];
+        };
         TimbreDesignSystem: {
             coreRelease: string;
             items: components["schemas"]["TimbreItem"][];
@@ -4101,6 +4113,7 @@ export interface components {
                 [key: string]: string;
             };
             contrast: components["schemas"]["TimbreContrast"][];
+            chartChecks: components["schemas"]["TimbreChartCheck"][];
             latest: number | null;
             unreleased: boolean;
             blockers: string[];
@@ -4379,6 +4392,7 @@ export interface components {
             fileProblems: string[];
             tokens: components["schemas"]["TimbreTokenReview"][];
             contrast: components["schemas"]["TimbreContrast"][];
+            chartChecks: components["schemas"]["TimbreChartCheck"][];
             /** @description Why submitting would be refused right now; empty when it can go ahead. */
             blockers: string[];
         };

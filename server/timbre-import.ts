@@ -8,7 +8,7 @@
 // Submitting an import makes its token values the workspace's draft (one system per workspace: the draft becomes exactly what was imported) and asks for
 // version approval, as any release does (slice A5). Who may: anyone who can edit uploads and reviews; only an owner submits, because only an owner asks for a
 // release. The import keeps which known system it was (Carbon, the shadcn starter), so the slot mappings that system has are offered.
-import { importProblems, readImportFile, type ImportFile } from '@higherwave/design-rules'
+import { chartBlockers, checkChartColours, importProblems, readImportFile, type ChartCheck, type ImportFile } from '@higherwave/design-rules'
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
@@ -38,6 +38,7 @@ export type ImportDetail = ImportSummary & {
   tokens: TokenReview[]
   /** The colour pairs as the draft would stand after submitting. */
   contrast: ContrastResult[]
+  chartChecks: ChartCheck[]
   /** Why submitting would be refused right now, in words; empty when it can go ahead. */
   blockers: string[]
 }
@@ -70,11 +71,12 @@ function layerOf(file: ImportFile): { layer: Overrides; refused: Record<string, 
   return { layer, refused }
 }
 
-function blockersOf(file: ImportFile, refused: Record<string, string>, contrast: ContrastResult[]): string[] {
+function blockersOf(file: ImportFile, refused: Record<string, string>, contrast: ContrastResult[], charts: ChartCheck[]): string[] {
   const out = importProblems(file).map((p) => `The import file says: ${p}`)
   if (!file.tokens) out.push('The import has no tokens: run design-rules import with --tokens to read them.')
   for (const [id, reason] of Object.entries(refused)) out.push(`${itemById(id)?.name ?? id}: ${reason}`)
   for (const r of contrast) if (!r.pass) out.push(`${r.label} has a contrast of ${r.ratio} to 1; it needs ${r.needs} to 1.`)
+  out.push(...chartBlockers(charts))
   return out
 }
 
@@ -141,6 +143,7 @@ export async function getImport(db: Queryable, ctx: RequestContext, id: string):
   const { layer, refused } = layerOf(file)
   const draft = resolve(await draftOverrides(db, ctx.workspaceId))
   const contrast = contrastReport(resolve(layer))
+  const chartChecks = checkChartColours(resolve(layer))
   // In the order the Design system page lists them.
   const core = file.tokens?.core ?? {}
   const tokens: TokenReview[] = CORE_ITEMS.filter((i) => i.id in core).map((i) => [i.id, core[i.id]] as const).map(([tid, v]) => ({
@@ -154,7 +157,7 @@ export async function getImport(db: Queryable, ctx: RequestContext, id: string):
     changes: v.how !== 'default' && !(tid in refused) && (layer[tid] ?? itemById(tid)?.default) !== draft[tid],
     refused: refused[tid] ?? null,
   }))
-  return { ...summaryOf(r), file, fileProblems: importProblems(file), tokens, contrast, blockers: r.status === 'submitted' ? [] : blockersOf(file, refused, contrast) }
+  return { ...summaryOf(r), file, fileProblems: importProblems(file), tokens, contrast, chartChecks, blockers: r.status === 'submitted' ? [] : blockersOf(file, refused, contrast, chartChecks) }
 }
 
 /**

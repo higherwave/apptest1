@@ -154,3 +154,16 @@ test('who may: viewers read, editors upload and save links, nobody sees anything
   assert.equal((await f.call(f.owner, 'GET', '/timbre/sources')).status, 404)
   assert.equal((await f.call(f.owner, 'POST', '/timbre/imports', carbonFile())).status, 404)
 })
+
+test('shadcn with its own five chart colours: the pale and look-alike series block submitting, and the checks say which', async () => {
+  const f = await fixture()
+  const own = { 'chart-1': '#f54900', 'chart-2': '#009689', 'chart-3': '#104e64', 'chart-4': '#ffb900', 'chart-5': '#fe9a00' }
+  let css = read('vendor/design-rules/starters/shadcn/src/styles/tokens.css')
+  for (const [id, hex] of Object.entries(own)) css = css.replace(new RegExp(`--${id}: #[0-9a-f]{6};`), `--${id}: ${hex};`)
+  const imp = await (await f.call(f.alex, 'POST', '/timbre/imports', shadcnFile(css))).json()
+  assert.deepEqual(imp.contrast.filter((c: any) => !c.pass), [], 'the page colours still pass')
+  assert.deepEqual(imp.chartChecks.filter((c: any) => c.level === 'error' && !c.pass).map((c: any) => c.id), ['series-contrast', 'series-cvd', 'series-normal'])
+  assert.ok(imp.blockers.some((b: string) => b.startsWith('Series colours against the page: chart-4 1.72:1')), imp.blockers.join(' | '))
+  await davidApprovesAll(f)
+  assert.equal((await f.call(f.owner, 'POST', `/timbre/imports/${imp.id}/submit`)).status, 409)
+})
