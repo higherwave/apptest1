@@ -12,7 +12,14 @@ import { STATE_TEXT, flag, list, num, text } from '../protocol'
 
 // The 18 starter slots drawn with the Tailwind + shadcn/ui starter (vendor/design-rules/starters/shadcn), following its mappings. Each takes
 // the slot's props (sample data) and the state to show. Interactions work (sort, expand, select, choose) so a reviewer can try them.
-export type SlotProps = { props: Record<string, PropValue>; state: SlotState; nested?: PatternNode[]; render: (node: PatternNode, state: SlotState) => ReactNode }
+export type SlotProps = {
+  props: Record<string, PropValue>
+  state: SlotState
+  nested?: PatternNode[]
+  render: (node: PatternNode, state: SlotState) => ReactNode
+  /** Drawn as part of a whole page: a panel or dialog opens over the page itself, with no stand-in note and no button to open it. */
+  inPage?: boolean
+}
 
 type Row = Record<string, PropValue>
 type Column = { key: string; label: string; sortable: boolean; end: boolean }
@@ -90,13 +97,11 @@ export function PageTitleRegion({ props }: SlotProps) {
   )
 }
 
-export function DetailPanel({ props, state, nested, render }: SlotProps) {
+export function DetailPanel({ props, state, nested, render, inPage }: SlotProps) {
   const [open, setOpen] = useState(state === 'open')
-  return (
-    <div className="min-h-[34rem]">
-      <p className="text-muted-foreground">The list stays behind the panel.</p>
-      {!open && <Button variant="outline" className="mt-4" onClick={() => setOpen(true)}>Open {text(props.title)}</Button>}
-      <Sheet open={open} onOpenChange={setOpen}>
+  // On a page the panel sits beside the list without a backdrop (not modal), as it would in the app.
+  const sheet = (
+      <Sheet open={open} onOpenChange={setOpen} modal={!inPage}>
         <SheetContent side="right" showCloseButton={false}>
           <SheetHeader className="flex-row items-center justify-between">
             <SheetTitle>{text(props.title)}</SheetTitle>
@@ -105,6 +110,13 @@ export function DetailPanel({ props, state, nested, render }: SlotProps) {
           <div className="flex flex-col gap-4 px-4">{nested?.map((c, i) => <Fragment key={i}>{render(c, 'default')}</Fragment>)}</div>
         </SheetContent>
       </Sheet>
+  )
+  if (inPage) return sheet
+  return (
+    <div className="min-h-[34rem]">
+      <p className="text-muted-foreground">The list stays behind the panel.</p>
+      {!open && <Button variant="outline" className="mt-4" onClick={() => setOpen(true)}>Open {text(props.title)}</Button>}
+      {sheet}
     </div>
   )
 }
@@ -149,13 +161,14 @@ export function PageBanner({ props }: SlotProps) {
   )
 }
 
-export function InlineNotice({ props }: SlotProps) {
+// On its own the notice is shown with a stand-in field it describes; on a page it sits by the item the page puts it next to.
+export function InlineNotice({ props, inPage }: SlotProps) {
   const kind = text(props.kind, 'info') as 'info' | 'warning' | 'error'
   const Icon = KIND_ICON[kind] ?? Info
   return (
     <div className="flex max-w-sm flex-col gap-2">
-      <Label htmlFor="notice-field">Renews on</Label>
-      <Input id="notice-field" defaultValue="2027-02-01" aria-describedby="notice" aria-invalid={kind === 'error'} />
+      {!inPage && <Label htmlFor="notice-field">Renews on</Label>}
+      {!inPage && <Input id="notice-field" defaultValue="2027-02-01" aria-describedby="notice" aria-invalid={kind === 'error'} />}
       <Alert id="notice" variant={kind === 'error' ? 'destructive' : 'default'} role={kind === 'error' ? 'alert' : 'status'} className="py-2">
         <Icon role="img" aria-label={KIND_WORD[kind]} />
         <AlertDescription>{text(props.message)} {text(props.fix)}</AlertDescription>
@@ -362,13 +375,11 @@ export function ChoiceCards({ props, state }: SlotProps) {
   )
 }
 
-export function ConfirmDialog({ props, state }: SlotProps) {
+export function ConfirmDialog({ props, state, inPage }: SlotProps) {
   const [open, setOpen] = useState(state !== 'closed')
   const saving = state === 'saving'
-  return (
-    <div className="min-h-[34rem]">
-      <p className="text-muted-foreground">The page stays behind the dialog.</p>
-      {!open && <Button variant="outline" className="mt-4" onClick={() => setOpen(true)}>{text(props.confirm)}</Button>}
+  if (inPage && state === 'closed') return null
+  const dialog = (
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -381,6 +392,13 @@ export function ConfirmDialog({ props, state }: SlotProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+  )
+  if (inPage) return dialog
+  return (
+    <div className="min-h-[34rem]">
+      <p className="text-muted-foreground">The page stays behind the dialog.</p>
+      {!open && <Button variant="outline" className="mt-4" onClick={() => setOpen(true)}>{text(props.confirm)}</Button>}
+      {dialog}
     </div>
   )
 }

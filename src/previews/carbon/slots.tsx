@@ -13,7 +13,14 @@ import styles from './Preview.module.scss'
 
 // The 18 starter slots drawn with Carbon as Signal Flow uses it, following vendor/design-rules/pack/mappings (the Carbon mappings). Each takes
 // the slot's props (sample data) and the state to show. Interactions work (sort, expand, select, choose) so a reviewer can try them.
-export type SlotProps = { props: Record<string, PropValue>; state: SlotState; nested?: PatternNode[]; render: (node: PatternNode, state: SlotState) => ReactNode }
+export type SlotProps = {
+  props: Record<string, PropValue>
+  state: SlotState
+  nested?: PatternNode[]
+  render: (node: PatternNode, state: SlotState) => ReactNode
+  /** Drawn as part of a whole page: a panel or dialog opens over the page itself, with no stand-in note and no button to open it. */
+  inPage?: boolean
+}
 
 type Row = Record<string, PropValue>
 type Column = { key: string; label: string; sortable: boolean; end: boolean }
@@ -65,13 +72,17 @@ export function PageTitleRegion({ props }: SlotProps) {
   )
 }
 
-export function DetailPanel({ props, state, nested, render }: SlotProps) {
+export function DetailPanel({ props, state, nested, render, inPage }: SlotProps) {
+  const panel = (
+    <RightPanel open={state === 'open'} heading={text(props.title)} onClose={() => undefined}>
+      <div className={styles.step} data-panel-start tabIndex={-1}>{nested?.map((c, i) => <Fragment key={i}>{render(c, 'default')}</Fragment>)}</div>
+    </RightPanel>
+  )
+  if (inPage) return panel
   return (
     <div className={styles.overlay}>
       <p className={styles.muted}>The list stays behind the panel.</p>
-      <RightPanel open={state === 'open'} heading={text(props.title)} onClose={() => undefined}>
-        <div className={styles.step} data-panel-start tabIndex={-1}>{nested?.map((c, i) => <Fragment key={i}>{render(c, 'default')}</Fragment>)}</div>
-      </RightPanel>
+      {panel}
     </div>
   )
 }
@@ -99,11 +110,12 @@ export function PageBanner({ props }: SlotProps) {
   )
 }
 
-export function InlineNotice({ props }: SlotProps) {
+// On its own the notice is shown with a stand-in field it describes; on a page it sits by the item the page puts it next to.
+export function InlineNotice({ props, inPage }: SlotProps) {
   const kind = text(props.kind, 'info') as 'info' | 'warning' | 'error'
   return (
     <div className={styles.step}>
-      <TextInput id="notice-field" labelText="Renews on" defaultValue="2027-02-01" aria-describedby="notice" />
+      {!inPage && <TextInput id="notice-field" labelText="Renews on" defaultValue="2027-02-01" aria-describedby="notice" />}
       <InlineNotification id="notice" kind={kind} lowContrast hideCloseButton title={text(props.message)} subtitle={text(props.fix)} role={kind === 'error' ? 'alert' : 'status'} />
     </div>
   )
@@ -299,10 +311,9 @@ export function ChoiceCards({ props, state }: SlotProps) {
   )
 }
 
-export function ConfirmDialog({ props, state }: SlotProps) {
-  return (
-    <div className={styles.overlay}>
-      <p className={styles.muted}>The page stays behind the dialog.</p>
+export function ConfirmDialog({ props, state, inPage }: SlotProps) {
+  if (inPage && state === 'closed') return null
+  const dialog = (
       <Modal
         open={state !== 'closed'}
         alert
@@ -317,6 +328,12 @@ export function ConfirmDialog({ props, state }: SlotProps) {
       >
         <p className={styles.body}>{text(props.message)}</p>
       </Modal>
+  )
+  if (inPage) return dialog
+  return (
+    <div className={styles.overlay}>
+      <p className={styles.muted}>The page stays behind the dialog.</p>
+      {dialog}
     </div>
   )
 }

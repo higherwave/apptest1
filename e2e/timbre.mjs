@@ -96,7 +96,7 @@ try {
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
   await waitText(page, 'Nothing is released yet')
   ok('Harmonic opens on the design system, with Harmonic as the app and Design system and Gallery as its items', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Harmonic')
-  ok('the catalog lists Color, Type, Shape, Layout and Slots as sections, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 18'))
+  ok('the catalog lists Color, Type, Shape, Layout, Slots and Page patterns as sections, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 18|Page patterns 1'))
   // Slots: each drawn by a real bundle of a design system's components (preview/<system>.html) in a sandboxed frame.
   const slotFrame = async (system, selector, words = '') => {
     for (let i = 0; i < 60; i++) {
@@ -141,6 +141,45 @@ try {
   await click(page, 'timbre-slot-status-card-grid')
   await page.waitForSelector('[data-testid="timbre-gaps"]', { timeout: 8000 })
   ok('a slot that does not fit the system fully says what it cannot do yet, in the catalog and beside the preview', await page.$eval('[data-testid="timbre-gaps"]', (e) => e.innerText.includes('amber')) && await page.$eval('[data-testid="timbre-slot-status-card-grid"]', (b) => b.innerText.includes('1 gap')))
+  // The first release's gate: the review-a-list page pattern, as the rules package ships it, renders in both systems with only its data filled in.
+  const frameErrors = []
+  const onFrameError = (m) => { if (m.type() === 'error') frameErrors.push(m.text()) }
+  page.on('console', onFrameError)
+  await pick(page, 'timbre-pattern-review-a-list', 'page-patterns')
+  const PAGE_WORDS = ['Requests', 'Two requests are past due', 'Waiting for a decision', 'Status', 'Cobalt Labs: hold the price for a year', 'Harbor Pediatrics: trial of the reporting add-on']
+  const drawnPage = (f) => f.evaluate((words) => {
+    const text = document.body.innerText
+    return {
+      words: words.filter((w) => !text.includes(w)),
+      h1: [...document.querySelectorAll('h1')].map((h) => h.innerText.trim()),
+      rows: document.querySelectorAll('main tbody tr').length,
+      panel: text.includes('renews on December 20') && text.includes('Save decision'),
+      dialog: text.includes('Reject the chosen requests?'),
+      aside: !!document.querySelector('aside[aria-label="Filters"]'),
+      standIn: text.includes('Renews on'),
+    }
+  }, PAGE_WORDS)
+  for (const system of ['carbon', 'shadcn']) {
+    await click(page, `timbre-system-${system}`)
+    const pf = await slotFrame(system, 'main tbody tr', 'Two requests are past due')
+    const d = await drawnPage(pf)
+    ok(`gate: ${system} draws the whole review-a-list page, unedited, from its sample data`, !d.words.length && d.h1.join() === 'Requests' && d.rows === 6 && d.aside, JSON.stringify(d))
+    ok(`gate: in ${system} the detail panel opens beside the list with its notice and form, and the closed dialog is not drawn`, d.panel && !d.dialog && !d.standIn, JSON.stringify(d))
+    await click(page, 'timbre-page-closed')
+    await pf.waitForFunction(() => !document.body.innerText.includes('Save decision'), { timeout: 8000 }).catch(() => {})
+    ok(`gate: in ${system} the panel can be closed to see the page behind it`, await pf.evaluate(() => !document.body.innerText.includes('Save decision') && document.body.innerText.includes('Two requests are past due')))
+    await click(page, 'timbre-page-open')
+    await pf.waitForFunction(() => document.body.innerText.includes('Save decision'), { timeout: 8000 }).catch(() => {})
+    ok(`gate: the ${system} page has the full width and its own height`, await page.evaluate(() => { const r = document.querySelector('[data-testid="timbre-slot-preview"]').getBoundingClientRect(); return r.width > 800 && r.height > 600 }))
+  }
+  page.off('console', onFrameError)
+  ok('gate: neither system logged an error while drawing the page', !frameErrors.length, frameErrors.join(' | ').slice(0, 400))
+  ok('the slots the page uses are listed with what each system cannot do yet', await page.$eval('[data-testid="timbre-pattern-slots"]', (e) => ['Page title region', 'Filter rail', 'Bulk action table', 'Detail panel', 'Confirm dialog'].every((t) => e.innerText.includes(t))) && !(await page.$('[data-testid="timbre-pattern-problems"]')))
+  await click(page, 'timbre-pattern-slot-filter-rail')
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-slot-filter-rail"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
+  ok('a slot named under the page opens that slot, in the same system', (await page.url()).includes('slot=filter-rail') && (await page.url()).includes('system=shadcn'))
+  await click(page, 'timbre-system-carbon')
+
   // An edit that is not saved yet already shows in the slots the shadcn starter draws (its tokens go by the core names).
   await token(page, 'primary')
   ok('a token shows its value, its CSS variable, its policy and where it shows', await page.$eval('[data-testid="timbre-usage"]', (e) => e.innerText.includes('var(--primary)') && e.innerText.includes('Policy') && e.innerText.includes('Where it shows')))

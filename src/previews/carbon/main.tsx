@@ -2,17 +2,18 @@
 // Carbon is a system a team brings, so it is drawn in its own theme; the core token values Harmonic sends are not applied here.
 import '@fontsource-variable/inter/opsz.css'
 import '../../index.scss'
-import { StrictMode, useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, StrictMode, useSyncExternalStore, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { PatternNode, SlotState } from '@higherwave/design-rules'
-import { serveFrame } from '../protocol'
+import { pageAreas, serveFrame, stateInPage } from '../protocol'
 import { BulkActionTable, ChoiceCards, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterRail, FormSection, InlineNotice, KeyFigures, LoadingSkeleton, PageBanner, PageTitleRegion, PeopleAndRoles, SetupWizard, StatusCardGrid, type SlotProps } from './slots'
 import styles from './Preview.module.scss'
 
-function render(node: PatternNode, state: SlotState): ReactNode {
+function render(node: PatternNode, state: SlotState, inPage = false): ReactNode {
   const Slot = CARBON_SLOTS[node.slot]
-  return Slot ? <Slot props={node.props ?? {}} state={state} nested={node.children} render={render} /> : null
+  return Slot ? <Slot props={node.props ?? {}} state={state} nested={node.children} render={(n, st) => render(n, st, inPage)} inPage={inPage} /> : null
 }
+
 
 const CARBON_SLOTS: Record<string, (p: SlotProps) => ReactNode> = {
   'page-title-region': PageTitleRegion,
@@ -35,12 +36,27 @@ const CARBON_SLOTS: Record<string, (p: SlotProps) => ReactNode> = {
   'loading-skeleton': LoadingSkeleton,
 }
 
+// A whole page: the header band, then the side column beside the main one, as a team's page built from the pattern would lay them out.
+function Page({ page }: { page: PatternNode[] }) {
+  const areas = pageAreas(page)
+  const draw = (nodes: PatternNode[]) => nodes.map((n, i) => <Fragment key={`${n.slot}-${i}-${stateInPage(n)}`}>{render(n, stateInPage(n), true)}</Fragment>)
+  return (
+    <>
+      {draw(areas.header)}
+      <div className={areas.aside.length ? styles.columns : styles.step}>
+        {areas.aside.length > 0 && <aside className={styles.step} aria-label="Filters">{draw(areas.aside)}</aside>}
+        <div className={styles.step}>{draw(areas.main)}</div>
+      </div>
+    </>
+  )
+}
+
 const frame = serveFrame()
 
 function Frame() {
   const m = useSyncExternalStore(frame.subscribe, frame.current)
   if (!m) return null
-  return <main ref={frame.measure} className={styles.stage} key={`${m.slot}:${m.state}`}>{render({ slot: m.slot, props: m.props, children: m.children }, m.state)}</main>
+  return <main ref={frame.measure} className={styles.stage} key={m.page ? 'page' : `${m.slot}:${m.state}`}>{m.page ? <Page page={m.page} /> : render({ slot: m.slot, props: m.props, children: m.children }, m.state)}</main>
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><Frame /></StrictMode>)

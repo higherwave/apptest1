@@ -24,6 +24,7 @@ After a push, confirm `GET /api/v1/health` reports `version` equal to the short 
   and driven by `postMessage` (`src/previews/protocol.ts`). Keep them that way: no `allow-same-origin` outside development, nothing private in a
   message (sample data and token values only), and no fetches from a preview (its `vercel.json` policy is `connect-src 'none'`). A renderer follows
   its system's mapping in `vendor/design-rules`; change the mapping upstream, never only the drawing. Sample data must pass the slot's contract.
+  A page pattern is drawn as the rules package ships it, never edited for a system: only its data (`PAGE_DATA`) is ours, bound with `bindPattern`.
 - `.mcp.json` starts the local design-system MCP server (`design-rules`): `search_patterns` before building a page and `validate_page`
   before committing it answer from the pinned pack, the same answers `validate:pages` gives. Restart it after a sync.
 

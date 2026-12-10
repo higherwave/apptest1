@@ -68,11 +68,12 @@ export function DesignSystemPage() {
   const canEdit = access === 'owner' || access === 'edit'
   const busy = setItems.isPending || clear.isPending || discard.isPending
   const tab = params.get('tab') === 'versions' ? 1 : 0
-  // The chosen item is kept in the address so a link lands on it: ?item=primary for a token, ?slot=data-table (with &system= and &state=) for a slot.
+  // The chosen item is kept in the address so a link lands on it: ?item=primary for a token, ?slot=data-table (with &system= and &state=) for a slot, ?pattern=review-a-list for a page pattern.
   // Older links (?group=color) still work; one to a component (?component=table) opens the slots.
   const legacy = params.get('group') && sys ? sys.items.find((i) => i.kind === 'token' && i.category.toLowerCase() === params.get('group'))?.id : undefined
   const selected = params.get('item') ?? legacy ?? null
-  const slot = selected ? null : params.get('slot') ?? 'data-table'
+  const pattern = selected ? null : params.get('pattern')
+  const slot = selected || pattern ? null : params.get('slot') ?? 'data-table'
   const drawWith: SystemId = (SYSTEMS as readonly string[]).includes(params.get('system') ?? '') ? (params.get('system') as SystemId) : 'carbon'
   const choose = (next: Record<string, string>) => setParams({ ...(params.get('panel') ? { panel: params.get('panel') as string } : {}), ...next }, { replace: true })
   // A slot choice reads the address as it is at that moment (the router's own copy is the one from the last draw): two quick choices, a system
@@ -187,11 +188,13 @@ export function DesignSystemPage() {
                   errors={errors}
                   selected={selected}
                   slot={slot}
+                  pattern={pattern}
                   system={drawWith}
                   state={params.get('state')}
                   onSelect={(id) => choose({ item: id })}
                   onSlot={(id) => chooseSlot((prev) => ({ slot: id, system: prev.get('system') ?? drawWith }))}
-                  onSystem={(id) => chooseSlot((prev) => ({ slot: prev.get('slot') ?? slot ?? 'data-table', system: id, ...(prev.get('state') ? { state: prev.get('state') as string } : {}) }))}
+                  onPattern={(id) => chooseSlot((prev) => ({ pattern: id, system: prev.get('system') ?? drawWith }))}
+                  onSystem={(id) => chooseSlot((prev): Record<string, string> => (prev.get('pattern') ? { pattern: prev.get('pattern') as string, system: id } : { slot: prev.get('slot') ?? slot ?? 'data-table', system: id, ...(prev.get('state') ? { state: prev.get('state') as string } : {}) }))}
                   onState={(id) => chooseSlot((prev) => ({ slot: prev.get('slot') ?? slot ?? 'data-table', system: prev.get('system') ?? drawWith, state: id }))}
                   onChange={edit}
                   onReset={reset}

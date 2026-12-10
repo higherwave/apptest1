@@ -11,9 +11,11 @@ import styles from './SystemBrowser.module.scss'
 // them, so in development only the frame keeps the app's origin; the protocol is the same, and the production build is the one checked.
 const SANDBOX = import.meta.env.DEV ? 'allow-scripts allow-same-origin' : 'allow-scripts'
 
-export function SlotFrame({ system, slot, state, props, nested, values, title }: {
+export function SlotFrame({ system, slot, state, props, nested, page, values, title }: {
   system: SystemId
   slot: string
+  /** A whole page to draw instead of one slot: a page pattern's slots with their data filled in. */
+  page?: PatternNode[]
   state: SlotState
   props: Record<string, PropValue>
   nested?: PatternNode[]
@@ -37,10 +39,10 @@ export function SlotFrame({ system, slot, state, props, nested, values, title }:
 
   useEffect(() => {
     if (!ready || !frame.current?.contentWindow) return
-    const message: RenderMessage = { harmonic: 1, type: 'render', slot, state, props, children: nested, values }
+    const message: RenderMessage = page ? { harmonic: 1, type: 'render', slot, state, props, page, values } : { harmonic: 1, type: 'render', slot, state, props, children: nested, values }
     // The frame's origin is opaque (sandboxed), so there is no origin to name; what is sent is sample data and design-token values only.
     frame.current.contentWindow.postMessage(message, '*')
-  }, [ready, slot, state, props, nested, values])
+  }, [ready, slot, state, props, nested, page, values])
 
   return (
     <iframe

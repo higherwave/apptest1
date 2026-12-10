@@ -131,3 +131,33 @@ export const FIXTURES: Record<string, Fixture> = {
   'empty-state': { props: { title: 'No renewal requests yet', message: 'Requests appear here when an account asks for a change before it renews.', action: 'Add a request' } },
   'loading-skeleton': { props: { shape: 'table', rows: 5 } },
 }
+
+/**
+ * The data a page pattern binds to ({ $data: 'requests' }...), by pattern id: what a team's API would answer, in the same story. The pattern
+ * is drawn exactly as the rules package ships it; only this data fills it (bindPattern), and the result is checked against every slot it uses.
+ */
+export const PAGE_DATA: Record<string, Record<string, unknown>> = {
+  'review-a-list': {
+    notice: { title: 'Two requests are past due', message: 'Cobalt Labs and Mesa Family Clinic renew this month. Decide on their requests today or hand them to someone who can.' },
+    figures: [
+      { label: 'Waiting for a decision', value: '6', change: '2 more than last week', trend: 'up' },
+      { label: 'Past due', value: '2', change: 'The same as last week', trend: 'flat' },
+      { label: 'Decided this month', value: '14', change: '3 more than last month', trend: 'up' },
+    ],
+    facets: [
+      { id: 'status', label: 'Status', options: [{ value: 'past-due', label: 'Past due', count: 2 }, { value: 'waiting', label: 'Waiting', count: 4 }] },
+      { id: 'owner', label: 'Owner', options: [{ value: 'sam', label: 'Sam Rivera', count: 2 }, { value: 'alex', label: 'Alex Kim', count: 2 }, { value: 'dana', label: 'Dana Ortiz', count: 1 }, { value: 'priya', label: 'Priya Shah', count: 1 }] },
+    ],
+    applied: [{ facet: 'status', value: 'past-due' }],
+    requests: [
+      { id: 'q1', title: 'Cobalt Labs: hold the price for a year', owner: 'Alex Kim', status: 'Past due', updated: '2026-12-02' },
+      { id: 'q2', title: 'Mesa Family Clinic: credit for two outages', owner: 'Alex Kim', status: 'Past due', updated: '2026-12-01' },
+      { id: 'q3', title: 'Juniper Physio: fewer seats at renewal', owner: 'Priya Shah', status: 'Waiting', updated: '2026-12-05' },
+      { id: 'q4', title: 'Brightside Dental: add a second location', owner: 'Sam Rivera', status: 'Waiting', updated: '2026-12-06' },
+      { id: 'q5', title: 'Northwind Vision: move the renewal call', owner: 'Sam Rivera', status: 'Waiting', updated: '2026-12-07' },
+      { id: 'q6', title: 'Harbor Pediatrics: trial of the reporting add-on', owner: 'Dana Ortiz', status: 'Waiting', updated: '2026-12-08' },
+    ],
+    selected: { title: 'Cobalt Labs: hold the price for a year', open: true, note: 'Cobalt Labs renews on December 20; their champion left in November.' },
+    confirm: { message: 'Rejected requests go back to their owners with your reason.', open: false },
+  },
+}

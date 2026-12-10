@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Button, ContentSwitcher, Select, SelectItem, Switch, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
 import { ChevronDown, ChevronRight } from '@carbon/icons-react'
-import type { SlotState } from '@higherwave/design-rules'
+import { STARTER_PATTERNS, STARTER_SLOTS, bindPattern, slotsUsed, type SlotState } from '@higherwave/design-rules'
 import type { TimbreContrast, TimbreItem } from '../../api/client'
-import { FIXTURES } from '../../previews/fixtures'
+import { FIXTURES, PAGE_DATA } from '../../previews/fixtures'
 import { SYSTEMS, type SystemId } from '../../previews/protocol'
 import { LivePreview } from './LivePreview'
 import { SlotFrame } from './SlotFrame'
@@ -41,12 +41,15 @@ export type BrowserProps = {
   errors: Record<string, string>
   /** The chosen token's id, or null when a slot is chosen. */
   selected: string | null
-  /** The chosen slot's id, or null when a token is chosen. */
+  /** The chosen slot's id, or null when a token or a page pattern is chosen. */
   slot: string | null
+  /** The chosen page pattern's id, or null. */
+  pattern: string | null
   system: SystemId
   state: string | null
   onSelect: (id: string) => void
   onSlot: (id: string) => void
+  onPattern: (id: string) => void
   onSystem: (id: SystemId) => void
   onState: (id: string) => void
   onChange: (id: string, value: string) => void
@@ -54,26 +57,28 @@ export type BrowserProps = {
 }
 
 const SLOT_SECTION = 'Slots'
+const PATTERN_SECTION = 'Page patterns'
 
 export function SystemBrowser(p: BrowserProps) {
   const groups = useMemo(() => SECTIONS.map((s) => ({ section: s, items: p.items.filter((i) => i.kind === 'token' && i.category === s) })).filter((g) => g.items.length), [p.items])
+  const pattern = p.pattern ? STARTER_PATTERNS.find((x) => x.id === p.pattern) ?? null : null
   const slot = p.slot ? SLOTS.find((s) => s.id === p.slot) ?? null : null
-  const current = slot ? null : p.items.find((i) => i.kind === 'token' && i.id === p.selected) ?? null
-  const chosenSlot = slot ?? (current ? null : SLOTS[0])
+  const current = slot || pattern ? null : p.items.find((i) => i.kind === 'token' && i.id === p.selected) ?? null
+  const chosenSlot = slot ?? (current || pattern ? null : SLOTS[0])
   // A section is open when a person opens it, and the chosen item's section is always open.
   const [open, setOpen] = useState<Record<string, boolean>>({})
-  const isOpen = (s: string) => open[s] ?? s === (chosenSlot ? SLOT_SECTION : current?.category)
+  const isOpen = (s: string) => open[s] ?? s === (pattern ? PATTERN_SECTION : chosenSlot ? SLOT_SECTION : current?.category)
   const toggle = (section: string) => (
-    <Button kind="ghost" size="md" className={styles.sectionToggle} aria-expanded={isOpen(section)} data-testid={`timbre-section-${section.toLowerCase()}`} onClick={() => setOpen((o) => ({ ...o, [section]: !isOpen(section) }))}>
+    <Button kind="ghost" size="md" className={styles.sectionToggle} aria-expanded={isOpen(section)} data-testid={`timbre-section-${section.toLowerCase().replace(/ /g, '-')}`} onClick={() => setOpen((o) => ({ ...o, [section]: !isOpen(section) }))}>
       {isOpen(section) ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
       <span className={styles.sectionName}>{section}</span>
-      <span className={styles.count}>{section === SLOT_SECTION ? SLOTS.length : groups.find((g) => g.section === section)?.items.length}</span>
+      <span className={styles.count}>{section === SLOT_SECTION ? SLOTS.length : section === PATTERN_SECTION ? STARTER_PATTERNS.length : groups.find((g) => g.section === section)?.items.length}</span>
     </Button>
   )
 
   return (
     <div className={styles.frame}>
-      <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot ? 'slot' : 'token'}>
+      <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot || pattern ? 'slot' : 'token'}>
         <nav className={styles.nav} aria-label="Design system">
           {groups.map((g) => (
             <div key={g.section} className={styles.section}>
@@ -116,8 +121,27 @@ export function SystemBrowser(p: BrowserProps) {
               </ul>
             )}
           </div>
+          <div className={styles.section}>
+            {toggle(PATTERN_SECTION)}
+            {isOpen(PATTERN_SECTION) && (
+              <ul className={styles.navItems}>
+                {STARTER_PATTERNS.map((x) => {
+                  const on = x.id === pattern?.id
+                  return (
+                    <li key={x.id}>
+                      <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-pattern-${x.id}`} onClick={() => p.onPattern(x.id)}>
+                        <span>{x.title}</span>
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
         </nav>
-        {chosenSlot ? (
+        {pattern ? (
+          <PatternView {...p} patternId={pattern.id} />
+        ) : chosenSlot ? (
           <SlotView {...p} slotId={chosenSlot.id} />
         ) : current ? (
           <>
@@ -225,6 +249,69 @@ function SlotView({ slotId, system, state, values, onSystem, onState }: BrowserP
         ) : (
           <p className={styles.factText}>Not mapped yet.</p>
         )}
+      </aside>
+    </>
+  )
+}
+
+// A page pattern: the whole page drawn by the chosen system, exactly as the pattern is shipped, with only its sample data filled in (bindPattern);
+// under it, the slots it uses and what each system's mapping cannot do yet. Data that does not meet a slot's contract is listed, not drawn.
+function PatternView({ patternId, system, values, onSystem, onSlot }: BrowserProps & { patternId: string }) {
+  const pattern = STARTER_PATTERNS.find((x) => x.id === patternId)!
+  const { pattern: bound, problems } = useMemo(() => bindPattern(pattern, PAGE_DATA[pattern.id] ?? {}, STARTER_SLOTS), [pattern])
+  const used = slotsUsed(pattern)
+  const unmapped = used.filter((id) => !MAPPINGS[system].has(id))
+  // A panel or dialog the data opens covers part of the page; it can be closed here to see the page behind it (the pattern is not changed).
+  const opens = bound.slots.some((n) => n.props?.open === true)
+  const [closed, setClosed] = useState(false)
+  const page = useMemo(() => (closed ? bound.slots.map((n) => (typeof n.props?.open === 'boolean' ? { ...n, props: { ...n.props, open: false } } : n)) : bound.slots), [bound, closed])
+  return (
+    <>
+      <section className={styles.main} aria-labelledby="timbre-item-title">
+        <header className={styles.head}>
+          <p className={styles.eyebrow}>Page pattern</p>
+          <div className={styles.titleRow}>
+            <h2 id="timbre-item-title" className={styles.title}>{pattern.title}</h2>
+            <Tag type="outline" size="md">{used.length} slots</Tag>
+          </div>
+          <p className={styles.description}>{pattern.job}.</p>
+        </header>
+        <div className={styles.block}>
+          <ContentSwitcher key={system} size="lg" className={styles.switcher} selectedIndex={SYSTEMS.indexOf(system)} onChange={(e) => onSystem(SYSTEMS[e.index ?? 0])} aria-label="Design system to draw it with">
+            {SYSTEMS.map((id) => <Switch key={id} name={id} text={SYSTEM_LABEL[id]} data-testid={`timbre-system-${id}`} />)}
+          </ContentSwitcher>
+          <p className={styles.note}>Drawn from the pattern as shipped, unedited; only the sample data is filled in. {SYSTEM_NOTE[system]}</p>
+        </div>
+        <div className={styles.stage}>
+          {opens && (
+            <div className={styles.states} role="group" aria-label="What the page shows">
+              <Button kind={closed ? 'tertiary' : 'primary'} size="sm" aria-pressed={!closed} data-testid="timbre-page-open" onClick={() => setClosed(false)}>Panel open</Button>
+              <Button kind={closed ? 'primary' : 'tertiary'} size="sm" aria-pressed={closed} data-testid="timbre-page-closed" onClick={() => setClosed(true)}>Panel closed</Button>
+            </div>
+          )}
+          {problems.length || unmapped.length ? (
+            <ul className={styles.bullets} data-testid="timbre-pattern-problems">
+              {unmapped.map((id) => <li key={id}>{SYSTEM_LABEL[system]} does not fill the {slotName(id).toLowerCase()} slot yet.</li>)}
+              {problems.map((x) => <li key={x}>{x}</li>)}
+            </ul>
+          ) : (
+            <SlotFrame key={system} system={system} slot="page" state="default" props={{}} page={page} values={values} title={`${pattern.title}, drawn with ${SYSTEM_LABEL[system]}`} />
+          )}
+        </div>
+      </section>
+      <aside className={styles.rail} aria-labelledby="timbre-usage-title" data-testid="timbre-pattern-slots">
+        <h2 id="timbre-usage-title" className={styles.railTitle}>The slots it uses, in {SYSTEM_LABEL[system]}</h2>
+        <ul className={styles.slotList}>
+          {used.map((id) => {
+            const gaps = MAPPINGS[system].get(id)?.gaps ?? []
+            return (
+              <li key={id} className={styles.fact}>
+                <Button kind="ghost" size="sm" className={styles.factLink} data-testid={`timbre-pattern-slot-${id}`} onClick={() => onSlot(id)}>{slotName(id)}</Button>
+                {gaps.length ? <ul className={styles.bullets}>{gaps.map((g) => <li key={g}>{g}</li>)}</ul> : <p className={styles.factText}>A full fit.</p>}
+              </li>
+            )
+          })}
+        </ul>
       </aside>
     </>
   )
