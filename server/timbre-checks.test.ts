@@ -51,7 +51,7 @@ test('a check keeps the findings, a score and a picture; an editor can run one, 
   // Counted by hand: grey text fails contrast (error 15), the image has no alt (error 15), the page has no language (error 15), one off-palette color (warning 5).
   assert.deepEqual(check.findings.map((x: any) => [x.rule, x.count]), [['text-contrast', 1], ['image-alt', 1], ['page-language', 1], ['off-palette-color', 1]])
   assert.deepEqual([check.errors, check.warnings, check.score], [3, 1, 100 - 45 - 5])
-  assert.equal(check.rulePack, '1.0')
+  assert.equal(check.rulePack, '1.1')
   assert.equal(check.dsVersion, null, 'no version released yet: the core colors were used')
   assert.equal(check.hasImage, true)
   // The picture comes back as the same bytes, to anyone who can read Harmonic.
@@ -113,7 +113,7 @@ test('a page that cannot be opened is a plain 422 with the reason, and nothing i
 test('the rules are readable by everyone, only while Harmonic is on, and are the same pack the checks use', async () => {
   const f = await fixture(null)
   const rules = await (await f.call(f.sam, 'GET', '/timbre/rules')).json()
-  assert.equal(rules.pack, '1.0')
+  assert.equal(rules.pack, '1.1')
   assert.ok(rules.rules.length >= 10 && rules.rules.every((r: any) => r.reason && r.fix))
   assert.equal((await f.call(f.owner, 'PUT', '/timbre/preview', { enabled: false })).status, 200)
   assert.equal((await f.call(f.sam, 'GET', '/timbre/rules')).status, 404)

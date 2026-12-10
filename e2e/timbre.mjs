@@ -495,7 +495,14 @@ body { margin: 0; background: ${sysNow.background}; color: ${sysNow.foreground};
 button { background: ${sysNow.primary}; color: ${sysNow['primary-foreground']}; border: 0; min-width: 48px; min-height: 48px; font-family: inherit; }
 a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
 </style></head><body><main><h1>Account health</h1><h2>This week</h2><p>Scores moved.</p><img src="${PIXEL}" width="40" height="40" alt="A small decoration"><button>Save</button> <a href="#next">Next page</a></main></body></html>`
-  const server = http.createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(req.url.startsWith('/clean') ? CLEAN : FLAWED) })
+  // Charts (rule pack 1.1), counted by hand: a bare bar chart (no name, no summary or table, two colours and no legend, bars from 50), a pie of seven
+  // slices (named, described, with a legend), and a good bar chart (named, summarised, one colour, from zero) that finds nothing.
+  const CHARTS = `<!doctype html><html lang="en"><head><title>Charts</title></head><body><main><h1>Charts</h1>
+<div class="card"><svg class="bare" width="320" height="200" viewBox="0 0 320 200"><text x="10" y="184">50</text><text x="10" y="104">75</text><text x="10" y="24">100</text><rect x="60" y="80" width="30" height="100" fill="#1d4ed8"/><rect x="100" y="40" width="30" height="140" fill="#ea580c"/><rect x="160" y="120" width="30" height="60" fill="#1d4ed8"/><rect x="200" y="60" width="30" height="120" fill="#ea580c"/></svg></div>
+<figure><svg class="pie" width="240" height="240" viewBox="-120 -120 240 240" role="img" aria-label="Accounts by plan"><desc>Seven plans; the largest holds a seventh of accounts.</desc><path d="M0 0 L0.0 -100.0 A100 100 0 0 1 78.2 -62.3 Z" fill="#1d4ed8"/><path d="M0 0 L78.2 -62.3 A100 100 0 0 1 97.5 22.3 Z" fill="#ea580c"/><path d="M0 0 L97.5 22.3 A100 100 0 0 1 43.4 90.1 Z" fill="#db2777"/><path d="M0 0 L43.4 90.1 A100 100 0 0 1 -43.4 90.1 Z" fill="#a16207"/><path d="M0 0 L-43.4 90.1 A100 100 0 0 1 -97.5 22.3 Z" fill="#0d9488"/><path d="M0 0 L-97.5 22.3 A100 100 0 0 1 -78.2 -62.3 Z" fill="#dc2626"/><path d="M0 0 L-78.2 -62.3 A100 100 0 0 1 -0.0 -100.0 Z" fill="#7c3aed"/></svg><div class="legend"><span>Part 1</span><span>Part 2</span><span>Part 3</span><span>Part 4</span><span>Part 5</span><span>Part 6</span><span>Part 7</span></div></figure>
+<section><h2 id="g-t">Renewals by month</h2><p id="g-s">Renewals rose to 9 in March.</p><figure aria-labelledby="g-t" aria-describedby="g-s"><svg class="good" width="320" height="200" viewBox="0 0 320 200"><text x="10" y="184">0</text><text x="10" y="104">5</text><text x="10" y="24">10</text><rect x="60" y="100" width="30" height="80" fill="#1d4ed8"/><rect x="110" y="60" width="30" height="120" fill="#1d4ed8"/><rect x="160" y="20" width="30" height="160" fill="#1d4ed8"/></svg></figure><button>Show as table</button></section>
+</main></body></html>`
+  const server = http.createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(req.url.startsWith('/clean') ? CLEAN : req.url.startsWith('/charts') ? CHARTS : FLAWED) })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const origin = `http://127.0.0.1:${server.address().port}`
   await fetch(`${API}/__test/capture/true`, { method: 'POST' })
@@ -530,6 +537,15 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.goto(`${BASE}/timbre/gallery`, { waitUntil: 'networkidle0' })
   await page.waitForSelector(`[data-testid="gallery-score-${good.id}"]`, { timeout: 8000 })
   ok('the gallery cards carry the scores', (await page.$eval(`[data-testid="gallery-score-${good.id}"]`, (e) => e.innerText)).includes('100') && !!(await page.$(`[data-testid="gallery-score-${bad.id}"]`)))
+  // The chart rules on a real page, then the prototype is removed again so the counts below stay as they were.
+  const charted = await (await api('POST', '/timbre/prototypes', { title: 'Charts page', url: `${origin}/charts.html`, pattern: 'Report', status: 'exploring', tags: [] })).json()
+  await page.goto(`${BASE}/timbre/gallery/${charted.id}`, { waitUntil: 'networkidle0' })
+  await click(page, 'check-run')
+  await page.waitForSelector('[data-testid="check-score"]', { timeout: 60000 })
+  const chartCounts = { alt: await count('chart-text-alternative'), legend: await count('chart-legend'), zero: await count('bars-from-zero'), pie: await count('pie-slices') }
+  ok('the charts page: one chart with no name or text alternative, one in two colours with no legend, one whose bars start at 50, one pie of seven slices', chartCounts.alt === 1 && chartCounts.legend === 1 && chartCounts.zero === 1 && chartCounts.pie === 1, JSON.stringify(chartCounts))
+  ok('a chart with no text alternative is an error, the others warnings', (await page.$eval('[data-testid="check-score"]', (e) => e.innerText)).includes('1 error'))
+  await api('DELETE', `/timbre/prototypes/${charted.id}`)
   await page.goto(`${BASE}/timbre/rules`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="timbre-rules"]', { timeout: 8000 })
   ok('Rules lists the core rules read only, each with its reason and fix', (await page.$$('[data-testid^="rule-"]')).length >= 10 && (await text(page)).includes('To fix:'))

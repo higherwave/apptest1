@@ -106,6 +106,112 @@ export const COLLECT_SOURCE = String.raw`(() => {
     }
     if (!NATIVE.has(tag) && (role === 'button' || role === 'link' || el.hasAttribute('onclick'))) fakeControls.push(sel(el))
   }
+  // Charts: a chart library's drawing, or an SVG of bars on one baseline or of pie slices (a canvas from a chart library too). Facts only: whether it is
+  // named and has a text alternative, how many colours its marks use, its legend entries, its bars and the number at their base, its slices.
+  const charts = []
+  const txt = (s) => (s || '').replace(/\s+/g, ' ').trim()
+  const numberOf = (s) => {
+    const t = txt(s).replace(/−/g, '-')
+    if (!/^-?[$€£]?\s*-?\d[\d,]*(\.\d+)?\s*(%|k|m|bn)?$/i.test(t)) return null
+    const v = parseFloat(t.replace(/[^\d.\-]/g, ''))
+    return Number.isFinite(v) ? v : null
+  }
+  const greyish = (c) => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) < 24
+  const chartSel = (el) => (el.tagName.toLowerCase() + (el.id ? '#' + el.id : (el.getAttribute('class') || '').trim() ? '.' + (el.getAttribute('class') || '').trim().split(/\s+/)[0] : '')).slice(0, 60)
+  const BOX = 'figure, [role="figure"], section, article, .chart-holder, .recharts-wrapper, [class*="card"], [class*="Card"]'
+  const boxOf = (el) => (el.parentElement && el.parentElement.closest(BOX)) || el.parentElement
+  const idsText = (n, attr) => { const by = n.getAttribute(attr); return !!by && by.split(/\s+/).some((id) => { const x = document.getElementById(id); return !!x && !!txt(x.textContent) }) }
+  const holders = (el) => [el, el.closest('figure, [role="figure"], [role="img"]')].filter(Boolean)
+  const caption = (el) => { const f = el.closest('figure'); const c = f && f.querySelector('figcaption'); return c ? txt(c.textContent) : '' }
+  const named = (el) => holders(el).some((n) => !!txt(n.getAttribute('aria-label')) || idsText(n, 'aria-labelledby')) || !!caption(el) || [...el.children].some((c) => c.tagName.toLowerCase() === 'title' && !!txt(c.textContent))
+  // A text alternative: a description it points to, an SVG desc, a caption long enough to be a summary, or a table (or a control that shows one) beside it.
+  const alternative = (el, box) => holders(el).some((n) => idsText(n, 'aria-describedby')) || caption(el).length >= 40
+    || [...el.children].some((c) => c.tagName.toLowerCase() === 'desc' && !!txt(c.textContent))
+    || (!!box && (!!box.querySelector('table') || [...box.querySelectorAll('button, [role="tab"], a')].some((b) => /table/i.test(txt(b.textContent)))))
+  const legendOf = (box) => {
+    if (!box) return 0
+    let most = 0
+    for (const l of box.querySelectorAll('[class*="legend" i], [aria-label*="legend" i], [data-testid*="legend" i]')) {
+      const entries = [...l.querySelectorAll('*')].filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && txt(c.textContent) && numberOf(c.textContent) === null)).length
+      most = Math.max(most, entries)
+    }
+    return most
+  }
+  const shown = (m) => { const cs = getComputedStyle(m); return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) !== 0 }
+  const NOT_A_MARK = /backdrop|background|grid|clip|hover|highlight|ruler|zoom|brush|cursor/i
+  const factsOf = (svg) => {
+    const r0 = svg.getBoundingClientRect()
+    const marks = [...svg.querySelectorAll('rect, path, circle, ellipse, polygon, polyline')].filter((m) => !m.closest('defs, clipPath, mask, pattern, marker') && shown(m))
+    const colours = new Set()
+    const bars = []
+    const arcs = []
+    let lines = 0
+    for (const m of marks) {
+      const cs = getComputedStyle(m)
+      const r = m.getBoundingClientRect()
+      const cls = m.getAttribute('class') || ''
+      const fill = parse(cs.fill)
+      const stroke = parse(cs.stroke)
+      const filled = !!fill && fill.a > 0 && parseFloat(cs.fillOpacity) > 0.2
+      if (filled && r.width * r.height >= 16 && !greyish(fill)) colours.add(toHex(fill))
+      if (stroke && stroke.a > 0 && parseFloat(cs.strokeWidth) >= 1.5 && !greyish(stroke)) colours.add(toHex(stroke))
+      if (NOT_A_MARK.test(cls)) continue
+      const tag = m.tagName.toLowerCase()
+      const big = r.width >= r0.width * 0.9 && r.height >= r0.height * 0.9
+      if (filled && !big && r.width >= 2 && r.height >= 2 && (tag === 'rect' || /bar|rectangle/i.test(cls))) bars.push(r)
+      else if (filled && tag === 'path' && /[Aa]/.test(m.getAttribute('d') || '') && r.width * r.height >= 100) arcs.push(r)
+      else if (!filled && stroke && stroke.a > 0 && !greyish(stroke) && (tag === 'path' || tag === 'polyline') && r.width >= 100) lines++
+    }
+    // Bars share a baseline: the bottom edge (upright bars) or the left edge (bars across). The larger group wins.
+    const group = (key) => { const g = new Map(); for (const b of bars) { const k = Math.round(key(b)); g.set(k, [...(g.get(k) || []), b]) } return [...g].sort((a, b) => b[1].length - a[1].length)[0] }
+    const down = group((b) => b.bottom)
+    const across = group((b) => b.left)
+    const upright = !!down && (!across || down[1].length >= across[1].length)
+    const best = upright ? down : across
+    const texts = [...svg.querySelectorAll('text')].map((t) => ({ v: numberOf(t.textContent), r: t.getBoundingClientRect() })).filter((t) => t.v !== null)
+    let barFact = null
+    if (best && best[1].length >= 2) {
+      const set = best[1]
+      const base = best[0]
+      let pick = null
+      if (upright) {
+        const left = Math.min(...set.map((b) => b.left)), right = Math.max(...set.map((b) => b.right))
+        for (const t of texts) {
+          const d = Math.abs((t.r.top + t.r.bottom) / 2 - base)
+          if (d <= 8 && (t.r.right <= left + 2 || t.r.left >= right - 2) && (!pick || d < pick.d)) pick = { v: t.v, d }
+        }
+      } else {
+        const bottom = Math.max(...set.map((b) => b.bottom))
+        for (const t of texts) {
+          const d = Math.abs((t.r.left + t.r.right) / 2 - base)
+          if (d <= 12 && t.r.top >= bottom - 2 && (!pick || d < pick.d)) pick = { v: t.v, d }
+        }
+      }
+      barFact = { count: set.length, base: pick ? pick.v : null }
+    }
+    const slices = barFact ? 0 : arcs.length
+    return { colours: colours.size, bars: barFact, slices, lines, numbers: texts.length }
+  }
+  const LIB = '.chart-holder, .cds--cc--chart-wrapper, .recharts-wrapper, .highcharts-container, .apexcharts-canvas, [_echarts_instance_]'
+  for (const svg of document.querySelectorAll('svg')) {
+    if (charts.length >= 50) break
+    if (svg.parentElement && svg.parentElement.closest('svg')) continue
+    const r = svg.getBoundingClientRect()
+    if (r.width < 160 || r.height < 100 || !shown(svg)) continue
+    const f = factsOf(svg)
+    const isChart = !!svg.closest(LIB) || (f.bars && f.bars.count >= 3) || f.slices >= 2 || (f.lines >= 1 && f.numbers >= 3)
+    if (!isChart) continue
+    const box = boxOf(svg)
+    charts.push({ sel: chartSel(svg), named: named(svg), alternative: alternative(svg, box), colours: f.colours, legend: legendOf(box), bars: f.bars, slices: f.slices })
+  }
+  for (const c of document.querySelectorAll('canvas')) {
+    if (charts.length >= 50) break
+    const r = c.getBoundingClientRect()
+    if (r.width < 160 || r.height < 100 || !shown(c)) continue
+    if (!c.closest(LIB) && !/chart/i.test((c.getAttribute('class') || '') + ' ' + (c.parentElement ? c.parentElement.getAttribute('class') || '' : '')) && c.getAttribute('role') !== 'img') continue
+    const box = boxOf(c)
+    charts.push({ sel: chartSel(c), named: named(c), alternative: alternative(c, box) || !!txt(c.textContent), colours: 0, legend: legendOf(box), bars: null, slices: 0 })
+  }
   const root = document.documentElement
   return {
     page: { lang: !!(root.getAttribute('lang') || '').trim(), title: !!(document.title || '').trim(), main: !!document.querySelector('main, [role="main"]'), h1: document.querySelectorAll('h1').length },
@@ -118,6 +224,7 @@ export const COLLECT_SOURCE = String.raw`(() => {
     headings: headings.slice(0, 400),
     fakeControls: [...new Set(fakeControls)].slice(0, 200),
     truncated: truncated || texts.length > 800 || controls.length > 800,
+    charts,
   }
 })()`
 

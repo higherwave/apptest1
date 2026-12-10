@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Carbon with the Airtable layer (Signal Flow)",
-  "version": "dev-5a1bb59",
+  "version": "dev-58c7fca",
   "id": "401e03a0172d1bba1e3f67e0265a2536b99a5a29967419a74f240e1d62e8dedb",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "5a1bb598b81f40854366edf40eb068849f8c94ca"
+    "commit": "58c7fcaa54292ffa593d6596b1d20647693d6590"
   },
   "files": {
     "components.json": {
