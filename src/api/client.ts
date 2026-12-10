@@ -190,6 +190,17 @@ export type TimbreCompare = components['schemas']['TimbreCompare']
 export type TimbrePrototype = components['schemas']['TimbrePrototype']
 export type TimbrePrototypeList = components['schemas']['TimbrePrototypeList']
 export type TimbrePrototypeInput = components['schemas']['TimbrePrototypeInput']
+export type TimbreSource = components['schemas']['TimbreSource']
+export type TimbreSources = components['schemas']['TimbreSources']
+export type TimbreImport = components['schemas']['TimbreImport']
+export type TimbreImportSummary = components['schemas']['TimbreImportSummary']
+export const listTimbreSources = () => request<TimbreSources>('/timbre/sources')
+export const addTimbreStorybook = (body: { name: string; url: string }) => request<TimbreSource>('/timbre/sources', { method: 'POST', body })
+export const removeTimbreSource = (id: string) => request<void>(`/timbre/sources/${id}`, { method: 'DELETE' })
+/** Uploads the results file `design-rules import` wrote (parsed JSON); the server reads it strictly. */
+export const uploadTimbreImport = (file: unknown) => request<TimbreImport>('/timbre/imports', { method: 'POST', body: file })
+export const getTimbreImport = (id: string) => request<TimbreImport>(`/timbre/imports/${id}`)
+export const submitTimbreImport = (id: string) => request<TimbreImport>(`/timbre/imports/${id}/submit`, { method: 'POST' })
 export const getTimbrePreview = () => request<PulsePreview>('/timbre/preview')
 export const setTimbrePreview = (enabled: boolean) => request<PulsePreview>('/timbre/preview', { method: 'PUT', body: { enabled } })
 export const checkTimbreChanges = (changes: Record<string, string>) => request<{ errors: Record<string, string> }>('/timbre/design-system/check', { method: 'POST', body: { changes } })

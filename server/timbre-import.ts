@@ -13,7 +13,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { askToRelease, openProposalId } from './timbre-approval.js'
-import { checkOverride, contrastReport, itemById, resolve, type ContrastResult, type Overrides } from './timbre-core.js'
+import { checkOverride, contrastReport, CORE_ITEMS, itemById, resolve, type ContrastResult, type Overrides } from './timbre-core.js'
 import { draftOverrides, TimbreNotFound, TimbreRefused } from './timbre.js'
 
 export const MAX_IMPORT_BYTES = 1_000_000
@@ -141,7 +141,9 @@ export async function getImport(db: Queryable, ctx: RequestContext, id: string):
   const { layer, refused } = layerOf(file)
   const draft = resolve(await draftOverrides(db, ctx.workspaceId))
   const contrast = contrastReport(resolve(layer))
-  const tokens: TokenReview[] = Object.entries(file.tokens?.core ?? {}).map(([tid, v]) => ({
+  // In the order the Design system page lists them.
+  const core = file.tokens?.core ?? {}
+  const tokens: TokenReview[] = CORE_ITEMS.filter((i) => i.id in core).map((i) => [i.id, core[i.id]] as const).map(([tid, v]) => ({
     id: tid,
     name: itemById(tid)?.name ?? tid,
     value: v.value,

@@ -1,6 +1,10 @@
 // Harmonic: invisible until an owner opens /timbre and switches it on; then the owner changes the draft design system with a live preview, is stopped by a failed contrast pair, asks for
 // versions to be released and approves each stage (slice A5), compares and restores them, and uses the gallery. Started by e2e/run.mjs against the main test API.
 import puppeteer from 'puppeteer-core'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { watchConsole } from './console-watch.mjs'
 const BASE = process.env.E2E_BASE || 'http://localhost:5198'
 const TOKEN = process.env.E2E_TOKEN || 'e2e-token'
@@ -469,6 +473,56 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('a page that cannot be opened says so and leaves no score', (await text(page)).includes('could not be opened') && !(await page.$('[data-testid="check-score"]')))
   await fetch(`${API}/__test/capture/false`, { method: 'POST' })
   server.close()
+
+  // Step 2b's gate: each system is read with the real `design-rules import` (the pinned command, as a team would run it), uploaded through the wizard, and
+  // needs no hand fixes. Signal Flow's own Carbon is submitted and approved as the next version; the shadcn starter reads cleanly and its known contrast gaps
+  // are shown, so it cannot be submitted until its owner fixes them.
+  const work = mkdtempSync(join(tmpdir(), 'harmonic-import-'))
+  const readWith = (out, args) => spawnSync(process.execPath, ['vendor/design-rules/packages/cli/bin.js', 'import', ...args, '--out', join(work, out)], { encoding: 'utf8' })
+  const carbonRun = readWith('carbon.json', ['--tokens', 'src/theme.scss', '--set', 'radius=0', '--package', '@carbon/react'])
+  const shadcnRun = readWith('shadcn.json', ['--tokens', 'vendor/design-rules/starters/shadcn/src/styles/tokens.css', '--folder', 'vendor/design-rules/starters/shadcn/src/components/ui', '--import-base', '@/components/ui'])
+  ok('gate: design-rules import reads Signal Flow\'s Carbon with no problems and recognises it', carbonRun.status === 0 && carbonRun.stdout.includes('Recognised as Carbon'), carbonRun.status === 0 ? '' : carbonRun.stdout + carbonRun.stderr)
+  ok('gate: design-rules import reads the shadcn starter with no problems and recognises it', shadcnRun.status === 0 && shadcnRun.stdout.includes('Recognised as the shadcn/ui starter'), shadcnRun.status === 0 ? '' : shadcnRun.stdout + shadcnRun.stderr)
+  await page.goto(`${BASE}/timbre/sources`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="sources-current"]', { timeout: 8000 })
+  ok('Sources says nothing is imported yet and shows GitHub as coming with hand-off', (await text(page)).includes('Nothing is imported yet') && (await page.$eval('[data-testid="sources-github"]', (e) => e.innerText)).includes('Comes with hand-off'))
+  const upload = async (file) => {
+    await page.goto(`${BASE}/timbre/import`, { waitUntil: 'networkidle0' })
+    const input = await page.waitForSelector('input[type="file"]', { timeout: 8000 })
+    await input.uploadFile(join(work, file))
+    await page.waitForSelector('[data-testid="import-read"]', { timeout: 15000 })
+  }
+  await upload('shadcn.json')
+  ok('gate: the shadcn file uploads, is recognised, and has no file problems', (await text(page)).includes('Recognised as Tailwind + shadcn/ui') && !(await page.$('[data-testid="import-problems"]')))
+  await page.goto(`${page.url().split('?')[0]}?step=submit`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="import-problems"]', { timeout: 8000 })
+  ok('gate: its known contrast gaps are listed before submitting, and Submit is not offered', (await page.$eval('[data-testid="import-problems"]', (e) => e.innerText)).includes('contrast') && await page.$eval('[data-testid="import-submit"]', (b) => b.disabled))
+  await upload('carbon.json')
+  ok('gate: the Carbon file uploads, is recognised, and has no file problems', (await text(page)).includes('Recognised as Carbon') && !(await page.$('[data-testid="import-problems"]')))
+  await click(page, 'import-next')
+  await page.waitForSelector('[data-testid="import-tokens"]', { timeout: 8000 })
+  ok('Tokens: each core token with where it came from, in the Design system page\'s order', await page.$eval('[data-testid="import-tokens"]', (e) => e.innerText.includes('Found in --at-primary') && e.innerText.includes('Set when importing') && e.querySelector('tbody tr').innerText.startsWith('Background')))
+  await click(page, 'import-next')
+  await page.waitForSelector('[data-testid="import-allowlist"]', { timeout: 8000 })
+  ok('Components: the package read cleanly, and every component in Carbon\'s allowlist was found', (await page.$eval('[data-testid="import-allowlist"]', (e) => e.innerText)).includes('Every allowed component was found'))
+  await click(page, 'import-next')
+  await page.waitForSelector('[data-testid="import-slots"]', { timeout: 8000 })
+  ok('Slot mapping: the 18 slots with Carbon\'s fit, each a link to its drawing', (await page.$$('[data-testid="import-slots"] tbody tr')).length === 18 && (await page.$$('[data-testid="import-slots"] tbody a[href*="system=carbon"]')).length === 18)
+  await click(page, 'import-next')
+  await page.waitForSelector('[data-testid="import-rules"] li', { timeout: 8000 })
+  ok('Rule modes: every rule starts in warn', await page.$$eval('[data-testid="import-rules"] li', (lis) => lis.length >= 10 && lis.every((li) => li.innerText.includes('Warn'))))
+  await click(page, 'import-next')
+  await page.waitForSelector('[data-testid="import-ready"]', { timeout: 8000 })
+  ok('gate: Carbon needs nothing fixed by hand before submitting', true)
+  await click(page, 'import-submit')
+  await page.waitForSelector('[data-testid="import-submitted"]', { timeout: 10000 })
+  const afterSubmit = await (await api('GET', '/timbre/design-system')).json()
+  ok('submitting makes the import the draft (square corners) and asks for the next version', afterSubmit.values.radius === '0px' && afterSubmit.unreleased === true && (await (await api('GET', '/timbre/approval')).json()).approval?.status === 'open')
+  for (const stage of ['design', 'engineering', 'accessibility']) await api('POST', '/timbre/approval/answers', { stage, outcome: 'approve' })
+  ok('gate: once approved, the imported Carbon is the released design system', (await (await api('GET', '/timbre/design-system')).json()).latest === 4)
+  await page.goto(`${BASE}/timbre/sources`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="sources-table"]', { timeout: 8000 })
+  ok('Sources shows Carbon in use, and the token files, package and folder that were read, each read cleanly', (await page.$eval('[data-testid="sources-current"]', (e) => e.innerText)).includes('Carbon, imported') && await page.$$eval('[data-testid="sources-table"] tbody tr', (rows) => rows.length === 4 && rows.every((r) => r.innerText.includes('Read cleanly'))))
 
   // A viewer sees it and cannot change it.
   const viewer = await open('', '/timbre')
