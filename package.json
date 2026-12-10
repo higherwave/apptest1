@@ -32,6 +32,7 @@
     "check:contrast": "design-rules contrast && node scripts/check-dark-contrast.mjs"
   },
   "dependencies": {
+    "@carbon/charts-react": "^1.27.28",
     "@carbon/icons-react": "^11.89.0",
     "@carbon/react": "^1.117.0",
     "@carbon/styles": "^1.116.0",
@@ -53,6 +54,7 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.4",
+    "recharts": "^3.11.3",
     "sass": "^1.105.0",
     "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"

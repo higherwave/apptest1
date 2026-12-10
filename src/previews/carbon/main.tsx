@@ -1,11 +1,14 @@
 // The Carbon slot preview: Signal Flow's own styles and components, drawn in a sandboxed frame from what Harmonic sends (protocol.ts).
-// Carbon is a system a team brings, so it is drawn in its own theme; the core token values Harmonic sends are not applied here.
+// Carbon is a system a team brings, so it is drawn in its own theme; of the core token values Harmonic sends, only the chart colours
+// (chart-*) are used, by the chart slots' color.scale (their defaults are Carbon's own categorical order).
 import '@fontsource-variable/inter/opsz.css'
 import '../../index.scss'
+import '@carbon/charts-react/styles.css'
 import { Fragment, StrictMode, useSyncExternalStore, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { PatternNode, SlotState } from '@higherwave/design-rules'
 import { pageAreas, serveFrame, stateInPage } from '../protocol'
+import { ChartColours, CompareCategories, TrendOverTime } from './charts'
 import { BulkActionTable, ChoiceCards, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterRail, FormSection, InlineNotice, KeyFigures, LoadingSkeleton, PageBanner, PageTitleRegion, PeopleAndRoles, SetupWizard, StatusCardGrid, type SlotProps } from './slots'
 import styles from './Preview.module.scss'
 
@@ -27,6 +30,8 @@ const CARBON_SLOTS: Record<string, (p: SlotProps) => ReactNode> = {
   'bulk-action-table': BulkActionTable,
   'status-card-grid': StatusCardGrid,
   'key-figures': KeyFigures,
+  'trend-over-time': TrendOverTime,
+  'compare-categories': CompareCategories,
   'choice-cards': ChoiceCards,
   'confirm-dialog': ConfirmDialog,
   'setup-wizard': SetupWizard,
@@ -56,7 +61,11 @@ const frame = serveFrame()
 function Frame() {
   const m = useSyncExternalStore(frame.subscribe, frame.current)
   if (!m) return null
-  return <main ref={frame.measure} className={styles.stage} key={m.page ? 'page' : `${m.slot}:${m.state}`}>{m.page ? <Page page={m.page} /> : render({ slot: m.slot, props: m.props, children: m.children }, m.state)}</main>
+  return (
+    <ChartColours.Provider value={m.values ?? {}}>
+      <main ref={frame.measure} className={styles.stage} key={m.page ? 'page' : `${m.slot}:${m.state}`}>{m.page ? <Page page={m.page} /> : render({ slot: m.slot, props: m.props, children: m.children }, m.state)}</main>
+    </ChartColours.Provider>
+  )
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><Frame /></StrictMode>)

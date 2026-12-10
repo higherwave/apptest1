@@ -44,7 +44,7 @@ export function readRender(data: unknown): RenderMessage | null {
 
 function readValues(data: unknown): Record<string, string> {
   const values: Record<string, string> = {}
-  if (isObject(data)) for (const [k, v] of Object.entries(data)) if (/^[a-z-]{1,40}$/.test(k) && typeof v === 'string' && /^[A-Za-z0-9 #%,'"().-]{1,160}$/.test(v)) values[k] = v
+  if (isObject(data)) for (const [k, v] of Object.entries(data)) if (/^[a-z0-9-]{1,40}$/.test(k) && typeof v === 'string' && /^[A-Za-z0-9 #%,'"().-]{1,160}$/.test(v)) values[k] = v
   return values
 }
 

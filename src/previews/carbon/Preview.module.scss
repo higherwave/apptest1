@@ -133,3 +133,15 @@
   align-items: start;
   gap: var(--at-space-lg);
 }
+
+// A chart's plot: a fixed height so the frame can measure it, the full width of the slot.
+.plot {
+  inline-size: 100%;
+  block-size: 20rem;
+  margin: 0;
+}
+
+// The Chart | Table switch: room for both words.
+.viewSwitch {
+  inline-size: 12rem;
+}

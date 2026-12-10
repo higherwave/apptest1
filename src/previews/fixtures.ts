@@ -76,6 +76,39 @@ export const FIXTURES: Record<string, Fixture> = {
       ],
     },
   },
+  // Charts: the Anchor CX account-health story, the same numbers the Monitor performance page pattern will show.
+  'trend-over-time': {
+    props: {
+      title: 'Median account health by plan',
+      summary: 'Every plan is up since July; Enterprise passed the target of 75 in November, while Starter is still at 63.',
+      units: 'health score', x: 'month',
+      series: [{ key: 'starter', name: 'Starter' }, { key: 'growth', name: 'Growth' }, { key: 'enterprise', name: 'Enterprise' }],
+      rows: [
+        { month: 'Jul', starter: 55, growth: 64, enterprise: 71 },
+        { month: 'Aug', starter: 57, growth: 65, enterprise: 72 },
+        { month: 'Sep', starter: 58, growth: 67, enterprise: 73 },
+        { month: 'Oct', starter: 60, growth: 68, enterprise: 74 },
+        { month: 'Nov', starter: 61, growth: 70, enterprise: 76 },
+        { month: 'Dec', starter: 63, growth: 71, enterprise: 78 },
+      ],
+      target: 75, targetLabel: 'Target 75', asOf: '2026-12-01',
+    },
+  },
+  'compare-categories': {
+    props: {
+      title: 'Accounts at risk by owner',
+      summary: 'Alex Kim holds the most accounts at risk, 3, one fewer than last quarter; 7 in all, down from 9.',
+      units: 'accounts', category: 'owner',
+      series: [{ key: 'last', name: 'Last quarter' }, { key: 'now', name: 'This quarter' }],
+      rows: [
+        { owner: 'Sam Rivera', last: 3, now: 2 },
+        { owner: 'Dana Ortiz', last: 1, now: 0 },
+        { owner: 'Alex Kim', last: 4, now: 3 },
+        { owner: 'Priya Shah', last: 1, now: 2 },
+      ],
+      sort: 'value', asOf: '2026-12-01',
+    },
+  },
   'choice-cards': {
     props: {
       label: 'How should we follow up with Cobalt Labs?',

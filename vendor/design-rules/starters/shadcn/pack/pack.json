@@ -1,16 +1,16 @@
 {
   "format": 1,
   "name": "Tailwind and shadcn/ui starter",
-  "version": "dev-26483ff",
-  "id": "b63038b33fe6daec1dc268067f6a65a47deb0576978deee538fc7b7c6c2634ed",
+  "version": "dev-c973adf",
+  "id": "46c5443fa4c6745d4e8573717c0b964ea532118ee626685bb554ccab2009d4e9",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "26483ff7e48453c71ba0a3d4df9a25291105c9be"
+    "commit": "c973adf7d98536ef52f3ecaf36f47f293dc8442a"
   },
   "files": {
     "components.json": {
-      "sha256": "9b450553357d1c5307a38b5c4f30e92a8ac39bde8cc9b213323ded1ed05daf23",
-      "bytes": 9070
+      "sha256": "98fbc4c40ef46ea856f63b9bca8645e96fd5dbe2d3cfe52d7325194c9dd1408b",
+      "bytes": 10097
     },
     "mappings/bulk-action-table.json": {
       "sha256": "9dc8b90be3aa9ae5a21a23eb1518f43f1da05278fe2c94c93cf5341106ee9c2c",
@@ -19,6 +19,10 @@
     "mappings/choice-cards.json": {
       "sha256": "47e77cc7ab1b2ed57741708e06d0f19206f4277c62a223e8b033eca19bbd8a31",
       "bytes": 787
+    },
+    "mappings/compare-categories.json": {
+      "sha256": "0697d77570b6d2ad580706e4e4e8d4c4dff230aeb953cd3856f5beeda8be050c",
+      "bytes": 3487
     },
     "mappings/confirm-dialog.json": {
       "sha256": "b0099ccbb988d8078121b134e9d05e21ca119874fc544c278e9ccfe5ba1848e7",
@@ -83,6 +87,10 @@
     "mappings/status-card-grid.json": {
       "sha256": "2ee99236ad2e129197fc745621ff988a4e8793ff2815d8668cea3accd0bf7c08",
       "bytes": 1313
+    },
+    "mappings/trend-over-time.json": {
+      "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36",
+      "bytes": 3422
     },
     "profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8",

@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Carbon with the Airtable layer (Signal Flow)",
-  "version": "dev-26483ff",
-  "id": "3c8574d8148e51446a1f339b0c263ed37172da569363540b2bd59b90bb616aab",
+  "version": "dev-c973adf",
+  "id": "63e6f023b5baa5ebfaed0c9507532cebfd7c682c62b5f45bc104973b1a95dc10",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "26483ff7e48453c71ba0a3d4df9a25291105c9be"
+    "commit": "c973adf7d98536ef52f3ecaf36f47f293dc8442a"
   },
   "files": {
     "components.json": {
@@ -19,6 +19,10 @@
     "mappings/choice-cards.json": {
       "sha256": "038caa50c05056850c7e51d5274ba79407c307f6a742536a5bc399e4a65a9705",
       "bytes": 563
+    },
+    "mappings/compare-categories.json": {
+      "sha256": "a49467e568e41a59b63a6c2f9bb5fc485227be184fef44ac9d23addd462cf397",
+      "bytes": 2689
     },
     "mappings/confirm-dialog.json": {
       "sha256": "a51ecb578b251a098d08ac73f528a779bc6cd738c46c3117dc4714848d6d1d6e",
@@ -83,6 +87,10 @@
     "mappings/status-card-grid.json": {
       "sha256": "c8d2b47bd9a11200c831d1b1e295a361d1fceaac856c46cf584ae9901391b3f5",
       "bytes": 982
+    },
+    "mappings/trend-over-time.json": {
+      "sha256": "3eb9b675ffe72f7227aba8548947973e054c55b06bd8a31061cd9347e9062be0",
+      "bytes": 2603
     },
     "patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f",

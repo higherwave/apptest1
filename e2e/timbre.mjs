@@ -100,7 +100,7 @@ try {
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
   await waitText(page, 'Nothing is released yet')
   ok('Harmonic opens on the design system, with Harmonic as the app and Design system and Gallery as its items', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Harmonic')
-  ok('the catalog\'s sections are tabs, Color, Type, Shape, Layout, Slots, Data visualization and Page patterns, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 17|Data visualization 17|Page patterns 1'))
+  ok('the catalog\'s sections are tabs, Color, Type, Shape, Layout, Slots, Data visualization and Page patterns, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 17|Data visualization 19|Page patterns 1'))
   await click(page, 'timbre-section-color')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-background"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
   ok('a tab opens on its first item, and the menu then lists that tab\'s items only', await page.evaluate(() => document.querySelectorAll('[data-testid^="timbre-token-"]').length === 15 && !document.querySelector('[data-testid="timbre-slot-data-table"]')))
@@ -113,7 +113,7 @@ try {
   // Data visualization: chart colours by job (series, scales, status), then Key figures, which moved here from Slots.
   await click(page, 'timbre-section-data-visualization')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-chart-1"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
-  ok('the Data visualization tab lists the 16 chart colours under Series, Scales and Status, then Key figures under Slots', await page.evaluate(() => { const nav = document.querySelector('[data-testid="timbre-token-chart-1"]').closest('ul').parentElement.parentElement.innerText; return document.querySelectorAll('[data-testid^="timbre-token-"]').length === 16 && !!document.querySelector('[data-testid="timbre-slot-key-figures"]') && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 1 && ['Series', 'Scales', 'Status', 'Slots'].every((w) => nav.includes(w)) }))
+  ok('the Data visualization tab lists the 16 chart colours under Series, Scales and Status, then Key figures and the two charts under Slots', await page.evaluate(() => { const nav = document.querySelector('[data-testid="timbre-token-chart-1"]').closest('ul').parentElement.parentElement.innerText; return document.querySelectorAll('[data-testid^="timbre-token-"]').length === 16 && ['key-figures', 'trend-over-time', 'compare-categories'].every((id) => !!document.querySelector(`[data-testid="timbre-slot-${id}"]`)) && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 3 && ['Series', 'Scales', 'Status', 'Slots'].every((w) => nav.includes(w)) }))
   ok('a chart colour shows the palette as charts use it and its checks, and Carbon\'s defaults block nothing', await page.evaluate(() => !!document.querySelector('[data-testid="timbre-palette"]') && document.querySelectorAll('[data-testid^="timbre-chart-check-"]').length === 11 && !document.querySelector('[data-testid^="timbre-chart-check-"][data-state="error"]') && document.querySelector('[data-testid="timbre-chart-check-series-contrast"]').dataset.state === 'pass'))
   await click(page, 'timbre-slot-key-figures')
   await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-slot-preview"]')?.offsetParent, { timeout: 8000 })
@@ -202,6 +202,37 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-slot-filter-rail"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
   ok('a slot named under the page opens that slot, in the same system', (await page.url()).includes('slot=filter-rail') && (await page.url()).includes('system=shadcn'))
   await click(page, 'timbre-system-carbon')
+
+  // Charts: drawn by Carbon Charts and by the starter's Recharts, each with its title, summary, a Chart | Table switch and its states, in the
+  // chart tokens' order (the draft's values). Both systems are tried, then Carbon is chosen again.
+  await pick(page, 'timbre-slot-trend-over-time', 'data-visualization')
+  let cf = await slotFrame('carbon', '[data-testid="chart-plot"] svg', 'Median account health by plan')
+  ok('the trend chart draws in Carbon with its summary, legend and target, its first series in chart-1', await cf.evaluate(() => {
+    const t = document.querySelector('main').innerText
+    const first = [...document.querySelectorAll('[data-testid="chart-plot"] path.line')][0]
+    return t.includes('Enterprise passed the target') && ['Starter', 'Growth', 'Enterprise'].every((w) => t.includes(w)) && !!first && getComputedStyle(first).stroke === 'rgb(105, 41, 196)'
+  }))
+  await cf.evaluate(() => [...document.querySelectorAll('[data-testid="chart-view"] button')].find((b) => b.innerText.includes('Table')).click())
+  cf = await slotFrame('carbon', '[data-testid="chart-table"]')
+  ok('Table shows the same numbers, with the units in the headers', await cf.evaluate(() => { const t = document.querySelector('[data-testid="chart-table"]').innerText; return t.includes('Starter (health score)') && t.includes('78') && document.querySelectorAll('[data-testid="chart-table"] tbody tr').length === 6 }))
+  await click(page, 'timbre-system-shadcn')
+  let sf = await slotFrame('shadcn', '[data-testid="chart-plot"] svg', 'Median account health by plan')
+  ok('the same trend draws with the shadcn starter, the target labelled on its line', await sf.evaluate(() => { const t = document.querySelector('main').innerText; return t.includes('Target 75') && ['Starter', 'Growth', 'Enterprise'].every((w) => t.includes(w)) }))
+  await click(page, 'timbre-state-error')
+  sf = await slotFrame('shadcn', '[role="alert"], [data-slot="alert"]', 'Could not load this chart')
+  ok('the error state shows in place of the plot, the title kept', await sf.evaluate(() => !document.querySelector('[data-testid="chart-plot"]') && document.querySelector('main').innerText.includes('Median account health by plan')))
+  await click(page, 'timbre-state-default')
+  await pick(page, 'timbre-slot-compare-categories', 'data-visualization')
+  sf = await slotFrame('shadcn', '[data-testid="chart-plot"] svg', 'Accounts at risk by owner')
+  ok('the bars start sorted by value, and the sort control changes it and says so', await sf.evaluate(async () => {
+    const before = document.querySelector('[data-testid="chart-sort"]').innerText
+    ;[...document.querySelectorAll('main button')].find((b) => b.innerText === 'Sort by name').click()
+    await new Promise((r) => setTimeout(r, 300))
+    return before === 'Sorted by value' && document.querySelector('[data-testid="chart-sort"]').innerText === 'Sorted by name'
+  }))
+  await click(page, 'timbre-system-carbon')
+  cf = await slotFrame('carbon', '[data-testid="chart-plot"] svg', 'Accounts at risk by owner')
+  ok('the compare chart draws in Carbon too, with the gaps it has listed beside it', await page.$eval('[data-testid="timbre-mapping"]', (e) => e.innerText.includes('hover only')))
 
   // An edit that is not saved yet already shows in the slots the shadcn starter draws (its tokens go by the core names).
   await token(page, 'primary')
@@ -536,7 +567,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('Components: the package read cleanly, and every component in Carbon\'s allowlist was found', (await page.$eval('[data-testid="import-allowlist"]', (e) => e.innerText)).includes('Every allowed component was found'))
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-slots"]', { timeout: 8000 })
-  ok('Slot mapping: the 18 slots with Carbon\'s fit, each a link to its drawing', (await page.$$('[data-testid="import-slots"] tbody tr')).length === 18 && (await page.$$('[data-testid="import-slots"] tbody a[href*="system=carbon"]')).length === 18)
+  ok('Slot mapping: the 20 slots with Carbon\'s fit, each a link to its drawing', (await page.$$('[data-testid="import-slots"] tbody tr')).length === 20 && (await page.$$('[data-testid="import-slots"] tbody a[href*="system=carbon"]')).length === 20)
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-rules"] li', { timeout: 8000 })
   ok('Rule modes: every rule starts in warn', await page.$$eval('[data-testid="import-rules"] li', (lis) => lis.length >= 10 && lis.every((li) => li.innerText.includes('Warn'))))

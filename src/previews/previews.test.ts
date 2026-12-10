@@ -37,8 +37,8 @@ test('the frame takes only a well-formed render message, and drops values that a
   const good = { harmonic: 1, type: 'render', slot: 'data-table', state: 'empty', props: { rows: [] } }
   assert.equal(readRender(good)?.slot, 'data-table')
   for (const bad of [null, 'render', { ...good, harmonic: 2 }, { ...good, slot: 'hero' }, { ...good, state: 'sideways' }, { ...good, props: [] }, { ...good, children: {} }]) assert.equal(readRender(bad), null)
-  const values = readRender({ ...good, values: { primary: '#7c3aed', radius: '8px', 'font-sans': "'Inter', sans-serif", ring: 'url(https://x)', 'Bad Key': '1', foreground: 'red;}body{display:none' } })!.values
-  assert.deepEqual(values, { primary: '#7c3aed', radius: '8px', 'font-sans': "'Inter', sans-serif" })
+  const values = readRender({ ...good, values: { primary: '#7c3aed', radius: '8px', 'font-sans': "'Inter', sans-serif", 'chart-1': '#6929c4', ring: 'url(https://x)', 'Bad Key': '1', foreground: 'red;}body{display:none' } })!.values
+  assert.deepEqual(values, { primary: '#7c3aed', radius: '8px', 'font-sans': "'Inter', sans-serif", 'chart-1': '#6929c4' })
   assert.deepEqual(readFrame({ harmonic: 1, type: 'height', h: 420 }), { harmonic: 1, type: 'height', h: 420 })
   assert.equal(readFrame({ harmonic: 1, type: 'height', h: -1 }), null)
   assert.equal(readFrame({ harmonic: 1, type: 'height', h: 99999 })?.type, 'height')
