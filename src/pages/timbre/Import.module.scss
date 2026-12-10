@@ -81,3 +81,6 @@
 
 // The contrast result on the Tokens step spans the section like the table above it.
 .notice { max-inline-size: none; margin: 0; }
+
+// A Design system tab's own line under the shared title region: what this tab is for.
+.intro { @include tokens.role('body-md'); margin: 0; color: var(--at-body); max-inline-size: 75rem; }

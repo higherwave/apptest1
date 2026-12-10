@@ -59,8 +59,15 @@ const typeInto = async (page, selector, value) => {
 }
 // The design system is a browser: the catalog's sections are tabs, and the left menu lists the chosen tab's items. Choosing an item opens its tab if it is not shown, then waits until the item is the one shown
 // (typing before it shows goes into an input that is then replaced, and the edit is lost).
+// Page patterns are their own Design system tab (Page-level patterns), not a section of the catalog; going back to a catalog section from there opens Latest version first.
 const pick = async (page, testid, section) => {
-  if (!(await page.$(`[data-testid="${testid}"]`))) await click(page, `timbre-section-${section}`)
+  if (!(await page.$(`[data-testid="${testid}"]`))) {
+    if (section === 'page-patterns') await click(page, 'timbre-tab-patterns')
+    else {
+      if (!(await page.$(`[data-testid="timbre-section-${section}"]`))) await click(page, 'timbre-tab-latest')
+      await click(page, `timbre-section-${section}`)
+    }
+  }
   await click(page, testid)
   await page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-current') === 'true', { timeout: 8000 }, testid)
 }
@@ -100,7 +107,9 @@ try {
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
   await waitText(page, 'Nothing is released yet')
   ok('Harmonic opens on the design system, with Harmonic as the app and Design system and Gallery as its items', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Harmonic')
-  ok('the catalog\'s sections are tabs, Color, Type, Shape, Layout, Slots, Data visualization and Page patterns, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 17|Data visualization 20|Page patterns 2'))
+  ok('the header has two items, Design system and Prototype gallery', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].map((a) => a.innerText.trim()).join('|') === 'Design system|Prototype gallery'))
+  ok('Design system\'s tabs run along its title region, Latest version open', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-tab-"]')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Latest version*|Page-level patterns|Rules|Source|Version history'))
+  ok('the catalog\'s sections are tabs, Color, Type, Shape, Layout, Slots and Data visualization, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 17|Data visualization 20'))
   await click(page, 'timbre-section-color')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-background"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
   ok('a tab opens on its first item, and the menu then lists that tab\'s items only', await page.evaluate(() => document.querySelectorAll('[data-testid^="timbre-token-"]').length === 15 && !document.querySelector('[data-testid="timbre-slot-data-table"]')))
@@ -416,7 +425,7 @@ try {
   ok('two approved releases make versions 1 and 2', true)
 
   // Versions: both listed, what changed, and a restore that makes a third version.
-  await page.evaluate(() => document.querySelector('[data-label="Versions"]').click())
+  await page.evaluate(() => document.querySelector('[data-label="Version history"]').click())
   await page.waitForSelector('[data-testid="timbre-versions"]', { timeout: 8000 })
   ok('the Versions tab lists both, the newest first, with the note', await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid^="timbre-version-"][data-testid$="1"], [data-testid="timbre-version-2"]')]; const t = document.querySelector('[data-testid="timbre-versions"]').innerText; return t.indexOf('Version 2') < t.indexOf('Version 1') && t.includes('Brand blue') && rows.length >= 2 }))
   await click(page, 'timbre-changes-2')
@@ -432,7 +441,7 @@ try {
   ok('a restore is asked for too', (await page.$eval('[data-testid="timbre-approval"]', (e) => e.innerText)).includes('Version 3 (restores version 1)'))
   await approveAll()
   await waitText(page, 'Version 3 is released and matches the draft')
-  await page.evaluate(() => document.querySelector('[data-label="Versions"]').click())
+  await page.evaluate(() => document.querySelector('[data-label="Version history"]').click())
   await page.waitForSelector('[data-testid="timbre-version-3"]', { timeout: 8000 })
   ok('restoring version 1 adds version 3 and leaves 1 and 2', !!(await page.$('[data-testid="timbre-version-1"]')) && !!(await page.$('[data-testid="timbre-version-2"]')) && (await text(page)).includes('Restored from 1'))
   const sys = await (await api('GET', '/timbre/design-system')).json()

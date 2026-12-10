@@ -121,3 +121,6 @@
 
   :global(.cds--btn) { border-radius: var(--at-radius-sm); }
 }
+
+// A Design system tab's own line under the shared title region: what this tab is for.
+.intro { @include tokens.role('body-md'); margin: 0; color: var(--at-body); max-inline-size: 75rem; }

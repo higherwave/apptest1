@@ -93,6 +93,8 @@ export function App() {
         <Route path="pulse/topics/:id" element={<TopicDetailPage />} />
         <Route path="pulse/signals" element={<Navigate to="/pulse?tab=all" replace />} />
         <Route path="timbre" element={<DesignSystemPage />} />
+        <Route path="timbre/patterns" element={<DesignSystemPage />} />
+        <Route path="timbre/versions" element={<DesignSystemPage />} />
         <Route path="timbre/rules" element={<RulesPage />} />
         <Route path="timbre/sources" element={<SourcesPage />} />
         <Route path="timbre/import" element={<ImportPage />} />

@@ -3,7 +3,7 @@ import { Button, InlineNotification, Modal, Tag, Toggle } from '@carbon/react'
 import { friendlyMessage, type TimbreCustomRule } from '../../api/client'
 import { useDeleteTimbreException, useDeleteTimbreRule, useMe, useTimbreRules, useUpdateTimbreRule } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
-import { PageHero } from '../../shell/PageHero'
+import { DesignSystemHeader } from './DesignSystemHeader'
 import { RuleForm } from './RuleForm'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
@@ -29,7 +29,8 @@ export function RulesPage() {
   const titleOf = (ref: string) => data?.rules.find((r) => r.id === ref)?.title ?? data?.custom.find((c) => `custom:${c.id}` === ref)?.name ?? ref
   return (
     <div className={styles.page}>
-      <PageHero title="Rules" description="What every prototype is checked against: Harmonic's core rules, which cannot be switched off, and your own. A rule flags a page; it never stops a release." variant="wave" />
+      <DesignSystemHeader />
+      <p className={styles.intro}>What every prototype is checked against: Harmonic's core rules, which cannot be switched off, and your own. A rule flags a page; it never stops a release.</p>
       {rules.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(rules.error)} />}
       {!data && !rules.isError && <SkeletonRegion label="Loading the rules"><SkeletonCard lines={3} /><SkeletonCard lines={3} /></SkeletonRegion>}
       {data && (

@@ -5,7 +5,7 @@ import { STARTER_SLOTS, type ImportFile } from '@higherwave/design-rules'
 import { ApiRequestError, friendlyMessage, type TimbreImport } from '../../api/client'
 import { useMe, useSubmitTimbreImport, useTimbreImport, useTimbreRules, useUploadTimbreImport } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
-import { PageHero } from '../../shell/PageHero'
+import { DesignSystemHeader } from './DesignSystemHeader'
 import { COMMANDS, contrastNote, howFound, SYSTEM_NAME } from './importText'
 import { GROUP_LABEL, MAPPINGS, SLOTS, slotName } from './slotData'
 import { TimbreNotFound } from './TimbreNotFound'
@@ -52,7 +52,11 @@ export function ImportPage() {
   const data = imp.data
   return (
     <div className={styles.page}>
-      <PageHero title="Import your design system" description="Read your tokens and components where your code lives, upload the results, check what Harmonic found, and ask for it to be released as your design system." variant="wave" />
+      <DesignSystemHeader />
+      <div>
+        <h2 className={styles.heading}>Import your design system</h2>
+        <p className={styles.intro}>Read your tokens and components where your code lives, upload the results, check what Harmonic found, and ask for it to be released as your design system.</p>
+      </div>
       <ProgressIndicator currentIndex={at} spaceEqually className={styles.progress} data-testid="import-steps">
         {STEPS.map((s, i) => (
           <ProgressStep key={s.key} label={s.label} complete={i < at || data?.status === 'submitted'} disabled={!id && i > 0} onClick={() => (id ? go(s.key) : undefined)} data-testid={`import-step-${s.key}`} />

@@ -53,6 +53,60 @@
   .title { font-weight: 400; }
 }
 
+// With tabs: the title part keeps the usual height and the row of tabs runs along the bottom, edge to edge, over the picture.
+.hero[data-variant='wave'][data-tabs='true'] {
+  min-block-size: 0;
+  padding-block-end: 0;
+
+  .inner { min-block-size: calc(11rem - 2 * var(--at-content-pad, var(--at-space-xl))); }
+}
+
+.tabRow {
+  position: relative;
+  margin: var(--at-content-pad, var(--at-space-xl)) calc(-1 * var(--at-content-pad, var(--at-space-xl))) 0;
+  padding-inline: var(--at-content-pad, var(--at-space-xl));
+  border-block-start: 1px solid var(--at-hairline);
+  background: var(--at-canvas);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--at-space-xxs);
+  max-inline-size: 75rem;
+  margin-inline: auto;
+  overflow-x: auto;
+}
+
+.tab {
+  @include tokens.role('body-md');
+  flex: none;
+  padding: var(--at-space-sm);
+  border-block-end: 0.125rem solid transparent;
+  color: var(--at-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+
+  &:hover {
+    border-block-end-color: var(--at-border-strong);
+    background: var(--at-surface-hover);
+    color: var(--at-ink);
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 0.125rem solid var(--at-ink);
+    outline-offset: -0.125rem;
+  }
+
+  // The open one: ink, medium weight and an underline.
+  &[aria-current='page'] {
+    border-block-end-color: var(--at-ink);
+    color: var(--at-ink);
+    font-weight: 500;
+  }
+}
+
 .art {
   position: absolute;
   inset-block: 0;

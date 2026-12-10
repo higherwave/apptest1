@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, InlineNotification, Modal, TextInput } from '@carbon/react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiRequestError, checkTimbreChanges, friendlyMessage } from '../../api/client'
 import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreApproval, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
 import { ApprovalPanel, ApproverSettingsLink } from './ApprovalPanel'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
-import { PageHero } from '../../shell/PageHero'
+import { DesignSystemHeader } from './DesignSystemHeader'
 import { SystemBrowser } from './SystemBrowser'
 import { SYSTEMS, type SystemId } from '../../previews/protocol'
 import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
 import { VersionsPanel } from './VersionsPanel'
 import styles from './Timbre.module.scss'
 
-// Harmonic's home: the core design system as this team has made it, as a browser (the catalog, the chosen item, how it is used); a draft that becomes a numbered version when an
+// Harmonic's home, three of Design system's tabs by address: Latest version (/timbre), Page-level patterns (/timbre/patterns) and Version history (/timbre/versions).
+// The core design system as this team has made it, as a browser (the catalog, the chosen item, how it is used); a draft that becomes a numbered version when an
 // owner asks and Design, Engineering and Accessibility approve (slice A5). A release never touches a page that is already in use.
 export function DesignSystemPage() {
   const me = useMe()
@@ -24,6 +25,9 @@ export function DesignSystemPage() {
   const release = useReleaseTimbre()
   const approvalQuery = useTimbreApproval(!!access)
   const [params, setParams] = useSearchParams()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const section = pathname.startsWith('/timbre/patterns') ? 'patterns' : pathname.startsWith('/timbre/versions') ? 'versions' : 'latest'
   const [releasing, setReleasing] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [note, setNote] = useState('')
@@ -67,13 +71,15 @@ export function DesignSystemPage() {
   if (!access) return me.data.role === 'owner' && me.data.via !== 'anonymous' ? <TimbreOff /> : <TimbreNotFound />
   const canEdit = access === 'owner' || access === 'edit'
   const busy = setItems.isPending || clear.isPending || discard.isPending
-  const tab = params.get('tab') === 'versions' ? 1 : 0
+  // Links from before the tabs (?tab=versions, a ?pattern= on the catalog) land on the tab that holds them now.
+  if (section === 'latest' && params.get('tab') === 'versions') return <Navigate to="/timbre/versions" replace />
+  if (section === 'latest' && params.get('pattern')) return <Navigate to={`/timbre/patterns?${params.toString()}`} replace />
   // The chosen item is kept in the address so a link lands on it: ?item=primary for a token, ?slot=data-table (with &system= and &state=) for a slot, ?pattern=review-a-list for a page pattern.
   // Older links (?group=color) still work; one to a component (?component=table) opens the slots.
   const legacy = params.get('group') && sys ? sys.items.find((i) => i.kind === 'token' && i.category.toLowerCase() === params.get('group'))?.id : undefined
   const selected = params.get('item') ?? legacy ?? null
-  const pattern = selected ? null : params.get('pattern')
-  const slot = selected || pattern ? null : params.get('slot') ?? 'data-table'
+  const pattern = section === 'patterns' ? params.get('pattern') : null
+  const slot = selected ? null : params.get('slot') ?? 'data-table'
   const drawWith: SystemId = (SYSTEMS as readonly string[]).includes(params.get('system') ?? '') ? (params.get('system') as SystemId) : 'carbon'
   const choose = (next: Record<string, string>) => setParams({ ...(params.get('panel') ? { panel: params.get('panel') as string } : {}), ...next }, { replace: true })
   // A slot choice reads the address as it is at that moment (the router's own copy is the one from the last draw): two quick choices, a system
@@ -137,16 +143,8 @@ export function DesignSystemPage() {
 
   return (
     <div className={styles.page}>
-      <PageHero title="Design system" description="The core design system, made your own. Change what is safe to change, see it live, and ask for a version to be released when it is ready. A release never changes a page that is already in use." variant="wave">
-        <nav className={styles.switch} aria-label="Design system sections">
-          {['Design system', 'Versions'].map((label, i) => (
-            <Button key={label} kind={i === tab ? 'primary' : 'ghost'} size="sm" data-label={label} data-current={i === tab} aria-current={i === tab ? 'page' : undefined} onClick={() => setParams(i === 1 ? { tab: 'versions' } : {}, { replace: true })}>
-              {label}
-            </Button>
-          ))}
-        </nav>
-      </PageHero>
-      {tab === 0 ? (
+      <DesignSystemHeader />
+      {section !== 'versions' ? (
         <>
             {system.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(system.error)} />}
             {!sys && !system.isError && (
@@ -157,6 +155,7 @@ export function DesignSystemPage() {
             )}
             {sys && (
               <div className={styles.page}>
+                {section === 'latest' && (<>
                 <div className={styles.status} data-testid="timbre-status">
                   <p className={styles.statusText}>{pending > 0 ? `${pending} ${pending === 1 ? 'change is' : 'changes are'} not saved yet.${failing > 0 ? ` ${failing === 1 ? 'One needs' : `${failing} need`} fixing first; it is marked “Needs a fix” in the list.` : ''}` : statusText}</p>
                   {canEdit && (
@@ -178,6 +177,7 @@ export function DesignSystemPage() {
                 {approval && <ApprovalPanel key={approval.requestId} approval={approval} focus={params.get('panel') === 'approval'} />}
                 {saveError && <InlineNotification lowContrast kind="error" title="Not saved" subtitle={saveError} onCloseButtonClick={() => setSaveError(null)} />}
                 {!canEdit && <InlineNotification hideCloseButton lowContrast kind="info" title="Read only" subtitle="Designers and engineers change the design system. You can look at everything here." />}
+                </>)}
                 <SystemBrowser
                   items={sys.items}
                   values={previewValues}
@@ -189,12 +189,15 @@ export function DesignSystemPage() {
                   selected={selected}
                   slot={slot}
                   pattern={pattern}
+                  patternsOnly={section === 'patterns'}
                   system={drawWith}
                   state={params.get('state')}
                   onSelect={(id) => choose({ item: id })}
-                  onSlot={(id) => chooseSlot((prev) => ({ slot: id, system: prev.get('system') ?? drawWith }))}
+                  onSlot={(id) => (section === 'patterns'
+                    ? navigate(`/timbre?${new URLSearchParams({ slot: id, system: new URLSearchParams(window.location.search).get('system') ?? drawWith })}`) // a slot named under a page opens in Latest version, in the same system
+                    : chooseSlot((prev) => ({ slot: id, system: prev.get('system') ?? drawWith })))}
                   onPattern={(id) => chooseSlot((prev) => ({ pattern: id, system: prev.get('system') ?? drawWith }))}
-                  onSystem={(id) => chooseSlot((prev): Record<string, string> => (prev.get('pattern') ? { pattern: prev.get('pattern') as string, system: id } : { slot: prev.get('slot') ?? slot ?? 'data-table', system: id, ...(prev.get('state') ? { state: prev.get('state') as string } : {}) }))}
+                  onSystem={(id) => chooseSlot((prev): Record<string, string> => (section === 'patterns' ? { ...(prev.get('pattern') ? { pattern: prev.get('pattern') as string } : {}), system: id } : { slot: prev.get('slot') ?? slot ?? 'data-table', system: id, ...(prev.get('state') ? { state: prev.get('state') as string } : {}) }))}
                   onState={(id) => chooseSlot((prev) => ({ slot: prev.get('slot') ?? slot ?? 'data-table', system: prev.get('system') ?? drawWith, state: id }))}
                   onChange={edit}
                   onReset={reset}

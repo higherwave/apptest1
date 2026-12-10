@@ -54,10 +54,9 @@ export const APPS: Record<AppKey, AppDef> = {
     blurb: 'Your design system, in use',
     icon: '/app-icons/harmonic.svg',
     items: [
-      { to: '/timbre', label: 'Design system', match: (p) => p === '/timbre' },
-      { to: '/timbre/sources', label: 'Sources', match: (p) => startsWith('/timbre/sources')(p) || startsWith('/timbre/import')(p) },
-      { to: '/timbre/rules', label: 'Rules', match: startsWith('/timbre/rules') },
-      { to: '/timbre/gallery', label: 'Gallery', match: startsWith('/timbre/gallery') },
+      // Two top-level items (2026-12-10); everything that is not the gallery is a tab of Design system (DESIGN_SYSTEM_TABS in pages/timbre/DesignSystemHeader.tsx).
+      { to: '/timbre', label: 'Design system', match: (p) => startsWith('/timbre')(p) && !startsWith('/timbre/gallery')(p) },
+      { to: '/timbre/gallery', label: 'Prototype gallery', match: startsWith('/timbre/gallery') },
     ],
     hasTour: false,
     owns: startsWith('/timbre'),

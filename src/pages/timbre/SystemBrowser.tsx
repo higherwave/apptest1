@@ -11,7 +11,7 @@ import { GROUP_LABEL, MAPPINGS, SLOTS, STATE_LABEL, SYSTEM_LABEL, SYSTEM_NOTE, s
 import { TIER_POLICY } from './tiers'
 import styles from './SystemBrowser.module.scss'
 
-// The design system as a browser (Harmonic components design, 2026-12-08; slots 2026-12-09; sections as tabs 2026-12-10): the catalog's sections (Color ... Page patterns) as
+// The design system as a browser (Harmonic components design, 2026-12-08; slots 2026-12-09; sections as tabs 2026-12-10; page patterns moved to their own Design system tab the same day): the catalog's sections (Color ... Data visualization) as
 // tabs across the top, the chosen section's items on the left, the chosen token or slot in the
 // middle, and how it is used (a token) or mapped (a slot) on the right. The right panel moves under the middle one when the space is narrow. Edits to tokens are kept by the page
 // until Save, across every item, as before. A slot is drawn by a real bundle of the chosen design system's components, in a sandboxed frame (SlotFrame).
@@ -46,6 +46,8 @@ export type BrowserProps = {
   slot: string | null
   /** The chosen page pattern's id, or null. */
   pattern: string | null
+  /** The Page-level patterns tab of Design system: only the patterns, with no section tabs (they are not a section of the catalog since 2026-12-10). */
+  patternsOnly?: boolean
   system: SystemId
   state: string | null
   onSelect: (id: string) => void
@@ -72,7 +74,7 @@ const VIZ_GROUPS: { label: string; ids: readonly string[] }[] = [
 
 export function SystemBrowser(p: BrowserProps) {
   const groups = useMemo(() => SECTIONS.map((s) => ({ section: s, items: p.items.filter((i) => i.kind === 'token' && i.category === s) })).filter((g) => g.items.length), [p.items])
-  const pattern = p.pattern ? STARTER_PATTERNS.find((x) => x.id === p.pattern) ?? null : null
+  const pattern = p.patternsOnly ? STARTER_PATTERNS.find((x) => x.id === p.pattern) ?? STARTER_PATTERNS[0] : null
   const slot = p.slot ? SLOTS.find((s) => s.id === p.slot) ?? null : null
   const current = slot || pattern ? null : p.items.find((i) => i.kind === 'token' && i.id === p.selected) ?? null
   const chosenSlot = slot ?? (current || pattern ? null : PLAIN_SLOTS[0])
@@ -91,26 +93,12 @@ export function SystemBrowser(p: BrowserProps) {
       flag: vizItems.some((i) => p.errors[i.id]) ? 'Needs a fix' : vizItems.some((i) => p.edits[i.id] !== undefined) ? 'Not saved' : null,
       open: () => { const at = last.current[VIZ_SECTION]; if (at && !VIZ_SLOTS.some((s) => s.id === at)) p.onSelect(at); else p.onSlot(at || VIZ_SLOTS[0].id) },
     },
-    { section: PATTERN_SECTION, count: STARTER_PATTERNS.length, flag: null, open: () => p.onPattern(last.current[PATTERN_SECTION] || STARTER_PATTERNS[0].id) },
   ]
   const at = Math.max(0, tabs.findIndex((t) => t.section === active))
   const items = groups.find((g) => g.section === active)?.items ?? []
 
-  return (
-    <div className={styles.frame}>
-      <Tabs selectedIndex={at} onChange={({ selectedIndex }) => { if (selectedIndex !== at) tabs[selectedIndex].open() }}>
-        <TabList aria-label="Design system sections" className={styles.tabs}>
-          {tabs.map((t) => (
-            <Tab key={t.section} data-testid={`timbre-section-${t.section.toLowerCase().replace(/ /g, '-')}`}>
-              {t.section} <span className={styles.count}>{t.count}</span>{t.flag && <span className={styles.tabFlag}> · {t.flag}</span>}
-            </Tab>
-          ))}
-        </TabList>
-        <TabPanels>
-          {tabs.map((t, i) => (
-            <TabPanel key={t.section} className={styles.tabPanel}>
-              {i === at && (
-                <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot || pattern ? 'slot' : 'token'}>
+  const body = (
+    <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot || pattern ? 'slot' : 'token'}>
                   <nav className={styles.nav} aria-label={active}>
                     <ul className={styles.navItems}>
                       {active === VIZ_SECTION
@@ -178,8 +166,24 @@ export function SystemBrowser(p: BrowserProps) {
                       </aside>
                     </>
                   ) : null}
-                </div>
-              )}
+    </div>
+  )
+  if (p.patternsOnly) return <div className={styles.frame}>{body}</div>
+
+  return (
+    <div className={styles.frame}>
+      <Tabs selectedIndex={at} onChange={({ selectedIndex }) => { if (selectedIndex !== at) tabs[selectedIndex].open() }}>
+        <TabList aria-label="Design system sections" className={styles.tabs}>
+          {tabs.map((t) => (
+            <Tab key={t.section} data-testid={`timbre-section-${t.section.toLowerCase().replace(/ /g, '-')}`}>
+              {t.section} <span className={styles.count}>{t.count}</span>{t.flag && <span className={styles.tabFlag}> · {t.flag}</span>}
+            </Tab>
+          ))}
+        </TabList>
+        <TabPanels>
+          {tabs.map((t, i) => (
+            <TabPanel key={t.section} className={styles.tabPanel}>
+              {i === at && body}
             </TabPanel>
           ))}
         </TabPanels>

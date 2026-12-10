@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { friendlyMessage, type TimbreSource } from '../../api/client'
 import { useAddTimbreStorybook, useMe, useRemoveTimbreSource, useTimbreSources } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
-import { PageHero } from '../../shell/PageHero'
+import { DesignSystemHeader } from './DesignSystemHeader'
 import { SYSTEM_NAME, when } from './importText'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Import.module.scss'
@@ -39,7 +39,8 @@ export function SourcesPage() {
   const current = data?.current ?? null
   return (
     <div className={styles.page}>
-      <PageHero title="Sources" description="Where your design system comes from: the token files, packages and component folders an import read, and links people use. Your code stays on your machines; only the results of reading it come here." variant="wave" />
+      <DesignSystemHeader />
+      <p className={styles.intro}>Where your design system comes from: the token files, packages and component folders an import read, and links people use. Your code stays on your machines; only the results of reading it come here.</p>
       {sources.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(sources.error)} />}
       {!data ? (
         <SkeletonRegion label="Loading sources"><SkeletonList rows={4} /></SkeletonRegion>

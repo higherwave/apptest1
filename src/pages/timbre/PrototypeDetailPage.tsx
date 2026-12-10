@@ -76,7 +76,7 @@ export function PrototypeDetailPage() {
         size="sm"
         danger
         modalHeading="Remove this prototype?"
-        modalLabel="Gallery"
+        modalLabel="Prototype gallery"
         primaryButtonText={remove.isPending ? 'Removing…' : 'Remove'}
         secondaryButtonText="Keep it"
         primaryButtonDisabled={remove.isPending}
