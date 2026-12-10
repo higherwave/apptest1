@@ -56,18 +56,20 @@ export function PrototypeDetailPage() {
               {p.pattern && <p className={styles.protoEyebrow} data-testid="proto-pattern">{p.pattern}</p>}
               <h1 className={styles.protoTitle}>{p.title}</h1>
               <p className={styles.protoSummary} data-testid="proto-notes">{p.usageNotes ?? 'No summary yet.'}</p>
+            </div>
+            <div className={styles.protoBar}>
               <div className={styles.protoMeta} data-testid="proto-meta">
                 <Tag type={p.status === 'built' ? 'green' : p.status === 'chosen' ? 'blue' : p.status === 'retired' ? 'gray' : 'outline'} size="sm">{STATUS_LABEL[p.status]}</Tag>
                 {p.product && <span>{p.product}</span>}
                 <span>Owner: {p.ownerName ?? 'nobody'}</span>
                 {p.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}
               </div>
-            </div>
-            <div className={styles.actions}>
+              <div className={styles.actions}>
               {canEdit && <Button kind="tertiary" size="md" data-testid="proto-edit" onClick={() => setEditing(true)}>Change details</Button>}
               <Button kind="primary" size="md" renderIcon={Launch} href={p.url} target="_blank" rel="noopener noreferrer" data-testid="proto-open">
                 Open prototype<span className="cds--visually-hidden"> (opens in a new tab)</span>
               </Button>
+              </div>
             </div>
           </header>
           <div className={styles.protoCards}>

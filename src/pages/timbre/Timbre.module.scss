@@ -128,22 +128,21 @@
 // -- A prototype's page (the reference layout of 2026-12-10) ------------------------------------------------------------------------
 .protoBack { @include tokens.role('body-md'); display: inline-flex; align-items: center; gap: var(--at-space-xxs); color: var(--at-link); fill: currentColor; }
 
-// The title block: what pattern it shows, the title, a summary and the facts, with the actions at the right. (A header, so the page's width rule skips it: it sets its own.)
+// The title block: what pattern it shows, the title and a summary; then, a little apart, a row with the facts at the left and the actions at the right. (A header, so the page's width rule skips it: it sets its own.)
 .protoHead {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--at-space-lg);
   inline-size: 100%;
   max-inline-size: 75rem;
   margin-inline: auto;
 }
-.protoHeadText { display: flex; flex: 1 1 32rem; flex-direction: column; gap: var(--at-space-xs); min-inline-size: 0; }
+.protoHeadText { display: flex; flex-direction: column; gap: var(--at-space-xs); min-inline-size: 0; }
+.protoBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--at-space-md); }
 .protoEyebrow { @include tokens.role('eyebrow'); margin: 0; color: var(--at-muted); }
 .protoTitle { @include tokens.role('heading-1'); margin: 0; color: var(--at-ink); font-weight: 400; }
 .protoSummary { @include tokens.role('page-description'); max-inline-size: 48rem; margin: 0; color: var(--at-body); }
-.protoMeta { @include tokens.role('body-md'); display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs) var(--at-space-md); margin-block-start: var(--at-space-xxs); color: var(--at-muted); }
+.protoMeta { @include tokens.role('body-md'); display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs) var(--at-space-md); color: var(--at-muted); }
 
 // Why it's useful, Design principles, Ways to extend: three equal cards, one column on a narrow screen.
 .protoCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--at-space-lg); }
