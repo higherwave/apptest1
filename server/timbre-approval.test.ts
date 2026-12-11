@@ -203,5 +203,5 @@ test('a Harmonic version waiting for an answer shows in the cross-product list o
   const mine = waiting.body.data.filter((w: any) => w.subjectType === 'design_system_version')
   assert.equal(mine.length, 1)
   assert.equal(mine[0].title, 'Version 1')
-  assert.match(mine[0].path, /\/timbre\?panel=approval/)
+  assert.match(mine[0].path, /\/timbre\/system\?panel=approval/)
 })

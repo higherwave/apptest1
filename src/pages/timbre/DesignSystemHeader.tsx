@@ -1,10 +1,10 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PageHero } from '../../shell/PageHero'
 
-// Harmonic's header has two items, Design system and Prototype gallery (2026-12-10, so it has room to grow); everything about the design system itself is a tab of
+// Harmonic's header has Home (2026-12-11), Design system and Prototype gallery (2026-12-10, so it has room to grow); everything about the design system itself is a tab of
 // Design system, along the bottom of one shared title region.
 export const DESIGN_SYSTEM_TABS = [
-  { key: 'latest', label: 'Latest version', to: '/timbre', match: (p: string) => p === '/timbre' || p === '/timbre/' },
+  { key: 'latest', label: 'Latest version', to: '/timbre/system', match: (p: string) => p.startsWith('/timbre/system') },
   { key: 'patterns', label: 'Page-level patterns', to: '/timbre/patterns', match: (p: string) => p.startsWith('/timbre/patterns') },
   { key: 'rules', label: 'Rules', to: '/timbre/rules', match: (p: string) => p.startsWith('/timbre/rules') },
   { key: 'source', label: 'Source', to: '/timbre/sources', match: (p: string) => p.startsWith('/timbre/sources') || p.startsWith('/timbre/import') },

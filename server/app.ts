@@ -76,6 +76,7 @@ import { acceptProposal, dismissProposal, ProposalMissing, proposeAreas } from '
 import { AreaConflict, AreaDuplicate, AreaMissing, AreaSimilar, createArea, listAreas, mergeAreas, retireArea, updateArea } from './areas.js'
 import { CaptureError, capturePreflight, makeCapture, type CaptureService } from './capture.js'
 import { makeCheck } from './timbre-check.js'
+import { homeSummary, MAX_QUERY, searchHarmonic } from './timbre-home.js'
 import { addStorybook, getImport, listTimbreSources, MAX_IMPORT_BYTES, removeTimbreSource, submitImport, uploadImport } from './timbre-import.js'
 import { exportFileName, launchRecordHtml } from './launch-export.js'
 import { requirementsHtml, storyboardHtml } from './launch-documents.js'
@@ -1564,6 +1565,19 @@ export function createApp(options: AppOptions = {}) {
     await timbreErrors(() => askToRestore(getDb(), c.get('ctx'), timbreNumber(c.req.param('number'))))
     await tellApproval(c.get('ctx'))
     return c.json({ approval: await currentApproval(getDb(), c.get('ctx')), ...(await getDesignSystem(getDb(), c.get('ctx'))) }, 202)
+  })
+  // Harmonic's home page (timbre-home.ts): where the release stands, the newest prototypes and what happened lately; and one search over everything in Harmonic.
+  app.get('/timbre/home', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await homeSummary(getDb(), c.get('ctx')))
+  })
+  app.get('/timbre/search', withReadContext, async (c) => {
+    await timbreOnly(c)
+    const q = c.req.query('q') ?? ''
+    if (q.length > MAX_QUERY) throw new ApiError(422, 'validation_failed', `Search for at most ${MAX_QUERY} characters.`, 'q')
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ results: await searchHarmonic(getDb(), c.get('ctx'), q) })
   })
   app.get('/timbre/prototypes', withReadContext, async (c) => {
     await timbreOnly(c)

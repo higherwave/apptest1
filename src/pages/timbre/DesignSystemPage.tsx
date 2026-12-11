@@ -12,7 +12,7 @@ import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
 import { VersionsPanel } from './VersionsPanel'
 import styles from './Timbre.module.scss'
 
-// Harmonic's home, three of Design system's tabs by address: Latest version (/timbre), Page-level patterns (/timbre/patterns) and Version history (/timbre/versions).
+// Three of Design system's tabs by address: Latest version (/timbre/system; Harmonic's home is /timbre since 2026-12-11), Page-level patterns (/timbre/patterns) and Version history (/timbre/versions).
 // The core design system as this team has made it, as a browser (the catalog, the chosen item, how it is used); a draft that becomes a numbered version when an
 // owner asks and Design, Engineering and Accessibility approve (slice A5). A release never touches a page that is already in use.
 export function DesignSystemPage() {
@@ -194,7 +194,7 @@ export function DesignSystemPage() {
                   state={params.get('state')}
                   onSelect={(id) => choose({ item: id })}
                   onSlot={(id) => (section === 'patterns'
-                    ? navigate(`/timbre?${new URLSearchParams({ slot: id, system: new URLSearchParams(window.location.search).get('system') ?? drawWith })}`) // a slot named under a page opens in Latest version, in the same system
+                    ? navigate(`/timbre/system?${new URLSearchParams({ slot: id, system: new URLSearchParams(window.location.search).get('system') ?? drawWith })}`) // a slot named under a page opens in Latest version, in the same system
                     : chooseSlot((prev) => ({ slot: id, system: prev.get('system') ?? drawWith })))}
                   onPattern={(id) => chooseSlot((prev) => ({ pattern: id, system: prev.get('system') ?? drawWith }))}
                   onSystem={(id) => chooseSlot((prev): Record<string, string> => (section === 'patterns' ? { ...(prev.get('pattern') ? { pattern: prev.get('pattern') as string } : {}), system: id } : { slot: prev.get('slot') ?? slot ?? 'data-table', system: id, ...(prev.get('state') ? { state: prev.get('state') as string } : {}) }))}

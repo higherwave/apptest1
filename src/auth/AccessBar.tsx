@@ -6,7 +6,6 @@ import { friendlyMessage, getMe } from '../api/client'
 import { useMe, useSignInOptions } from '../api/hooks'
 import { setToken } from '../api/token'
 import { AccountPanel } from './AccountPanel'
-import { Avatar } from './Avatar'
 import { signInWith } from './authClient'
 import styles from './AccessBar.module.scss'
 
@@ -66,7 +65,8 @@ export function AccessBar() {
       {!signedIn && (
         <Popover open={menu} align="bottom-end" dropShadow onRequestClose={() => setMenu(false)}>
           <Button kind="ghost" size="sm" className={styles.trigger} aria-label="Demo account" aria-haspopup="true" aria-expanded={menu} data-testid="demo-button" onClick={() => setMenu((o) => !o)}>
-            <Avatar url={null} name="Demo" label="Demo" />
+            {/* Demo mode is a word, not a person: a pill badge with the avatar's gray, sized to its text (2026-12-11). */}
+            <span className={styles.demoBadge} data-testid="demo-badge">Demo</span>
           </Button>
           <PopoverContent className={styles.panel}>
             <div className={styles.who} data-testid="demo-panel">

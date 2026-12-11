@@ -2846,6 +2846,42 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /timbre/home:
+    get:
+      operationId: getTimbreHome
+      summary: >
+        Harmonic's home page: where the design system's release stands (an approval waiting on the caller or on others, changes not released, or the latest
+        version), the first few changes and how many there are, the three newest prototypes, and the last few things that happened in Harmonic, in words.
+        404 unless Harmonic is on for the caller.
+      responses:
+        '200':
+          description: The home page's content.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreHome' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/search:
+    get:
+      operationId: searchTimbre
+      summary: >
+        Finds tokens, slots, page patterns, prototypes and rules whose name, job or description holds every word of `q`, grouped by kind (at most five of each),
+        names that start with the words first. A page pattern also answers to the jobs of the slots it uses. An empty `q` finds nothing. 404 unless Harmonic is on.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 80 } }
+      responses:
+        '200':
+          description: What was found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results: { type: array, items: { $ref: '#/components/schemas/TimbreSearchResult' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /timbre/prototypes:
     get:
       operationId: listTimbrePrototypes
@@ -5833,6 +5869,62 @@ components:
           oneOf:
             - { $ref: '#/components/schemas/TimbreCheckSummary' }
             - { type: 'null' }
+    TimbreHome:
+      type: object
+      required: [release, prototypes, activity]
+      properties:
+        release:
+          type: object
+          required: [state, latest, approval, changes, changeCount]
+          properties:
+            state: { type: string, enum: [waiting_on_you, waiting, draft, latest, none] }
+            latest:
+              type: [object, 'null']
+              required: [number, publishedAt, publishedBy, note]
+              properties:
+                number: { type: integer }
+                publishedAt: { type: string }
+                publishedBy: { type: [string, 'null'] }
+                note: { type: [string, 'null'] }
+            approval:
+              type: [object, 'null']
+              required: [title, askedBy, askedAt, stages]
+              properties:
+                title: { type: string }
+                askedBy: { type: [string, 'null'] }
+                askedAt: { type: string }
+                stages:
+                  type: array
+                  items:
+                    type: object
+                    required: [name, state, yours]
+                    properties:
+                      name: { type: string }
+                      state: { type: string }
+                      yours: { type: boolean, description: The stage is open and the caller can answer it. }
+            changes: { type: array, items: { $ref: '#/components/schemas/TimbreChange' }, description: The first three changes. }
+            changeCount: { type: integer }
+        prototypes: { type: array, items: { $ref: '#/components/schemas/TimbrePrototype' } }
+        activity:
+          type: array
+          items:
+            type: object
+            required: [id, text, at, to]
+            properties:
+              id: { type: string }
+              text: { type: string }
+              at: { type: string }
+              to: { type: [string, 'null'], description: Where in Harmonic the thing it names is. }
+    TimbreSearchResult:
+      type: object
+      required: [kind, id, name, detail, value, to]
+      properties:
+        kind: { type: string, enum: [token, slot, pattern, prototype, rule] }
+        id: { type: string }
+        name: { type: string }
+        detail: { type: string }
+        value: { type: [string, 'null'], description: A token's value in the latest version. }
+        to: { type: string }
     TimbrePrototypeList:
       type: object
       required: [prototypes, facets]

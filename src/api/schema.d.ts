@@ -2139,6 +2139,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Harmonic's home page: where the design system's release stands (an approval waiting on the caller or on others, changes not released, or the latest version), the first few changes and how many there are, the three newest prototypes, and the last few things that happened in Harmonic, in words. 404 unless Harmonic is on for the caller. */
+        get: operations["getTimbreHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Finds tokens, slots, page patterns, prototypes and rules whose name, job or description holds every word of `q`, grouped by kind (at most five of each), names that start with the words first. A page pattern also answers to the jobs of the slots it uses. An empty `q` finds nothing. 404 unless Harmonic is on. */
+        get: operations["searchTimbre"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/prototypes": {
         parameters: {
             query?: never;
@@ -4455,6 +4489,50 @@ export interface components {
             createdAt: string;
             updatedAt: string;
             check: components["schemas"]["TimbreCheckSummary"] | null;
+        };
+        TimbreHome: {
+            release: {
+                /** @enum {string} */
+                state: "waiting_on_you" | "waiting" | "draft" | "latest" | "none";
+                latest: {
+                    number: number;
+                    publishedAt: string;
+                    publishedBy: string | null;
+                    note: string | null;
+                } | null;
+                approval: {
+                    title: string;
+                    askedBy: string | null;
+                    askedAt: string;
+                    stages: {
+                        name: string;
+                        state: string;
+                        /** @description The stage is open and the caller can answer it. */
+                        yours: boolean;
+                    }[];
+                } | null;
+                /** @description The first three changes. */
+                changes: components["schemas"]["TimbreChange"][];
+                changeCount: number;
+            };
+            prototypes: components["schemas"]["TimbrePrototype"][];
+            activity: {
+                id: string;
+                text: string;
+                at: string;
+                /** @description Where in Harmonic the thing it names is. */
+                to: string | null;
+            }[];
+        };
+        TimbreSearchResult: {
+            /** @enum {string} */
+            kind: "token" | "slot" | "pattern" | "prototype" | "rule";
+            id: string;
+            name: string;
+            detail: string;
+            /** @description A token's value in the latest version. */
+            value: string | null;
+            to: string;
         };
         TimbrePrototypeList: {
             prototypes: components["schemas"]["TimbrePrototype"][];
@@ -10575,6 +10653,55 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getTimbreHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The home page's content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreHome"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    searchTimbre: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: components["schemas"]["TimbreSearchResult"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     listTimbrePrototypes: {

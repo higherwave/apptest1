@@ -54,7 +54,7 @@ registerApprovalSubject({
   type: DS_SUBJECT,
   label: 'Design system version',
   workflow: DS_WORKFLOW,
-  path: () => '/timbre?panel=approval',
+  path: () => '/timbre/system?panel=approval',
   // The last approval releases it: the version is written in the same transaction, as the person who asked.
   onClosed: async (tx: Queryable, ctx: RequestContext, request: ApprovalRequestRow) => {
     if (request.status !== 'approved') return

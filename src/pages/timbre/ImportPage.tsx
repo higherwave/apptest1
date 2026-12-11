@@ -268,7 +268,7 @@ function SlotsStep({ data }: { data: TimbreImport }) {
               const m = mappings?.get(s.id)
               return (
                 <TableRow key={s.id}>
-                  <TableCell>{m && system ? <Link to={`/timbre?slot=${s.id}&system=${system}`}>{slotName(s.id)}</Link> : slotName(s.id)}<span className={styles.meta}> · {GROUP_LABEL[s.group]}</span></TableCell>
+                  <TableCell>{m && system ? <Link to={`/timbre/system?slot=${s.id}&system=${system}`}>{slotName(s.id)}</Link> : slotName(s.id)}<span className={styles.meta}> · {GROUP_LABEL[s.group]}</span></TableCell>
                   <TableCell>{s.job}</TableCell>
                   <TableCell>{!m ? <Tag type="gray" size="sm">Not mapped yet</Tag> : m.gaps.length ? <Tag type="warm-gray" size="sm">{m.gaps.length === 1 ? '1 gap' : `${m.gaps.length} gaps`}</Tag> : <Tag type="green" size="sm">Full fit</Tag>}</TableCell>
                 </TableRow>
@@ -313,7 +313,7 @@ function SubmitStep({ data, owner }: { data: TimbreImport; owner: boolean }) {
       <section className={styles.section} aria-labelledby="import-submit" data-testid="import-submitted">
         <h2 id="import-submit" className={styles.heading}>Submitted</h2>
         <p className={styles.body}>Its token values are the draft, and the version is waiting for approval. The stakeholders who approve design system versions have been asked.</p>
-        <div className={styles.nav}><Button kind="primary" size="md" onClick={() => navigate('/timbre')}>Open the design system</Button></div>
+        <div className={styles.nav}><Button kind="primary" size="md" onClick={() => navigate('/timbre/system')}>Open the design system</Button></div>
       </section>
     )
   }

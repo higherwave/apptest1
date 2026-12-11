@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Button, ClickableTile, InlineNotification, Search, Select, SelectItem, Tag } from '@carbon/react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { friendlyMessage, type TimbreFilter, type TimbrePrototype } from '../../api/client'
-import { useMe, useTimbreCheckImage, useTimbrePrototypes } from '../../api/hooks'
+import { friendlyMessage, type TimbreFilter } from '../../api/client'
+import { useMe, useTimbrePrototypes } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
 import { PrototypeForm } from './PrototypeForm'
+import { PrototypeThumb as Thumb } from './PrototypeThumb'
 import { scoreTag } from './scoreTag'
 import { STATUS_LABEL } from './statusLabels'
 import { TimbreNotFound } from './TimbreNotFound'
@@ -13,16 +14,6 @@ import styles from './Timbre.module.scss'
 
 const KEYS = ['status', 'owner', 'product', 'pattern', 'tag', 'q'] as const
 
-// A card's thumbnail: the first screen of the page from its newest check, cropped to the top. Decorative (the card's title names it), so it has no alt text.
-// Until a check keeps a picture, a quiet panel says so.
-function Thumb({ p }: { p: TimbrePrototype }) {
-  const image = useTimbreCheckImage(p.id, p.check?.hasImage ? p.check.id : undefined)
-  return (
-    <div className={styles.thumb} data-testid={`gallery-thumb-${p.id}`}>
-      {image.data ? <img src={image.data} alt="" className={styles.thumbImage} /> : <span className={styles.thumbEmpty}>{p.check?.hasImage ? '' : 'No picture until it is checked'}</span>}
-    </div>
-  )
-}
 
 // The gallery: the company's pattern library. Every prototype is a card (since 2026-12-10 with a thumbnail of its page on top, then its status and score, title and facts); a card opens its page with the pattern and how it is used, and from there the prototype opens in a new tab. The filters live in the address,
 // so a filtered view can be shared or reloaded.

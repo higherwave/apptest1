@@ -225,6 +225,10 @@ const query = (params: Record<string, string | undefined>) => {
   const q = Object.entries(params).filter((e): e is [string, string] => !!e[1]).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
   return q ? `?${q}` : ''
 }
+export type TimbreHome = components['schemas']['TimbreHome']
+export type TimbreSearchResult = components['schemas']['TimbreSearchResult']
+export const getTimbreHome = () => request<TimbreHome>('/timbre/home')
+export const searchTimbre = (q: string) => request<{ results: TimbreSearchResult[] }>(`/timbre/search${query({ q })}`)
 export type TimbreFilter = { status?: string; owner?: string; product?: string; pattern?: string; tag?: string; q?: string }
 export const listTimbrePrototypes = (f: TimbreFilter = {}) => request<TimbrePrototypeList>(`/timbre/prototypes${query(f)}`)
 export const getTimbrePrototype = (id: string) => request<TimbrePrototype>(`/timbre/prototypes/${id}`)

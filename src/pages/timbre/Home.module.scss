@@ -1,0 +1,137 @@
+@use '../../tokens' as tokens;
+
+// Harmonic's home: the search across the top, then three columns at desktop width (the release and activity, recent prototypes, page patterns) and two on a tablet.
+.home { display: flex; flex-direction: column; gap: var(--at-space-xl); padding-block-end: var(--at-space-xxl); }
+
+.hero { display: flex; flex-direction: column; align-items: center; gap: var(--at-space-lg); padding: var(--at-space-xxl) var(--at-space-lg) 0; text-align: center; }
+.title { @include tokens.role('heading-1'); margin: 0; color: var(--at-ink); }
+
+.searchWrap { position: relative; inline-size: 100%; max-inline-size: 45rem; text-align: start; }
+.searchWrap :global(.cds--search) { border-radius: var(--at-radius-lg); }
+.searchWrap :global(.cds--search-input) { border: 1px solid var(--at-border-strong); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
+
+.results {
+  position: absolute;
+  inset-block-start: calc(100% + var(--at-space-xs));
+  inset-inline: 0;
+  z-index: var(--at-z-raised);
+  max-block-size: 26rem;
+  overflow: auto;
+  padding: var(--at-space-xs);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-canvas);
+  box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--at-ink) 12%, transparent);
+}
+.resultGroup { @include tokens.role('eyebrow-sm'); margin: 0; padding: var(--at-space-xs) var(--at-space-sm) var(--at-space-xxs); color: var(--at-muted); }
+.resultList { margin: 0; padding: 0; list-style: none; }
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--at-space-xxs) var(--at-space-sm);
+  padding: var(--at-space-xs) var(--at-space-sm);
+  border-radius: var(--at-radius-sm);
+  color: var(--at-ink);
+  text-decoration: none;
+}
+.result:hover, .result:focus { background: var(--at-surface-hover); text-decoration: none; }
+.result:focus { outline: 0.125rem solid var(--at-info-border); outline-offset: -0.125rem; }
+.resultName { @include tokens.role('label-md'); color: var(--at-ink); }
+.resultDetail { @include tokens.role('body-md'); flex: 1 1 12rem; color: var(--at-muted); }
+.resultEmpty { @include tokens.role('body-md'); margin: 0; padding: var(--at-space-sm); color: var(--at-muted); }
+
+.jobs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--at-space-xs); }
+.jobsLabel { @include tokens.role('meta'); color: var(--at-muted); }
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--at-space-lg);
+  inline-size: 100%;
+  max-inline-size: 80rem;
+  margin-inline: auto;
+  padding-inline: var(--at-space-lg);
+}
+.lead { display: flex; flex-direction: column; gap: var(--at-space-lg); }
+.column { display: flex; flex-direction: column; gap: var(--at-space-sm); }
+.columnHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--at-space-xs); }
+.columnTitle { @include tokens.role('heading-section'); margin: 0; color: var(--at-ink); }
+.empty { @include tokens.role('body-md'); margin: 0; color: var(--at-muted); }
+
+// The release. Quiet by default; the strong panel only when an approval is waiting on this person.
+.release {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-xl);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-canvas);
+  color: var(--at-ink);
+}
+.eyebrow { @include tokens.role('meta'); margin: 0; color: var(--at-muted); }
+.releaseTitle { @include tokens.role('heading-2'); margin: 0; color: inherit; }
+.releaseText { @include tokens.role('body-md'); margin: 0; color: var(--at-body); }
+.changes { margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--at-hairline); }
+.changes li { @include tokens.role('body-md'); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--at-space-xs) var(--at-space-sm); padding-block: var(--at-space-xs); border-block-end: 1px solid var(--at-hairline); }
+.change { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xxs) var(--at-space-xs); color: var(--at-muted); }
+.to { color: var(--at-muted); }
+.value { display: inline-flex; align-items: center; gap: var(--at-space-xxs); }
+.swatch { flex: none; inline-size: 0.875rem; block-size: 0.875rem; color: var(--at-ink); }
+.releaseActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-sm) var(--at-space-lg); padding-block-start: var(--at-space-xs); }
+
+.release[data-strong='true'] { border-color: var(--at-surface-dark); background: var(--at-surface-dark); color: var(--at-on-dark); }
+.release[data-strong='true'] .eyebrow,
+.release[data-strong='true'] .releaseText,
+.release[data-strong='true'] .change,
+.release[data-strong='true'] .to { color: var(--at-rail-text); }
+.release[data-strong='true'] .changes,
+.release[data-strong='true'] .changes li { border-color: var(--at-surface-dark-elevated); }
+.release[data-strong='true'] .swatch { color: var(--at-on-dark); }
+.release[data-strong='true'] a { color: var(--at-on-dark); }
+.release[data-strong='true'] a:hover { text-decoration: underline; }
+// The one action on the strong panel is light on dark, so it reads as the thing to do.
+.onStrong.onStrong { background: var(--at-canvas); color: var(--at-ink); }
+.onStrong.onStrong:hover { background: var(--at-surface-hover); }
+.onStrong.onStrong:focus { box-shadow: inset 0 0 0 0.125rem var(--at-info-border), inset 0 0 0 0.1875rem var(--at-canvas); }
+
+// Prototype and pattern cards: a picture across the top, the words under it.
+.tile.tile { display: flex; flex-direction: column; padding: 0; overflow: hidden; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
+.tile.tile:hover { border-color: var(--at-border-strong); background: var(--at-canvas); }
+// Home's prototype pictures are shorter than the gallery's, so three cards sit beside the release card and the patterns.
+.homeThumb.homeThumb { aspect-ratio: 16 / 7; }
+.tileText { display: flex; flex-direction: column; gap: var(--at-space-xxs); padding: var(--at-space-md); }
+.flags { display: flex; flex-wrap: wrap; gap: var(--at-space-xxs); }
+.tileTitle { @include tokens.role('heading-3'); color: var(--at-ink); }
+.tileMeta { @include tokens.role('meta'); color: var(--at-muted); }
+
+.activity { margin: 0; padding: 0; list-style: none; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); }
+.activity li { @include tokens.role('body-md'); display: flex; justify-content: space-between; gap: var(--at-space-md); padding: var(--at-space-sm) var(--at-space-md); border-block-end: 1px solid var(--at-hairline); color: var(--at-body); }
+.activity li:last-child { border-block-end: 0; }
+.activityLink { color: var(--at-ink); }
+.when { @include tokens.role('caption'); flex: none; color: var(--at-muted); white-space: nowrap; }
+
+// The pattern drawings: grey blocks in the page's colours, the shape of the layout only.
+.sketchFrame { display: block; aspect-ratio: 16 / 7; padding: var(--at-space-md); border-block-end: 1px solid var(--at-hairline); background: var(--at-surface-soft); }
+.sketch { display: flex; flex-direction: column; gap: var(--at-space-xs); block-size: 100%; padding: var(--at-space-sm); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-sm); background: var(--at-canvas); }
+.sketch span { display: block; }
+.sketchList { display: grid; grid-template-columns: 1fr 2.2fr 1.3fr; gap: var(--at-space-xs); block-size: 100%; }
+.sketchRail { border-radius: var(--at-radius-xs); background: var(--at-surface-strong); }
+.sketchRows { display: flex; flex-direction: column; gap: var(--at-space-xs); }
+.sketchRows span { block-size: 0.375rem; border-radius: var(--at-radius-xs); background: var(--at-surface-strong); }
+.sketchRows span:first-child { inline-size: 45%; block-size: 0.5rem; background: var(--at-ink); }
+.sketchRows span:nth-child(3) { background: var(--at-primary); }
+.sketchFigures { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--at-space-xs); }
+.sketchFigures span { block-size: 1rem; border-radius: var(--at-radius-xs); background: var(--at-surface-strong); }
+.sketchLine { flex: 1; inline-size: 100%; min-block-size: 0; fill: none; stroke: var(--at-primary); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+.srOnly { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 66rem) {
+  .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lead { display: contents; }
+  .release { grid-column: 1 / -1; }
+  .lead > .column { grid-column: 1 / -1; order: 9; }
+}

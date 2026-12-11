@@ -178,3 +178,10 @@ To undo: restore the previous `--at-panel-aurora` (two radial glows over a 115de
 - **Fixed on the way:** on a tablet in portrait the header showed its items and the folded menu side by side (now only the menu); in dark mode the chosen side of a segmented switch was white text on near-white.
 - **Not changed:** the addresses (`/pulse`, `/measure`, `/timbre`), the API and the names in the code.
 - **Where:** `src/shell/apps.ts` (names, descriptions, items, order), `AppHeader.tsx`, `AppHeader.module.scss`.
+
+## 2026-12-11: Harmonic has a Home
+- **What:** `/timbre` is now Harmonic's Home: "What are you building?", one search over tokens, slots, page patterns, prototypes and rules (all words must match, five of each kind at most, arrow keys and Escape work, ⌘K focuses it), buttons for the four jobs, a release card, recent activity, the three newest prototypes and the page patterns. The header reads Home | Design system | Prototype gallery.
+- **Release card:** waiting on you (dark panel, Review button), waiting on others, changes not released (Open the draft), the latest version, or nothing released yet; it lists three changes and says how many in all.
+- **Moved:** the design system's Latest version is at `/timbre/system`. Old links (`/timbre?slot=...`, `?item`, `?pattern`, `?panel`, `?tab`, ...) are sent there, so emails and the Approvals page still work; an approval's link is now `/timbre/system?panel=approval`.
+- **Where:** `src/pages/timbre/HomePage.tsx`, `Home.module.scss`, `PrototypeThumb.tsx` (moved out of the gallery); API `GET /timbre/home` and `GET /timbre/search` (`server/timbre-home.ts`).
+- **Also:** in demo mode the header's "Demo" is a pill badge on the avatar's gray (`.demoBadge` in `src/auth/AccessBar.module.scss`), so the word no longer spills out of a 2rem circle; a signed-in person still sees their picture.

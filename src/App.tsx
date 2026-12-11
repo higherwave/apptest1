@@ -25,6 +25,7 @@ import { TopicDetailPage } from './pages/pulse/TopicDetailPage'
 import { DesignSystemPage } from './pages/timbre/DesignSystemPage'
 import { WaitingPage } from './pages/approvals/WaitingPage'
 import { GalleryPage } from './pages/timbre/GalleryPage'
+import { HomePage } from './pages/timbre/HomePage'
 import { RulesPage } from './pages/timbre/RulesPage'
 import { SourcesPage } from './pages/timbre/SourcesPage'
 import { ImportPage } from './pages/timbre/ImportPage'
@@ -92,7 +93,8 @@ export function App() {
         <Route path="pulse" element={<TopicsPage />} />
         <Route path="pulse/topics/:id" element={<TopicDetailPage />} />
         <Route path="pulse/signals" element={<Navigate to="/pulse?tab=all" replace />} />
-        <Route path="timbre" element={<DesignSystemPage />} />
+        <Route path="timbre" element={<HomePage />} />
+        <Route path="timbre/system" element={<DesignSystemPage />} />
         <Route path="timbre/patterns" element={<DesignSystemPage />} />
         <Route path="timbre/versions" element={<DesignSystemPage />} />
         <Route path="timbre/rules" element={<RulesPage />} />
