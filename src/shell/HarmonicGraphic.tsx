@@ -7,10 +7,11 @@ const BARS = 75
 const PITCH = 8.5
 const WIDTH = BARS * PITCH
 const HEIGHT = 160
-// How far each bar of the figure sits from the middle, as a share of its length (the mark moves a bar by about half its length).
-const STEP = [0, -0.54, 0, 0.54, 0]
-// The longest bar. With its step it reaches 52 / 2 + 52 * 0.54 = 54 from the middle, well inside the 62 the title region shows once the picture is scaled to a wide screen (as WaveGraphic caps its bars at 125 of 160).
-const PEAK = 52
+// How far each bar of the figure sits from the middle, as a share of its length. The mark itself moves a bar by about half its length, but its thick
+// strokes overlap a lot; at this size thin bars need a smaller step (about a third) to read as tightly as the mark does (decided 2026-12-10).
+const STEP = [0, -0.3, 0, 0.3, 0]
+// The longest bar. With its step it reaches 62 / 2 + 62 * 0.3 = 50 from the middle, inside the 62 the title region shows once the picture is scaled to a wide screen (as WaveGraphic caps its bars at 125 of 160).
+const PEAK = 62
 
 // A gently varying length, longer toward the middle of the row, so the repeats do not look stamped.
 const length = (i: number) => {
