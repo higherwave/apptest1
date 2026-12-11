@@ -130,6 +130,13 @@
 .stopViolet { stop-color: var(--at-glow-violet); }
 .stopLilac { stop-color: var(--at-ribbon-lilac); }
 
+// Harmonic's picture sits 6.25rem (100px) further right than the wave, the same size, its right end running off the edge (the region hides overflow) (2026-12-10).
+.art[data-graphic='harmonic'] {
+  inset-inline: calc(38% + 6.25rem) -6.25rem;
+
+  @media (max-width: 56.25rem) { inset-inline-start: calc(55% + 6.25rem); }
+}
+
 // The Pulse picture: six strands, each its own colour. (It is drawn at full strength, so it does not take the bars' opacity.)
 .art[data-graphic='pulse'] .wave { opacity: 1; }
 .strandMint { stroke: var(--at-signature-mint); }
