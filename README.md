@@ -34,6 +34,9 @@ should work here is in `CLAUDE.md`.
                              # -- --from /path tries an unmerged rule change (then npm install if a package's package.json changed)
     npm run rules:check      # is the pinned copy behind upstream? (exits 1 if so)
     npm run check:tokens     # the token registry matches src/theme.scss
+    npm run theme:sync       # write the Harmonic block of src/theme.scss from harmonic/version.json through harmonic/theme-map.json;
+                             # -- --file harmonic-version-N.json pins a newer released version first (Version history, Download tokens)
+    npm run check:harmonic   # that block matches the pinned version (part of check:all)
     npm run doctor [-- --db] # what is set and what is missing in this environment, with the fix for each
     npm run bootstrap -- --name "Acme" --slug acme --owners a@acme.com --yes   # migrations + workspace + first owners, no demo data
     npm run brand:export -- <dir> / brand:apply -- <dir> [--yes]               # move a brand pack (names, colours, logo) in or out

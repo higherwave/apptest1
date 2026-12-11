@@ -1,0 +1,25 @@
+{
+  "note": "Which of Signal Flow's tokens take their value from the Harmonic version pinned in version.json. npm run theme:sync writes them into src/theme.scss between the harmonic:begin and harmonic:end lines; npm run check:harmonic (part of check:all) fails when that block is out of step with this file or the version. Every other token in theme.scss is Signal Flow's own (its tints, category colours, rail, title region): they stay hand-set and are chosen to sit with the version. A value is the token id in Harmonic's core release; an object adds text before it (prepend), such as the self-hosted variable font's name. Harmonic holds one set of values, so dark mode (src/theme-dark.scss) stays hand-set too.",
+  "map": {
+    "--at-canvas": "background",
+    "--at-ink": "foreground",
+    "--at-muted": "muted-foreground",
+    "--at-primary": "primary",
+    "--at-on-primary": "primary-foreground",
+    "--at-link": "primary",
+    "--at-surface-hover": "accent",
+    "--at-hairline": "border",
+    "--at-border-strong": "input-border",
+    "--at-success": "status-good",
+    "--at-font-text": { "from": "font-sans", "prepend": "'Inter Variable'" },
+    "--at-font-display": { "from": "font-sans", "prepend": "'Inter Variable'" },
+    "--at-radius-md": "radius"
+  },
+  "unused": {
+    "secondary, secondary-foreground, muted, accent-foreground": "Signal Flow draws quiet surfaces with its own --at-surface-soft and --at-surface-strong, which need more steps than these give.",
+    "destructive, destructive-foreground": "Errors use --at-signature-coral, one of Signal Flow's category colours, with its tints.",
+    "ring": "Carbon's focus outline is the text colour (--cds-focus is --at-ink), which already passes on every surface.",
+    "chart-*, status-warning, status-bad": "Signal Flow's charts are drawn from the board and category colours today.",
+    "density, font-size-base, type-scale, spacing-base": "Signal Flow's type roles and spacing are set in tokens.scss and theme.scss."
+  }
+}

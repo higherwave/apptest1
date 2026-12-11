@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, InlineNotification, Modal, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
-import { friendlyMessage, type TimbreVersion } from '../../api/client'
+import { download, friendlyMessage, type TimbreVersion } from '../../api/client'
 import { useRestoreTimbreVersion, useTimbreCompare, useTimbreVersions } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import styles from './Timbre.module.scss'
@@ -28,13 +28,15 @@ export function VersionsPanel({ latest, isOwner, waiting }: { latest: number | n
   const restore = useRestoreTimbreVersion()
   const [viewing, setViewing] = useState<TimbreVersion | null>(null)
   const [restoring, setRestoring] = useState<TimbreVersion | null>(null)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
   if (versions.isError) return <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(versions.error)} />
   if (!versions.data) return <SkeletonRegion label="Loading versions"><SkeletonList rows={4} /></SkeletonRegion>
   const list = versions.data.versions
   if (!list.length) return <p className={styles.empty} data-testid="timbre-no-versions">Nothing is released yet. When the draft is approved, it appears here as version 1.</p>
   return (
     <div className={styles.page}>
-      <TableContainer title="Versions" description="Every release is kept exactly as it was. Restoring an older one adds a new version; nothing is rewritten.">
+      {downloadError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not downloaded" subtitle={downloadError} />}
+      <TableContainer title="Versions" description="Every release is kept exactly as it was. Restoring an older one adds a new version; nothing is rewritten. Download tokens gives the file a product builds its theme from.">
         <Table size="lg" data-testid="timbre-versions">
           <TableHead>
             <TableRow>
@@ -61,6 +63,7 @@ export function VersionsPanel({ latest, isOwner, waiting }: { latest: number | n
                 <TableCell>
                   <div className={styles.controlActions}>
                     <Button size="sm" kind="tertiary" data-testid={`timbre-changes-${v.number}`} onClick={() => setViewing(v)}>What changed</Button>
+                    <Button size="sm" kind="ghost" data-testid={`timbre-download-${v.number}`} onClick={() => { setDownloadError(null); download(`/timbre/versions/${v.number}/tokens`).catch((e: unknown) => setDownloadError(friendlyMessage(e))) }}>Download tokens</Button>
                     {isOwner && v.number !== latest && <Button size="sm" kind="ghost" disabled={waiting} data-testid={`timbre-restore-${v.number}`} onClick={() => { restore.reset(); setRestoring(v) }}>Restore</Button>}
                   </div>
                 </TableCell>

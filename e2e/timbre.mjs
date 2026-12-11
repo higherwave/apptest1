@@ -433,6 +433,13 @@ try {
   await page.evaluate(() => document.querySelector('[data-label="Version history"]').click())
   await page.waitForSelector('[data-testid="timbre-versions"]', { timeout: 8000 })
   ok('the Versions tab lists both, the newest first, with the note', await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid^="timbre-version-"][data-testid$="1"], [data-testid="timbre-version-2"]')]; const t = document.querySelector('[data-testid="timbre-versions"]').innerText; return t.indexOf('Version 2') < t.indexOf('Version 1') && t.includes('Brand blue') && rows.length >= 2 }))
+  ok('each version offers its tokens as a file a product builds its theme from', await page.evaluate(async () => {
+    const b = document.querySelector('[data-testid="timbre-download-2"]')
+    if (!b) return false
+    const r = await fetch('/api/v1/timbre/versions/2/tokens', { headers: { authorization: `Bearer ${sessionStorage.getItem('signalflow.editToken')}` } })
+    const j = await r.json()
+    return r.ok && /harmonic-version-2\.json/.test(r.headers.get('content-disposition') || '') && j.format === 'harmonic-version-tokens/1' && j.version === 2
+  }))
   await click(page, 'timbre-changes-2')
   await page.waitForSelector('[data-testid="timbre-version-changes"]', { timeout: 8000 })
   ok('What changed for version 2 shows the radius going from 8 to 4', (await page.$eval('[data-testid="timbre-version-changes"]', (e) => e.innerText)).includes('Corner radius') )
@@ -677,7 +684,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-tokens"]', { timeout: 8000 })
   ok('Tokens: each core token with where it came from, in the Design system page\'s order', await page.$eval('[data-testid="import-tokens"]', (e) => e.innerText.includes('Found in --at-primary') && e.innerText.includes('Set when importing') && e.querySelector('tbody tr').innerText.startsWith('Background')))
-  ok('gate: Signal Flow\'s Carbon chart colours block nothing, and what is to note is listed', await page.$eval('[data-testid="import-chart"]', (e) => e.innerText.includes('pass every check') && e.innerText.includes('4 to note')) && (await page.$$('[data-testid="import-chart-notes"] li')).length === 4)
+  ok('gate: Signal Flow\'s Carbon chart colours block nothing, and what is to note is listed', await page.$eval('[data-testid="import-chart"]', (e) => e.innerText.includes('pass every check') && e.innerText.includes('3 to note')) && (await page.$$('[data-testid="import-chart-notes"] li')).length === 3)
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-allowlist"]', { timeout: 8000 })
   ok('Components: the package read cleanly, and every component in Carbon\'s allowlist was found', (await page.$eval('[data-testid="import-allowlist"]', (e) => e.innerText)).includes('Every allowed component was found'))

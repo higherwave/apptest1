@@ -212,6 +212,16 @@ export async function overridesOf(db: Queryable, workspaceId: string, n: number)
   return asOverrides(r.overrides)
 }
 
+export type VersionTokens = { format: 'harmonic-version-tokens/1'; version: number; coreRelease: string; publishedAt: string; overrides: Overrides; values: Record<string, string> }
+
+/** One released version as a file a product builds its theme from (Signal Flow's theme:sync): the layer and every token's value in force. */
+export async function versionTokens(db: Queryable, ctx: RequestContext, n: number): Promise<VersionTokens> {
+  const r = (await db.query(`select number, base_core, overrides, published_at from core.timbre_versions where workspace_id = $1 and number = $2`, [ctx.workspaceId, n])).rows[0]
+  if (!r) throw new TimbreNotFound()
+  const overrides = asOverrides(r.overrides)
+  return { format: 'harmonic-version-tokens/1', version: Number(r.number), coreRelease: r.base_core, publishedAt: new Date(r.published_at).toISOString(), overrides, values: resolve(overrides) }
+}
+
 /** What changed from version `from` to version `to`; `to` may be 'draft'. `from` of 0 means the core as shipped. */
 export async function compareVersions(db: Queryable, ctx: RequestContext, from: number, to: number | 'draft'): Promise<{ from: number; to: number | 'draft'; changes: Change[] }> {
   const a = from === 0 ? {} : await overridesOf(db, ctx.workspaceId, from)

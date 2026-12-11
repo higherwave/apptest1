@@ -2720,6 +2720,23 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /timbre/versions/{number}/tokens:
+    get:
+      operationId: getTimbreVersionTokens
+      summary: >
+        One released version as a file a product can build its theme from: the core release it is based on, the override layer, and every token's value in force (colours, type,
+        shape and layout; no components). A product keeps a copy and generates its stylesheet from it (Signal Flow's `npm run theme:sync`). Everyone with Harmonic access may read.
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The version's tokens.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreVersionTokens' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /timbre/versions/{number}/restore:
     post:
       operationId: restoreTimbreVersion
@@ -5532,6 +5549,16 @@ components:
         tier: { type: string, enum: [free, bounded, locked] }
         from: { type: string }
         to: { type: string }
+    TimbreVersionTokens:
+      type: object
+      required: [format, version, coreRelease, publishedAt, overrides, values]
+      properties:
+        format: { type: string, enum: [harmonic-version-tokens/1], description: 'The shape of this file, so a reader can refuse one it does not know.' }
+        version: { type: integer }
+        coreRelease: { type: string }
+        publishedAt: { type: string, format: date-time }
+        overrides: { type: object, additionalProperties: { type: string }, description: 'What this version changes from the core release.' }
+        values: { type: object, additionalProperties: { type: string }, description: 'Every token id with its value in force: the core default unless overridden.' }
     TimbreCompare:
       type: object
       required: [from, to, changes]

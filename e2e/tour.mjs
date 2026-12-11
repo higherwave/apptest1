@@ -96,7 +96,7 @@ try {
 
     // Carbon's black focus ring belongs to the keyboard: a mouse click leaves none behind, Tab brings it back.
     // A ring is the ink colour drawn as a shadow, an outline or the border (Carbon uses all three).
-    const ring = () => page.evaluate(() => { const c = getComputedStyle(document.activeElement); const ink = 'rgb(24, 29, 38)'; return { on: c.boxShadow.includes(ink) || c.outlineStyle !== 'none' || c.borderColor.includes(ink), shadow: c.boxShadow, outline: c.outlineStyle, border: c.borderColor, cls: document.activeElement.className.slice(0, 50) } })
+    const ring = () => page.evaluate(() => { const c = getComputedStyle(document.activeElement); const ink = 'rgb(15, 23, 42)'; return { on: c.boxShadow.includes(ink) || c.outlineStyle !== 'none' || c.borderColor.includes(ink), shadow: c.boxShadow, outline: c.outlineStyle, border: c.borderColor, cls: document.activeElement.className.slice(0, 50) } })
     await click(page, 'welcome-skip')
     await new Promise((r) => setTimeout(r, 600))
     await page.click('[data-testid="take-a-tour"]') // a real mouse click, not a scripted one

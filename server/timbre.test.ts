@@ -165,6 +165,14 @@ test('the diff compares two versions, the core and the draft; a restore is a new
   assert.equal((await f.call(f.sam, 'GET', '/timbre/versions/compare?from=1&to=9')).status, 404)
   assert.equal((await f.call(f.sam, 'GET', '/timbre/versions/compare?from=x&to=1')).status, 422)
 
+  // A released version as a file a product builds its theme from: the layer and every token in force.
+  const tk = await (await f.call(f.sam, 'GET', '/timbre/versions/2/tokens')).json()
+  assert.equal(tk.format, 'harmonic-version-tokens/1')
+  assert.deepEqual([tk.version, tk.coreRelease, tk.overrides], [2, '1.0', { primary: '#1e40af', radius: '4px' }])
+  assert.deepEqual([tk.values.primary, tk.values.radius, tk.values.foreground, tk.values['font-sans']], ['#1e40af', '4px', '#0f172a', 'Inter, system-ui, sans-serif'])
+  assert.equal((await f.call(f.sam, 'GET', '/timbre/versions/9/tokens')).status, 404)
+  assert.equal((await f.call(f.sam, 'GET', '/timbre/versions/x/tokens')).status, 422)
+
   // Restoring version 1 makes version 3 that matches it, sets the draft to match, and leaves versions 1 and 2 as they were.
   const before = (await f.pg.query<any>(`select number, overrides from core.timbre_versions order by number`)).rows
   // The draft has a density change; a restore does not follow the draft.

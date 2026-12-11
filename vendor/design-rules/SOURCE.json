@@ -1,11 +1,11 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "58c7fcaa54292ffa593d6596b1d20647693d6590",
+  "commit": "3031d98c4b1d043026316314ca1042d08836ab98",
   "pack": {
     "name": "Carbon with the Airtable layer (Signal Flow)",
-    "version": "dev-58c7fca",
-    "id": "401e03a0172d1bba1e3f67e0265a2536b99a5a29967419a74f240e1d62e8dedb"
+    "version": "dev-3031d98",
+    "id": "ad0fdaa83c7ae106feb6c909e70476913d37a3729e8406851379bfcec7907f09"
   },
   "files": {
     "pack/components.json": {
@@ -75,7 +75,7 @@
       "sha256": "3eb9b675ffe72f7227aba8548947973e054c55b06bd8a31061cd9347e9062be0"
     },
     "pack/pack.json": {
-      "sha256": "1d8ed55ca5d8b93a9db5d7f0296eb59fd108d9e251c8d884299d75962cb6bcc8"
+      "sha256": "8cb27ff94d1a4e5a565c5b52165bfc94d1decad1efd4f86f78e630ef68782432"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -117,7 +117,7 @@
       "sha256": "546cc5f6f49be5d48b9f5553173a57e880a91437edcb7e091945d1001051e1cd"
     },
     "pack/tokens.json": {
-      "sha256": "1dd2648262990de81c49525e8878e6ba0bc348e594538e54be3f509a8159b615"
+      "sha256": "3304f93cc0aa585c18735a4a9eafd5d3a9c7c2628e93e024fa390250801278bd"
     },
     "packages/cli/bin.d.ts": {
       "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
@@ -318,7 +318,7 @@
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "cf31ad223c1bf817b53c28b4a12e56330ed2db366c44f08438629b27ae0bdce5"
+      "sha256": "356cc149ddf25a105443cc17dd04fd1d1c48cfa252223b1f5565a36c5b011cdf"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"

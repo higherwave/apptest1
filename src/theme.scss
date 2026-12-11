@@ -21,20 +21,32 @@
 
 :root, [data-theme='light'] {
   // -- Color ---------------------------------------------------------
-  // The primary fill is the menu's gray (2026-11-17; it was the near-black #181d26, now only the text colour --at-ink). Buttons, active nav and dark surfaces share it.
-  --at-primary: #2a2d34;
-  --at-primary-active: #1f2228;
-  --at-ink: #181d26;
-  --at-body: #333840;
-  --at-muted: #41454d;
-  --at-hairline: #dddddd;
-  --at-border-strong: #8a8f99;
-  --at-canvas: #ffffff;
+  // From Harmonic (2026-12-10): the tokens in this block come from the pinned Harmonic version (harmonic/version.json) through harmonic/theme-map.json.
+  // Change them in Harmonic and run npm run theme:sync, never here. Earlier palette (the Airtable greys, dark-grey buttons): docs/STYLE-CHANGES.md.
+  // harmonic:begin: written by npm run theme:sync from Harmonic version 1 (core 1.0), through harmonic/theme-map.json. Do not edit by hand.
+  --at-canvas: #ffffff; // background
+  --at-ink: #0f172a; // foreground
+  --at-muted: #475569; // muted-foreground
+  --at-primary: #2563eb; // primary
+  --at-on-primary: #ffffff; // primary-foreground
+  --at-link: #2563eb; // primary
+  --at-surface-hover: #f1f5f9; // accent
+  --at-hairline: #e2e8f0; // border
+  --at-border-strong: #7d8ba0; // input-border
+  --at-success: #198038; // status-good
+  --at-font-text: 'Inter Variable', Inter, system-ui, sans-serif; // font-sans
+  --at-font-display: 'Inter Variable', Inter, system-ui, sans-serif; // font-sans
+  --at-radius-md: 12px; // radius
+  // harmonic:end
+
+  // Signal Flow's own tokens, hand-set to sit with the version: Tailwind slate steps for the neutrals, blue 700 for pressed and hover.
+  --at-primary-active: #1d4ed8;
+  --at-body: #334155;
   --at-surface-soft: #f8fafc;
-  --at-surface-strong: #e0e2e6;
-  --at-surface-footer: #e4e5e8; // the grey band at the foot of every screen, as on the landing page
-  --at-surface-dark: var(--at-primary);
-  --at-surface-dark-elevated: #343841;
+  --at-surface-strong: #e2e8f0;
+  --at-surface-footer: #e2e8f0; // the grey band at the foot of every screen, as on the landing page
+  --at-surface-dark: #1e293b; // the dark panels (tour card, task panel) and the left menu: slate 800 (it was the primary fill until the primary became blue)
+  --at-surface-dark-elevated: #334155;
   --at-signature-coral: #aa2d00;
   --at-signature-forest: #0a2e0e;
   --at-signature-cream: #f5e9d4;
@@ -42,19 +54,15 @@
   --at-signature-mint: #a8d8c4;
   --at-signature-yellow: #f4d35e;
   --at-signature-mustard: #d9a441;
-  --at-on-primary: #ffffff;
   --at-on-dark: #ffffff;
-  --at-link: #1b61c9;
-  --at-link-active: #1a3866;
-  --at-info: #254fad;
-  --at-info-border: #458fff;
-  --at-success: #006400;
+  --at-link-active: #1d4ed8;
+  --at-info: #1d4ed8;
+  --at-info-border: #3b82f6;
   --at-success-border: #39bf45;
 
   // -- Radius ----------------------------------------------------------
   --at-radius-xs: 2px;
   --at-radius-sm: 6px;
-  --at-radius-md: 10px;
   --at-radius-lg: 12px;
   --at-radius-pill: 9999px; // pricing sub-system only — do not use elsewhere
   --at-radius-full: 9999px; // circular avatars / icon buttons
@@ -86,8 +94,7 @@
   // Inter, self-hosted (@fontsource-variable/inter, loaded in main.tsx), is the face on every platform. DESIGN.md names it as the closest
   // open substitute for Airtable's licensed Haas faces. The optical-size axis gives large text the tighter Display cut on its own, so
   // one family serves both tokens. The system faces are only the fallback while it loads.
-  --at-font-display: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --at-font-text: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  // --at-font-display and --at-font-text come from Harmonic (the block above), with the self-hosted variable font's name first.
 
   @include repoints.carbon-repoints;
 }
@@ -112,7 +119,7 @@
   // The bar across the top of an analyzed project's card (and beside its row in the list).
   --at-analyzed: #9bd5b9;
   // The page behind white surfaces (the app bar, hero, cards), and the soft glow behind a page's title.
-  --at-page: #f8f9fb;
+  --at-page: #f8fafc;
   // The title region (2026-11-18, "slate blue wash"): a pale slate blue at the top fading into the page colour, no bottom border, so it bleeds into the page. Replaced the violet/blue glow.
   --at-title-wash-top: #ebf0f7;
   --at-title-wash: linear-gradient(180deg, var(--at-title-wash-top) 0%, var(--at-page) 100%);
@@ -133,18 +140,18 @@
   --at-on-tint-yellow: #866a00; // was #8a6d00 (4.41:1 on the yellow tint); this is 4.6:1
 
   // Neutral states
-  --at-surface-hover: #f2f3f5;
-  --at-surface-hover-strong: #e8eaed;
+  // --at-surface-hover comes from Harmonic (accent).
+  --at-surface-hover-strong: #e2e8f0;
   --at-surface-slate: #e7edf8; // a grayish-blue band: the recommendation box in an open theme, the project step strip
-  --at-text-tertiary: #6b7078;
+  --at-text-tertiary: #64748b;
   --at-text-disabled: var(--at-border-strong);
 
   // Left application rail (the 88px toolbar)
   // Scheme 6a (design-handoff/styles): a dark-gray menu. To go back, restore: rail #181d26, active #333840, text #c9ccd2 (and primary back to #181d26).
-  --at-rail: var(--at-primary);
+  --at-rail: var(--at-surface-dark);
   --at-rail-hover: color-mix(in srgb, var(--at-rail-active) 60%, var(--at-rail));
-  --at-rail-active: #3d414b;
-  --at-rail-text: #b9bdc7;
+  --at-rail-active: #334155;
+  --at-rail-text: #cbd5e1;
   // The "Aurora" highlight panel (Platform Themes, Start here): an indigo ground with a violet and a teal glow. Not a plain colour, so it is outside the colour registry.
   // The deep-indigo task panel on Platform Themes (2026-11-28; from the design handoff "Deep Indigo Panel"), tuned to sit with the title graphic above it. Written as rgb so they are not registry colours, like the ink below.
   --at-panel-indigo: rgb(35 43 69); // the panel ground
@@ -152,7 +159,7 @@
   --at-panel-divider: rgb(58 68 102); // the lines between rows
   --at-panel-button-ink: rgb(27 35 51); // text on its white button
   --at-panel-urgent: rgb(240 160 112); // the high-priority dot
-  --at-panel-ink: rgb(42 45 52); // text on the white button: the menu's gray (written as rgb so it is not a registry colour)
+  --at-panel-ink: rgb(30 41 59); // text on the white button: the menu's slate (written as rgb so it is not a registry colour)
   // Aurora panel, 2026-11-17 (second pass): mostly the menu's gray, with only a trace of indigo at the upper right and a faint teal at the lower left.
   // Earlier: indigo ground with strong violet and teal glows (the first version), then the gray-to-indigo blend: both are in docs/STYLE-CHANGES.md.
   --at-panel-aurora: linear-gradient(90deg, var(--at-rail) 0%, var(--at-rail) 20%, transparent 50%), url("data:image/svg+xml,%3Csvg xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22 width=%221584%22 height=%22396%22 viewBox=%220 0 1584 396%22%3E%3Cdefs%3E%3ClinearGradient id=%22g0%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%25%22 stop-color=%22%23a8d8c4%22/%3E%3Cstop offset=%2270%25%22 stop-color=%22%231b61c9%22/%3E%3Cstop offset=%22100%25%22 stop-color=%22%23a8d8c4%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g1%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%25%22 stop-color=%22%238ec5f0%22/%3E%3Cstop offset=%2250%25%22 stop-color=%22%237c5cd6%22/%3E%3Cstop offset=%22100%25%22 stop-color=%22%231b61c9%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g2%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%25%22 stop-color=%22%23c3b5f2%22/%3E%3Cstop offset=%2255%25%22 stop-color=%22%232a9d8f%22/%3E%3Cstop offset=%22100%25%22 stop-color=%22%23a8d8c4%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g3%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%25%22 stop-color=%22%231b61c9%22/%3E%3Cstop offset=%2260%25%22 stop-color=%22%23a8d8c4%22/%3E%3Cstop offset=%22100%25%22 stop-color=%22%23c3b5f2%22/%3E%3C/linearGradient%3E%3Cfilter id=%22b%22 x=%22-50%25%22 y=%22-50%25%22 width=%22200%25%22 height=%22200%25%22%3E%3CfeGaussianBlur stdDeviation=%2214%22/%3E%3C/filter%3E%3C/defs%3E%3Cg filter=%22url(%23b)%22 opacity=%22.55%22%3E%3Cellipse cx=%221030.0%22 cy=%22217.79999999999995%22 rx=%22150.0%22 ry=%22336.59999999999997%22 fill=%22url(%23g0)%22 transform=%22rotate(-32 1030.0 217.79999999999995)%22/%3E%3Cellipse cx=%221205.0%22 cy=%22217.79999999999995%22 rx=%22165.0%22 ry=%22336.59999999999997%22 fill=%22url(%23g1)%22 transform=%22rotate(-32 1205.0 217.79999999999995)%22/%3E%3Cellipse cx=%221350.0%22 cy=%22217.79999999999995%22 rx=%22130.0%22 ry=%22336.59999999999997%22 fill=%22url(%23g2)%22 transform=%22rotate(-26 1350.0 217.79999999999995)%22/%3E%3Cellipse cx=%221500.0%22 cy=%22217.79999999999995%22 rx=%22120.0%22 ry=%22336.59999999999997%22 fill=%22url(%23g3)%22 transform=%22rotate(-36 1500.0 217.79999999999995)%22/%3E%3C/g%3E%3C/svg%3E") right center / cover no-repeat, var(--at-rail); // the LinkedIn banner's ribbons (no lines or dots), faded into the dark gray at the left
@@ -164,8 +171,8 @@
   --at-toggle-off-knob: var(--at-muted);
 
   // Board status accents. Fill = the column's card edge; strong = progress bar and selection ring.
-  --at-status-todo: #d0d3d9;
-  --at-status-todo-strong: #7d828c;
+  --at-status-todo: #cbd5e1;
+  --at-status-todo-strong: #64748b;
   --at-status-progress: var(--at-tint-yellow);
   --at-status-progress-strong: #c9a400;
   --at-status-review: var(--at-tint-mint);

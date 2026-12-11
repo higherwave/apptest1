@@ -59,7 +59,9 @@ test('Signal Flow\'s Carbon imports with no hand fixes, records its sources, and
   const radius = imp.tokens.find((t: any) => t.id === 'radius')
   assert.equal(radius.how, 'set')
   assert.equal(radius.value, '0px')
-  assert.ok(imp.tokens.some((t: any) => t.id === 'primary' && t.from === '--at-primary' && t.changes), 'primary comes from the app\'s own token and changes the draft')
+  // Signal Flow's theme takes its core colours from Harmonic (theme:sync), so reading it back gives Harmonic's values: primary is found and changes nothing.
+  assert.ok(imp.tokens.some((t: any) => t.id === 'primary' && t.from === '--at-primary' && t.value === '#2563eb' && !t.changes), 'primary comes from the app\'s own token, which already matches')
+  assert.ok(imp.tokens.some((t: any) => t.id === 'muted' && t.from === '--at-surface-soft' && t.changes), 'a token Signal Flow sets itself changes the draft')
   assert.ok(imp.contrast.every((c: any) => c.pass))
 
   const src = await (await f.call(f.sam, 'GET', '/timbre/sources')).json()

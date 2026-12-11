@@ -85,7 +85,7 @@ try {
   await new Promise((r) => setTimeout(r, 400))
   const bar = () => page.evaluate(() => { const h = document.querySelector('header'); const r = h.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), bg: getComputedStyle(h).backgroundColor, name: h.querySelector('[data-testid="app-brand"]')?.innerText.trim(), launcher: !!h.querySelector('[data-testid="app-launcher"]'), full: Math.round(r.width) === innerWidth } })
   const top = await bar()
-  ok('the app header is one dark bar across the top, with the launcher at the left and the app name beside it', top.left === 0 && top.top === 0 && top.full && top.h === 64 && top.bg === 'rgb(42, 45, 52)' && top.launcher && top.name === 'Signal Flow', JSON.stringify(top))
+  ok('the app header is one dark bar across the top, with the launcher at the left and the app name beside it', top.left === 0 && top.top === 0 && top.full && top.h === 64 && top.bg === 'rgb(30, 41, 59)' && top.launcher && top.name === 'Signal Flow', JSON.stringify(top))
   await page.click('[data-testid="app-launcher"]')
   await page.waitForSelector('[data-testid="launcher-panel"]', { visible: true, timeout: 4000 })
   ok('the launcher opens a panel of apps, with Signal Flow marked as the current one and no separate Platform Insights card', await page.evaluate(() => { const l = [...document.querySelectorAll('[data-testid="launcher-panel"] a')]; return !l.some((a) => /Platform Insights/.test(a.dataset.label)) && l.find((a) => a.dataset.label === 'Signal Flow')?.getAttribute('aria-current') === 'true' }))

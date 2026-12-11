@@ -82,7 +82,7 @@ import { requirementsHtml, storyboardHtml } from './launch-documents.js'
 import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
-import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype } from './timbre.js'
+import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
@@ -1550,6 +1550,14 @@ export function createApp(options: AppOptions = {}) {
     const to = c.req.query('to') === 'draft' ? 'draft' : timbreNumber(c.req.query('to'))
     c.header('Cache-Control', 'private, no-store')
     return c.json(await timbreErrors(() => compareVersions(getDb(), c.get('ctx'), timbreNumber(c.req.query('from')), to)))
+  })
+  app.get('/timbre/versions/:number/tokens', withReadContext, async (c) => {
+    await timbreOnly(c)
+    const n = timbreNumber(c.req.param('number'))
+    const file = await timbreErrors(() => versionTokens(getDb(), c.get('ctx'), n))
+    c.header('Cache-Control', 'private, no-store')
+    c.header('Content-Disposition', `attachment; filename="harmonic-version-${n}.json"`)
+    return c.json(file)
   })
   app.post('/timbre/versions/:number/restore', withContext, async (c) => {
     await timbreOnly(c, 'owner')

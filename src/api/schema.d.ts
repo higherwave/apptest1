@@ -2019,6 +2019,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/versions/{number}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One released version as a file a product can build its theme from: the core release it is based on, the override layer, and every token's value in force (colours, type, shape and layout; no components). A product keeps a copy and generates its stylesheet from it (Signal Flow's `npm run theme:sync`). Everyone with Harmonic access may read. */
+        get: operations["getTimbreVersionTokens"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/versions/{number}/restore": {
         parameters: {
             query?: never;
@@ -4178,6 +4195,25 @@ export interface components {
             tier: "free" | "bounded" | "locked";
             from: string;
             to: string;
+        };
+        TimbreVersionTokens: {
+            /**
+             * @description The shape of this file, so a reader can refuse one it does not know.
+             * @enum {string}
+             */
+            format: "harmonic-version-tokens/1";
+            version: number;
+            coreRelease: string;
+            /** Format: date-time */
+            publishedAt: string;
+            /** @description What this version changes from the core release. */
+            overrides: {
+                [key: string]: string;
+            };
+            /** @description Every token id with its value in force: the core default unless overridden. */
+            values: {
+                [key: string]: string;
+            };
         };
         TimbreCompare: {
             from: number;
@@ -10331,6 +10367,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimbreCompare"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getTimbreVersionTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version's tokens. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreVersionTokens"];
                 };
             };
             401: components["responses"]["Error"];
