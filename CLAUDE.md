@@ -26,7 +26,9 @@ After a push, confirm `GET /api/v1/health` reports `version` equal to the short 
   its system's mapping in `vendor/design-rules`; change the mapping upstream, never only the drawing. Sample data must pass the slot's contract.
   A page pattern is drawn as the rules package ships it, never edited for a system: only its data (`PAGE_DATA`) is ours, bound with `bindPattern`.
 - `.mcp.json` starts the local design-system MCP server (`design-rules`): `search_patterns` before building a page and `validate_page`
-  before committing it answer from the pinned pack, the same answers `validate:pages` gives. Restart it after a sync.
+  before committing it answer from the pinned pack, the same answers `validate:pages` gives. `list_page_patterns` / `get_page_pattern` and
+  `get_slot` give a page's slots with the Carbon components and imports that fill each: build new pages from those. Restart it after a sync.
+  Every rule here is enforced (the profile sets no modes); `warn` and `off` exist for imported systems.
 
 ## API and types
 

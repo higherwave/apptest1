@@ -123,7 +123,7 @@ test('the local MCP server in .mcp.json starts from the pinned pack and serves t
     await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } })
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
     const { tools } = await request('tools/list')
-    assert.deepEqual(tools.map((t) => t.name), ['list_design_tokens', 'get_design_system_profile', 'list_components', 'search_patterns', 'get_pattern', 'validate_page'])
+    assert.deepEqual(tools.map((t) => t.name), ['list_design_tokens', 'get_design_system_profile', 'list_components', 'search_patterns', 'get_pattern', 'list_slots', 'get_slot', 'list_page_patterns', 'get_page_pattern', 'validate_page'])
     const result = await request('tools/call', { name: 'validate_page', arguments: { code: `const A = () => <div style={{ color: '#ff0000' }} />` } })
     assert.equal(JSON.parse(result.content[0].text).pass, false)
     assert.match(stderr, new RegExp(`pack ${pack.manifest.id.slice(0, 12)}`))
