@@ -56,7 +56,7 @@ export function GalleryPage() {
   )
   return (
     <div className={styles.page}>
-      <PageHero title="Prototype gallery" description="Every prototype and pattern in one place. Open one to see what it shows and how it is used, then open the prototype itself in a new tab." variant="wave" />
+      <PageHero title="Prototype gallery" description="Every prototype and pattern in one place. Open one to see what it shows and how it is used, then open the prototype itself in a new tab." variant="wave" graphic="harmonic" />
       <div className={styles.filterBar}>
         <div className={styles.tagRow}>{facets?.tags.map((t) => <Tag key={t} type={params.get('tag') === t ? 'blue' : 'outline'} size="md" onClick={() => set('tag', params.get('tag') === t ? '' : t)} data-testid={`gallery-tag-${t}`}>{t}</Tag>)}</div>
         {canEdit && <Button kind="primary" size="md" data-testid="gallery-add" onClick={() => setAdding(true)}>Add a prototype</Button>}

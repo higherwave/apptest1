@@ -30,6 +30,43 @@ function closedText(a: TimbreApproval): { kind: 'success' | 'warning' | 'info'; 
   return { kind: 'info', title: `${a.title} was withdrawn`, subtitle: 'Nothing was released. Ask again when the draft is ready.' }
 }
 
+// A closed approval's notice is news for the browser session it is first seen in: it shows for the rest of that session (a tab or window, as sessionStorage
+// counts it) and not in a later one. Closing it hides it at once, for good. Remembered on this device only; nothing is sent to the server.
+const SEEN = 'harmonic.approvalNotices.seen' // localStorage: notices seen in any session, newest last
+const SHOWN = 'harmonic.approvalNotices.session' // sessionStorage: notices first seen in this session
+const readIds = (store: Storage, key: string): string[] => {
+  try {
+    const v = JSON.parse(store.getItem(key) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+const writeIds = (store: Storage, key: string, ids: string[]) => {
+  try {
+    store.setItem(key, JSON.stringify(ids.slice(-20)))
+  } catch {
+    /* storage refused: the notice simply shows */
+  }
+}
+function showClosedNotice(id: string): boolean {
+  if (readIds(sessionStorage, SHOWN).includes(id)) return true
+  if (readIds(localStorage, SEEN).includes(id)) return false
+  writeIds(sessionStorage, SHOWN, [...readIds(sessionStorage, SHOWN), id])
+  writeIds(localStorage, SEEN, [...readIds(localStorage, SEEN), id])
+  return true
+}
+function ClosedNotice({ approval }: { approval: TimbreApproval }) {
+  const [show, setShow] = useState(() => showClosedNotice(approval.requestId))
+  if (!show) return null
+  const c = closedText(approval)
+  const close = () => {
+    writeIds(sessionStorage, SHOWN, readIds(sessionStorage, SHOWN).filter((x) => x !== approval.requestId))
+    setShow(false)
+  }
+  return <InlineNotification lowContrast kind={c.kind} title={c.title} subtitle={c.subtitle} onClose={() => { close(); return false }} data-testid="timbre-approval-closed" />
+}
+
 // The design system version waiting for approval (slice A5): each stage, who covers it, its answer, and every answer given so far. An approver or backup answers
 // their own stage here; the owner may withdraw. The last approval releases the version. Opened from an email or the Approvals page with ?panel=approval.
 export function ApprovalPanel({ approval, focus }: { approval: TimbreApproval; focus: boolean }) {
@@ -43,10 +80,7 @@ export function ApprovalPanel({ approval, focus }: { approval: TimbreApproval; f
     if (focus && ref.current) ref.current.scrollIntoView({ block: 'start' })
   }, [focus])
 
-  if (approval.status !== 'open') {
-    const c = closedText(approval)
-    return <InlineNotification hideCloseButton lowContrast kind={c.kind} title={c.title} subtitle={c.subtitle} data-testid="timbre-approval-closed" />
-  }
+  if (approval.status !== 'open') return <ClosedNotice key={approval.requestId} approval={approval} />
   const needsReason = asking?.outcome !== 'approve'
   const send = async () => {
     if (!asking) return

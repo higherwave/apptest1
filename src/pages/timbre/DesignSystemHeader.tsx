@@ -19,6 +19,7 @@ export function DesignSystemHeader() {
       title="Design system"
       description="The core design system, made your own. Change what is safe to change, see it live, and ask for a version to be released when it is ready. A release never changes a page that is already in use."
       variant="wave"
+      graphic="harmonic"
       tabsLabel="Design system sections"
       tabs={DESIGN_SYSTEM_TABS.map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
       onTab={(to) => navigate(to)}
