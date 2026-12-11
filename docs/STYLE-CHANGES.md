@@ -163,3 +163,8 @@ To undo: restore the previous `--at-panel-aurora` (two radial glows over a 115de
 - **Kept:** the pastel tints and category colours, the board colours, the title region, ribbons and glows, the task panel's indigo, and dark mode (Harmonic holds one set of values, so `src/theme-dark.scss` stays hand-set).
 - **How:** `harmonic/theme-map.json` names which Signal Flow token takes which Harmonic token; `harmonic/version.json` is the pinned version; `npm run theme:sync` writes them between the `harmonic:begin` and `harmonic:end` lines of `src/theme.scss`, and `npm run check:harmonic` (in `check:all`) fails when that block is out of step. The other neutrals are hand-set below the block to Tailwind slate steps. Every contrast pair passes (36 light, 36 dark). The registry's record of the old prototype's hex values now calls them near matches (design-system repo).
 - **To change:** change the value in Harmonic, release it, download its tokens from Version history and run `npm run theme:sync -- --file <file>`. **To undo:** restore the previous `src/theme.scss` values (the Airtable greys: primary #2a2d34, ink #181d26, body #333840, muted #41454d, hairline #dddddd, link #1b61c9) and remove the block and the two `harmonic/` files.
+
+## 2026-12-11: the title pictures are lighter
+- **What:** the signal bars (Signal Flow), the staggered bars (Harmonic) and the project bar's wave are drawn at 35% opacity instead of 75%; Pulse's heartbeat line at 45% instead of 100%. Shapes, colours and positions are unchanged, in light and dark.
+- **Why:** at full strength they drew the eye away from the title and the tabs on top of them.
+- **Where / to undo:** `.wave` (and the `pulse` rule under it) in `src/shell/PageHero.module.scss`.

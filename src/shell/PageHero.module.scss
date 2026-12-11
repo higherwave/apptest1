@@ -121,7 +121,7 @@
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  opacity: 0.75;
+  opacity: 0.35; // quiet on purpose, so the title and tabs come first (2026-12-11; it was 0.75). The one setting for every title picture and the project bar
 }
 
 .stopMint { stop-color: var(--at-signature-mint); }
@@ -137,8 +137,8 @@
   @media (max-width: 56.25rem) { inset-inline-start: calc(55% + 6.25rem); }
 }
 
-// The Pulse picture: six strands, each its own colour. (It is drawn at full strength, so it does not take the bars' opacity.)
-.art[data-graphic='pulse'] .wave { opacity: 1; }
+// The Pulse picture: six strands, each its own colour. (Its strands are thinner than the bars, so it is drawn a little stronger; it was 1.)
+.art[data-graphic='pulse'] .wave { opacity: 0.45; }
 .strandMint { stroke: var(--at-signature-mint); }
 .strandTeal { stroke: var(--at-ribbon-teal); }
 .strandSky { stroke: var(--at-ribbon-sky); }
