@@ -19,7 +19,7 @@ export const VERDICTS: Record<Check['verdict'], { label: string; tag: 'green' | 
 const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' } as const
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-// After a launch that came from Conversational Intelligence topics: what the accounts that raised the problem now say, judged by fixed rules (no model), read weekly and at
+// After a launch that came from Pulse topics: what the accounts that raised the problem now say, judged by fixed rules (no model), read weekly and at
 // 30, 60 and 90 days. It sets the status of the launch's feedback and ticket measures itself, marked automatic; a person's own reading holds until the verdict changes.
 export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watch; launchId: string; canEdit?: boolean }) {
   const latest = watch.latest
@@ -30,7 +30,7 @@ export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watc
       <p className={styles.group}>What customers are saying</p>
       <h2 id="watch-heading" className={styles.heading}>Is it working for the people who asked?</h2>
       <p className={styles.meta}>
-        Watching {watch.topics.map((t) => t.title).join(', ')} since the final go on {dayText(watch.startedOn)}. It is read automatically every week and at 30, 60 and 90 days from what customers say in Conversational Intelligence.
+        Watching {watch.topics.map((t) => t.title).join(', ')} since the final go on {dayText(watch.startedOn)}. It is read automatically every week and at 30, 60 and 90 days from what customers say in Pulse.
       </p>
       <p className={styles.meta} data-testid="watch-scope" data-scope={watch.scope}>
         {watch.scope === 'words'
@@ -150,7 +150,7 @@ function RolloutControl({ watch, launchId }: { watch: Watch; launchId: string })
   )
 }
 
-// The ARR behind the accounts, for people who may see Conversational Intelligence's ARR. It says what the verdict is worth and never changes it. Quiet is only counted when the account would
+// The ARR behind the accounts, for people who may see Pulse's ARR. It says what the verdict is worth and never changes it. Quiet is only counted when the account would
 // normally have raised the problem by now; accounts the release has not reached are kept apart so their revenue is never counted as won.
 function RevenueBehind({ arr }: { arr: NonNullable<Watch['arr']> }) {
   const rows = [
@@ -173,7 +173,7 @@ function RevenueBehind({ arr }: { arr: NonNullable<Watch['arr']> }) {
         ))}
       </dl>
       <p className={styles.meta}>
-        ARR is copied from Salesforce and only shown to people who may see it in Conversational Intelligence. It shows what the reading is worth and never changes it.
+        ARR is copied from Salesforce and only shown to people who may see it in Pulse. It shows what the reading is worth and never changes it.
         {arr.withoutArr > 0 ? ` ${plural(arr.withoutArr, 'account has', 'accounts have')} no match in Salesforce, so no ARR is counted for ${arr.withoutArr === 1 ? 'it' : 'them'}.` : ''}
       </p>
     </div>

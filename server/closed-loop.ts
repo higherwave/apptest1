@@ -1,4 +1,4 @@
-// The closed loop: after a launch that came from Conversational Intelligence (Pulse) topics, watch what customers say about those topics and judge the launch from it, with rules (no
+// The closed loop: after a launch that came from Pulse topics, watch what customers say about those topics and judge the launch from it, with rules (no
 // model, no cost). This file is the WATCH: the baseline frozen when the launch gets its final go. The verdicts built on it are in server/closed-loop-verdict.ts.
 //
 //   topics    the topics the project was started from (a merged topic is followed to the one it became)
@@ -194,7 +194,7 @@ export async function startMissingWatches(db: Queryable, workspaceId: string): P
   return started
 }
 
-/** The hourly run, for every workspace that shows Conversational Intelligence. Never throws for one workspace. */
+/** The hourly run, for every workspace that shows Pulse. Never throws for one workspace. */
 export async function runClosedLoop(deps: { db: Db; env: Env; mailer: Mailer; now?: Date }): Promise<{ workspaces: number; started: number; checked: number; changed: number; told: number }> {
   const platformDb = deps.db
   const now = deps.now ?? new Date()

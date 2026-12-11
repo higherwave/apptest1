@@ -99,6 +99,6 @@ test('no ARR copied from Salesforce, or someone who may not see it: nothing is s
   const email = (await f.pg.query<any>(`select u.email from core.memberships m join core.users u on u.id = m.user_id where m.role = 'editor' limit 1`)).rows[0].email as string
   const editor = createApp({ env: { DEV_TOKEN: 's3cret', BETTER_AUTH_URL: 'https://app.example.test', DEV_USER_EMAIL: email }, getDb: () => f.db, mailer: recordingMailer() })
   const seen = await (await f.call(editor, 'GET', `/launches/${f.launch.id}/success`)).json()
-  assert.equal(seen.watch.arr, null, 'an editor who was not given Conversational Intelligence does not see ARR')
+  assert.equal(seen.watch.arr, null, 'an editor who was not given Pulse does not see ARR')
   assert.equal((await (await f.call(f.owner, 'GET', `/launches/${f.launch.id}/success`)).json()).watch.arr.quiet.accounts > 0, true)
 })

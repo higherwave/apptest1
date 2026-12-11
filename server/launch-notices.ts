@@ -505,7 +505,7 @@ export async function sweepLaunches(deps: Deps): Promise<SweepResult> {
 }
 
 /**
- * The closed loop's verdict moved: the launch's owner, every step's approver and the person who started the project from the Conversational Intelligence topic are told, once per
+ * The closed loop's verdict moved: the launch's owner, every step's approver and the person who started the project from the Pulse topic are told, once per
  * reading (the bell and an email). It says only the verdict and the sentence behind it, with a link to the launch's "How will we know it worked?" tab. Returns how many were told.
  */
 export async function noticeVerdict(deps: Deps, workspaceId: string, launchId: string, check: Check): Promise<number> {

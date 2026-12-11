@@ -11,7 +11,7 @@ type Choice = TopicLinks['available'][number]
 const originLabel = (l: Link) => (l.origin === 'started_from' ? 'Started from this topic' : l.origin === 'added' ? 'Added by a person' : l.counts ? 'Matched, counts' : 'Suggested, needs your confirmation')
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-// The Conversational Intelligence topics this release is about: the ones the project was started from, ones a person adds, and suggestions the system finds by the words they share.
+// The Pulse topics this release is about: the ones the project was started from, ones a person adds, and suggestions the system finds by the words they share.
 // What customers say about them is read automatically once the launch has its go (see "What customers are saying"). A person can confirm or remove any of them until then.
 export function WatchTopics({ projectId, canEdit, launched, goOn, verdict }: { projectId: string; canEdit: boolean; launched: boolean; goOn: string | null; verdict: string | null }) {
   const q = useTopicLinks(projectId)
@@ -20,7 +20,7 @@ export function WatchTopics({ projectId, canEdit, launched, goOn, verdict }: { p
   const [error, setError] = useState<string | undefined>()
   if (q.isPending) return <Loading small withOverlay={false} description="Loading" />
   const data = q.data
-  // Nothing to show when Conversational Intelligence is off, or has no topics for this project and none to add.
+  // Nothing to show when Pulse is off, or has no topics for this project and none to add.
   if (q.isError || !data || (data.links.length === 0 && data.available.length === 0)) return null
   const editable = canEdit && !data.locked
   const change = async (topicId: string, state: 'confirmed' | 'removed') => {

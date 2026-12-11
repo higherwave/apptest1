@@ -5,7 +5,7 @@ import { useAddPulseTicketSource, useCheckPulseHubspot, useConnectPulseHubspot, 
 import { CardAccordion } from '../../components/CardAccordion'
 import styles from './PulseSources.module.scss'
 
-// Settings, Apps (under Conversational Intelligence): the read-only HubSpot link. Pulse reads the subject, description and category of support tickets, and the company each belongs to, so what customers write to support is
+// Settings, Apps (under Pulse): the read-only HubSpot link. Pulse reads the subject, description and category of support tickets, and the company each belongs to, so what customers write to support is
 // heard alongside everything else. It never writes to HubSpot, and agent notes, conversations and contact details are never read. An owner connects it here by pasting a HubSpot service key
 // that can only read: the app tries the key first, then stores it encrypted, and never shows it again.
 export function PulseHubspot() {
@@ -53,7 +53,7 @@ export function PulseHubspot() {
   return (
     <CardAccordion ariaLabel="HubSpot" testId="pulse-hubspot-card" title="HubSpot support tickets" summary="Support tickets, read only">
       <p className={styles.text}>
-        Conversational Intelligence can read the support tickets in HubSpot, read only: the subject, description and category of each ticket, and the company it belongs to. Agent notes, conversations and contact details are never read, and nothing is ever
+        Pulse can read the support tickets in HubSpot, read only: the subject, description and category of each ticket, and the company it belongs to. Agent notes, conversations and contact details are never read, and nothing is ever
         written to HubSpot. Tickets count as their own channel, HubSpot Support.
       </p>
       {connected && (
@@ -104,9 +104,9 @@ export function PulseHubspot() {
           </div>
         </>
       )}
-      {has && <p className={styles.detail}>Support tickets are read about once an hour. Check them now, switch them off or remove them under Where Conversational Intelligence listens.</p>}
+      {has && <p className={styles.detail}>Support tickets are read about once an hour. Check them now, switch them off or remove them under Where Pulse listens.</p>}
       <Modal open={confirming} danger modalHeading="Disconnect HubSpot?" primaryButtonText={disconnect.isPending ? 'Disconnecting…' : 'Disconnect'} secondaryButtonText="Cancel" primaryButtonDisabled={disconnect.isPending} onRequestClose={() => setConfirming(false)} onRequestSubmit={remove} data-testid="hubspot-disconnect-modal">
-        <p>The stored key is deleted and no new tickets are read. Tickets Conversational Intelligence has already read stay, and you can connect again at any time.</p>
+        <p>The stored key is deleted and no new tickets are read. Tickets Pulse has already read stay, and you can connect again at any time.</p>
         {disconnect.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not disconnected" subtitle={friendlyMessage(disconnect.error)} />}
       </Modal>
     </CardAccordion>

@@ -87,7 +87,7 @@ export function TopicsPage() {
 
   return (
     <div className={styles.page}>
-      <PageHero title="Conversational Intelligence" description="What customers keep raising in Slack, Salesforce and call notes, grouped into topics and ranked by how much each counts" glow="left" variant="wave" />
+      <PageHero title="Pulse" description="What customers keep raising in Slack, Salesforce and call notes, grouped into topics and ranked by how much each counts" glow="left" variant="wave" graphic="pulse" />
 
       {topics.isPending && (
         <SkeletonRegion label="Loading topics">

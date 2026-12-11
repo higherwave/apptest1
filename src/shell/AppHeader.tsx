@@ -8,13 +8,13 @@ import { ThemeSwitch } from '../theme/ThemeSwitch'
 import { useTour } from '../tour/tourContext'
 import { AppMark, LauncherDots } from './AppIcons'
 import { NotificationBell } from './NotificationBell'
-import { APPS, SHOW_APP_SWITCHER, appFor, type AppDef } from './apps'
+import { APPS, APP_ORDER, appFor } from './apps'
 import styles from './AppHeader.module.scss'
 import brand from '../../brand/brand.json'
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
-// The dark bar across the top of every app: the launcher (all the apps and the suite home), the current app's mark and name, its top-level items, and at the
+// The dark bar across the top of every app: the app switcher (a card per app, with what each is for), the current app's mark and name, its top-level items, and at the
 // far right what is the same everywhere (the AI badge, the tour, the account, which holds Settings). On a narrow screen the items fold into one menu.
 // Links carry data-label so tests and scripts find them by name, not by their markup.
 export function AppHeader() {
@@ -28,9 +28,9 @@ export function AppHeader() {
   const app = appFor(pathname)
   const settings = pathname.startsWith('/settings')
 
-  // Pulse is an app an owner switches on for the workspace: the server says whether this person may use it, and nobody else gets even a launcher card.
-  const apps: AppDef[] = SHOW_APP_SWITCHER ? [APPS['signal-flow'], ...(me.data?.features.pulse ? [APPS.pulse] : []), ...(me.data?.timbre ? [APPS.timbre] : [])] : []
-  const items = app.items.filter((i) => !i.needsPulse || !!me.data?.features.pulse).map((i) => ({ ...i, active: !settings && i.match(pathname) }))
+  // Pulse and Harmonic are apps an owner switches on for the workspace: the server says whether this person may use them, and nobody else gets even a card.
+  const apps = APP_ORDER.filter((k) => (k === 'pulse' ? !!me.data?.features.pulse : k === 'timbre' ? !!me.data?.timbre : true)).map((k) => APPS[k])
+  const items = app.items.map((i) => ({ ...i, active: !settings && i.match(pathname) }))
   const current = settings ? 'Settings' : (items.find((i) => i.active)?.label ?? app.name)
   // The links out of the app are brand settings; with none, they are not shown.
   const external = [
@@ -47,7 +47,6 @@ export function AppHeader() {
 
   return (
     <header className={styles.bar}>
-      {SHOW_APP_SWITCHER && (
       <div className={styles.launcherWrap} onKeyDown={(e) => e.key === 'Escape' && setLauncherOpen(false)}>
         <Popover open={launcherOpen} align="bottom-start" dropShadow onRequestClose={() => setLauncherOpen(false)}>
           <Button kind="ghost" size="md" className={cx(styles.launcher, launcherOpen && styles.launcherOpen)} aria-label="All apps" aria-haspopup="true" aria-expanded={launcherOpen} data-testid="app-launcher" onClick={() => setLauncherOpen((o) => !o)}>
@@ -58,10 +57,16 @@ export function AppHeader() {
               <p className={styles.panelTitle}>Your apps</p>
               <div className={styles.cards}>
                 {apps.map((a) => (
-                  <a key={a.key} href={a.items[0].to} data-label={a.name} aria-current={a.key === app.key ? 'true' : undefined} className={cx(styles.card, a.key === app.key && styles.cardCurrent)} onClick={go(a.items[0].to)}>
-                    <img className={styles.cardIcon} src={a.icon} alt="" width={44} height={44} />
-                    <span className={styles.cardName}>{a.name}</span>
-                    <span className={styles.cardBlurb}>{a.blurb}</span>
+                  <a key={a.key} href={a.items[0].to} data-label={a.name} aria-labelledby={`app-${a.key}-name`} aria-describedby={`app-${a.key}-tagline app-${a.key}-about`} aria-current={a.key === app.key ? 'true' : undefined} className={cx(styles.card, a.key === app.key && styles.cardCurrent)} onClick={go(a.items[0].to)}>
+                    <img className={styles.cardIcon} src={a.icon} alt="" width={56} height={56} />
+                    <span className={styles.cardText}>
+                      <span className={styles.cardTop}>
+                        <span id={`app-${a.key}-name`} className={styles.cardName}>{a.name}</span>
+                        {a.key === app.key && <span className={styles.cardHere}>You are here</span>}
+                      </span>
+                      <span id={`app-${a.key}-tagline`} className={styles.cardTagline}>{a.tagline}</span>
+                      <span id={`app-${a.key}-about`} className={styles.cardAbout}>{a.description}</span>
+                    </span>
                   </a>
                 ))}
               </div>
@@ -80,7 +85,6 @@ export function AppHeader() {
           </PopoverContent>
         </Popover>
       </div>
-      )}
 
       <a href={app.items[0].to} className={styles.appBrand} data-testid="app-brand" aria-label={`${app.name} home`} onClick={go(app.items[0].to)}>
         <span className={styles.mark}>

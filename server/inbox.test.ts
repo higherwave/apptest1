@@ -27,7 +27,7 @@ test('every kind the bell shows has words and a place to go, and says titles and
   assert.equal(one.title, 'Trust: rising fast (5 signals from 3 accounts)')
   assert.equal(one.path, '/pulse/topics/t1')
   const many = describe('pulse.alert', { items: [{ topicId: 'a', line: 'A' }, { topicId: 'b', line: 'B' }] }, null)
-  assert.equal(many.title, '2 alerts in Conversational Intelligence')
+  assert.equal(many.title, '2 alerts in Pulse')
   assert.equal(many.path, '/pulse')
   assert.equal(describe('launch.requested', {}, null).title, 'A launch: your answer is needed')
 })

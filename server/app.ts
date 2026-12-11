@@ -431,7 +431,7 @@ export function createApp(options: AppOptions = {}) {
     c.header('Cache-Control', 'private, no-store')
     return c.json(await oneLaunch(c, launchId(c)))
   })
-  // The success view, with the ARR behind the watched accounts only for those who may see Conversational Intelligence's ARR (owners, and members granted it; never an external person).
+  // The success view, with the ARR behind the watched accounts only for those who may see Pulse's ARR (owners, and members granted it; never an external person).
   const successView = async (c: Context, id: string) => {
     const ctx = c.get('ctx')
     const arr = await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external })
@@ -592,7 +592,7 @@ export function createApp(options: AppOptions = {}) {
     } catch (err) {
       return launchErrors(err)
     }
-    // A launch that came from Conversational Intelligence topics starts being watched at its go (the baseline is frozen now). A failure never fails the answer; the hourly run starts a missing one.
+    // A launch that came from Pulse topics starts being watched at its go (the baseline is frozen now). A failure never fails the answer; the hourly run starts a missing one.
     if (step === 'final_decision') await startWatch(getDb(), c.get('ctx').workspaceId, id).catch((err) => console.error('watch start failed', err instanceof Error ? err.message : err))
     // The owner is told (the whole launch, for the final decision). A failed email never fails the answer.
     await noticeAnswered({ db: getDb(), env, mailer, slack: await slackOf(c) }, c.get('ctx').workspaceId, id, step, c.get('ctx').userId).catch((err) => console.error('launch notice failed', err instanceof Error ? err.message : err))
@@ -1302,7 +1302,7 @@ export function createApp(options: AppOptions = {}) {
     return c.json({ ...lock, canReopen: lock.locked && !lock.permanent && !c.get('ctx').anonymous && (await mayReopen(getDb(), c.get('ctx'), id)) })
   })
 
-  // The Conversational Intelligence topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share. Anyone who may
+  // The Pulse topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share. Anyone who may
   // see the project reads them; someone who may edit also brings the suggestions up to date. They are fixed once the launch's watch has started.
   app.get('/projects/:id/topic-links', withReadContext, async (c) => {
     const id = projectId(c)
@@ -1376,7 +1376,7 @@ export function createApp(options: AppOptions = {}) {
     const ctx = c.get('ctx')
     const access = await pulseAccess(getDb(), ctx)
     if (!access) throw new ApiError(404, 'not_found', 'Not found.')
-    if (need === 'edit' && access !== 'edit') throw new ApiError(403, 'forbidden', 'You can view Conversational Intelligence but not change it.')
+    if (need === 'edit' && access !== 'edit') throw new ApiError(403, 'forbidden', 'You can view Pulse but not change it.')
     if (need === 'owner' && ctx.role !== 'owner') throw new ApiError(403, 'forbidden', 'Only an owner can change this.')
   }
   const signalId = (c: Context) => {
@@ -2617,7 +2617,7 @@ export function createApp(options: AppOptions = {}) {
 
   // Notifications. A person's own settings for the daily reminder email (owners and editors receive it; viewers have nothing to be reminded of).
   const canBeReminded = (c: Context) => ['owner', 'editor'].includes(c.get('ctx').role)
-  // The bell: the newest messages for the signed-in person (launch events, Conversational Intelligence alerts and digests) and how many are unread. The read-only demo visitor gets a few samples.
+  // The bell: the newest messages for the signed-in person (launch events, Pulse alerts and digests) and how many are unread. The read-only demo visitor gets a few samples.
   app.get('/notifications', withContext, async (c) => {
     const ctx = c.get('ctx')
     c.header('Cache-Control', 'private, no-store')
@@ -2713,10 +2713,10 @@ export function createApp(options: AppOptions = {}) {
     return c.json({ outcome: r.outcome ?? 'nothing_left', ...(r.error ? { error: r.error } : {}) })
   })
 
-  // "Send me a test alert": one sample Conversational Intelligence alert to the caller, for checking the email and for demos. Only those the alerts go to.
+  // "Send me a test alert": one sample Pulse alert to the caller, for checking the email and for demos. Only those the alerts go to.
   app.post('/notifications/alerts/test', withContext, async (c) => {
     const ctx = c.get('ctx')
-    if (!(await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }))) throw new ApiError(403, 'forbidden', 'Alerts go to owners and to people granted Conversational Intelligence.')
+    if (!(await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }))) throw new ApiError(403, 'forbidden', 'Alerts go to owners and to people granted Pulse.')
     c.header('Cache-Control', 'no-store')
     return c.json(await sendTestAlert({ db: getDb(), env, mailer }, { workspaceId: ctx.workspaceId, userId: ctx.userId, email: ctx.email, name: ctx.displayName ?? ctx.email.split('@')[0] }))
   })
@@ -2724,7 +2724,7 @@ export function createApp(options: AppOptions = {}) {
   // "Send me a sample digest": the weekly digest as it stands now, to the caller. Same audience as the alerts.
   app.post('/notifications/pulse-digest/test', withContext, async (c) => {
     const ctx = c.get('ctx')
-    if (!(await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }))) throw new ApiError(403, 'forbidden', 'The digest goes to owners and to people granted Conversational Intelligence.')
+    if (!(await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }))) throw new ApiError(403, 'forbidden', 'The digest goes to owners and to people granted Pulse.')
     c.header('Cache-Control', 'no-store')
     return c.json(await sendSampleDigest({ db: getDb(), env, mailer }, { workspaceId: ctx.workspaceId, userId: ctx.userId, email: ctx.email, name: ctx.displayName ?? ctx.email.split('@')[0] }))
   })
@@ -2743,7 +2743,7 @@ export function createApp(options: AppOptions = {}) {
     }
     c.header('Cache-Control', 'no-store')
     c.header('Content-Type', 'text/html; charset=utf-8')
-    return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reminders</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${ok ? 'You are unsubscribed' : 'That link did not work'}</h1><p>${ok ? kind === DIGEST ? 'You will not get the daily reminder any more. You can turn it back on under Settings, Notifications.' : kind === PULSE_DIGEST ? 'You will not get the weekly Conversational Intelligence digest any more.' : kind === LAUNCH_VERDICT ? 'You will not get emails when what customers say about a launch changes. They still show in the bell.' : 'You will not get Conversational Intelligence alerts any more.' : 'Open Settings, Notifications in the app to change your reminders.'}</p></body>`, ok ? 200 : 400)
+    return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reminders</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${ok ? 'You are unsubscribed' : 'That link did not work'}</h1><p>${ok ? kind === DIGEST ? 'You will not get the daily reminder any more. You can turn it back on under Settings, Notifications.' : kind === PULSE_DIGEST ? 'You will not get the weekly Pulse digest any more.' : kind === LAUNCH_VERDICT ? 'You will not get emails when what customers say about a launch changes. They still show in the bell.' : 'You will not get Pulse alerts any more.' : 'Open Settings, Notifications in the app to change your reminders.'}</p></body>`, ok ? 200 : 400)
   })
 
   // Connecting Slack: a member asks for a one-time code here and enters it in Slack as /signalflow connect <code>. That link is how a click in Slack is known to be them.
@@ -2819,17 +2819,17 @@ export function createApp(options: AppOptions = {}) {
             console.error('pulse update failed', err instanceof Error ? err.message : err)
             return null
           })
-    // The demo's daily sample signal (PULSE_DEMO_FEED=true): only workspaces that show Conversational Intelligence in the read-only demo, sorted by the simulation (no model call).
+    // The demo's daily sample signal (PULSE_DEMO_FEED=true): only workspaces that show Pulse in the read-only demo, sorted by the simulation (no model call).
     const demoFeed = env.PULSE_DEMO_FEED !== 'true' ? null : await runDemoFeed(platformDb()).catch((err) => {
       console.error('demo feed failed', err instanceof Error ? err.message : err)
       return null
     })
-    // The closed loop: launches that came from Conversational Intelligence topics are watched from their go. Never fails the reminders.
+    // The closed loop: launches that came from Pulse topics are watched from their go. Never fails the reminders.
     const closedLoop = await runClosedLoop({ db: platformDb(), env, mailer }).catch((err) => {
       console.error('closed loop failed', err instanceof Error ? err.message : err)
       return null
     })
-    // Last, so what the feed and the updates just changed is what gets checked: event-driven Conversational Intelligence alerts (a topic entering Top Priorities, rising fast, large ARR, no research). Never fails the reminders.
+    // Last, so what the feed and the updates just changed is what gets checked: event-driven Pulse alerts (a topic entering Top Priorities, rising fast, large ARR, no research). Never fails the reminders.
     const pulseAlerts = await runPulseAlerts({ db: platformDb(), env, mailer }).catch((err) => {
       console.error('pulse alerts failed', err instanceof Error ? err.message : err)
       return null

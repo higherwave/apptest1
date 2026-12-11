@@ -168,3 +168,13 @@ To undo: restore the previous `--at-panel-aurora` (two radial glows over a 115de
 - **What:** the signal bars (Signal Flow), the staggered bars (Harmonic) and the project bar's wave are drawn at 35% opacity instead of 75%; Pulse's heartbeat line at 45% instead of 100%. Shapes, colours and positions are unchanged, in light and dark.
 - **Why:** at full strength they drew the eye away from the title and the tabs on top of them.
 - **Where / to undo:** `.wave` (and the `pulse` rule under it) in `src/shell/PageHero.module.scss`.
+
+## 2026-12-11: the app switcher is back, with four apps and room to say what each is for
+- **What:** Pulse (was Conversational Intelligence), Signal Flow, Resonance (was Measure) and Harmonic are each an app with its own header, reached from the dots at the left of the header on every screen. Platform Insights and Projects are Signal Flow's items, and Platform Insights is still where people land. The single-app look of 2026-11-28 and its build flag `VITE_SHOW_APP_SWITCHER` are gone.
+- **The panel** is 60rem wide (was 36rem), two cards to a row (one under 46rem), each with the icon at 56px, the name, a tagline and a short description; the app a person is in says "You are here". On a short window it scrolls.
+- **Icons:** four marks of the same five bars in green, dark and pink, one SVG tile and one header mark each in `public/app-icons/`. Pulse's one-colour heartbeat line and the two PNG tiles are gone.
+- **Title pictures:** Pulse's pages have their heartbeat line again; Resonance uses the signal bars.
+- **Tours** belong to their app: Signal Flow's welcome offers two, Pulse's offers its own under "Welcome to Pulse".
+- **Fixed on the way:** on a tablet in portrait the header showed its items and the folded menu side by side (now only the menu); in dark mode the chosen side of a segmented switch was white text on near-white.
+- **Not changed:** the addresses (`/pulse`, `/measure`, `/timbre`), the API and the names in the code.
+- **Where:** `src/shell/apps.ts` (names, descriptions, items, order), `AppHeader.tsx`, `AppHeader.module.scss`.

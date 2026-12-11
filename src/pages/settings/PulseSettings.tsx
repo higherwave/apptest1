@@ -12,7 +12,7 @@ import { PulseTopicsUpdate } from './PulseTopicsUpdate'
 import { PulseViewers } from './PulseViewers'
 import styles from './NotificationsPage.module.scss'
 
-// Conversational Intelligence's settings, shown under it on Settings, Apps while it is switched on (owners): what a signal from each channel counts for in a topic's ranking. A change re-ranks the topics at once, because the score is
+// Pulse's settings, shown under it on Settings, Apps while it is switched on (owners): what a signal from each channel counts for in a topic's ranking. A change re-ranks the topics at once, because the score is
 // worked out from the signals and these weights every time it is read. The designated feedback sources are listed below the weights.
 export function PulseSettings() {
   const me = useMe()
@@ -39,7 +39,7 @@ export function PulseSettings() {
   }
   return (
     <div className={styles.group} role="group" aria-labelledby="pulse-settings-heading">
-      <h2 className={styles.head} id="pulse-settings-heading">Conversational Intelligence settings</h2>
+      <h2 className={styles.head} id="pulse-settings-heading">Pulse settings</h2>
       <CardAccordion ariaLabel="Channel weights" testId="pulse-weights-card" title="What each channel counts for" summary="How much a signal from each channel counts toward a topic's rank">
         <p className={styles.text}>
           A topic's score is its signals added up, each multiplied by the weight of the channel it was heard in. Direct customer words weigh most by default. Changing a weight re-ranks the topics at once, and the Topics page shows the sums, so

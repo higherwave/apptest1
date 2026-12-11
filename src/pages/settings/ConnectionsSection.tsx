@@ -44,7 +44,7 @@ function SlackCard({ c, loaded }: { c?: { connected: boolean; source: Source }; 
     <section className={styles.card} aria-label="Slack" data-testid="connect-slack-card">
       <h2 className={styles.head}>Slack</h2>
       <p className={styles.text}>
-        {`Where this workspace's notifications, launch ${T.approvals} and reminders are posted, and where Conversational Intelligence can read the feedback channels you choose. Connecting uses your own Slack app's bot token, so nothing posts into anyone else's Slack.`}
+        {`Where this workspace's notifications, launch ${T.approvals} and reminders are posted, and where Pulse can read the feedback channels you choose. Connecting uses your own Slack app's bot token, so nothing posts into anyone else's Slack.`}
       </p>
       {loaded && <Status kind="slack" connected={connected} source={c?.source ?? 'none'} detail={null} />}
       {done && <InlineNotification hideCloseButton lowContrast kind="success" title="Slack is connected" subtitle={`Slack accepted the token${done === '-' ? '' : ` for ${done}`}. It is stored encrypted and is not shown again.`} data-testid="connected-slack" />}

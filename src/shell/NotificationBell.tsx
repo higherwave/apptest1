@@ -16,7 +16,7 @@ const ago = (iso: string, now = Date.now()) => {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`
 }
 
-// The bell in the app header: what has happened lately that concerns this person (a launch asking for an answer, a decision, a Conversational Intelligence alert or digest). It opens
+// The bell in the app header: what has happened lately that concerns this person (a launch asking for an answer, a decision, a Pulse alert or digest). It opens
 // a right-hand panel with two lists: Unread, the ones to act on, and History, the ones already opened. Opening one moves it to History and goes to the page it is about, so Unread
 // stays short. Each list shows the newest 30 of the last 60 days and scrolls; the count on the bell covers every unread one.
 export function NotificationBell() {
@@ -114,7 +114,7 @@ export function NotificationBell() {
                   </Button>
                 </div>
                 <div className={styles.scroll}>
-                  {list(unreadItems, 'You are all caught up. Launch requests, decisions and Conversational Intelligence alerts that need you will appear here.', 'bell-unread')}
+                  {list(unreadItems, 'You are all caught up. Launch requests, decisions and Pulse alerts that need you will appear here.', 'bell-unread')}
                   {more > 0 && <p className={styles.more} data-testid="bell-more">and {more} more unread, older than these. Mark all read to clear them.</p>}
                 </div>
               </TabPanel>

@@ -37,7 +37,7 @@ export function WatchRulesCard() {
     <section className={styles.card} aria-label="Launch watch rules" data-testid="watch-rules-card">
       <h2 className={styles.head}>How a launch is judged</h2>
       <p className={styles.text}>
-        After a launch that came from Conversational Intelligence, the accounts that raised the problem are watched. These numbers decide what counts as improving or worse. They apply to the next reading of every watch; readings already kept stay as they were. The defaults suit most workspaces.
+        After a launch that came from Pulse, the accounts that raised the problem are watched. These numbers decide what counts as improving or worse. They apply to the next reading of every watch; readings already kept stay as they were. The defaults suit most workspaces.
       </p>
       {FIELDS.map((f) => {
         const lim = r.limits[f.key]

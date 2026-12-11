@@ -11,7 +11,7 @@ const SCOPES = [
   { key: 'lost', label: 'Lost in the last 90 days only' },
 ] as const
 
-// Settings, Apps (under Conversational Intelligence): the notes on Salesforce opportunities as a source. The owner names the fields (their API names) and which opportunities; only those fields are read. The source then
+// Settings, Apps (under Pulse): the notes on Salesforce opportunities as a source. The owner names the fields (their API names) and which opportunities; only those fields are read. The source then
 // appears in "Where Pulse listens" with the rest, where it is checked, switched off or removed.
 export function PulseOpportunities() {
   const sources = usePulseSources()

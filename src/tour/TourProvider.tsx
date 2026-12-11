@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { getProjectStage, listProjects, listPulseTopics } from '../api/client'
-import { SHOW_APP_SWITCHER, appFor } from '../shell/apps'
+import { appFor } from '../shell/apps'
 import { useMe } from '../api/hooks'
 import { TourOverlay } from './TourOverlay'
 import { readMemory, writeMemory, type TourMemory } from './storage'
-import { TOURS, tourApp, tourById, type Tour, type TourStep } from './tours'
+import { TOURS, tourById, type Tour, type TourStep } from './tours'
 import { WelcomeDialog } from './WelcomeDialog'
 
 import { TourContext, type TourApi } from './tourContext'
@@ -53,7 +53,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  // The first visit of a read-only visitor (anonymous or signed in as a viewer) opens the welcome screen, unless they landed in an app with no tour (Harmonic). People who can edit ask for it.
+  // The first visit of a read-only visitor (anonymous or signed in as a viewer) opens the welcome screen, unless they landed in an app with no tour (Resonance, Harmonic). People who can edit ask for it.
   const app = appFor(pathname).key
   const firstVisit = me.data?.role === 'viewer' && !memory.welcomed && !pathname.startsWith('/sign-in') && appFor(pathname).hasTour
   const welcome = (asked || firstVisit) && !running
@@ -90,7 +90,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
     if (running && running.index === running.steps.length - 1) {
       const finished = [...new Set([...memory.finished, running.tour.id])]
       remember({ finished })
-      if (TOURS.some((t) => tourApp(t, SHOW_APP_SWITCHER) === tourApp(running.tour, SHOW_APP_SWITCHER) && (t.id !== 'pulse' || me.data?.features.pulse) && !finished.includes(t.id))) setAsked(true)
+      if (TOURS.some((t) => t.app === running.tour.app && (t.id !== 'pulse' || me.data?.features.pulse) && !finished.includes(t.id))) setAsked(true)
     }
     setRunning(null)
   }, [me.data?.features.pulse, memory.finished, remember, running])

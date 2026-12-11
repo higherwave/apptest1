@@ -1237,7 +1237,7 @@ paths:
     get:
       operationId: listNotifications
       summary: >
-        The in-app bell: the signed-in person's newest messages (launch events, Conversational Intelligence alerts and digests; last 60 days, at most 30), newest first, with how many are unread.
+        The in-app bell: the signed-in person's newest messages (launch events, Pulse alerts and digests; last 60 days, at most 30), newest first, with how many are unread.
         Each carries a title, a short detail (titles and counts only) and the page it leads to. The read-only demo visitor gets a few samples. Open to external members too.
       responses:
         '200':
@@ -1288,8 +1288,8 @@ paths:
               type: object
               properties:
                 digestEnabled: { type: boolean }
-                alertsEnabled: { type: boolean, description: 'Conversational Intelligence alerts.' }
-                weeklyDigestEnabled: { type: boolean, description: 'The weekly Conversational Intelligence digest.' }
+                alertsEnabled: { type: boolean, description: 'Pulse alerts.' }
+                weeklyDigestEnabled: { type: boolean, description: 'The weekly Pulse digest.' }
                 launchResultsEnabled: { type: boolean, description: 'Emails when what customers say about a launch changes (the bell lists them either way).' }
                 timeZone: { type: string, description: 'An IANA time zone such as Europe/London.' }
       responses:
@@ -1320,7 +1320,7 @@ paths:
     get:
       operationId: listAccounts
       summary: >
-        The customer and prospect accounts the workspace already knows by name (from the Salesforce copy, from participants, and from Conversational Intelligence signals), one entry
+        The customer and prospect accounts the workspace already knows by name (from the Salesforce copy, from participants, and from Pulse signals), one entry
         per account, for suggesting one when a participant is entered. Names only, never ARR. Anyone who can open the app (not an external person).
       responses:
         '200':
@@ -1378,7 +1378,7 @@ paths:
     post:
       operationId: sendTestAlert
       summary: >
-        Sends the signed-in person one sample Conversational Intelligence alert, built from the topic that ranks first and marked as a test, for checking
+        Sends the signed-in person one sample Pulse alert, built from the topic that ranks first and marked as a test, for checking
         the email and for demos. Only for those the alerts go to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured`
         (no email sender), `held` (the temporary recipient limit excludes this address) or `failed` (with `error`).
       responses:
@@ -1398,7 +1398,7 @@ paths:
     post:
       operationId: sendSampleDigest
       summary: >
-        Sends the signed-in person a sample of the weekly Conversational Intelligence digest as it stands now, marked as a sample, for checking the email and for demos.
+        Sends the signed-in person a sample of the weekly Pulse digest as it stands now, marked as a sample, for checking the email and for demos.
         Only for those the digest goes to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured`, `held` or `failed` (with `error`).
       responses:
         '200':
@@ -2258,7 +2258,7 @@ paths:
     get:
       operationId: getTopicLinks
       summary: >
-        The Conversational Intelligence topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share (a suggestion
+        The Pulse topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share (a suggestion
         counts only when strong, or once a person confirms it). Anyone who may see the project reads it; an editor also brings the suggestions up to date. Fixed once the launch's watch has started.
       parameters:
         - { $ref: '#/components/parameters/Id' }
@@ -6444,7 +6444,7 @@ components:
     LaunchWatch:
       type: object
       required: [startedOn, topics, cohortAccounts, arr, cohort, reached, baseline, latest, history, scope, words, others]
-      description: What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Conversational Intelligence topics.
+      description: What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Pulse topics.
       properties:
         startedOn: { type: string }
         topics: { type: array, items: { type: object, required: [id, title], properties: { id: { type: string }, title: { type: string } } } }
@@ -6538,7 +6538,7 @@ components:
               days: { type: integer }
               on: { type: [string, 'null'], description: The day, counted from the final approval; null until there is one. }
         reviewer: { type: [string, 'null'], description: The launch's owner. }
-        watch: { oneOf: [{ $ref: '#/components/schemas/LaunchWatch' }, { type: 'null' }], description: What customers say about the topics the launch came from; null when it did not come from Conversational Intelligence topics or has no go yet. }
+        watch: { oneOf: [{ $ref: '#/components/schemas/LaunchWatch' }, { type: 'null' }], description: What customers say about the topics the launch came from; null when it did not come from Pulse topics or has no go yet. }
     ProjectLock:
       type: object
       required: [locked, permanent, specId, publishedAt, canReopen]
@@ -7060,9 +7060,9 @@ components:
       required: [email, receives, digestEnabled, receivesAlerts, alertsEnabled, weeklyDigestEnabled, launchResultsEnabled, timeZone, mailConfigured]
       properties:
         email: { type: string, description: 'Where the reminder is sent.' }
-        receivesAlerts: { type: boolean, description: 'True for owners and members granted Conversational Intelligence, while it is on.' }
-        alertsEnabled: { type: boolean, description: 'Whether Conversational Intelligence alert emails are on for this person.' }
-        weeklyDigestEnabled: { type: boolean, description: 'Whether the weekly Conversational Intelligence digest is on for this person.' }
+        receivesAlerts: { type: boolean, description: 'True for owners and members granted Pulse, while it is on.' }
+        alertsEnabled: { type: boolean, description: 'Whether Pulse alert emails are on for this person.' }
+        weeklyDigestEnabled: { type: boolean, description: 'Whether the weekly Pulse digest is on for this person.' }
         launchResultsEnabled: { type: boolean, description: 'Whether emails about what customers say after a launch are on for this person (on unless switched off).' }
         receives: { type: boolean, description: 'True for owners and editors.' }
         digestEnabled: { type: boolean }

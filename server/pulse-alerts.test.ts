@@ -1,4 +1,4 @@
-// Conversational Intelligence alerts: event-driven email, titles and counts only. Run with: npm run test:api
+// Pulse alerts: event-driven email, titles and counts only. Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createApp } from './app.js'
@@ -37,7 +37,7 @@ test('an alert line and the email carry titles and counts only, with a link to t
   assert.equal(alertLine(alerts[0]), 'Trust and accuracy: now number 2 in Top Priorities (14 signals from 6 accounts)')
   assert.equal(alertLine(alerts[1]), 'Reporting: $1,200,000 ARR at stake (1 signal from 1 account)')
   const m = composeAlerts({ name: 'Nora Whitfield', alerts, base: 'https://x.test', unsubscribe: 'https://x.test/u' })
-  assert.equal(m.subject, 'Signal Flow: 2 alerts in Conversational Intelligence')
+  assert.equal(m.subject, 'Signal Flow: 2 alerts in Pulse')
   assert.match(m.text, /https:\/\/x\.test\/pulse\/topics\/abc/)
   assert.match(m.text, /Stop these alerts: https:\/\/x\.test\/u/)
   assert.match(m.html, /<a href="https:\/\/x\.test\/pulse\/topics\/def">/)
@@ -86,7 +86,7 @@ test('a topic entering a state sends one email to the owners, once, and staying 
   assert.equal(r.alerts, 1)
   assert.ok(r.sent >= 1)
   const mail = f.mailer.sent[0]
-  assert.match(mail.subject, /1 alert in Conversational Intelligence/)
+  assert.match(mail.subject, /1 alert in Pulse/)
   assert.match(mail.text, /Top Priorities/)
   assert.match(mail.text, new RegExp(`/pulse/topics/${id}`))
   assert.deepEqual(Object.keys(await f.state()).sort(), Object.keys(state).sort())
@@ -158,7 +158,7 @@ test('"Send me a test alert" sends one marked sample, even when alerts are off, 
   assert.equal((await f.pg.query<any>(`select count(*)::int as n from core.notifications where kind = 'pulse.alert'`)).rows[0].n, 0)
 })
 
-test('the test alert is for those the alerts go to, and says so when a recipient limit holds it or Conversational Intelligence is off', async () => {
+test('the test alert is for those the alerts go to, and says so when a recipient limit holds it or Pulse is off', async () => {
   const held = await fixture({ REMINDERS_ONLY_FOR: 'nobody@acme-research.com' })
   assert.equal((await (await held.call('POST', '/notifications/alerts/test')).json()).outcome, 'held')
   assert.equal(held.mailer.sent.length, 0)

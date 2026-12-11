@@ -23,16 +23,16 @@ export function AppsPage() {
   const navigate = useNavigate()
   return (
     <div className={styles.page}>
-      <section className={styles.card} aria-label="Conversational Intelligence" data-testid="app-pulse-card">
-        <h2 className={styles.head}>Conversational Intelligence</h2>
+      <section className={styles.card} aria-label="Pulse" data-testid="app-pulse-card">
+        <h2 className={styles.head}>Pulse</h2>
         <p className={styles.text}>
-          What customers are telling you. Conversational Intelligence reads the Slack channels and Salesforce notes you choose, together with call notes you add, finds the patterns and ranks them, so research starts from what customers actually raise. Turning it on
-          adds Conversational Intelligence to the Signal Flow menu for owners and editors, and for anyone you give view access to under Who can view Conversational Intelligence, below. Turning it off hides it from everyone, and nothing is deleted.
+          What customers are telling you. Pulse reads the Slack channels and Salesforce notes you choose, together with call notes you add, finds the patterns and ranks them, so research starts from what customers actually raise. Turning it on
+          adds Pulse to the app menu (the dots at the top left) for owners and editors, and for anyone you give view access to under Who can view Pulse, below. Turning it off hides it from everyone, and nothing is deleted.
         </p>
         <Toggle
           id="app-pulse"
           data-testid="app-pulse"
-          labelText="Use Conversational Intelligence in this workspace"
+          labelText="Use Pulse in this workspace"
           labelA="Off"
           labelB="On"
           toggled={!!pulse.data?.enabled}
@@ -41,13 +41,13 @@ export function AppsPage() {
         />
         {(pulse.isError || set.isError) && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(set.error ?? pulse.error)} />}
         <p className={styles.text}>
-          The read-only demo is what people see when they look at Signal Flow without signing in. Show Conversational Intelligence there and they can look through the topics, quotes and numbers, but cannot change anything or start a project. Turn this on only when what
-          Conversational Intelligence holds is fine for anyone to see.
+          The read-only demo is what people see when they look at Signal Flow without signing in. Show Pulse there and they can look through the topics, quotes and numbers, but cannot change anything or start a project. Turn this on only when what
+          Pulse holds is fine for anyone to see.
         </p>
         <Toggle
           id="app-pulse-demo"
           data-testid="app-pulse-demo"
-          labelText="Show Conversational Intelligence in the read-only demo"
+          labelText="Show Pulse in the read-only demo"
           labelA="Off"
           labelB="On"
           toggled={!!demo.data?.enabled}
@@ -63,7 +63,7 @@ export function AppsPage() {
           <h2 className={styles.head}>Harmonic</h2>
           <p className={styles.text}>
             Your design system, in use. Harmonic holds the core design system, lets designers and engineers make it their own within fixed limits, keeps every release as a numbered version, and keeps a gallery of prototypes. Turning it on adds Harmonic
-            to the menu for owners and editors. Turning it off hides it from everyone, and nothing is deleted.
+            to the app menu (the dots at the top left) for owners and editors. Turning it off hides it from everyone, and nothing is deleted.
           </p>
           <Toggle
             id="app-timbre"

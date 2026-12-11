@@ -4,16 +4,16 @@ import { usePulseViewers, useSetPulseViewer } from '../../api/hooks'
 import { CardAccordion } from '../../components/CardAccordion'
 import styles from './PulseSources.module.scss'
 
-// Settings, Apps (under Conversational Intelligence): who may VIEW Pulse. Owners and editors always can (and editors can change things); anyone else is given view one person at a time, for department leaders in sales,
+// Settings, Apps (under Pulse): who may VIEW Pulse. Owners and editors always can (and editors can change things); anyone else is given view one person at a time, for department leaders in sales,
 // customer success, sales ops, product and design. A grant only lets them see: they cannot add, keep, dismiss, regroup or start projects.
 export function PulseViewers() {
   const list = usePulseViewers()
   const set = useSetPulseViewer()
   const members = list.data?.members ?? []
   return (
-    <CardAccordion ariaLabel="Who can view Conversational Intelligence" testId="pulse-viewers-card" title="Who can view Conversational Intelligence" summary="Who besides owners and editors can see it">
+    <CardAccordion ariaLabel="Who can view Pulse" testId="pulse-viewers-card" title="Who can view Pulse" summary="Who besides owners and editors can see it">
       <p className={styles.text}>
-        Owners and editors can always see Conversational Intelligence, and editors can change it. Other people see it only when you give them view access here, for example department leaders in sales, customer success, sales ops, product and design. View access
+        Owners and editors can always see Pulse, and editors can change it. Other people see it only when you give them view access here, for example department leaders in sales, customer success, sales ops, product and design. View access
         never lets someone change anything.
       </p>
       {list.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load people" subtitle={friendlyMessage(list.error)} />}

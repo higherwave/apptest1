@@ -8,7 +8,7 @@ import styles from './PulseSources.module.scss'
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'not yet')
 
-// Settings, Apps (under Conversational Intelligence): the places Pulse may read customer feedback from. Only a channel listed here is ever read.
+// Settings, Apps (under Pulse): the places Pulse may read customer feedback from. Only a channel listed here is ever read.
 export function PulseSources() {
   const list = usePulseSources()
   const add = useAddPulseSource()
@@ -37,9 +37,9 @@ export function PulseSources() {
   }
   const sources = list.data?.sources ?? []
   return (
-    <CardAccordion ariaLabel="Feedback sources" testId="pulse-sources-card" title="Where Conversational Intelligence listens" summary="The Slack channels and other places it reads">
+    <CardAccordion ariaLabel="Feedback sources" testId="pulse-sources-card" title="Where Pulse listens" summary="The Slack channels and other places it reads">
       <p className={styles.text}>
-        Conversational Intelligence reads only the Slack channels you list here, never the rest of Slack. Pick channels set up for customer feedback and pain points. Each is read about once an hour. Messages from bots and joins are left out, and a message is never read twice.
+        Pulse reads only the Slack channels you list here, never the rest of Slack. Pick channels set up for customer feedback and pain points. Each is read about once an hour. Messages from bots and joins are left out, and a message is never read twice.
         Everything read counts at once and joins the topics at the next update; a person dismisses a topic that is not useful.
       </p>
       {list.data && !list.data.slackConnected && (

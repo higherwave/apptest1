@@ -1,9 +1,8 @@
 import { ArrowRight, CheckmarkFilled } from '@carbon/icons-react'
 import { Button, Modal } from '@carbon/react'
 import brand from '../../brand/brand.json'
-import type { AppKey } from '../shell/apps'
-import { SHOW_APP_SWITCHER } from '../shell/apps'
-import { TOURS, tourApp } from './tours'
+import { APPS, type AppKey } from '../shell/apps'
+import { TOURS } from './tours'
 import styles from './WelcomeDialog.module.scss'
 
 type Props = { open: boolean; app: AppKey; pulseOn: boolean; finished: string[]; starting: boolean; onStart: (id: string) => void; onClose: () => void }
@@ -12,19 +11,23 @@ type Props = { open: boolean; app: AppKey; pulseOn: boolean; finished: string[];
 // right. Opens on a read-only visitor's first visit and any time from "Take a tour" in the header. It is still Carbon's Modal (focus trap, Escape, the close button at the
 // top right); only its header is emptied so the story panel can carry the title.
 export function WelcomeDialog({ open, app, pulseOn, finished, starting, onStart, onClose }: Props) {
-  const tours = TOURS.filter((t) => tourApp(t, SHOW_APP_SWITCHER) === app && (t.id !== 'pulse' || pulseOn))
+  const tours = TOURS.filter((t) => t.app === app && (t.id !== 'pulse' || pulseOn))
+  const name = APPS[app].name
   const firstTodo = tours.find((t) => !finished.includes(t.id))?.id
   return (
-    <Modal open={open} passiveModal size="md" aria-label={`Welcome to ${brand.appName}`} onRequestClose={onClose} className={styles.dialog}>
+    <Modal open={open} passiveModal size="md" aria-label={`Welcome to ${name}`} onRequestClose={onClose} className={styles.dialog}>
       <div className={styles.layout}>
         <section className={styles.story}>
           <p className={styles.eyebrow}>Tour guides</p>
-          <h2 className={styles.title}>Welcome to {brand.appName}</h2>
+          <h2 className={styles.title}>Welcome to {name}</h2>
           <p className={styles.lead}>
             Meet Anchor CX, a company that makes software for customer-success teams. Its leaders wanted to know why customers had stopped trusting the account health score.
           </p>
           <p className={styles.lead}>
-            {brand.appName} turns what customers say into themes, then requirements, then tickets ready for Jira. Everything here is a read-only sample.
+            {app === 'pulse'
+              ? 'Pulse gathers what their customers say in Slack, sales notes, support tickets and calls, and ranks it, so the team knows what to study first.'
+              : `${brand.appName} turns what customers say into themes, then requirements, then tickets ready for Jira.`}{' '}
+            Everything here is a read-only sample.
           </p>
           <p className={styles.foot}>You can come back any time from Take a tour, at the top of the page.</p>
         </section>

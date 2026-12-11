@@ -1,4 +1,4 @@
-// Conversational Intelligence alerts, by email. EVENT-DRIVEN: a message goes out when a topic ENTERS one of these states, not while it stays there.
+// Pulse alerts, by email. EVENT-DRIVEN: a message goes out when a topic ENTERS one of these states, not while it stays there.
 //
 //   top           the topic is among the Top Priorities (the page's list: not quiet, first TOP_N by rank)
 //   rising        more signals in the last two weeks than in the two before, with at least RISING_MIN signals in all
@@ -6,7 +6,7 @@
 //   unresearched  the topic is in the Top Priorities and nothing in Signal Flow covers it (no project started from it, no platform theme)
 //
 // What an email says: topic titles and counts, and a link to the topic's page. No quotes, no signal text, no priority score, no channel names. Recipients: workspace
-// owners and the leaders an owner has granted Conversational Intelligence to (people who can only look). External members never get one. A person can switch them off with
+// owners and the leaders an owner has granted Pulse to (people who can only look). External members never get one. A person can switch them off with
 // the link in the email (core.notification_preferences, kind 'pulse.alert').
 //
 // Topic identity is the topic's row id, which the daily regrouping keeps whenever the same group comes back, so a regroup does not read as a new topic. The first check of a
@@ -70,16 +70,16 @@ export const first = (name: string) => name.split(' ')[0] || 'there'
 
 export function composeAlerts(o: { name: string; alerts: Alert[]; base: string; unsubscribe: string | null }) {
   const n = o.alerts.length
-  const subject = `Signal Flow: ${plural(n, 'alert', 'alerts')} in Conversational Intelligence`
+  const subject = `Signal Flow: ${plural(n, 'alert', 'alerts')} in Pulse`
   const link = (a: Alert) => `${o.base}/pulse/topics/${a.topicId}`
   const text = [
-    `Hi ${first(o.name)},`, '', 'Something changed in Conversational Intelligence:', '',
+    `Hi ${first(o.name)},`, '', 'Something changed in Pulse:', '',
     ...o.alerts.map((a) => `- ${alertLine(a)}\n  ${link(a)}`), '',
     `All topics: ${o.base}/pulse`,
     ...(o.unsubscribe ? ['', `Stop these alerts: ${o.unsubscribe}`] : []),
   ].join('\n')
   const html = [
-    `<p>Hi ${esc(first(o.name))},</p>`, '<p>Something changed in Conversational Intelligence:</p>',
+    `<p>Hi ${esc(first(o.name))},</p>`, '<p>Something changed in Pulse:</p>',
     `<ul>${o.alerts.map((a) => `<li><a href="${esc(link(a))}">${esc(alertLine(a))}</a></li>`).join('')}</ul>`,
     `<p><a href="${esc(`${o.base}/pulse`)}">All topics</a></p>`,
     ...(o.unsubscribe ? [`<p><small><a href="${esc(o.unsubscribe)}">Stop these alerts</a></small></p>`] : []),
@@ -89,7 +89,7 @@ export function composeAlerts(o: { name: string; alerts: Alert[]; base: string; 
 
 export type Recipient = { userId: string; email: string; name: string; timeZone: string | null; emailOn: boolean }
 
-/** Owners, and members an owner granted Conversational Intelligence to; never external members, never anyone who switched the alerts off. */
+/** Owners, and members an owner granted Pulse to; never external members, never anyone who switched the alerts off. */
 /** With `includeOptedOut`, people who switched the emails off are listed too (emailOn false), so the bell can still show them the news. */
 export async function recipientsOf(db: Db, workspaceId: string, kind: string = PULSE_ALERT, includeOptedOut = false): Promise<Recipient[]> {
   const rows = (
@@ -109,7 +109,7 @@ export async function recipientsOf(db: Db, workspaceId: string, kind: string = P
 export type AlertResult = { workspaces: number; baselined: number; alerts: number; sent: number; held: number; failed: number }
 type Deps = { db: Db; env: Env; mailer: Mailer; now?: Date }
 
-/** Checks every workspace that has Conversational Intelligence on and sends what is new. Safe to run every hour. */
+/** Checks every workspace that has Pulse on and sends what is new. Safe to run every hour. */
 export async function runPulseAlerts(deps: Deps): Promise<AlertResult> {
   const result: AlertResult = { workspaces: 0, baselined: 0, alerts: 0, sent: 0, held: 0, failed: 0 }
   const on = (await deps.db.query(`select workspace_id from core.workspace_features where feature = 'pulse' and enabled`)).rows as { workspace_id: string }[]
@@ -186,7 +186,7 @@ async function send(deps: Deps, workspaceId: string, alerts: Alert[], result: Al
   }
 }
 
-/** Whether this person is among those the alerts go to: an owner, or a member an owner granted Conversational Intelligence to, while it is on and they are not external. */
+/** Whether this person is among those the alerts go to: an owner, or a member an owner granted Pulse to, while it is on and they are not external. */
 export async function receivesAlerts(db: Db, who: { workspaceId: string; userId: string; role: string; external: boolean }): Promise<boolean> {
   if (who.external || !(await pulseEnabled(db, who.workspaceId))) return false
   if (who.role === 'owner') return true

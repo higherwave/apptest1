@@ -37,7 +37,7 @@ which reads the goals from the brief and the measures from Measure. Code: `src/p
 
 ## Update (2026-11-23): expectations are set here as rolled-up measures; Measure shows the results (built)
 
-Decided with David (see README, "Measure and the launch's expectations", for how it works now):
+Decided with David (see README, "Resonance (`/measure`) and the launch's expectations", for how it works now):
 
 - **Measures belong to the launch, not to each requirement.** A short list (up to 12; the app suggests adoption, engagement and time-to-value), each in the one-sentence
   format; a measure may name the requirements it covers, as optional context. Editable by the team's editors until the final decision is a go; then fixed.

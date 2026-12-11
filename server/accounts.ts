@@ -1,5 +1,5 @@
 // The customer and prospect accounts the workspace already knows by name, for suggesting one when a participant is entered. Names only (an account name is not personal data and is visible to
-// everyone who can open the app); never ARR. Sources, best spelling first: the copy from Salesforce, accounts already on participants, and accounts named on Conversational Intelligence signals.
+// everyone who can open the app); never ARR. Sources, best spelling first: the copy from Salesforce, accounts already on participants, and accounts named on Pulse signals.
 // Matching between them is by the normalised name (server/pulse-accounts.ts), so "Contoso Health, Inc." and "contoso health" are one account.
 import type { Queryable } from './db.js'
 import { normalizeAccount } from './pulse-accounts.js'

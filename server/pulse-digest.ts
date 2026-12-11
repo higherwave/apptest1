@@ -1,4 +1,4 @@
-// The weekly Conversational Intelligence digest, by email, to owners and to leaders an owner has granted Conversational Intelligence to (not to editors or others: for them it would
+// The weekly Pulse digest, by email, to owners and to leaders an owner has granted Pulse to (not to editors or others: for them it would
 // be noise). It goes out on Monday between 6am and 6pm where each person is (their saved time zone), once a week, and says how the topics moved since the last digest:
 // the Top Priorities now with their movement, topics that are new, topics that left the top, and how many signals were added. Titles and counts only, no quotes. A week in which
 // nothing moved sends nothing. The first one only records where things stand.
@@ -57,7 +57,7 @@ const arrow = (m: Digest['top'][number]['moved']) => (m === 'new' ? 'new in the 
 export function composeDigest(o: { name: string; digest: Digest; base: string; since: string | null; unsubscribe: string | null; sample?: boolean }) {
   const d = o.digest
   const link = (id: string) => `${o.base}/pulse/topics/${id}`
-  const subject = `${o.sample ? '[Sample] ' : ''}Signal Flow: your weekly Conversational Intelligence digest`
+  const subject = `${o.sample ? '[Sample] ' : ''}Signal Flow: your weekly Pulse digest`
   const intro = o.since ? `How the topics moved since ${o.since}.` : 'Where the topics stand.'
   const lines = {
     top: d.top.map((t) => ({ id: t.id, text: `${t.rank}. ${t.title}: ${plural(t.signals, 'signal', 'signals')}, ${arrow(t.moved)}` })),

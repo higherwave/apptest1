@@ -150,7 +150,7 @@ footer .brand{font-size:18px}
 <rect x="372" y="244" width="212" height="52" rx="8" fill="#c3b5f2"/><text class="t" x="388" y="267">3 Themes</text><text class="s" x="388" y="285">Matched across projects</text>
 <rect x="616" y="108" width="212" height="52" rx="8" fill="#f0cf8a"/><text class="t" x="632" y="131">4 Requirements</text><text class="s" x="632" y="149">Product brief and stories</text>
 <rect x="616" y="176" width="212" height="52" rx="8" fill="#f0a99c"/><text class="t" x="632" y="199">5 Launch</text><text class="s" x="632" y="217">Approvals before you ship</text>
-<rect x="616" y="244" width="212" height="52" rx="8" fill="#8ec5f0"/><text class="t" x="632" y="267">6 Measure</text><text class="s" x="632" y="285">Did it work? Read it back</text>
+<rect x="616" y="244" width="212" height="52" rx="8" fill="#8ec5f0"/><text class="t" x="632" y="267">6 Resonance</text><text class="s" x="632" y="285">Did it work? Read it back</text>
 </g>
 <path class="line" d="M478 160 V176" marker-end="url(#ah)"/>
 <path class="line" d="M478 228 V244" marker-end="url(#ah)"/>
@@ -229,7 +229,7 @@ footer .brand{font-size:18px}
 <li style="--c:#f0cf8a"><div class="n">2</div><h3>Hand off</h3><p>A handoff folder holds a README, the prototype link and images of the current screens. In the product, each story links to its prototype so nobody hunts for the design.</p></li>
 <li style="--c:#8ec5f0"><div class="n">3</div><h3>Build</h3><p>Claude Code reads the design system through MCP: <code>list_components</code>, <code>list_design_tokens</code>, <code>get_pattern</code>. It builds from what exists and checks the page with <code>validate_page</code>.</p></li>
 <li style="--c:#f0a99c"><div class="n">4</div><h3>Gate</h3><p>CI runs the page rules, a token registry check and a contrast check on every push. A raw color, an off-scale pixel value, an inline style or an unapproved component fails the build.</p></li>
-<li style="--c:#a8d8c4"><div class="n">5</div><h3>Ship and learn</h3><p>The page deploys, and Measure records whether the requirement worked, so the next study starts from what happened.</p></li>
+<li style="--c:#a8d8c4"><div class="n">5</div><h3>Ship and learn</h3><p>The page deploys, and Resonance records whether the requirement worked, so the next study starts from what happened.</p></li>
 </ol>
 <p class="tools"><strong>The rules are a versioned copy, not a convention.</strong> The design system's rules live in one repository and are pinned into each project. A rule that was too strict (a missing component on the allowlist, say) is fixed once upstream and synced into the project with one command, so the allowlist stays a living, versioned list. Every violation says what rule it broke and why.</p>
 <div class="a11y"><strong>Accessibility is part of the same gate.</strong> It is not a separate review at the end. The checks that run on every push include:

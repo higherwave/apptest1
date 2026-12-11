@@ -4,7 +4,7 @@
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { watchConsole } from './console-watch.mjs'
-const BASE = process.env.E2E_BASE || 'http://localhost:5198'
+const BASE = process.env.E2E_BASE || 'http://localhost:5197'
 const SHOTS = process.env.TOUR_SHOTS
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 let failed = 0

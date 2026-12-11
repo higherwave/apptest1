@@ -7,7 +7,7 @@ import styles from './PulseSources.module.scss'
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null)
 
-// Settings, Apps (under Conversational Intelligence): bring the topics up to date now. When scheduled updates are on, Pulse also does this by itself every hour (new kept signals join their topics and the ranking is worked out again, with a full
+// Settings, Apps (under Pulse): bring the topics up to date now. When scheduled updates are on, Pulse also does this by itself every hour (new kept signals join their topics and the ranking is worked out again, with a full
 // regrouping about once a day); while they are paused (PULSE_SCHEDULED_UPDATES), this button is the only way.
 export function PulseTopicsUpdate() {
   const topics = usePulseTopics()
@@ -18,7 +18,7 @@ export function PulseTopicsUpdate() {
     <CardAccordion ariaLabel="Update topics" testId="pulse-update-card" title="Update topics" summary="Bring the topics up to date now">
       <p className={styles.text}>
         {topics.data?.scheduledUpdates
-          ? 'Conversational Intelligence brings the topics up to date by itself every hour: new kept signals join their topics and the ranking is worked out again. Update them now to see a change at once, for example after keeping signals or changing a weight.'
+          ? 'Pulse brings the topics up to date by itself every hour: new kept signals join their topics and the ranking is worked out again. Update them now to see a change at once, for example after keeping signals or changing a weight.'
           : 'Topics change only when you update them here: new signals join the topic they fit and the ranking is worked out again. Automatic updates are switched off for now, so nothing changes by itself.'}
         {updatedAt ? ` Last updated ${when(updatedAt)}.` : ' Topics have not been updated yet.'}
       </p>
@@ -36,7 +36,7 @@ export function PulseTopicsUpdate() {
         open={confirming}
         size="sm"
         modalHeading="Regroup all topics?"
-        modalLabel="Conversational Intelligence"
+        modalLabel="Pulse"
         primaryButtonText="Regroup"
         secondaryButtonText="Cancel"
         data-testid="regroup-confirm"
@@ -47,7 +47,7 @@ export function PulseTopicsUpdate() {
         }}
       >
         <p>
-          Every signal is sorted again, by the AI model when it is switched on for this workspace (it uses some of the monthly AI budget) and by word matching when it is not. A topic you renamed, merged, split or dismissed stays as you set it; the others can be renamed or regrouped. Use it to see what the model makes of everything Conversational Intelligence has heard, not for a routine update.
+          Every signal is sorted again, by the AI model when it is switched on for this workspace (it uses some of the monthly AI budget) and by word matching when it is not. A topic you renamed, merged, split or dismissed stays as you set it; the others can be renamed or regrouped. Use it to see what the model makes of everything Pulse has heard, not for a routine update.
         </p>
       </Modal>
     </CardAccordion>

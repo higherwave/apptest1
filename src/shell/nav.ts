@@ -1,5 +1,5 @@
 import { T } from '../../shared/terms.mjs'
-// The ten project steps in order, grouped as in the prototype's side menu. (Measure is a place of its own, across projects.)
+// The ten project steps in order, grouped as in the prototype's side menu. (What happened after launch is an app of its own, Resonance, across projects.)
 export const STEP_GROUPS = ['Discovery', 'Analysis', 'Strategy', 'Delivery'] as const
 export type StepGroup = (typeof STEP_GROUPS)[number]
 
@@ -35,7 +35,7 @@ export const SETTINGS_SECTIONS = [
 ]
 
 // The Settings menu (the horizontal one under the title bar, like a project's): groups of views. Each view is a section's page (/settings/<section>), and where a section has views of its own the
-// choice is in the address (?tab=...), the first being the default. A group is for owners only where `ownerOnly` says so (editors see Experience Categories and Communication). Conversational Intelligence's
+// choice is in the address (?tab=...), the first being the default. A group is for owners only where `ownerOnly` says so (editors see Experience Categories and Communication). Pulse's
 // settings are on the Apps page, under the app's own card (they were a menu of their own until 2026-12-01). The terms for the sign-off roles come from shared/terms.mjs.
 export type AdminItem = { key: string; label: string; section: string; tab?: string; testId?: string }
 export type AdminGroup = { label: string; items: AdminItem[]; ownerOnly?: boolean; needsPulse?: boolean }

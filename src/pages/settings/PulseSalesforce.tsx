@@ -8,7 +8,7 @@ import styles from './PulseSources.module.scss'
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'not yet')
 
-// Settings, Apps (under Conversational Intelligence): the read-only Salesforce link. Pulse copies each account's name and ARR so topics show the revenue behind the accounts that raised them. It never writes to Salesforce.
+// Settings, Apps (under Pulse): the read-only Salesforce link. Pulse copies each account's name and ARR so topics show the revenue behind the accounts that raised them. It never writes to Salesforce.
 // An owner connects it here: the org address, the External Client App's consumer key and secret and the ARR field are tried against Salesforce first, then the secret is stored encrypted and never shown again.
 export function PulseSalesforce() {
   const status = usePulseSalesforce()
@@ -25,7 +25,7 @@ export function PulseSalesforce() {
   return (
     <CardAccordion ariaLabel="Salesforce" testId="pulse-salesforce-card" title="Salesforce, for ARR" summary="Account names and ARR, read only">
       <p className={styles.text}>
-        Conversational Intelligence can copy each account's name and annual recurring revenue (ARR) from Salesforce, read only, so topics show the revenue behind the accounts that raised them. A signal's account is matched to a Salesforce account by name,
+        Pulse can copy each account's name and annual recurring revenue (ARR) from Salesforce, read only, so topics show the revenue behind the accounts that raised them. A signal's account is matched to a Salesforce account by name,
         ignoring capitals, punctuation and endings like "Inc". Nothing is ever written to Salesforce. Amounts are shown in US dollars.
       </p>
       {done && <InlineNotification hideCloseButton lowContrast kind="success" title="Salesforce is connected" subtitle="Salesforce accepted the sign-in and the ARR field can be read. The secret is stored encrypted and is not shown again. Copy the accounts next." data-testid="connected-salesforce" />}
@@ -73,7 +73,7 @@ export function PulseSalesforce() {
           <span className={styles.detail}>Accounts are also copied by themselves about once a day.</span>
         </div>
       )}
-      <DisconnectModal kind="salesforce" name="Salesforce" open={confirming} pending={disconnect.isPending} error={disconnect.isError ? disconnect.error : null} extra="The accounts and opportunity notes Conversational Intelligence already read stay." onClose={() => setConfirming(false)} onConfirm={async () => { try { await disconnect.mutateAsync('salesforce'); setConfirming(false); setDone(false) } catch { /* shown */ } }} />
+      <DisconnectModal kind="salesforce" name="Salesforce" open={confirming} pending={disconnect.isPending} error={disconnect.isError ? disconnect.error : null} extra="The accounts and opportunity notes Pulse already read stay." onClose={() => setConfirming(false)} onConfirm={async () => { try { await disconnect.mutateAsync('salesforce'); setConfirming(false); setDone(false) } catch { /* shown */ } }} />
     </CardAccordion>
   )
 }

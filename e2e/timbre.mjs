@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { watchConsole } from './console-watch.mjs'
-const BASE = process.env.E2E_BASE || 'http://localhost:5198'
+const BASE = process.env.E2E_BASE || 'http://localhost:5197'
 const TOKEN = process.env.E2E_TOKEN || 'e2e-token'
 const API = process.env.E2E_API || 'http://localhost:8791'
 let failed = 0

@@ -1,5 +1,5 @@
 // The revenue behind a launch's watch: of the accounts that raised the problem before launch, which have gone quiet, which still raise it, and how much ARR (copied from Salesforce,
-// read only) sits behind each group. It never changes a verdict; it says what the verdict is worth. Shown only to people who may see Conversational Intelligence's ARR.
+// read only) sits behind each group. It never changes a verdict; it says what the verdict is worth. Shown only to people who may see Pulse's ARR.
 //
 // Each counted account (the ones that have the release) is sorted by what it said:
 //   still raising   it has said at least one problem about the watched topics since the go

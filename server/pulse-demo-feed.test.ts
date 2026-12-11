@@ -1,4 +1,4 @@
-// The demo's daily feed (PULSE_DEMO_FEED): one dated sample signal a day, only for a workspace that shows Conversational Intelligence in the read-only demo.
+// The demo's daily feed (PULSE_DEMO_FEED): one dated sample signal a day, only for a workspace that shows Pulse in the read-only demo.
 // Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -26,11 +26,11 @@ const DAY1 = new Date('2026-12-01T07:00:00Z')
 const DAY2 = new Date('2026-12-02T07:00:00Z')
 const feedSignals = (pg: any) => pg.query(`select body, occurred_on::text as d, source, external_id from core.pulse_signals where external_id like 'demo-feed-%' order by external_id`).then((r: any) => r.rows)
 
-test('the feed adds nothing until the workspace shows Conversational Intelligence in the read-only demo', async () => {
+test('the feed adds nothing until the workspace shows Pulse in the read-only demo', async () => {
   const { pg, db, call } = await fixture()
   assert.deepEqual(await runDemoFeed(db, DAY1), { workspaces: 0, added: 0 }, 'everything off')
   await call('PUT', '/pulse/preview', { enabled: true })
-  assert.deepEqual(await runDemoFeed(db, DAY1), { workspaces: 0, added: 0 }, 'Conversational Intelligence on, but not shown in the demo: this is a real workspace, left alone')
+  assert.deepEqual(await runDemoFeed(db, DAY1), { workspaces: 0, added: 0 }, 'Pulse on, but not shown in the demo: this is a real workspace, left alone')
   assert.equal((await feedSignals(pg)).length, 0)
   await call('PUT', '/pulse/preview', { enabled: false })
   await call('PUT', '/pulse/demo', { enabled: true })

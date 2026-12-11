@@ -1,5 +1,5 @@
 // The in-app bell: what the app has told this person lately, read from the messages it already keeps (core.notifications), so an email and its bell entry are one record. Launch
-// events and Conversational Intelligence alerts and digests are shown; the daily reminder is not (it is about the person's own unfinished work, and the Projects page says that).
+// events and Pulse alerts and digests are shown; the daily reminder is not (it is about the person's own unfinished work, and the Projects page says that).
 // A line is built from the stored kind and payload (titles and counts only, as in the email) and says where it leads. Held and skipped messages show too: a message the email
 // did not send (a recipient limit, emails switched off) is still news in the app. The read-only demo visitor sees a few sample lines (Anchor CX's story) and nothing is stored.
 import type { Queryable } from './db.js'
@@ -47,9 +47,9 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
       const topics = Array.isArray(payload.items) ? [...new Set(payload.items.map((i: any) => i?.topicId).filter((t: unknown): t is string => typeof t === 'string'))] : []
       const first = topics.length === 1 ? { topicId: topics[0] } : null
       const one = !!first
-      return { title: lines.length === 1 ? lines[0] : `${plural(Array.isArray(payload.items) ? payload.items.length : lines.length || 1, 'alert', 'alerts')} in Conversational Intelligence`, detail: lines.length > 1 ? lines.join('. ') : null, path: one && first ? `/pulse/topics/${first.topicId}` : '/pulse' }
+      return { title: lines.length === 1 ? lines[0] : `${plural(Array.isArray(payload.items) ? payload.items.length : lines.length || 1, 'alert', 'alerts')} in Pulse`, detail: lines.length > 1 ? lines.join('. ') : null, path: one && first ? `/pulse/topics/${first.topicId}` : '/pulse' }
     }
-    case 'pulse.digest': return { title: 'Your weekly Conversational Intelligence digest', detail: typeof payload.added === 'number' ? `${plural(payload.added, 'new signal', 'new signals')}, ${plural(Number(payload.topics ?? 0), 'topic', 'topics')} in Top Priorities` : null, path: '/pulse' }
+    case 'pulse.digest': return { title: 'Your weekly Pulse digest', detail: typeof payload.added === 'number' ? `${plural(payload.added, 'new signal', 'new signals')}, ${plural(Number(payload.topics ?? 0), 'topic', 'topics')} in Top Priorities` : null, path: '/pulse' }
     // Shared approvals (slice A3b): the payload carries the kind of item, its title and where to answer.
     case 'approval.requested':
     case 'approval.changes_requested':
@@ -99,7 +99,7 @@ export function demoInbox(now: Date = new Date()): { unread: number; items: Inbo
     { id: 'demo-1', kind: 'pulse.alert', title: 'Trust and accuracy: now number 1 in Top Priorities (14 signals from 6 accounts)', detail: null, path: '/pulse', at: ago(3), read: false },
     { id: 'demo-2', kind: 'launch.requested', title: 'Health score explainer: your answer is needed', detail: '2 steps waiting for you', path: '/launches', at: ago(20), read: false },
     { id: 'demo-3', kind: 'launch.answered', title: 'Health score explainer: a step was answered', detail: null, path: '/launches', at: ago(46), read: true },
-    { id: 'demo-4', kind: 'pulse.digest', title: 'Your weekly Conversational Intelligence digest', detail: '9 new signals, 6 topics in Top Priorities', path: '/pulse', at: ago(120), read: true },
+    { id: 'demo-4', kind: 'pulse.digest', title: 'Your weekly Pulse digest', detail: '9 new signals, 6 topics in Top Priorities', path: '/pulse', at: ago(120), read: true },
   ]
   return { unread: items.filter((i) => !i.read).length, items }
 }

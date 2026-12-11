@@ -82,5 +82,8 @@
   --cds-icon-primary: var(--at-ink);
   --cds-icon-secondary: var(--at-muted);
   --cds-overlay: rgb(8 9 12 / 72%);
+
+  // Carbon's segmented switch fills the chosen side with a near-white in dark mode, so its label is dark there (it was white on white).
+  .cds--content-switcher--selected { --cds-text-inverse: var(--at-on-primary); }
 }
 

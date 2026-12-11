@@ -1,4 +1,4 @@
-// Which Conversational Intelligence topics a project is about. A link exists when Pulse started the project from the topic ('started_from'), when a person adds one ('added'), or when the system
+// Which Pulse topics a project is about. A link exists when Pulse started the project from the topic ('started_from'), when a person adds one ('added'), or when the system
 // finds one by the words the project and the topic share ('inferred', a SUGGESTION). Nothing here blocks anyone: a person can start a project from a clean study and still have it
 // connected, and can confirm or remove any suggestion.
 //
@@ -71,7 +71,7 @@ const liveTopics = async (db: Queryable, workspaceId: string): Promise<TopicRow[
 
 /**
  * Finds the topics a project is about and records them as suggestions. A confirmed, added or removed link is never touched; a suggestion is brought up to date, and one that no longer fits is
- * dropped. Does nothing when Conversational Intelligence is off.
+ * dropped. Does nothing when Pulse is off.
  */
 export async function inferTopicLinks(db: Queryable, workspaceId: string, projectId: string): Promise<void> {
   if (!(await pulseEnabled(db, workspaceId))) return

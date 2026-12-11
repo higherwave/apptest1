@@ -1,6 +1,6 @@
-// The demo's daily feed: a read-only demo has no Slack, Salesforce or HubSpot behind it, so without this its Conversational Intelligence page would stand still and
+// The demo's daily feed: a read-only demo has no Slack, Salesforce or HubSpot behind it, so without this its Pulse page would stand still and
 // its signals would age (a signal counts in full for 30 days, then fades) until every topic read "fading". With PULSE_DEMO_FEED=true, each day the workspaces that
-// show Conversational Intelligence in the read-only demo get one new Anchor CX sample signal, dated that day, taken in turn from the pool below. New signals are sorted by the
+// show Pulse in the read-only demo get one new Anchor CX sample signal, dated that day, taken in turn from the pool below. New signals are sorted by the
 // built-in simulation only: no model is ever called, so a feed costs nothing. Real workspaces (those without the demo switch on) are never touched. Signals are
 // fictional (Anchor CX is a made-up company, so are its people and accounts).
 import type { Db } from './db.js'
@@ -49,7 +49,7 @@ export const dayNumber = (now: Date) => Math.floor(now.getTime() / 86_400_000)
 const isoDate = (now: Date) => now.toISOString().slice(0, 10)
 
 /**
- * Adds today's demo signal to each workspace that shows Conversational Intelligence in the read-only demo (and has it on), then sorts it into the topics with the simulation.
+ * Adds today's demo signal to each workspace that shows Pulse in the read-only demo (and has it on), then sorts it into the topics with the simulation.
  * Safe to call every hour: the signal for a day is keyed on that day, so a second call adds nothing and sorts nothing.
  */
 export async function runDemoFeed(platformDb: Db, now: Date = new Date()): Promise<{ workspaces: number; added: number }> {

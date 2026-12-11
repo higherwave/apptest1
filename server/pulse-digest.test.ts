@@ -1,4 +1,4 @@
-// The weekly Conversational Intelligence digest. Run with: npm run test:api
+// The weekly Pulse digest. Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createApp } from './app.js'
@@ -29,7 +29,7 @@ test('what changed: movement in the top, new topics, topics that left, signals a
 test('the email carries titles and counts, links to the topics, and a stop link; nothing else about the signals', () => {
   const d = compare(snap(1, {}), snap(4, { a: { title: 'Trust and accuracy', rank: 1, signals: 4, top: true } }))!
   const m = composeDigest({ name: 'Nora Whitfield', digest: d, base: 'https://x.test', since: 'Nov 30', unsubscribe: 'https://x.test/u' })
-  assert.equal(m.subject, 'Signal Flow: your weekly Conversational Intelligence digest')
+  assert.equal(m.subject, 'Signal Flow: your weekly Pulse digest')
   assert.match(m.text, /since Nov 30/)
   assert.match(m.text, /1\. Trust and accuracy: 4 signals, new in the top/)
   assert.match(m.text, /3 new signals added/)
@@ -83,7 +83,7 @@ test('a quiet week sends nothing, a week with movement sends one email to each o
   const r = await f2.run(MON2)
   assert.ok(r.sent >= 1)
   const mail = f2.mailer.sent[0]
-  assert.match(mail.subject, /weekly Conversational Intelligence digest/)
+  assert.match(mail.subject, /weekly Pulse digest/)
   assert.match(mail.text, /since Dec 7/)
   assert.match(mail.text, /Top Priorities/)
   const n = f2.mailer.sent.length

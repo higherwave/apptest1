@@ -3,7 +3,7 @@ import { T } from '../../shared/terms.mjs'
 // The guided tours. Written as a story: Anchor CX makes software for customer-success teams, and its product leaders have asked why
 // customers stopped trusting the account health score. Each step points at a real part of the screen (a CSS selector) on a real page
 // (a route); where a step has no target, or the target is not on the page, the card simply sits in the middle of the screen.
-// ":project" in a route is the sample project the tour walks through; ":topic" is the topic the Conversational Intelligence tour opens (the strongest one). A route may carry a query ("/pulse?tab=all").
+// ":project" in a route is the sample project the tour walks through; ":topic" is the topic the Pulse tour opens (the strongest one). A route may carry a query ("/pulse?tab=all").
 
 export type TourStep = {
   title: string
@@ -84,14 +84,14 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'pulse',
-    app: 'signal-flow',
+    app: 'pulse',
     title: 'What customers keep telling you',
-    summary: 'See how Conversational Intelligence turns what customers say in Slack, sales notes, support tickets and calls into a ranked list of topics worth researching.',
+    summary: 'See how Pulse turns what customers say in Slack, sales notes, support tickets and calls into a ranked list of topics worth researching.',
     minutes: 2,
     steps: [
       {
         title: 'Everything customers say, sorted for you',
-        body: 'Anchor CX hears from customers all day: in Slack, in sales notes, in support tickets and on calls. Nobody has time to read it all, and the same complaint gets heard by five different people. Conversational Intelligence reads those places and groups what is about the same thing into topics, so the pattern shows up without anyone sorting by hand.',
+        body: 'Anchor CX hears from customers all day: in Slack, in sales notes, in support tickets and on calls. Nobody has time to read it all, and the same complaint gets heard by five different people. Pulse reads those places and groups what is about the same thing into topics, so the pattern shows up without anyone sorting by hand.',
         route: '/pulse',
         target: 'main h1',
       },
@@ -109,7 +109,7 @@ export const TOURS: Tour[] = [
       },
       {
         title: 'Every topic, and why it ranks where it does',
-        body: 'All Topics lists every pattern Conversational Intelligence found. A topic shows where it was heard, whether it is rising or fading, and whether Signal Flow already has research on it, so nobody asks customers a question the team has already answered. The weights behind each score are visible, never hidden.',
+        body: 'All Topics lists every pattern Pulse found. A topic shows where it was heard, whether it is rising or fading, and whether Signal Flow already has research on it, so nobody asks customers a question the team has already answered. The weights behind each score are visible, never hidden.',
         route: '/pulse?tab=all',
         target: '[data-testid="topics-grid"]',
       },
@@ -132,7 +132,7 @@ export const TOURS: Tour[] = [
         target: '[data-testid^="pick-"]',
       },
       {
-        title: 'That is Conversational Intelligence',
+        title: 'That is Pulse',
         body: 'What customers say, grouped and ranked, with the evidence one click away. When a project starts from a topic, the topic links to it, and what the research learns shows up in Signal Flow\'s Platform Insights.',
         route: '/pulse',
       },
@@ -207,8 +207,5 @@ export const TOURS: Tour[] = [
     ],
   },
 ]
-
-/** Which app's welcome screen offers a tour. With the app switcher off, every tour is Signal Flow's; with it on, the Conversational Intelligence tour belongs to that app. */
-export const tourApp = (t: Tour, switcherOn: boolean): Tour['app'] => (switcherOn && t.id === 'pulse' ? 'pulse' : 'signal-flow')
 
 export const tourById = (id: string) => TOURS.find((t) => t.id === id)

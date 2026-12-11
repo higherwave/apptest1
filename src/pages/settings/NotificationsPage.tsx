@@ -13,7 +13,7 @@ const MESSAGE = {
 
 const ALERT_MESSAGE = {
   sent: { kind: 'success', title: 'Test alert sent', subtitle: 'Check your inbox.' },
-  no_topics: { kind: 'info', title: 'No topics to show yet', subtitle: 'Conversational Intelligence has no ranked topic, so there is nothing to base a sample on.' },
+  no_topics: { kind: 'info', title: 'No topics to show yet', subtitle: 'Pulse has no ranked topic, so there is nothing to base a sample on.' },
   not_configured: { kind: 'warning', title: 'Email is not set up here', subtitle: 'This deployment has no email sender configured yet.' },
   held: { kind: 'info', title: 'Held back', subtitle: 'A temporary recipient limit is on, and it does not include your address.' },
   failed: { kind: 'error', title: 'The test alert could not be sent', subtitle: 'The email service refused it. Try again in a minute.' },
@@ -42,7 +42,7 @@ export function NotificationsPage({ standalone = false }: { /** Opened from the 
             <h2 className={styles.head}>Daily reminder</h2>
             <p className={styles.text}>
               Once a day, between 6am and 6pm your time, we email {p.email} when a project of a team you edit in has a step still to do, with a link straight to that step (grouped by team if you edit in more than one). Once a project has said the same thing three days in a row, it stops
-              until something changes. Measure is not included yet.
+              until something changes. Resonance is not included yet.
             </p>
             <Checkbox id="reminder-on" data-testid="reminder-on" labelText="Email me this reminder" checked={p.digestEnabled} onChange={(_, { checked }) => save.mutate({ digestEnabled: checked })} />
             <ComboBox
@@ -61,13 +61,13 @@ export function NotificationsPage({ standalone = false }: { /** Opened from the 
           <section className={styles.card} aria-label="Launch results" data-testid="launch-results-card">
             <h2 className={styles.head}>Launch results</h2>
             <p className={styles.text}>
-              When what customers say about a launch moves (improving, no change, worse), we email {p.email} if you own the launch, cover one of its steps or started it from a Conversational Intelligence topic. Each email has the verdict and the reason, with a link to the launch. The bell lists it whether or not you get the email.
+              When what customers say about a launch moves (improving, no change, worse), we email {p.email} if you own the launch, cover one of its steps or started it from a Pulse topic. Each email has the verdict and the reason, with a link to the launch. The bell lists it whether or not you get the email.
             </p>
             <Checkbox id="launch-results-on" data-testid="launch-results-on" labelText="Email me when what customers say about a launch changes" checked={p.launchResultsEnabled} onChange={(_, { checked }) => save.mutate({ launchResultsEnabled: checked })} />
           </section>
           {p.receivesAlerts && (
-            <section className={styles.card} aria-label="Conversational Intelligence alerts" data-testid="alerts-card">
-              <h2 className={styles.head}>Conversational Intelligence alerts</h2>
+            <section className={styles.card} aria-label="Pulse alerts" data-testid="alerts-card">
+              <h2 className={styles.head}>Pulse alerts</h2>
               <p className={styles.text}>
                 We email {p.email} when a topic moves into Top Priorities, starts rising fast, has a large amount of ARR behind it, or ranks high with no research yet. Each alert has the topic title and a few counts, with a link to the topic. Nothing is sent while a topic stays where it is.
               </p>
@@ -86,7 +86,7 @@ export function NotificationsPage({ standalone = false }: { /** Opened from the 
             <section className={styles.card} aria-label="Weekly digest" data-testid="weekly-card">
               <h2 className={styles.head}>Weekly digest</h2>
               <p className={styles.text}>
-                Every Monday between 6am and 6pm your time, we email {p.email} how the Conversational Intelligence topics moved since the last digest: the Top Priorities with how far each moved, new topics, topics that left the top, and how many signals were added. A week where nothing moved sends nothing.
+                Every Monday between 6am and 6pm your time, we email {p.email} how the Pulse topics moved since the last digest: the Top Priorities with how far each moved, new topics, topics that left the top, and how many signals were added. A week where nothing moved sends nothing.
               </p>
               <Checkbox id="weekly-on" data-testid="weekly-on" labelText="Email me the weekly digest" checked={p.weeklyDigestEnabled} onChange={(_, { checked }) => save.mutate({ weeklyDigestEnabled: checked })} />
               <div>

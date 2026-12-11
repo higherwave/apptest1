@@ -940,7 +940,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The in-app bell: the signed-in person's newest messages (launch events, Conversational Intelligence alerts and digests; last 60 days, at most 30), newest first, with how many are unread. Each carries a title, a short detail (titles and counts only) and the page it leads to. The read-only demo visitor gets a few samples. Open to external members too. */
+        /** The in-app bell: the signed-in person's newest messages (launch events, Pulse alerts and digests; last 60 days, at most 30), newest first, with how many are unread. Each carries a title, a short detail (titles and counts only) and the page it leads to. The read-only demo visitor gets a few samples. Open to external members too. */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -1009,7 +1009,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The customer and prospect accounts the workspace already knows by name (from the Salesforce copy, from participants, and from Conversational Intelligence signals), one entry per account, for suggesting one when a participant is entered. Names only, never ARR. Anyone who can open the app (not an external person). */
+        /** The customer and prospect accounts the workspace already knows by name (from the Salesforce copy, from participants, and from Pulse signals), one entry per account, for suggesting one when a participant is entered. Names only, never ARR. Anyone who can open the app (not an external person). */
         get: operations["listAccounts"];
         put?: never;
         post?: never;
@@ -1046,7 +1046,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sends the signed-in person one sample Conversational Intelligence alert, built from the topic that ranks first and marked as a test, for checking the email and for demos. Only for those the alerts go to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured` (no email sender), `held` (the temporary recipient limit excludes this address) or `failed` (with `error`). */
+        /** Sends the signed-in person one sample Pulse alert, built from the topic that ranks first and marked as a test, for checking the email and for demos. Only for those the alerts go to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured` (no email sender), `held` (the temporary recipient limit excludes this address) or `failed` (with `error`). */
         post: operations["sendTestAlert"];
         delete?: never;
         options?: never;
@@ -1063,7 +1063,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sends the signed-in person a sample of the weekly Conversational Intelligence digest as it stands now, marked as a sample, for checking the email and for demos. Only for those the digest goes to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured`, `held` or `failed` (with `error`). */
+        /** Sends the signed-in person a sample of the weekly Pulse digest as it stands now, marked as a sample, for checking the email and for demos. Only for those the digest goes to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured`, `held` or `failed` (with `error`). */
         post: operations["sendSampleDigest"];
         delete?: never;
         options?: never;
@@ -1695,7 +1695,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The Conversational Intelligence topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share (a suggestion counts only when strong, or once a person confirms it). Anyone who may see the project reads it; an editor also brings the suggestions up to date. Fixed once the launch's watch has started. */
+        /** The Pulse topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share (a suggestion counts only when strong, or once a person confirms it). Anyone who may see the project reads it; an editor also brings the suggestions up to date. Fixed once the launch's watch has started. */
         get: operations["getTopicLinks"];
         /** Confirms a link (adding it when there was none) or removes it. Editors of the project's team only. 409 `watch_started` once the launch's watch has started. */
         put: operations["setTopicLink"];
@@ -5014,7 +5014,7 @@ export interface components {
             accounts: number;
             arr: number;
         };
-        /** @description What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Conversational Intelligence topics. */
+        /** @description What customers say about the topics the launch came from, read by fixed rules (no model) from the final go. Present only for a launch that came from Pulse topics. */
         LaunchWatch: {
             startedOn: string;
             topics: {
@@ -5113,7 +5113,7 @@ export interface components {
             }[];
             /** @description The launch's owner. */
             reviewer: string | null;
-            /** @description What customers say about the topics the launch came from; null when it did not come from Conversational Intelligence topics or has no go yet. */
+            /** @description What customers say about the topics the launch came from; null when it did not come from Pulse topics or has no go yet. */
             watch: components["schemas"]["LaunchWatch"] | null;
         };
         ProjectLock: {
@@ -5583,11 +5583,11 @@ export interface components {
         NotificationPreferences: {
             /** @description Where the reminder is sent. */
             email: string;
-            /** @description True for owners and members granted Conversational Intelligence, while it is on. */
+            /** @description True for owners and members granted Pulse, while it is on. */
             receivesAlerts: boolean;
-            /** @description Whether Conversational Intelligence alert emails are on for this person. */
+            /** @description Whether Pulse alert emails are on for this person. */
             alertsEnabled: boolean;
-            /** @description Whether the weekly Conversational Intelligence digest is on for this person. */
+            /** @description Whether the weekly Pulse digest is on for this person. */
             weeklyDigestEnabled: boolean;
             /** @description Whether emails about what customers say after a launch are on for this person (on unless switched off). */
             launchResultsEnabled: boolean;
@@ -8287,9 +8287,9 @@ export interface operations {
             content: {
                 "application/json": {
                     digestEnabled?: boolean;
-                    /** @description Conversational Intelligence alerts. */
+                    /** @description Pulse alerts. */
                     alertsEnabled?: boolean;
-                    /** @description The weekly Conversational Intelligence digest. */
+                    /** @description The weekly Pulse digest. */
                     weeklyDigestEnabled?: boolean;
                     /** @description Emails when what customers say about a launch changes (the bell lists them either way). */
                     launchResultsEnabled?: boolean;

@@ -2,7 +2,7 @@
 // a read-only visitor never sees it, and switching it off hides it again. Started by e2e/run.mjs against the main test API.
 import puppeteer from 'puppeteer-core'
 import { watchConsole } from './console-watch.mjs'
-const BASE = process.env.E2E_BASE || 'http://localhost:5198'
+const BASE = process.env.E2E_BASE || 'http://localhost:5197'
 const TOKEN = process.env.E2E_TOKEN || 'e2e-token'
 const API = process.env.E2E_API || 'http://localhost:8791'
 let failed = 0
@@ -24,7 +24,7 @@ const click = async (page, testid) => {
   await page.waitForFunction((id) => { const el = document.querySelector(`[data-testid="${id}"]`); return !!el && !el.disabled }, { timeout: 8000 }, testid)
   await page.evaluate((id) => { const el = document.querySelector(`[data-testid="${id}"]`); el.scrollIntoView({ block: 'center' }); el.click() }, testid)
 }
-// Conversational Intelligence's settings are on Settings, Apps, each in a closed card: open the page and every one of them (the tests then reach the fields as before).
+// Pulse's settings are on Settings, Apps, each in a closed card: open the page and every one of them (the tests then reach the fields as before).
 const ciSettings = async (page) => {
   await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="pulse-weights-card"]', { timeout: 8000 })
@@ -58,25 +58,25 @@ const open = async (token, path) => {
 try {
   // Off by default: not in the menu, and the address shows a page that does not exist.
   let page = await open(TOKEN, '/projects')
-  ok('Pulse is not in the launcher while Pulse is switched off', !(await menu(page)).includes('Conversational Intelligence'))
+  ok('Pulse is not in the launcher while Pulse is switched off', !(await menu(page)).includes('Pulse'))
   await page.goto(`${BASE}/pulse?tab=all`, { waitUntil: 'networkidle0' })
   ok('and /pulse is a page that does not exist', (await text(page)).includes('Page not found'))
 
   // An owner switches it on in Settings, Apps.
   await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
-  await waitText(page, 'Use Conversational Intelligence in this workspace')
+  await waitText(page, 'Use Pulse in this workspace')
   ok('Settings has an Apps tab with the Pulse switch, off', await page.evaluate(() => document.querySelector('[data-testid="app-pulse"]').getAttribute('aria-checked') === 'false' && !!document.querySelector('[aria-label="Settings sections"]').innerText.includes('Apps')))
   ok('under the Pulse card the Apps tab has a Workspace setup card that opens the setup', await (async () => { const order = await page.evaluate(() => { const a = document.querySelector('[data-testid="app-pulse-card"]').getBoundingClientRect(), b = document.querySelector('[data-testid="apps-setup-card"]').getBoundingClientRect(); return b.top >= a.bottom - 1 }); await click(page, 'apps-setup-open'); await page.waitForFunction(() => location.pathname === '/setup' && !!document.querySelector('[data-testid="setup-progress"]'), { timeout: 8000 }); await page.goBack(); await page.waitForSelector('[data-testid="app-pulse"]'); return order })())
   await click(page, 'app-pulse')
   await page.waitForFunction(() => document.querySelector('[data-testid="app-pulse"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
-  ok('with it on, Pulse is in the launcher for the owner', (await menu(page)).includes('Conversational Intelligence'))
+  ok('with it on, Pulse is in the launcher for the owner', (await menu(page)).includes('Pulse'))
 
   const api = (m, path, body) => fetch(`${API}/api/v1${path}`, { method: m, headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json())
   // The page: empty, then call notes added from the drawer (they count at once). The old Signals address leads to All Topics.
   await page.goto(`${BASE}/pulse?tab=all`, { waitUntil: 'networkidle0' })
   await waitText(page, 'No topics yet')
-  ok('/pulse opens Topics, with Pulse as the app in the header and Topics as its only item', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Conversational Intelligence' && (await page.evaluate(() => [...document.querySelectorAll('[data-nav] a')].map((a) => a.dataset.label).filter((l) => l !== 'Settings').join('|'))) === 'Topics')
+  ok('/pulse opens Topics, with Pulse as the app in the header and Topics as its only item', (await page.evaluate(() => document.querySelector('[data-testid="app-brand"]').innerText.trim())) === 'Pulse' && (await page.evaluate(() => [...document.querySelectorAll('[data-nav] a')].map((a) => a.dataset.label).filter((l) => l !== 'Settings').join('|'))) === 'Topics')
   ok('Pulse has a Take a tour button in its header', !!(await page.$('[data-testid="take-a-tour"]')))
   await page.goto(`${BASE}/pulse/signals`, { waitUntil: 'networkidle0' })
   await page.waitForFunction(() => location.pathname === '/pulse' && location.search === '?tab=all', { timeout: 8000 })
@@ -160,7 +160,7 @@ try {
   await click(page, 'pp-save')
   await page.waitForFunction(() => /\/projects\/[^/]+\/plan$/.test(location.pathname), { timeout: 10000 })
   await page.waitForSelector('[data-testid="from-pulse"]', { timeout: 10000 })
-  ok('saving opens the new project\'s Test Plan, with a note saying which topics it came from', (await page.evaluate(() => document.querySelector('[data-testid="from-pulse"]').innerText)).includes('From Conversational Intelligence: 2 topics'))
+  ok('saving opens the new project\'s Test Plan, with a note saying which topics it came from', (await page.evaluate(() => document.querySelector('[data-testid="from-pulse"]').innerText)).includes('From Pulse: 2 topics'))
   ok('the description is under What to test', (await page.$eval('textarea', (el) => el.value)).includes('Frame the problem'))
   await page.waitForFunction(() => document.querySelector('[id^="task-"]'), { timeout: 8000 })
   const asked = await page.evaluate(() => [...document.querySelectorAll('input[id^="task-"]')].filter((i) => /^task-\d+$/.test(i.id)).map((i) => i.value))
@@ -173,7 +173,7 @@ try {
   await page.waitForSelector('[data-testid="peek-topic"]', { visible: true, timeout: 8000 })
   await page.waitForFunction(() => /Why it ranks here/.test(document.querySelector('[data-testid="peek-topic"]')?.innerText ?? ''), { timeout: 8000 })
   ok('a topic link on the Test Plan opens a quick-reference drawer and the page stays where it was', page.url() === planUrl)
-  ok('the drawer shows the topic scaled down (rank, why it ranks, a few customer words) with a link to the full page at the bottom', await page.evaluate(() => { const d = document.querySelector('[data-testid="peek-topic"]'); return /Rank #\d+/.test(d.innerText) && !!d.querySelector('ul li') && /View details in Conversational Intelligence/.test(d.querySelector('[data-testid="peek-more"]').innerText) && /\/pulse\/topics\//.test(d.querySelector('[data-testid="peek-more"]').getAttribute('href')) }))
+  ok('the drawer shows the topic scaled down (rank, why it ranks, a few customer words) with a link to the full page at the bottom', await page.evaluate(() => { const d = document.querySelector('[data-testid="peek-topic"]'); return /Rank #\d+/.test(d.innerText) && !!d.querySelector('ul li') && /View details in Pulse/.test(d.querySelector('[data-testid="peek-more"]').innerText) && /\/pulse\/topics\//.test(d.querySelector('[data-testid="peek-more"]').getAttribute('href')) }))
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !document.querySelector('.cds--modal.is-visible'), { timeout: 4000 })
   ok('Escape closes the drawer and the page is still the Test Plan', page.url() === planUrl)
@@ -183,7 +183,7 @@ try {
   await page.evaluate(() => document.querySelector('[data-testid="peek-more"]').click())
   await page.waitForFunction(() => /^\/pulse\/topics\//.test(location.pathname), { timeout: 8000 })
   await page.waitForFunction(() => !document.querySelector('.cds--modal.is-visible'), { timeout: 4000 }).catch(() => {})
-  ok('"View details in Conversational Intelligence" goes to the full topic page and the drawer is closed', await page.evaluate(() => !document.querySelector('.cds--modal.is-visible')))
+  ok('"View details in Pulse" goes to the full topic page and the drawer is closed', await page.evaluate(() => !document.querySelector('.cds--modal.is-visible')))
   // From the topic's own page: a project started from it opens a drawer with where that project is, and the page stays on the topic.
   const topicUrl = page.url()
   await page.waitForSelector('[data-testid="project-link"]', { timeout: 8000 })
@@ -238,10 +238,10 @@ try {
   }
   const before = await page.evaluate(() => document.querySelector('[data-testid="topic-score"]').innerText.trim())
 
-  // Weights live in Settings, Apps, under Conversational Intelligence (owners): a change re-ranks at once.
+  // Weights live in Settings, Apps, under Pulse (owners): a change re-ranks at once.
   await ciSettings(page)
   await page.waitForSelector('#weight-call_notes', { timeout: 8000 })
-  ok('Settings, Apps has the Conversational Intelligence settings in their own cards, with a weight for each channel, and the Settings menu has no separate tab for them', await page.evaluate(() => ![...document.querySelectorAll('nav[aria-label="Settings sections"] a')].some((b) => b.innerText.trim() === 'Conversational Intelligence') && ['call_notes', 'slack', 'salesforce'].every((k) => !!document.querySelector(`#weight-${k}`)) && document.querySelectorAll('[data-testid^="pulse-"][data-open="true"]').length >= 5))
+  ok('Settings, Apps has the Pulse settings in their own cards, with a weight for each channel, and the Settings menu has no separate tab for them', await page.evaluate(() => ![...document.querySelectorAll('nav[aria-label="Settings sections"] a')].some((b) => b.innerText.trim() === 'Pulse') && ['call_notes', 'slack', 'salesforce'].every((k) => !!document.querySelector(`#weight-${k}`)) && document.querySelectorAll('[data-testid^="pulse-"][data-open="true"]').length >= 5))
   await page.$eval('#weight-slack', (el) => el.select())
   await page.keyboard.type('5')
   await click(page, 'weights-save')
@@ -393,7 +393,7 @@ try {
   await page.waitForSelector('[data-testid="top-priorities"]', { timeout: 8000 })
   await click(page, 'take-a-tour')
   await page.waitForSelector('[data-testid="start-pulse"]', { visible: true, timeout: 5000 })
-  ok('Take a tour in the multi-app header offers the Conversational Intelligence tour only', await page.evaluate(() => !document.querySelector('[data-testid="start-insights"]') && !document.querySelector('[data-testid="start-project"]') && /Conversational Intelligence turns what customers say/.test(document.querySelector('.cds--modal.is-visible').innerText)))
+  ok('Take a tour in Pulse offers the Pulse tour only, under Pulse\'s own welcome', await page.evaluate(() => !document.querySelector('[data-testid="start-insights"]') && !document.querySelector('[data-testid="start-project"]') && /Welcome to Pulse/.test(document.querySelector('.cds--modal.is-visible').innerText) && /Pulse turns what customers say/.test(document.querySelector('.cds--modal.is-visible').innerText)))
   await click(page, 'start-pulse')
   const steps = []
   for (let i = 0; i < 12; i++) {
@@ -457,7 +457,7 @@ try {
   ok('connecting and disconnecting are in the Audit log, under Apps and connections, without the key', audit.includes('connected') && audit.includes('disconnected') && !JSON.stringify(await api('GET', '/audit?group=apps&limit=50')).includes('demo-hubspot-service-key-123456'))
   await click(page, 'ticket-add')
   await page.waitForSelector('[data-testid^="source-check-tickets"]', { timeout: 8000 })
-  ok('designating tickets lists them under Where Conversational Intelligence listens, as every category', await page.evaluate(() => /HubSpot support tickets/.test(document.querySelector('[data-testid="source-tickets"]').innerText) && /every category/.test(document.querySelector('[data-testid="source-tickets"]').innerText)))
+  ok('designating tickets lists them under Where Pulse listens, as every category', await page.evaluate(() => /HubSpot support tickets/.test(document.querySelector('[data-testid="source-tickets"]').innerText) && /every category/.test(document.querySelector('[data-testid="source-tickets"]').innerText)))
   await click(page, 'source-check-tickets')
   await page.waitForFunction(() => /\d+ new messages/.test(document.querySelector('[data-testid="source-note"]')?.innerText ?? ''), { timeout: 10000 })
   ok('Check now reads the tickets', true)
@@ -513,7 +513,7 @@ try {
 
   // A read-only visitor never sees it.
   const visitor = await open(null, '/projects')
-  ok('a read-only visitor has no Pulse in the launcher', !(await menu(visitor)).includes('Conversational Intelligence'))
+  ok('a read-only visitor has no Pulse in the launcher', !(await menu(visitor)).includes('Pulse'))
   await visitor.goto(`${BASE}/pulse?tab=all`, { waitUntil: 'networkidle0' })
   ok('and the address is a page that does not exist for them', (await text(visitor)).includes('Page not found'))
 
@@ -525,7 +525,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="app-pulse-demo"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })
   ok('turning it on is saved', (await api('GET', '/pulse/demo')).enabled === true)
   const demo = await open(null, '/projects')
-  ok('the read-only visitor now has Pulse in the launcher', (await menu(demo)).includes('Conversational Intelligence'))
+  ok('the read-only visitor now has Pulse in the launcher', (await menu(demo)).includes('Pulse'))
   await demo.goto(`${BASE}/pulse?tab=all`, { waitUntil: 'networkidle0' })
   await demo.waitForSelector('[data-testid="topics-grid"]', { timeout: 10000 })
   const seen = await demo.evaluate(() => ({ rows: document.querySelectorAll('[data-testid^="topic-"][data-rank]').length, notes: !!document.querySelector('[data-testid="add-notes"]'), menus: document.querySelectorAll('[data-testid^="topic-menu-"]').length }))
@@ -602,7 +602,7 @@ try {
   await click(page, 'app-pulse')
   await page.waitForFunction(() => document.querySelector('[data-testid="app-pulse"]')?.getAttribute('aria-checked') === 'false', { timeout: 8000 })
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
-  ok('switched off, Pulse leaves the launcher again', !(await menu(page)).includes('Conversational Intelligence'))
+  ok('switched off, Pulse leaves the launcher again', !(await menu(page)).includes('Pulse'))
 } catch (err) {
   failed++
   console.log('  FAIL ' + (err instanceof Error ? err.message : err))
