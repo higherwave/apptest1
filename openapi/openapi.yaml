@@ -3034,6 +3034,63 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /timbre/runs:
+    get:
+      operationId: listTimbreRuns
+      summary: The latest 50 check runs the workspace's repos sent, newest first.
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runs]
+                properties:
+                  runs: { type: array, items: { $ref: '#/components/schemas/TimbreCiRun' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/runs/{id}:
+    get:
+      operationId: getTimbreRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: >
+        One run with its findings by rule, enforced rules first: each rule's files and line numbers as the repo sent them. No code is kept, so none is
+        shown. truncated is true when the repo sent more findings than are kept (2000).
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/TimbreCiRun' }
+                  - type: object
+                    required: [rules, truncated]
+                    properties:
+                      truncated: { type: boolean }
+                      rules:
+                        type: array
+                        items:
+                          type: object
+                          required: [rule, title, mode, count, files]
+                          properties:
+                            rule: { type: string }
+                            title: { type: string }
+                            mode: { type: string, enum: [warn, enforce] }
+                            count: { type: integer }
+                            files:
+                              type: array
+                              items:
+                                type: object
+                                required: [file, lines, count]
+                                properties:
+                                  file: { type: string }
+                                  lines: { type: array, items: { type: integer } }
+                                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /timbre/ci/pack:
     get:
       operationId: getTimbreCiPack

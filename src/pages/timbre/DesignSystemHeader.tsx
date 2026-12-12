@@ -7,6 +7,7 @@ export const DESIGN_SYSTEM_TABS = [
   { key: 'latest', label: 'Latest version', to: '/timbre/system', match: (p: string) => p.startsWith('/timbre/system') },
   { key: 'patterns', label: 'Page-level patterns', to: '/timbre/patterns', match: (p: string) => p.startsWith('/timbre/patterns') },
   { key: 'rules', label: 'Rules', to: '/timbre/rules', match: (p: string) => p.startsWith('/timbre/rules') },
+  { key: 'checks', label: 'Checks', to: '/timbre/checks', match: (p: string) => p.startsWith('/timbre/checks') },
   { key: 'source', label: 'Source', to: '/timbre/sources', match: (p: string) => p.startsWith('/timbre/sources') || p.startsWith('/timbre/import') },
   { key: 'versions', label: 'Version history', to: '/timbre/versions', match: (p: string) => p.startsWith('/timbre/versions') },
 ] as const

@@ -122,3 +122,21 @@ test('a repo sends its check results; anything but the command’s results is re
 test('the packs the API serves are the ones pinned in vendor/design-rules', () => {
   assert.equal(readFileSync(OUT, 'utf8'), basePacksText(), 'run: node scripts/base-packs.mjs')
 })
+
+test('the Checks tab reads the runs: newest first, findings by rule with enforced rules first, files and lines only', async () => {
+  const f = await fixture()
+  const { token } = (await f.call('owner', 'POST', '/timbre/repos', { repo: 'acme/storefront' })).body
+  await f.repo(token, 'POST', '/timbre/ci/results', { ...results(), run: { branch: 'main', commit: 'b1b2b3b', pullRequest: null } })
+  const second = (await f.repo(token, 'POST', '/timbre/ci/results', results())).body
+  const list = await f.call('ed', 'GET', '/timbre/runs')
+  assert.equal(list.status, 200)
+  assert.deepEqual(list.body.runs.map((r: any) => r.pullRequest), [42, null], 'newest first')
+  const one = await f.call('ed', 'GET', `/timbre/runs/${second.id}`)
+  assert.deepEqual(one.body.rules.map((r: any) => [r.rule, r.title, r.mode, r.count]), [
+    ['a11y-missing-alt', 'Images have alt text', 'enforce', 1],
+    ['no-raw-px', 'Spacing and sizes use tokens, not px', 'warn', 2],
+  ])
+  assert.deepEqual(one.body.rules[1].files, [{ file: 'src/Cart.tsx', lines: [4, 9], count: 2 }])
+  assert.equal((await f.call('ed', 'GET', '/timbre/runs/00000000-0000-0000-0000-000000000000')).status, 404)
+  assert.equal((await f.call('ed', 'GET', '/timbre/runs/not-an-id')).status, 404)
+})

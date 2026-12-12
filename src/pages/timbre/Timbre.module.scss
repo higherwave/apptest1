@@ -194,3 +194,13 @@
 .ruleTabs { margin: 0; }
 .rulePanel { padding-block: 0; }
 .noticeWithLink { display: flex; flex-direction: column; gap: var(--at-space-xs); }
+// Checks (step 3, task 6): connecting a repo, and a run's findings (file paths and line numbers only).
+.connect { display: flex; flex-direction: column; gap: var(--at-space-md); }
+.connectText { @include tokens.role('body-md'); margin: 0 0 var(--at-space-md); color: var(--at-body); }
+.tokenRow { display: flex; align-items: flex-end; gap: var(--at-space-xs); }
+.tokenRow > :first-child { flex: 1; }
+.steps { @include tokens.role('body-md'); margin: 0; padding-inline-start: var(--at-space-lg); list-style: decimal; color: var(--at-body); display: flex; flex-direction: column; gap: var(--at-space-xs); }
+.end { text-align: end; }
+.finding { display: flex; flex-direction: column; gap: var(--at-space-xxs); padding-block: var(--at-space-sm); }
+.findingFiles { @include tokens.role('meta'); margin: 0; padding-inline-start: var(--at-space-lg); color: var(--at-body); }
+.filePath { overflow-wrap: anywhere; }

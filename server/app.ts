@@ -77,7 +77,7 @@ import { AreaConflict, AreaDuplicate, AreaMissing, AreaSimilar, createArea, list
 import { CaptureError, capturePreflight, makeCapture, type CaptureService } from './capture.js'
 import { makeCheck } from './timbre-check.js'
 import { homeSummary, MAX_QUERY, searchHarmonic } from './timbre-home.js'
-import { ciResultsSchema, createRepoToken, holderOf, listRepoTokens, packForRepo, recentRuns, recordRun, revokeRepoToken, touchToken } from './timbre-repos.js'
+import { ciResultsSchema, createRepoToken, getRun, holderOf, listRepoTokens, listRuns, packForRepo, recentRuns, recordRun, revokeRepoToken, touchToken } from './timbre-repos.js'
 import { listCodeRules, ownCodeRuleAsk, promotionRequestId, setCodeRuleMode, withdrawCodeRulePromotion } from './timbre-rule-modes.js'
 import { addStorybook, getImport, listTimbreSources, MAX_IMPORT_BYTES, removeTimbreSource, submitImport, uploadImport } from './timbre-import.js'
 import { exportFileName, launchRecordHtml } from './launch-export.js'
@@ -1727,6 +1727,17 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c, 'owner')
     await timbreErrors(() => revokeRepoToken(getDb(), c.get('ctx'), c.req.param('id')))
     return c.body(null, 204)
+  })
+  // What the repos sent (step 3, task 6): the Checks tab. Rule ids, file paths and line numbers only; there is no code to show.
+  app.get('/timbre/runs', withContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ runs: await listRuns(getDb(), c.get('ctx')) })
+  })
+  app.get('/timbre/runs/:id', withContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await timbreErrors(() => getRun(getDb(), c.get('ctx'), c.req.param('id'))))
   })
   // Called by a repo, with its token, not by a person: the token names the workspace. A revoked or unknown token, or a workspace without Harmonic, is 401.
   const repoHolder = async (c: Context) => {

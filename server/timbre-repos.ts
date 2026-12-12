@@ -9,7 +9,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { BASE_PACKS, type BasePack } from './generated/base-packs.js'
-import { profileModes, DEFAULT_RULE_MODE } from './timbre-rule-modes.js'
+import { CODE_RULES, profileModes, DEFAULT_RULE_MODE } from './timbre-rule-modes.js'
 import { TimbreNotFound, TimbreRefused } from './timbre.js'
 
 export const TOKEN_PREFIX = 'hrm_'
@@ -149,3 +149,32 @@ export async function recordRun(db: Queryable, holder: TokenHolder, body: z.outp
 /** How many runs this token sent in the last minute: a ceiling, so a looping workflow cannot fill the table. */
 export const recentRuns = async (db: Queryable, holder: TokenHolder) =>
   Number((await db.query(`select count(*)::int as n from core.timbre_ci_runs where token_id::text = $1 and received_at > now() - interval '1 minute'`, [holder.tokenId])).rows[0].n)
+
+const runOf = (r: any): CiRun => ({
+  id: r.id, repo: r.repo, branch: r.branch ?? null, commit: r.commit_sha ?? null, pullRequest: r.pull_request ?? null, packId: r.pack_id ?? null,
+  pass: r.pass, files: r.files, enforced: r.enforced, warned: r.warned, receivedAt: new Date(r.received_at).toISOString(),
+})
+const RUN_COLUMNS = `id::text, repo, branch, commit_sha, pull_request, pack_id, pass, files, enforced, warned, received_at`
+
+/** The latest runs the workspace's repos sent, newest first (the Checks tab, task 6). */
+export async function listRuns(db: Queryable, ctx: RequestContext, limit = 50): Promise<CiRun[]> {
+  return (await db.query(`select ${RUN_COLUMNS} from core.timbre_ci_runs where workspace_id = $1 order by received_at desc limit $2`, [ctx.workspaceId, limit])).rows.map(runOf)
+}
+
+export type RunFindings = { rule: string; title: string; mode: 'warn' | 'enforce'; count: number; files: { file: string; lines: number[]; count: number }[] }
+
+/** One run with its findings by rule: enforced rules first, then by how many. File paths and line numbers only, as the repo sent them. */
+export async function getRun(db: Queryable, ctx: RequestContext, id: string): Promise<CiRun & { rules: RunFindings[]; truncated: boolean }> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new TimbreNotFound()
+  const row = (await db.query(`select ${RUN_COLUMNS}, findings, truncated from core.timbre_ci_runs where workspace_id = $1 and id::text = $2`, [ctx.workspaceId, id])).rows[0]
+  if (!row) throw new TimbreNotFound()
+  const by = new Map<string, RunFindings>()
+  for (const f of row.findings as { rule: string; mode: 'warn' | 'enforce'; file: string; lines: number[]; count: number }[]) {
+    const r = by.get(f.rule) ?? { rule: f.rule, title: (CODE_RULES as Record<string, { title: string }>)[f.rule]?.title ?? f.rule, mode: f.mode, count: 0, files: [] }
+    r.count += f.count
+    r.files.push({ file: f.file, lines: f.lines, count: f.count })
+    by.set(f.rule, r)
+  }
+  const rules = [...by.values()].sort((a, b) => (a.mode === b.mode ? b.count - a.count || a.title.localeCompare(b.title) : a.mode === 'enforce' ? -1 : 1))
+  return { ...runOf(row), rules, truncated: !!row.truncated }
+}

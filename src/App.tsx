@@ -27,6 +27,7 @@ import { WaitingPage } from './pages/approvals/WaitingPage'
 import { GalleryPage } from './pages/timbre/GalleryPage'
 import { HomePage } from './pages/timbre/HomePage'
 import { RulesPage } from './pages/timbre/RulesPage'
+import { ChecksPage } from './pages/timbre/ChecksPage'
 import { SourcesPage } from './pages/timbre/SourcesPage'
 import { ImportPage } from './pages/timbre/ImportPage'
 import { PrototypeDetailPage } from './pages/timbre/PrototypeDetailPage'
@@ -98,6 +99,7 @@ export function App() {
         <Route path="timbre/patterns" element={<DesignSystemPage />} />
         <Route path="timbre/versions" element={<DesignSystemPage />} />
         <Route path="timbre/rules" element={<RulesPage />} />
+        <Route path="timbre/checks" element={<ChecksPage />} />
         <Route path="timbre/sources" element={<SourcesPage />} />
         <Route path="timbre/import" element={<ImportPage />} />
         <Route path="timbre/import/:id" element={<ImportPage />} />

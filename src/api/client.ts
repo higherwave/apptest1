@@ -253,6 +253,14 @@ export const getTimbreCodeRules = () => request<TimbreCodeRules>('/timbre/rules/
 export const setTimbreCodeRuleMode = (rule: string, body: { mode: RuleMode; reason: string | null }) => request<TimbreCodeRules & { result: 'set' | 'asked' | 'unchanged' }>(`/timbre/rules/code/${rule}`, { method: 'PUT', body })
 export const answerTimbreCodeRule = (rule: string, body: { outcome: 'approve' | 'reject'; reason: string | null }) => request<TimbreCodeRules>(`/timbre/rules/code/${rule}/answers`, { method: 'POST', body })
 export const withdrawTimbreCodeRule = (rule: string) => request<TimbreCodeRules>(`/timbre/rules/code/${rule}/withdraw`, { method: 'POST' })
+export type TimbreRepoToken = components['schemas']['TimbreRepoToken']
+export type TimbreCiRun = components['schemas']['TimbreCiRun']
+export type TimbreRunDetail = TimbreCiRun & { truncated: boolean; rules: { rule: string; title: string; mode: 'warn' | 'enforce'; count: number; files: { file: string; lines: number[]; count: number }[] }[] }
+export const listTimbreRepos = () => request<{ repos: TimbreRepoToken[] }>('/timbre/repos')
+export const createTimbreRepoToken = (repo: string) => request<TimbreRepoToken & { token: string }>('/timbre/repos', { method: 'POST', body: { repo } })
+export const revokeTimbreRepoToken = (id: string) => request<void>(`/timbre/repos/${id}`, { method: 'DELETE' })
+export const listTimbreRuns = () => request<{ runs: TimbreCiRun[] }>('/timbre/runs')
+export const getTimbreRun = (id: string) => request<TimbreRunDetail>(`/timbre/runs/${id}`)
 export const createTimbreRule = (body: TimbreRuleInput) => request<TimbreCustomRule>('/timbre/rules/custom', { method: 'POST', body })
 export const updateTimbreRule = (id: string, body: TimbreRuleInput) => request<TimbreCustomRule>(`/timbre/rules/custom/${id}`, { method: 'PUT', body })
 export const deleteTimbreRule = (id: string) => request<void>(`/timbre/rules/custom/${id}`, { method: 'DELETE' })
