@@ -2227,6 +2227,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The repos connected to Harmonic, each by its token: the repo, the token's last four characters, who made it, when it was last used, and whether it is revoked. The token itself is never answered again. */
+        get: operations["listTimbreRepos"];
+        put?: never;
+        /** Owners only. Makes a token for one repo (owner/name). The token is in this answer only; keep it as the repo's DESIGN_RULES_TOKEN secret. A repo may use it only to download its rule pack and to send check results. Audited. */
+        post: operations["createTimbreRepoToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/repos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Owners only. Revokes a repo token at once and for good; its past runs stay. Audited. */
+        delete: operations["revokeTimbreRepoToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/ci/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Called by a repo with its token (`Authorization: Bearer hrm_...`), not by a person. The workspace's rule pack, to write into the repo and commit: its design system's pinned pack with the modes set in Harmonic in the profile, and a manifest for exactly these files. 401 `invalid_token` for an unknown or revoked token; 409 `no_pack` when Harmonic has no pack for the workspace's system yet. */
+        get: operations["getTimbreCiPack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/ci/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Called by a repo's CI with its token. One run of `design-rules check --json`, with where it ran. Results only: the body is exactly the command's output (rule ids, file paths, line numbers, modes, counts) and anything else is refused (422). Up to 30 runs a minute per token (429). */
+        post: operations["sendTimbreCiResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/rules/code": {
         parameters: {
             query?: never;
@@ -4399,6 +4468,33 @@ export interface components {
                 canAnswer: boolean;
                 canWithdraw: boolean;
             };
+        };
+        TimbreRepoToken: {
+            id: string;
+            repo: string;
+            /** @description The token's last four characters. */
+            hint: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        TimbreCiRun: {
+            id: string;
+            repo: string;
+            branch: string | null;
+            commit: string | null;
+            pullRequest: number | null;
+            packId: string | null;
+            pass: boolean;
+            files: number;
+            enforced: number;
+            warned: number;
+            /** Format: date-time */
+            receivedAt: string;
         };
         TimbreCodeRules: {
             rules: components["schemas"]["TimbreCodeRule"][];
@@ -10956,6 +11052,153 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listTimbreRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The repos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        repos: components["schemas"]["TimbreRepoToken"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createTimbreRepoToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example acme/storefront */
+                    repo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The token, shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreRepoToken"] & {
+                        token: string;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    revokeTimbreRepoToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getTimbreCiPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        manifest: {
+                            [key: string]: unknown;
+                        };
+                        files: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    sendTimbreCiResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    run: {
+                        branch?: string | null;
+                        commit?: string | null;
+                        pullRequest?: number | null;
+                    };
+                    /** @description The output of design-rules check --json. */
+                    results: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The run as kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreCiRun"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getTimbreCodeRules: {

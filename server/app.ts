@@ -53,7 +53,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   CannotUndo, getBoard, getStory, moveStory, NoBoard, NothingToUndo, patchStory, saveChecklist, StoryNotFound, StoryVersionConflict, undoMove, UnknownChecklistItem,
 } from './stories.js'
@@ -77,6 +77,7 @@ import { AreaConflict, AreaDuplicate, AreaMissing, AreaSimilar, createArea, list
 import { CaptureError, capturePreflight, makeCapture, type CaptureService } from './capture.js'
 import { makeCheck } from './timbre-check.js'
 import { homeSummary, MAX_QUERY, searchHarmonic } from './timbre-home.js'
+import { ciResultsSchema, createRepoToken, holderOf, listRepoTokens, packForRepo, recentRuns, recordRun, revokeRepoToken, touchToken } from './timbre-repos.js'
 import { listCodeRules, ownCodeRuleAsk, promotionRequestId, setCodeRuleMode, withdrawCodeRulePromotion } from './timbre-rule-modes.js'
 import { addStorybook, getImport, listTimbreSources, MAX_IMPORT_BYTES, removeTimbreSource, submitImport, uploadImport } from './timbre-import.js'
 import { exportFileName, launchRecordHtml } from './launch-export.js'
@@ -1709,6 +1710,48 @@ export function createApp(options: AppOptions = {}) {
     if (!row.asking.canWithdraw) throw new ApiError(403, 'forbidden', 'Only an owner or the person who asked can withdraw it.')
     await timbreErrors(() => withdrawCodeRulePromotion(getDb(), c.get('ctx'), rule))
     return c.json(await listCodeRules(getDb(), c.get('ctx')))
+  })
+  // A team's repos (step 3, task 5): an owner makes a token per repo; the repo uses it only for the two /timbre/ci routes below.
+  app.get('/timbre/repos', withContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ repos: await listRepoTokens(getDb(), c.get('ctx')) })
+  })
+  app.post('/timbre/repos', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const input = parseBody(timbreRepoSchema, await readJson(c))
+    c.header('Cache-Control', 'no-store')
+    return c.json(await timbreErrors(() => createRepoToken(getDb(), c.get('ctx'), input.repo)), 201)
+  })
+  app.delete('/timbre/repos/:id', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    await timbreErrors(() => revokeRepoToken(getDb(), c.get('ctx'), c.req.param('id')))
+    return c.body(null, 204)
+  })
+  // Called by a repo, with its token, not by a person: the token names the workspace. A revoked or unknown token, or a workspace without Harmonic, is 401.
+  const repoHolder = async (c: Context) => {
+    const holder = await holderOf(platformDb(), c.req.header('authorization'))
+    if (!holder || !(await timbreEnabled(platformDb().inWorkspace(holder.workspaceId), holder.workspaceId))) throw new ApiError(401, 'invalid_token', 'That repo token is not valid. An owner makes one in Harmonic.')
+    return { holder, db: platformDb().inWorkspace(holder.workspaceId) }
+  }
+  app.get('/timbre/ci/pack', async (c) => {
+    const { holder, db } = await repoHolder(c)
+    const pack = await timbreErrors(() => packForRepo(db, holder.workspaceId))
+    await touchToken(db, holder)
+    c.header('Cache-Control', 'no-store')
+    return c.json(pack)
+  })
+  app.post('/timbre/ci/results', async (c) => {
+    const { holder, db } = await repoHolder(c)
+    if ((await recentRuns(db, holder)) >= 30) {
+      c.header('Retry-After', '60')
+      throw new ApiError(429, 'rate_limited', 'Too many runs from this repo in a minute.')
+    }
+    const input = parseBody(ciResultsSchema, await readJson(c))
+    const run = await recordRun(db, holder, input)
+    await touchToken(db, holder)
+    c.header('Cache-Control', 'no-store')
+    return c.json(run, 201)
   })
   app.post('/timbre/rules/custom', withContext, async (c) => {
     await timbreOnly(c, 'owner')

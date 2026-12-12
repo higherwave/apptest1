@@ -37,7 +37,8 @@ function walk(dir) {
 
 test('the company name, domain and contact address appear in brand.json only, never in the app or the pages', () => {
   const files = [...walk(join(root, 'src')), ...walk(join(root, 'public')), join(root, 'index.html'), ...walk(join(root, 'server')), join(root, 'api', 'index.ts')]
-    .filter((f) => /\.(tsx?|scss|html|mjs|js|css)$/.test(f) && !/\.test\.(ts|mjs)$/.test(f))
+    // server/generated/ is a copy of the pinned rule packs (vendor/design-rules, which this test does not read either): the pack's owner is its data.
+    .filter((f) => /\.(tsx?|scss|html|mjs|js|css)$/.test(f) && !/\.test\.(ts|mjs)$/.test(f) && !f.includes(`${join('server', 'generated')}`))
   const banned = [brand.orgName, brand.orgDomain, brand.contactEmail]
   const hits = []
   for (const f of files) {

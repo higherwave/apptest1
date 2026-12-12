@@ -2975,6 +2975,116 @@ paths:
               schema: { $ref: '#/components/schemas/TimbreRules' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /timbre/repos:
+    get:
+      operationId: listTimbreRepos
+      summary: >
+        The repos connected to Harmonic, each by its token: the repo, the token's last four characters, who made it, when it was last used, and whether it is
+        revoked. The token itself is never answered again.
+      responses:
+        '200':
+          description: The repos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [repos]
+                properties:
+                  repos: { type: array, items: { $ref: '#/components/schemas/TimbreRepoToken' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createTimbreRepoToken
+      summary: >
+        Owners only. Makes a token for one repo (owner/name). The token is in this answer only; keep it as the repo's DESIGN_RULES_TOKEN secret. A repo
+        may use it only to download its rule pack and to send check results. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [repo]
+              properties:
+                repo: { type: string, example: acme/storefront }
+      responses:
+        '201':
+          description: The token, shown once.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/TimbreRepoToken' }
+                  - type: object
+                    required: [token]
+                    properties:
+                      token: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/repos/{id}:
+    delete:
+      operationId: revokeTimbreRepoToken
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: Owners only. Revokes a repo token at once and for good; its past runs stay. Audited.
+      responses:
+        '204': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/ci/pack:
+    get:
+      operationId: getTimbreCiPack
+      summary: >
+        Called by a repo with its token (`Authorization: Bearer hrm_...`), not by a person. The workspace's rule pack, to write into the repo and commit:
+        its design system's pinned pack with the modes set in Harmonic in the profile, and a manifest for exactly these files. 401 `invalid_token` for an
+        unknown or revoked token; 409 `no_pack` when Harmonic has no pack for the workspace's system yet.
+      responses:
+        '200':
+          description: The pack.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [manifest, files]
+                properties:
+                  manifest: { type: object, additionalProperties: true }
+                  files: { type: object, additionalProperties: { type: string } }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /timbre/ci/results:
+    post:
+      operationId: sendTimbreCiResults
+      summary: >
+        Called by a repo's CI with its token. One run of `design-rules check --json`, with where it ran. Results only: the body is exactly the command's
+        output (rule ids, file paths, line numbers, modes, counts) and anything else is refused (422). Up to 30 runs a minute per token (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [run, results]
+              properties:
+                run:
+                  type: object
+                  properties:
+                    branch: { type: string, nullable: true }
+                    commit: { type: string, nullable: true }
+                    pullRequest: { type: integer, nullable: true }
+                results: { type: object, additionalProperties: true, description: 'The output of design-rules check --json.' }
+      responses:
+        '201':
+          description: The run as kept.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreCiRun' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /timbre/rules/code:
     get:
       operationId: getTimbreCodeRules
@@ -5787,6 +5897,32 @@ components:
                 approvers: { type: array, items: { type: string } }
                 canAnswer: { type: boolean }
                 canWithdraw: { type: boolean }
+    TimbreRepoToken:
+      type: object
+      required: [id, repo, hint, createdAt, createdBy, lastUsedAt, revokedAt]
+      properties:
+        id: { type: string }
+        repo: { type: string }
+        hint: { type: string, description: The token's last four characters. }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string, nullable: true }
+        lastUsedAt: { type: string, format: date-time, nullable: true }
+        revokedAt: { type: string, format: date-time, nullable: true }
+    TimbreCiRun:
+      type: object
+      required: [id, repo, branch, commit, pullRequest, packId, pass, files, enforced, warned, receivedAt]
+      properties:
+        id: { type: string }
+        repo: { type: string }
+        branch: { type: string, nullable: true }
+        commit: { type: string, nullable: true }
+        pullRequest: { type: integer, nullable: true }
+        packId: { type: string, nullable: true }
+        pass: { type: boolean }
+        files: { type: integer }
+        enforced: { type: integer }
+        warned: { type: integer }
+        receivedAt: { type: string, format: date-time }
     TimbreCodeRules:
       type: object
       required: [rules, defaultMode, engineeringCovered]

@@ -147,3 +147,5 @@ const source = {
 }
 writeFileSync(join(dir, 'SOURCE.json'), JSON.stringify(source, null, 2) + '\n')
 console.log(`Pinned ${all.length} files from ${src.where} (commit ${String(src.commit).slice(0, 7)}) into vendor/design-rules/: packages ${PACKAGES.join(', ')}, pack ${manifest.id.slice(0, 12)}`)
+// The packs the API serves to a team's repo (GET /timbre/ci/pack) are generated from what was just pinned.
+execFileSync(process.execPath, [join(root, 'scripts', 'base-packs.mjs')], { stdio: 'inherit' })

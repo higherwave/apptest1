@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Tailwind and shadcn/ui starter",
-  "version": "dev-3248d6d",
+  "version": "dev-ba490c4",
   "id": "ae3b6de927e9faa10037b119c142d77e994850284acfc74a1f552ffd74cf5561",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "3248d6d7f463e02879eac98aac45a4df12924fe0"
+    "commit": "ba490c491c2df0d2097278532fb28f3b4dbeaca8"
   },
   "files": {
     "components.json": {
