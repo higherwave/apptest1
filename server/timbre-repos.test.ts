@@ -140,3 +140,17 @@ test('the Checks tab reads the runs: newest first, findings by rule with enforce
   assert.equal((await f.call('ed', 'GET', '/timbre/runs/00000000-0000-0000-0000-000000000000')).status, 404)
   assert.equal((await f.call('ed', 'GET', '/timbre/runs/not-an-id')).status, 404)
 })
+
+test('a repo picks its design system when connected: a Carbon workspace can check a shadcn repo', async () => {
+  const f = await fixture()
+  const shadcn = (await f.call('owner', 'POST', '/timbre/repos', { repo: 'acme/storefront', system: 'shadcn' })).body
+  const carbon = (await f.call('owner', 'POST', '/timbre/repos', { repo: 'acme/console' })).body
+  assert.deepEqual([shadcn.system, carbon.system], ['shadcn', null])
+  assert.equal((await f.call('owner', 'POST', '/timbre/repos', { repo: 'acme/other', system: 'bootstrap' })).status, 422)
+  const a = (await f.repo(shadcn.token, 'GET', '/timbre/ci/pack')).body
+  const b = (await f.repo(carbon.token, 'GET', '/timbre/ci/pack')).body
+  assert.deepEqual(verifyPack(a.manifest, a.files), [])
+  assert.match(JSON.parse(a.files['components.json']).allowed.map((c: any) => c.name).join(' '), /\bCard\b/, 'the shadcn starter’s components')
+  assert.equal(JSON.parse(b.files['profile.json']).library.package, '@carbon/react', 'the workspace’s own system')
+  assert.deepEqual(Object.keys(JSON.parse(a.files['profile.json']).rules).sort(), [...SOURCE_RULE_IDS].sort(), 'Harmonic’s modes either way')
+})

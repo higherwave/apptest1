@@ -631,7 +631,7 @@ export const useSetTimbreCodeRuleMode = () => useTimbreWrite((v: { rule: string;
 export const useAnswerTimbreCodeRule = () => useTimbreWrite((v: { rule: string; outcome: 'approve' | 'reject'; reason: string | null }) => answerTimbreCodeRule(v.rule, { outcome: v.outcome, reason: v.reason }))
 export const useWithdrawTimbreCodeRule = () => useTimbreWrite((rule: string) => withdrawTimbreCodeRule(rule))
 export const useTimbreRepos = () => useQuery({ queryKey: ['timbre', 'repos'], queryFn: listTimbreRepos, retry: false })
-export const useCreateTimbreRepoToken = () => useTimbreWrite((repo: string) => createTimbreRepoToken(repo))
+export const useCreateTimbreRepoToken = () => useTimbreWrite((v: { repo: string; system: 'carbon' | 'shadcn' | null }) => createTimbreRepoToken(v.repo, v.system))
 export const useRevokeTimbreRepoToken = () => useTimbreWrite((id: string) => revokeTimbreRepoToken(id))
 export const useTimbreRuns = () => useQuery({ queryKey: ['timbre', 'runs'], queryFn: listTimbreRuns, retry: false, staleTime: 0 })
 export const useTimbreRun = (id: string | null) => useQuery({ queryKey: ['timbre', 'runs', id], queryFn: () => getTimbreRun(id!), enabled: !!id, retry: false })

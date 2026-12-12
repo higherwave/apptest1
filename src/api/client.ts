@@ -257,7 +257,7 @@ export type TimbreRepoToken = components['schemas']['TimbreRepoToken']
 export type TimbreCiRun = components['schemas']['TimbreCiRun']
 export type TimbreRunDetail = TimbreCiRun & { truncated: boolean; rules: { rule: string; title: string; mode: 'warn' | 'enforce'; count: number; files: { file: string; lines: number[]; count: number }[] }[] }
 export const listTimbreRepos = () => request<{ repos: TimbreRepoToken[] }>('/timbre/repos')
-export const createTimbreRepoToken = (repo: string) => request<TimbreRepoToken & { token: string }>('/timbre/repos', { method: 'POST', body: { repo } })
+export const createTimbreRepoToken = (repo: string, system: 'carbon' | 'shadcn' | null) => request<TimbreRepoToken & { token: string }>('/timbre/repos', { method: 'POST', body: { repo, system } })
 export const revokeTimbreRepoToken = (id: string) => request<void>(`/timbre/repos/${id}`, { method: 'DELETE' })
 export const listTimbreRuns = () => request<{ runs: TimbreCiRun[] }>('/timbre/runs')
 export const getTimbreRun = (id: string) => request<TimbreRunDetail>(`/timbre/runs/${id}`)

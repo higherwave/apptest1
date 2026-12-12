@@ -1721,7 +1721,7 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c, 'owner')
     const input = parseBody(timbreRepoSchema, await readJson(c))
     c.header('Cache-Control', 'no-store')
-    return c.json(await timbreErrors(() => createRepoToken(getDb(), c.get('ctx'), input.repo)), 201)
+    return c.json(await timbreErrors(() => createRepoToken(getDb(), c.get('ctx'), input.repo, input.system ?? null)), 201)
   })
   app.delete('/timbre/repos/:id', withContext, async (c) => {
     await timbreOnly(c, 'owner')
@@ -1747,7 +1747,7 @@ export function createApp(options: AppOptions = {}) {
   }
   app.get('/timbre/ci/pack', async (c) => {
     const { holder, db } = await repoHolder(c)
-    const pack = await timbreErrors(() => packForRepo(db, holder.workspaceId))
+    const pack = await timbreErrors(() => packForRepo(db, holder.workspaceId, holder.system))
     await touchToken(db, holder)
     c.header('Cache-Control', 'no-store')
     return c.json(pack)

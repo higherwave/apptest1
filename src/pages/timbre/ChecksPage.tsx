@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import {
   Button, InlineLoading, InlineNotification, Modal, Table, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead,
-  TableHeader, TableRow, Tag, TextInput,
+  TableHeader, TableRow, Tag, TextInput, Select, SelectItem,
 } from '@carbon/react'
 import { friendlyMessage, type TimbreCiRun, type TimbreRepoToken } from '../../api/client'
 import { useCreateTimbreRepoToken, useMe, useRevokeTimbreRepoToken, useTimbreRepos, useTimbreRun, useTimbreRuns } from '../../api/hooks'
@@ -15,11 +15,14 @@ import styles from './Timbre.module.scss'
 // file paths, line numbers and counts only (the repo never sends code), so this page shows where a finding is, never the code itself. An owner connects
 // a repo by making its token here; the token is shown once.
 const where = (r: TimbreCiRun) => [r.pullRequest ? `Pull request #${r.pullRequest}` : null, r.branch].filter(Boolean).join(' · ') || 'Not given'
+// A repo picks its design system when it is connected (decided 2026-12-11); none chosen means the workspace's own.
+const SYSTEMS = { '': "The workspace's design system", carbon: 'Carbon', shadcn: 'The shadcn/ui starter' } as const
 const lines = (l: number[]) => (l.length ? `${l.length === 1 ? 'line' : 'lines'} ${l.join(', ')}` : '')
 
 function ConnectDialog({ onClose }: { onClose: () => void }) {
   const create = useCreateTimbreRepoToken()
   const [repo, setRepo] = useState('')
+  const [system, setSystem] = useState<'' | 'carbon' | 'shadcn'>('')
   const [made, setMade] = useState<(TimbreRepoToken & { token: string }) | null>(null)
   const [copied, setCopied] = useState(false)
   if (made) {
@@ -51,7 +54,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
       primaryButtonDisabled={create.isPending || !repo.trim()}
       onRequestSubmit={async () => {
         try {
-          setMade((await create.mutateAsync(repo.trim())) as TimbreRepoToken & { token: string })
+          setMade((await create.mutateAsync({ repo: repo.trim(), system: system || null })) as TimbreRepoToken & { token: string })
         } catch {
           /* shown below */
         }
@@ -61,6 +64,11 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
     >
       <p className={styles.connectText}>The repo gets a token that lets it do two things: download its rule pack, and send the results of its checks. It cannot read anything else.</p>
       <TextInput id="repo-name" labelText="Repo" helperText="As GitHub names it: owner/name" placeholder="acme/storefront" value={repo} onChange={(e) => setRepo(e.target.value)} data-testid="repo-name" />
+      <div className={styles.connectField}>
+        <Select id="repo-system" labelText="Design system" helperText="The rules the repo downloads are this system's." value={system} onChange={(e) => setSystem(e.target.value as typeof system)} data-testid="repo-system">
+          {(Object.keys(SYSTEMS) as (keyof typeof SYSTEMS)[]).map((k) => <SelectItem key={k} value={k} text={SYSTEMS[k]} />)}
+        </Select>
+      </div>
       {create.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not connected" subtitle={friendlyMessage(create.error)} />}
     </Modal>
   )
@@ -131,7 +139,7 @@ export function ChecksPage() {
                     {r.revokedAt && <Tag type="gray" size="sm">Revoked</Tag>}
                   </div>
                   <p className={styles.itemText}>
-                    {`Token ending ${r.hint}, made ${ago(new Date(r.createdAt).getTime())}${r.createdBy ? ` by ${r.createdBy}` : ''}. `}
+                    {`${r.system ? `${SYSTEMS[r.system]}. ` : ''}Token ending ${r.hint}, made ${ago(new Date(r.createdAt).getTime())}${r.createdBy ? ` by ${r.createdBy}` : ''}. `}
                     {r.revokedAt ? `Revoked ${ago(new Date(r.revokedAt).getTime())}.` : r.lastUsedAt ? `Last used ${ago(new Date(r.lastUsedAt).getTime())}.` : 'Not used yet.'}
                   </p>
                 </div>

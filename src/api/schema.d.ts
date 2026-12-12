@@ -4506,6 +4506,11 @@ export interface components {
         TimbreRepoToken: {
             id: string;
             repo: string;
+            /**
+             * @description The design system the repo was connected with; null for the workspace's own.
+             * @enum {string|null}
+             */
+            system: "carbon" | "shadcn" | null;
             /** @description The token's last four characters. */
             hint: string;
             /** Format: date-time */
@@ -11124,6 +11129,11 @@ export interface operations {
                 "application/json": {
                     /** @example acme/storefront */
                     repo: string;
+                    /**
+                     * @description The repo's design system; null or absent for the workspace's own.
+                     * @enum {string|null}
+                     */
+                    system?: "carbon" | "shadcn" | null;
                 };
             };
         };

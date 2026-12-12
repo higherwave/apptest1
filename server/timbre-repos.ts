@@ -17,10 +17,12 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 /** A repo as GitHub names it, owner/name. */
 export const REPO_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/
 
-export type RepoToken = { id: string; repo: string; hint: string; createdAt: string; createdBy: string | null; lastUsedAt: string | null; revokedAt: string | null }
+export type RepoSystem = 'carbon' | 'shadcn'
+export const REPO_SYSTEMS: RepoSystem[] = ['carbon', 'shadcn']
+export type RepoToken = { id: string; repo: string; system: RepoSystem | null; hint: string; createdAt: string; createdBy: string | null; lastUsedAt: string | null; revokedAt: string | null }
 
 const tokenOf = (r: any): RepoToken => ({
-  id: r.id, repo: r.repo, hint: r.hint, createdAt: new Date(r.created_at).toISOString(), createdBy: r.display_name ?? null,
+  id: r.id, repo: r.repo, system: r.system ?? null, hint: r.hint, createdAt: new Date(r.created_at).toISOString(), createdBy: r.display_name ?? null,
   lastUsedAt: r.last_used_at ? new Date(r.last_used_at).toISOString() : null, revokedAt: r.revoked_at ? new Date(r.revoked_at).toISOString() : null,
 })
 
@@ -30,7 +32,7 @@ const audit = (tx: Queryable, ctx: RequestContext, verb: string, id: string, aft
 export async function listRepoTokens(db: Queryable, ctx: RequestContext): Promise<RepoToken[]> {
   const rows = (
     await db.query(
-      `select t.id::text, t.repo, t.hint, t.created_at, t.last_used_at, t.revoked_at, u.display_name
+      `select t.id::text, t.repo, t.system, t.hint, t.created_at, t.last_used_at, t.revoked_at, u.display_name
          from core.timbre_repo_tokens t left join core.users u on u.id = t.created_by
         where t.workspace_id = $1 order by t.revoked_at is not null, t.created_at desc`,
       [ctx.workspaceId],
@@ -40,19 +42,19 @@ export async function listRepoTokens(db: Queryable, ctx: RequestContext): Promis
 }
 
 /** An owner makes a token for one repo. The token is answered once, here, and only its hash is kept. Making one is audited: it lets a repo in. */
-export async function createRepoToken(db: Db, ctx: RequestContext, repo: string): Promise<RepoToken & { token: string }> {
+export async function createRepoToken(db: Db, ctx: RequestContext, repo: string, system: RepoSystem | null = null): Promise<RepoToken & { token: string }> {
   const name = repo.trim()
   if (!REPO_NAME.test(name)) throw new TimbreRefused('Name the repo as owner/name, the way GitHub shows it.', 'invalid_value', 'repo')
   const token = `${TOKEN_PREFIX}${randomBytes(24).toString('base64url')}`
   return db.transaction(async (tx) => {
     const row = (
       await tx.query(
-        `insert into core.timbre_repo_tokens (workspace_id, repo, token_hash, hint, created_by) values ($1, $2, $3, $4, $5)
-         returning id::text, repo, hint, created_at, last_used_at, revoked_at`,
-        [ctx.workspaceId, name, hash(token), token.slice(-4), ctx.userId],
+        `insert into core.timbre_repo_tokens (workspace_id, repo, system, token_hash, hint, created_by) values ($1, $2, $3, $4, $5, $6)
+         returning id::text, repo, system, hint, created_at, last_used_at, revoked_at`,
+        [ctx.workspaceId, name, system, hash(token), token.slice(-4), ctx.userId],
       )
     ).rows[0]
-    await audit(tx, ctx, 'created', row.id, { repo: name, hint: row.hint })
+    await audit(tx, ctx, 'created', row.id, { repo: name, system, hint: row.hint })
     return { ...tokenOf({ ...row, display_name: ctx.displayName ?? null }), token }
   })
 }
@@ -66,7 +68,7 @@ export async function revokeRepoToken(db: Db, ctx: RequestContext, id: string): 
   })
 }
 
-export type TokenHolder = { tokenId: string; workspaceId: string; repo: string }
+export type TokenHolder = { tokenId: string; workspaceId: string; repo: string; system: RepoSystem | null }
 
 /**
  * The repo a token belongs to, or null. Runs on the platform's handle (the caller has no workspace until the token names one): it reads only the
@@ -75,14 +77,18 @@ export type TokenHolder = { tokenId: string; workspaceId: string; repo: string }
 export async function holderOf(platform: Queryable, header: string | undefined): Promise<TokenHolder | null> {
   const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1]
   if (!token?.startsWith(TOKEN_PREFIX) || token.length > 200) return null
-  const row = (await platform.query(`select id::text, workspace_id::text, repo from core.timbre_repo_tokens where token_hash = $1 and revoked_at is null`, [hash(token)])).rows[0]
-  return row ? { tokenId: row.id, workspaceId: row.workspace_id, repo: row.repo } : null
+  const row = (await platform.query(`select id::text, workspace_id::text, repo, system from core.timbre_repo_tokens where token_hash = $1 and revoked_at is null`, [hash(token)])).rows[0]
+  return row ? { tokenId: row.id, workspaceId: row.workspace_id, repo: row.repo, system: row.system ?? null } : null
 }
 
 export const touchToken = (db: Queryable, holder: TokenHolder) => db.query(`update core.timbre_repo_tokens set last_used_at = now() where id::text = $1`, [holder.tokenId])
 
-/** Which base pack a workspace's system uses: the system of its latest submitted import, Carbon when nothing was imported. Null: no pack for it yet. */
-async function basePackFor(db: Queryable, workspaceId: string): Promise<{ system: string; pack: BasePack } | null> {
+/**
+ * Which base pack a repo uses: the system it was connected with (decided 2026-12-11: a repo picks its system), else the workspace's, the system of its
+ * latest submitted import, Carbon when nothing was imported. Null: no pack for it yet.
+ */
+async function basePackFor(db: Queryable, workspaceId: string, chosen: RepoSystem | null): Promise<{ system: string; pack: BasePack } | null> {
+  if (chosen) return { system: chosen, pack: BASE_PACKS[chosen] }
   const system = ((await db.query(`select system from core.timbre_imports where workspace_id = $1 and submitted_at is not null order by submitted_at desc limit 1`, [workspaceId])).rows[0]?.system as string | null | undefined) ?? 'carbon'
   return system === 'carbon' || system === 'shadcn' ? { system, pack: BASE_PACKS[system] } : null
 }
@@ -92,8 +98,8 @@ async function basePackFor(db: Queryable, workspaceId: string): Promise<{ system
  * rule a later checker adds), and a manifest for exactly these files, so the checker verifies it like any other pack. The version names the
  * workspace's latest released design system version.
  */
-export async function packForRepo(db: Queryable, workspaceId: string): Promise<{ manifest: PackManifest; files: Record<string, string> }> {
-  const base = await basePackFor(db, workspaceId)
+export async function packForRepo(db: Queryable, workspaceId: string, chosen: RepoSystem | null = null): Promise<{ manifest: PackManifest; files: Record<string, string> }> {
+  const base = await basePackFor(db, workspaceId, chosen)
   if (!base) throw new TimbreRefused('Harmonic has no rule pack for this design system yet.', 'no_pack')
   const profile = JSON.parse(base.pack.files['profile.json'])
   const files = { ...base.pack.files, 'profile.json': JSON.stringify({ ...profile, rules: await profileModes(db, workspaceId), defaultMode: DEFAULT_RULE_MODE }, null, 2) + '\n' }

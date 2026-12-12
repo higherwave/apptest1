@@ -3007,6 +3007,7 @@ paths:
               required: [repo]
               properties:
                 repo: { type: string, example: acme/storefront }
+                system: { type: string, enum: [carbon, shadcn], nullable: true, description: "The repo's design system; null or absent for the workspace's own." }
       responses:
         '201':
           description: The token, shown once.
@@ -5956,10 +5957,11 @@ components:
                 canWithdraw: { type: boolean }
     TimbreRepoToken:
       type: object
-      required: [id, repo, hint, createdAt, createdBy, lastUsedAt, revokedAt]
+      required: [id, repo, system, hint, createdAt, createdBy, lastUsedAt, revokedAt]
       properties:
         id: { type: string }
         repo: { type: string }
+        system: { type: string, enum: [carbon, shadcn], nullable: true, description: "The design system the repo was connected with; null for the workspace's own." }
         hint: { type: string, description: The token's last four characters. }
         createdAt: { type: string, format: date-time }
         createdBy: { type: string, nullable: true }

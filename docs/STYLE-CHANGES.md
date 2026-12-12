@@ -188,7 +188,7 @@ To undo: restore the previous `--at-panel-aurora` (two radial glows over a 115de
 
 ## 2026-12-11: Design system has a Checks tab
 - **What:** a Checks tab after Rules. Repos lists the connected repos as cards (the token's last four characters, who made it, when it was last used; a gray Revoked tag), with Connect a repo for owners. Recent runs is a Carbon expandable table (Result tag green Passed or red Failed, repo, pull request and branch, short commit, enforced, warned and file counts, when); a row opens to the findings by rule, each with its Enforced (red) or Warned (warm gray) tag and its files and line numbers. No code is shown: the repo never sends any.
-- **Connect a repo:** a small dialog for owner/name; then the token in a read-only field with a Copy button, shown once, and three numbered setup steps.
+- **Connect a repo:** a small dialog for owner/name and a Design system select (the workspace's, Carbon or the shadcn/ui starter; the card then names a chosen one); then the token in a read-only field with a Copy button, shown once, and three numbered setup steps.
 - **Where:** `src/pages/timbre/ChecksPage.tsx`, `DesignSystemHeader.tsx`, `Timbre.module.scss` (`.connect`, `.connectText`, `.tokenRow`, `.steps`, `.end`, `.finding`, `.findingFiles`, `.filePath`).
 
 ## 2026-12-11: Rules has Prototype checks and Code checks

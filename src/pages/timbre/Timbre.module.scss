@@ -204,3 +204,4 @@
 .finding { display: flex; flex-direction: column; gap: var(--at-space-xxs); padding-block: var(--at-space-sm); }
 .findingFiles { @include tokens.role('meta'); margin: 0; padding-inline-start: var(--at-space-lg); color: var(--at-body); }
 .filePath { overflow-wrap: anywhere; }
+.connectField { margin-block-start: var(--at-space-md); }
