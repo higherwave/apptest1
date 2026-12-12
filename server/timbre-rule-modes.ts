@@ -127,13 +127,14 @@ export async function listCodeRules(db: Queryable, ctx: RequestContext): Promise
     const view = await latestApprovalRequestFor(db, ctx, RULE_MODE_SUBJECT, a.id)
     if (!view) continue
     const stage = view.standing.stages[0]
+    const blocked = ownAskBlocked(view, ctx.userId)
     asking.set(a.rule, {
       requestId: view.id,
       askedBy: a.display_name ?? null,
       askedAt: view.createdAt,
       why: a.reason ?? null,
-      approvers: [...(stage?.reviewers.primary ?? []), ...(stage?.reviewers.alternate ?? [])].map((id) => view.people[id] ?? 'Someone'),
-      canAnswer: view.canAnswer.includes('engineering'),
+      approvers: [...(stage?.reviewers.primary ?? []), ...(stage?.reviewers.alternate ?? [])].filter((id) => !(blocked && id === ctx.userId)).map((id) => view.people[id] ?? 'Someone'),
+      canAnswer: view.canAnswer.includes('engineering') && !blocked,
       canWithdraw: !ctx.anonymous && (ctx.role === 'owner' || view.requestedBy === ctx.userId),
     })
   }
@@ -149,6 +150,24 @@ export async function listCodeRules(db: Queryable, ctx: RequestContext): Promise
     }
   })
   return { rules, defaultMode: DEFAULT_RULE_MODE, engineeringCovered: await engineeringCovered(db, ctx) }
+}
+
+type RequestView = NonNullable<Awaited<ReturnType<typeof latestApprovalRequestFor>>>
+
+// The person who asked to enforce a rule does not approve it while another Engineering approver or backup could (decided 2026-12-11). When they are
+// the only one, they may: otherwise a one-person team could never enforce a rule.
+function ownAskBlocked(view: RequestView, userId: string | null | undefined): boolean {
+  if (!userId || view.requestedBy !== userId) return false
+  const stage = view.standing.stages[0]
+  return [...(stage?.reviewers.primary ?? []), ...(stage?.reviewers.alternate ?? [])].some((id) => id !== userId)
+}
+
+/** Whether the caller asked for the open request on this rule and someone else can answer it, so they may not. */
+export async function ownCodeRuleAsk(db: Queryable, ctx: RequestContext, rule: string): Promise<boolean> {
+  if (!isRule(rule)) return false
+  const open = await openPromotion(db, ctx.workspaceId, rule)
+  const view = open ? await latestApprovalRequestFor(db, ctx, RULE_MODE_SUBJECT, open.id) : null
+  return view ? ownAskBlocked(view, ctx.userId) : false
 }
 
 // Whether someone approves rules moved to enforce, for every team. Read straight from the tables, not through approvalSettings (owners only), since every

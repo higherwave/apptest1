@@ -77,7 +77,7 @@ import { AreaConflict, AreaDuplicate, AreaMissing, AreaSimilar, createArea, list
 import { CaptureError, capturePreflight, makeCapture, type CaptureService } from './capture.js'
 import { makeCheck } from './timbre-check.js'
 import { homeSummary, MAX_QUERY, searchHarmonic } from './timbre-home.js'
-import { listCodeRules, promotionRequestId, setCodeRuleMode, withdrawCodeRulePromotion } from './timbre-rule-modes.js'
+import { listCodeRules, ownCodeRuleAsk, promotionRequestId, setCodeRuleMode, withdrawCodeRulePromotion } from './timbre-rule-modes.js'
 import { addStorybook, getImport, listTimbreSources, MAX_IMPORT_BYTES, removeTimbreSource, submitImport, uploadImport } from './timbre-import.js'
 import { exportFileName, launchRecordHtml } from './launch-export.js'
 import { requirementsHtml, storyboardHtml } from './launch-documents.js'
@@ -1680,6 +1680,7 @@ export function createApp(options: AppOptions = {}) {
     const input = parseBody(timbreCodeRuleAnswerSchema, await readJson(c))
     const requestId = await promotionRequestId(getDb(), c.get('ctx').workspaceId, codeRule(c))
     if (!requestId) throw new ApiError(409, 'not_open', 'Nothing is waiting for approval for this rule.')
+    if (await ownCodeRuleAsk(getDb(), c.get('ctx'), codeRule(c))) throw new ApiError(403, 'own_request', `You asked for this, so another Engineering ${T.approver} or ${T.backup} answers it.`)
     try {
       await decideApproval(getDb(), c.get('ctx'), requestId, 'engineering', { outcome: input.outcome, reason: input.reason ?? '' })
     } catch (err) {

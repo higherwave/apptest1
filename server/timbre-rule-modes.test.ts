@@ -114,3 +114,24 @@ test('relaxing a rule while enforcing it is asked for withdraws the request; the
   assert.equal(rule(w.body, 'a11y-missing-alt').asking, null)
   assert.equal((await f.call('owner', 'POST', `${path}/withdraw`)).status, 409)
 })
+
+test('the person who asked approves only when nobody else can', async () => {
+  const f = await fixture()
+  const me = (await f.call('owner', 'GET', '/me')).body.userId as string
+  const path = '/timbre/rules/code/a11y-missing-alt'
+  await f.call('owner', 'PUT', '/approval-workflows/design_rule_mode/stages/engineering/reviewers', { teamId: null, approvers: [me], backups: [f.ids.ben] })
+  const asked = await f.call('owner', 'PUT', path, { mode: 'enforce', reason: 'Alt text is done' })
+  assert.equal(rule(asked.body, 'a11y-missing-alt').asking.canAnswer, false, 'someone else can answer')
+  assert.deepEqual(rule(asked.body, 'a11y-missing-alt').asking.approvers, ['Ben Lee'], 'the asker is not shown as who it waits on')
+  const own = await f.call('owner', 'POST', `${path}/answers`, { outcome: 'approve' })
+  assert.equal(own.status, 403)
+  assert.equal(own.body.error.code, 'own_request')
+  assert.equal(rule((await f.call('ben', 'GET', '/timbre/rules/code')).body, 'a11y-missing-alt').asking.canAnswer, true)
+  assert.equal(rule((await f.call('ben', 'POST', `${path}/answers`, { outcome: 'approve' })).body, 'a11y-missing-alt').mode, 'enforce')
+
+  // The only approver, with no backup: they may answer their own request.
+  await f.call('owner', 'PUT', '/approval-workflows/design_rule_mode/stages/engineering/reviewers', { teamId: null, approvers: [me], backups: [] })
+  const solo = await f.call('owner', 'PUT', '/timbre/rules/code/no-inline-style', { mode: 'enforce' })
+  assert.equal(rule(solo.body, 'no-inline-style').asking.canAnswer, true)
+  assert.equal(rule((await f.call('owner', 'POST', '/timbre/rules/code/no-inline-style/answers', { outcome: 'approve' })).body, 'no-inline-style').mode, 'enforce')
+})

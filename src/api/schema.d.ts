@@ -2270,7 +2270,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answers the request to move a rule to enforce, as its Engineering approver or backup (403 `not_reviewer` otherwise). Reject needs a reason (422 `reason_needed`). Approving sets the rule to enforce. 409 `not_open` when nothing is waiting for the rule. */
+        /** Answers the request to move a rule to enforce, as its Engineering approver or backup (403 `not_reviewer` otherwise). Reject needs a reason (422 `reason_needed`). The person who asked may not answer while another approver or backup could (403 `own_request`). Approving sets the rule to enforce. 409 `not_open` when nothing is waiting for the rule. */
         post: operations["answerTimbreCodeRule"];
         delete?: never;
         options?: never;
