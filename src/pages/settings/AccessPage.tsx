@@ -17,7 +17,7 @@ export function AccessPage() {
         tabs={[
           { key: 'people', label: 'People', testId: 'tab-people', content: <PeoplePage /> },
           { key: 'teams', label: 'Teams', testId: 'tab-teams', content: <TeamsPage /> },
-          { key: 'approvals', label: `${T.Approvals}`, testId: 'tab-approvals', content: <>{<ApprovalsPage />}{me.data?.timbre && <DesignSystemApprovals />}</> },
+          { key: 'approvals', label: `${T.Approvals}`, testId: 'tab-approvals', content: <>{<ApprovalsPage />}{me.data?.timbre && <><DesignSystemApprovals /><DesignSystemApprovals type="design_rule_mode" /></>}</> },
         ]}
       />
     </div>

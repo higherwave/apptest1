@@ -246,6 +246,13 @@ export type TimbreException = components['schemas']['TimbreException']
 export type TimbreExceptionInput = components['schemas']['TimbreExceptionInput']
 export type TimbreDryRun = components['schemas']['TimbreDryRun']
 export const getTimbreRules = () => request<TimbreRules>('/timbre/rules')
+export type TimbreCodeRules = components['schemas']['TimbreCodeRules']
+export type TimbreCodeRule = components['schemas']['TimbreCodeRule']
+export type RuleMode = TimbreCodeRule['mode']
+export const getTimbreCodeRules = () => request<TimbreCodeRules>('/timbre/rules/code')
+export const setTimbreCodeRuleMode = (rule: string, body: { mode: RuleMode; reason: string | null }) => request<TimbreCodeRules & { result: 'set' | 'asked' | 'unchanged' }>(`/timbre/rules/code/${rule}`, { method: 'PUT', body })
+export const answerTimbreCodeRule = (rule: string, body: { outcome: 'approve' | 'reject'; reason: string | null }) => request<TimbreCodeRules>(`/timbre/rules/code/${rule}/answers`, { method: 'POST', body })
+export const withdrawTimbreCodeRule = (rule: string) => request<TimbreCodeRules>(`/timbre/rules/code/${rule}/withdraw`, { method: 'POST' })
 export const createTimbreRule = (body: TimbreRuleInput) => request<TimbreCustomRule>('/timbre/rules/custom', { method: 'POST', body })
 export const updateTimbreRule = (id: string, body: TimbreRuleInput) => request<TimbreCustomRule>(`/timbre/rules/custom/${id}`, { method: 'PUT', body })
 export const deleteTimbreRule = (id: string) => request<void>(`/timbre/rules/custom/${id}`, { method: 'DELETE' })

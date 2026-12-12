@@ -2975,6 +2975,100 @@ paths:
               schema: { $ref: '#/components/schemas/TimbreRules' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /timbre/rules/code:
+    get:
+      operationId: getTimbreCodeRules
+      summary: >
+        The code rules a team's repo is checked against in CI, each in its mode (off, warn, enforce; warn until someone chooses), who set it and why, and any
+        open request to move it to enforce. engineeringCovered is false while nobody approves rules moved to enforce.
+      responses:
+        '200':
+          description: The code rules.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreCodeRules' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/rules/code/{rule}:
+    put:
+      operationId: setTimbreCodeRuleMode
+      parameters:
+        - { name: rule, in: path, required: true, schema: { type: string } }
+      summary: >
+        Owners only. To enforce: asks one Engineering approver (result `asked`; 409 `already_asked`, 409 `reviewers_missing` while nobody approves). To warn or off:
+        set at once, with a reason (422 when missing), which is logged; it also withdraws an open request to enforce the rule. 404 for a rule that does not exist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, enum: ['off', warn, enforce] }
+                reason: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '200':
+          description: What happened, and the code rules after it.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/TimbreCodeRules' }
+                  - type: object
+                    required: [result]
+                    properties:
+                      result: { type: string, enum: [set, asked, unchanged] }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/rules/code/{rule}/answers:
+    post:
+      operationId: answerTimbreCodeRule
+      parameters:
+        - { name: rule, in: path, required: true, schema: { type: string } }
+      summary: >
+        Answers the request to move a rule to enforce, as its Engineering approver or backup (403 `not_reviewer` otherwise). Reject needs a reason (422 `reason_needed`).
+        Approving sets the rule to enforce. 409 `not_open` when nothing is waiting for the rule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [approve, reject] }
+                reason: { type: [string, 'null'] }
+      responses:
+        '200':
+          description: The code rules after the answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreCodeRules' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/rules/code/{rule}/withdraw:
+    post:
+      operationId: withdrawTimbreCodeRule
+      parameters:
+        - { name: rule, in: path, required: true, schema: { type: string } }
+      summary: Withdraws the open request to move a rule to enforce. Owners, or the person who asked. 409 `not_open` when nothing is waiting.
+      responses:
+        '200':
+          description: The code rules after it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreCodeRules' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /timbre/rules/custom:
     post:
       operationId: createTimbreRule
@@ -5668,6 +5762,38 @@ components:
         reason: { type: string }
         fix: { type: string }
         appliesTo: { type: string }
+    TimbreCodeRule:
+      type: object
+      required: [id, title, reason, group, mode, setBy, setAt, why, asking]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        reason: { type: string }
+        group: { type: string, enum: [tokens, components, accessibility] }
+        mode: { type: string, enum: ['off', warn, enforce] }
+        setBy: { type: [string, 'null'] }
+        setAt: { type: [string, 'null'], format: date-time }
+        why: { type: [string, 'null'] }
+        asking:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [requestId, askedBy, askedAt, why, approvers, canAnswer, canWithdraw]
+              properties:
+                requestId: { type: string }
+                askedBy: { type: [string, 'null'] }
+                askedAt: { type: string, format: date-time }
+                why: { type: [string, 'null'] }
+                approvers: { type: array, items: { type: string } }
+                canAnswer: { type: boolean }
+                canWithdraw: { type: boolean }
+    TimbreCodeRules:
+      type: object
+      required: [rules, defaultMode, engineeringCovered]
+      properties:
+        rules: { type: array, items: { $ref: '#/components/schemas/TimbreCodeRule' } }
+        defaultMode: { type: string, enum: ['off', warn, enforce] }
+        engineeringCovered: { type: boolean }
     TimbreRules:
       type: object
       required: [pack, rules, templates, custom, exceptions]

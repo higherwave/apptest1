@@ -6,12 +6,27 @@ import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import styles from './DesignSystemApprovals.module.scss'
 import { T } from '../../../shared/terms.mjs'
 
-const TYPE = 'design_system_version'
 type Stage = ApprovalSettings['stages'][number]
 
-// Settings, User Access, Approvals: who approves each stage of a Harmonic design system version (slice A5). Every stage is asked at once and needs one answer from
+// Settings, User Access, Approvals: who approves each stage of a Harmonic design system version, or of a rule moved to enforce (slice A5). Every stage is asked at once and needs one answer from
 // one of its approvers or backups; asking is refused while a stage has nobody. The stages and answers come from Harmonic; owners choose only the people.
-export function DesignSystemApprovals() {
+// The same card serves rules moved to enforce (step 3, 2026-12-11): one Engineering stage, its own approvers.
+const KINDS = {
+  design_system_version: {
+    prefix: 'ds',
+    title: 'Design system versions',
+    description: `Every Harmonic release and restore is asked of these stages at once. Each needs one answer from ${T.a('approver')} or ${T.a('backup')}; the version is released when every stage approves.`,
+  },
+  design_rule_mode: {
+    prefix: 'rm',
+    title: 'Rules moved to enforce',
+    description: `Moving a code rule to enforce makes its findings fail a team's pull requests, so one Engineering ${T.approver} says yes first. Relaxing a rule needs no approval, only a reason.`,
+  },
+} as const
+
+export function DesignSystemApprovals({ type = 'design_system_version' }: { type?: keyof typeof KINDS }) {
+  const TYPE = type
+  const kind = KINDS[type]
   const settings = useApprovalSettings(TYPE)
   const save = useSetStageReviewers(TYPE)
   const [editing, setEditing] = useState<Stage | null>(null)
@@ -19,7 +34,7 @@ export function DesignSystemApprovals() {
   const [backups, setBackups] = useState<string[]>([])
   const [notice, setNotice] = useState<string | null>(null)
   if (settings.isError) return <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(settings.error)} />
-  if (!settings.data) return <SkeletonRegion label="Loading design system settings"><SkeletonList rows={3} /></SkeletonRegion>
+  if (!settings.data) return <SkeletonRegion label={`Loading ${kind.title.toLowerCase()}`}><SkeletonList rows={3} /></SkeletonRegion>
   const s = settings.data
   const name = new Map(s.people.map((p) => [p.userId, p.name]))
   const names = (ids: string[]) => ids.map((id) => name.get(id) ?? 'Someone who has left').join(', ')
@@ -35,10 +50,10 @@ export function DesignSystemApprovals() {
   const people = s.people.filter((p) => !p.external)
 
   return (
-    <section className={styles.section} aria-labelledby="ds-approvals-title" data-testid="ds-approvals">
+    <section className={styles.section} aria-labelledby={`${kind.prefix}-approvals-title`} data-testid={`${kind.prefix}-approvals`}>
       <TableContainer
-        title={<span id="ds-approvals-title">Design system versions</span>}
-        description={`Every Harmonic release and restore is asked of these stages at once. Each needs one answer from ${T.a('approver')} or ${T.a('backup')}; the version is released when every stage approves.`}
+        title={<span id={`${kind.prefix}-approvals-title`}>{kind.title}</span>}
+        description={kind.description}
       >
         <Table size="lg">
           <TableHead>
@@ -53,11 +68,11 @@ export function DesignSystemApprovals() {
             {s.stages.map((st) => {
               const w = workspace(st)
               return (
-                <TableRow key={st.key} data-testid={`ds-stage-${st.key}`}>
+                <TableRow key={st.key} data-testid={`${kind.prefix}-stage-${st.key}`}>
                   <TableCell>{st.name}</TableCell>
                   <TableCell>{w.approvers.length ? names(w.approvers) : <Tag type="red" size="sm">No {T.approver}</Tag>}</TableCell>
                   <TableCell>{w.backups.length ? names(w.backups) : 'None'}</TableCell>
-                  <TableCell><Button kind="ghost" size="sm" data-testid={`ds-edit-${st.key}`} onClick={() => open(st)}>Edit</Button></TableCell>
+                  <TableCell><Button kind="ghost" size="sm" data-testid={`${kind.prefix}-edit-${st.key}`} onClick={() => open(st)}>Edit</Button></TableCell>
                 </TableRow>
               )
             })}
@@ -69,7 +84,7 @@ export function DesignSystemApprovals() {
         open={!!editing}
         size="md"
         modalHeading={editing ? `${editing.name}: who approves` : ''}
-        modalLabel="Design system versions"
+        modalLabel={kind.title}
         primaryButtonText={save.isPending ? 'Saving…' : 'Save'}
         secondaryButtonText="Cancel"
         primaryButtonDisabled={save.isPending || (backups.length > 0 && approvers.length === 0)}
@@ -90,13 +105,13 @@ export function DesignSystemApprovals() {
           <fieldset className={styles.list}>
             <legend className={styles.legend}>{T.Approvers}</legend>
             {people.map((p) => (
-              <Checkbox key={p.userId} id={`ds-approver-${p.userId}`} labelText={p.name} checked={approvers.includes(p.userId)} disabled={backups.includes(p.userId)} onChange={(_, { checked }) => toggle(approvers, setApprovers, p.userId, checked)} />
+              <Checkbox key={p.userId} id={`${kind.prefix}-approver-${p.userId}`} labelText={p.name} checked={approvers.includes(p.userId)} disabled={backups.includes(p.userId)} onChange={(_, { checked }) => toggle(approvers, setApprovers, p.userId, checked)} />
             ))}
           </fieldset>
           <fieldset className={styles.list}>
             <legend className={styles.legend}>{T.Backups}</legend>
             {people.map((p) => (
-              <Checkbox key={p.userId} id={`ds-backup-${p.userId}`} labelText={p.name} checked={backups.includes(p.userId)} disabled={approvers.includes(p.userId)} onChange={(_, { checked }) => toggle(backups, setBackups, p.userId, checked)} />
+              <Checkbox key={p.userId} id={`${kind.prefix}-backup-${p.userId}`} labelText={p.name} checked={backups.includes(p.userId)} disabled={approvers.includes(p.userId)} onChange={(_, { checked }) => toggle(backups, setBackups, p.userId, checked)} />
             ))}
           </fieldset>
         </div>

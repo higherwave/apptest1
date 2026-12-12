@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Button, InlineNotification, Modal, Tag, Toggle } from '@carbon/react'
+import { Button, InlineNotification, Modal, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, Toggle } from '@carbon/react'
+import { useSearchParams } from 'react-router-dom'
+import { CodeRulesPanel } from './CodeRulesPanel'
 import { friendlyMessage, type TimbreCustomRule } from '../../api/client'
 import { useDeleteTimbreException, useDeleteTimbreRule, useMe, useTimbreRules, useUpdateTimbreRule } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
@@ -22,6 +24,7 @@ export function RulesPage() {
   const endException = useDeleteTimbreException()
   const [form, setForm] = useState<{ rule?: TimbreCustomRule } | null>(null)
   const [removing, setRemoving] = useState<TimbreCustomRule | null>(null)
+  const [params, setParams] = useSearchParams()
   if (!me.data) return null
   if (!access) return <TimbreNotFound />
   const isOwner = access === 'owner'
@@ -30,6 +33,14 @@ export function RulesPage() {
   return (
     <div className={styles.page}>
       <DesignSystemHeader />
+      {/* Two kinds of rules (step 3, 2026-12-11): prototype checks flag a rendered page and never stop a release; code checks run in a team's CI, each in a mode. */}
+      <Tabs selectedIndex={params.get('tab') === 'code' ? 1 : 0} onChange={({ selectedIndex }) => setParams(selectedIndex === 1 ? { tab: 'code' } : {}, { replace: true })}>
+        <TabList aria-label="Kinds of rules" className={styles.ruleTabs}>
+          <Tab data-testid="rules-tab-prototype">Prototype checks</Tab>
+          <Tab data-testid="rules-tab-code">Code checks</Tab>
+        </TabList>
+        <TabPanels>
+          <TabPanel className={styles.rulePanel}>
       <p className={styles.intro}>What every prototype is checked against: Harmonic's core rules, which cannot be switched off, and your own. A rule flags a page; it never stops a release.</p>
       {rules.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(rules.error)} />}
       {!data && !rules.isError && <SkeletonRegion label="Loading the rules"><SkeletonCard lines={3} /><SkeletonCard lines={3} /></SkeletonRegion>}
@@ -145,6 +156,10 @@ export function RulesPage() {
           )}
         </>
       )}
+          </TabPanel>
+          <TabPanel className={styles.rulePanel}>{params.get('tab') === 'code' && <CodeRulesPanel isOwner={isOwner} />}</TabPanel>
+        </TabPanels>
+      </Tabs>
     </div>
   )
 }

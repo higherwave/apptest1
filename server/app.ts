@@ -53,7 +53,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   CannotUndo, getBoard, getStory, moveStory, NoBoard, NothingToUndo, patchStory, saveChecklist, StoryNotFound, StoryVersionConflict, undoMove, UnknownChecklistItem,
 } from './stories.js'
@@ -77,6 +77,7 @@ import { AreaConflict, AreaDuplicate, AreaMissing, AreaSimilar, createArea, list
 import { CaptureError, capturePreflight, makeCapture, type CaptureService } from './capture.js'
 import { makeCheck } from './timbre-check.js'
 import { homeSummary, MAX_QUERY, searchHarmonic } from './timbre-home.js'
+import { listCodeRules, promotionRequestId, setCodeRuleMode, withdrawCodeRulePromotion } from './timbre-rule-modes.js'
 import { addStorybook, getImport, listTimbreSources, MAX_IMPORT_BYTES, removeTimbreSource, submitImport, uploadImport } from './timbre-import.js'
 import { exportFileName, launchRecordHtml } from './launch-export.js'
 import { requirementsHtml, storyboardHtml } from './launch-documents.js'
@@ -1655,6 +1656,58 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
     return c.json(await listRules(getDb(), c.get('ctx')))
+  })
+  // The code rules a team's repo is checked against (step 3, task 4): each in a mode; relaxing is at once with a reason, enforcing asks one Engineering approver.
+  app.get('/timbre/rules/code', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await listCodeRules(getDb(), c.get('ctx')))
+  })
+  const codeRule = (c: Context) => {
+    const id = c.req.param('rule') ?? ''
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 80) throw new ApiError(404, 'not_found', 'Not found.')
+    return id
+  }
+  app.put('/timbre/rules/code/:rule', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const input = parseBody(timbreCodeRuleModeSchema, await readJson(c))
+    const result = await timbreErrors(() => setCodeRuleMode(getDb(), c.get('ctx'), codeRule(c), input.mode, input.reason ?? null))
+    if (result === 'asked') await tellApproval(c.get('ctx'))
+    return c.json({ result, ...(await listCodeRules(getDb(), c.get('ctx'))) })
+  })
+  app.post('/timbre/rules/code/:rule/answers', withContext, async (c) => {
+    await timbreOnly(c)
+    const input = parseBody(timbreCodeRuleAnswerSchema, await readJson(c))
+    const requestId = await promotionRequestId(getDb(), c.get('ctx').workspaceId, codeRule(c))
+    if (!requestId) throw new ApiError(409, 'not_open', 'Nothing is waiting for approval for this rule.')
+    try {
+      await decideApproval(getDb(), c.get('ctx'), requestId, 'engineering', { outcome: input.outcome, reason: input.reason ?? '' })
+    } catch (err) {
+      if (err instanceof CannotDecide) {
+        const say: Record<string, [403 | 404 | 409 | 422, string]> = {
+          not_reviewer: [403, `Only ${T.a('approver')} or ${T.a('backup')} for Engineering can answer it.`],
+          reason_needed: [422, 'Say why, so the person who asked knows.'],
+          answer_not_allowed: [422, 'That answer is not one this stage takes.'],
+        }
+        const [status, message] = say[err.problem] ?? [409 as const, 'That answer cannot be given now.']
+        throw new ApiError(status, err.problem, message)
+      }
+      if (err instanceof RequestClosed) throw new ApiError(409, 'not_open', 'Nothing is waiting for approval for this rule.')
+      if (err instanceof ApprovalRequestNotFound) throw new ApiError(404, 'not_found', 'Not found.')
+      throw err
+    }
+    await tellApproval(c.get('ctx'))
+    return c.json(await listCodeRules(getDb(), c.get('ctx')))
+  })
+  app.post('/timbre/rules/code/:rule/withdraw', withContext, async (c) => {
+    await timbreOnly(c, 'edit')
+    const rule = codeRule(c)
+    const row = (await listCodeRules(getDb(), c.get('ctx'))).rules.find((r) => r.id === rule)
+    if (!row) throw new ApiError(404, 'not_found', 'Not found.')
+    if (!row.asking) throw new ApiError(409, 'not_open', 'Nothing is waiting for approval for this rule.')
+    if (!row.asking.canWithdraw) throw new ApiError(403, 'forbidden', 'Only an owner or the person who asked can withdraw it.')
+    await timbreErrors(() => withdrawCodeRulePromotion(getDb(), c.get('ctx'), rule))
+    return c.json(await listCodeRules(getDb(), c.get('ctx')))
   })
   app.post('/timbre/rules/custom', withContext, async (c) => {
     await timbreOnly(c, 'owner')

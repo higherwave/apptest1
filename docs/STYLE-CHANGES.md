@@ -185,3 +185,9 @@ To undo: restore the previous `--at-panel-aurora` (two radial glows over a 115de
 - **Moved:** the design system's Latest version is at `/timbre/system`. Old links (`/timbre?slot=...`, `?item`, `?pattern`, `?panel`, `?tab`, ...) are sent there, so emails and the Approvals page still work; an approval's link is now `/timbre/system?panel=approval`.
 - **Where:** `src/pages/timbre/HomePage.tsx`, `Home.module.scss`, `PrototypeThumb.tsx` (moved out of the gallery); API `GET /timbre/home` and `GET /timbre/search` (`server/timbre-home.ts`).
 - **Also:** in demo mode the header's "Demo" is a pill badge on the avatar's gray (`.demoBadge` in `src/auth/AccessBar.module.scss`), so the word no longer spills out of a 2rem circle; a signed-in person still sees their picture.
+
+## 2026-12-11: Rules has Prototype checks and Code checks
+- **What:** Harmonic's Rules tab now has two tabs. Prototype checks is what it showed before. Code checks lists the 17 rules a team's repo is checked against in CI, in three groups (Tokens and type, Components, Accessibility), each with its mode tag (Enforce red, Warn warm gray, Off gray), who set it and why, and a blue "Waiting for Engineering" tag while enforcing it is asked for.
+- **Change mode:** a small dialog with three radio buttons under a "Mode" legend and a reason box; moving to enforce says it needs one Engineering approver and the button reads "Ask for approval".
+- **Settings, User Access, Approvals:** a second card, "Rules moved to enforce", with one Engineering stage.
+- **Where:** `src/pages/timbre/CodeRulesPanel.tsx`, `RulesPage.tsx`, `Timbre.module.scss` (`.codeRules`, `.ruleTabs`, `.modeChoices`, `.modeLegend`, `.modeNote`), `src/pages/approvals/DesignSystemApprovals.tsx`.

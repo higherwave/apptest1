@@ -184,3 +184,13 @@
 @media (max-width: 56.25rem) {
   .protoCards { grid-template-columns: minmax(0, 1fr); }
 }
+
+// Code checks' mode dialog (step 3): three radio buttons under one legend, then the reason.
+.modeChoices { display: flex; flex-direction: column; gap: var(--at-space-xs); margin: 0 0 var(--at-space-md); padding: 0; border: 0; }
+.modeLegend { @include tokens.role('label-md'); margin-block-end: var(--at-space-xs); color: var(--at-body); }
+.modeNote { @include tokens.role('body-md'); margin: 0 0 var(--at-space-md); color: var(--at-body); }
+// Code checks: the intro, notices and rule groups, evenly spaced.
+.codeRules { display: flex; flex-direction: column; gap: var(--at-space-lg); }
+.ruleTabs { margin: 0; }
+.rulePanel { padding-block: 0; }
+.noticeWithLink { display: flex; flex-direction: column; gap: var(--at-space-xs); }
