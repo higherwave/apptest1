@@ -6,7 +6,7 @@ import { createApp } from './app.js'
 import { recordingMailer } from './mailer.js'
 import { createDemoDatabase, setApprovers } from './test-utils.js'
 import { getWatch } from './closed-loop.js'
-import { scoreTopic, STRONG } from './topic-links.js'
+import { matchAfterChange, runTopicMatching, scoreTopic, STRONG } from './topic-links.js'
 import { terms } from './pulse-topics.js'
 
 declare global {
@@ -132,6 +132,52 @@ test('with no link made beforehand, the go still finds the strong topic; a proje
   const f = await linksFixture()
   await f.approve()
   assert.deepEqual((await getWatch(f.wdb, f.ws, f.launch.id))!.topics.map((t) => t.id), [f.strong])
+})
+
+// ---- Automatic matching, slice 1: matched at every meaningful moment, without anyone opening the links ----
+const inferred = async (f: { pg: any; project: string }) =>
+  ((await f.pg.query(`select topic_id from core.pulse_project_links where project_id = $1 and origin = 'inferred'`, [f.project])).rows as { topic_id: string }[]).map((r) => r.topic_id)
+
+test('saving a project’s plan matches it to its topics straight away; nobody has to open its links', async () => {
+  const f = await linksFixture()
+  assert.deepEqual(await inferred(f), [], 'nothing is matched before the save')
+  const detail = await (await f.call(f.alex, 'GET', `/projects/${f.project}`)).json()
+  const res = await f.alex.request(`/api/v1/projects/${f.project}/study`, { method: 'PUT', headers: { ...headers, 'if-match': `"${detail.version}"` }, body: JSON.stringify({ name: detail.name, methods: [], description: null }) })
+  assert.equal(res.status, 200)
+  const found = await inferred(f)
+  assert.ok(found.includes(f.strong) && found.includes(f.weak), 'the strong and the weaker topic are suggested')
+  assert.ok(!found.includes(f.other))
+})
+
+test('a new project is matched as it is made', async () => {
+  const f = await linksFixture()
+  const made = await f.call(f.alex, 'POST', '/projects', { name: 'Clinic booking, second round', templateKey: 'blank' })
+  if (made.status !== 201) assert.fail(`project not made: ${made.status} ${JSON.stringify(await made.json())}`)
+  const { id } = await made.json()
+  const rows = (await f.pg.query(`select topic_id from core.pulse_project_links where project_id = $1`, [id])).rows.map((r: any) => r.topic_id)
+  assert.ok(rows.includes(f.strong))
+})
+
+test('the hourly run brings a topic that appeared later to the projects it fits, and leaves a watched project as it was', async () => {
+  const f = await linksFixture()
+  await f.get()
+  const later = await f.topic('Clinic booking reminders')
+  for (const b of ['booking reminders from the clinic never arrive', 'no reminder for clinic booking']) await f.signal(later, 2, 'Contoso Health', 'complaint', b)
+  const run = await runTopicMatching(f.db)
+  assert.equal(run.failed, 0)
+  assert.ok(run.projects >= 1)
+  assert.ok((await inferred(f)).includes(later), 'the new topic reaches the project without anyone opening it')
+
+  await f.approve()
+  const newest = await f.topic('Clinic booking on mobile')
+  for (const b of ['clinic booking on mobile is broken', 'mobile clinic booking fails']) await f.signal(newest, 1, 'Contoso Health', 'complaint', b)
+  await runTopicMatching(f.db)
+  assert.ok(!(await inferred(f)).includes(newest), 'once the launch is watched, its topics stay as they were')
+})
+
+test('a matching failure never fails the save that caused it', async () => {
+  const broken = { query: async () => { throw new Error('down') } } as any
+  await matchAfterChange(broken, 'w', '00000000-0000-0000-0000-000000000000')
 })
 
 // ---- Slice B: the lifecycle thread ----

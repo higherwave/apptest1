@@ -73,11 +73,11 @@ const liveTopics = async (db: Queryable, workspaceId: string): Promise<TopicRow[
  * Finds the topics a project is about and records them as suggestions. A confirmed, added or removed link is never touched; a suggestion is brought up to date, and one that no longer fits is
  * dropped. Does nothing when Pulse is off.
  */
-export async function inferTopicLinks(db: Queryable, workspaceId: string, projectId: string): Promise<void> {
-  if (!(await pulseEnabled(db, workspaceId))) return
+export async function inferTopicLinks(db: Queryable, workspaceId: string, projectId: string, preloaded?: TopicRow[]): Promise<void> {
+  if (!preloaded && !(await pulseEnabled(db, workspaceId))) return
   const words = await projectTerms(db, workspaceId, projectId)
   if (!words.size) return
-  const topics = await liveTopics(db, workspaceId)
+  const topics = preloaded ?? (await liveTopics(db, workspaceId))
   const existing = new Map(((await db.query(`select id, topic_id, state from core.pulse_project_links where workspace_id = $1 and project_id = $2 and topic_id is not null`, [workspaceId, projectId])).rows as { id: string; topic_id: string; state: LinkState }[]).map((r) => [r.topic_id, r]))
   const keep = new Set<string>()
   for (const t of topics) {
@@ -97,10 +97,52 @@ export async function inferTopicLinks(db: Queryable, workspaceId: string, projec
   for (const [topicId, row] of existing) if (row.state === 'suggested' && !keep.has(topicId)) await db.query(`delete from core.pulse_project_links where id = $1 and state = 'suggested'`, [row.id])
 }
 
+const watched = async (db: Queryable, projectId: string) => (await db.query(`select 1 from delivery.launch_watches where project_id = $1`, [projectId])).rows.length > 0
+
+/**
+ * Matching at every meaningful moment (automatic matching, slice 1): called right after a save that changes what a project is about (created, its plan saved, its
+ * research analysed or a theme edited, its requirements published). Never fails or undoes the save: a failure is logged and the hourly run catches up. A project
+ * whose launch is being watched keeps the topics it had (links after launch come later, and only by a person).
+ */
+export async function matchAfterChange(db: Queryable, workspaceId: string, projectId: string | null | undefined): Promise<void> {
+  if (!projectId) return
+  try {
+    if (await watched(db, projectId)) return
+    await inferTopicLinks(db, workspaceId, projectId)
+  } catch (err) {
+    console.error('topic matching failed', err instanceof Error ? err.message : err)
+  }
+}
+
+/**
+ * The hourly run: every project not yet watched, in every workspace with Pulse on, is matched again, so a new or merged topic, or new signals on one, reach the projects
+ * without anyone opening them. Word matching only, so it costs nothing; the topics are read once per workspace. Runs on the owner role (the scheduler acts for no one
+ * workspace), and every query names its workspace. One project's failure never stops the others.
+ */
+export async function runTopicMatching(db: Queryable): Promise<{ workspaces: number; projects: number; failed: number }> {
+  const out = { workspaces: 0, projects: 0, failed: 0 }
+  const spaces = (await db.query(`select workspace_id from core.workspace_features where feature = 'pulse' and enabled`)).rows as { workspace_id: string }[]
+  for (const { workspace_id: ws } of spaces) {
+    out.workspaces++
+    const topics = await liveTopics(db, ws)
+    const projects = (await db.query(`select p.id from core.projects p where p.workspace_id = $1 and not exists (select 1 from delivery.launch_watches w where w.project_id = p.id) order by p.created_at`, [ws])).rows as { id: string }[]
+    for (const p of projects) {
+      try {
+        await inferTopicLinks(db, ws, p.id, topics)
+        out.projects++
+      } catch (err) {
+        out.failed++
+        console.error('topic matching failed', err instanceof Error ? err.message : err)
+      }
+    }
+  }
+  return out
+}
+
 /** The links of a project with what each topic holds now, and the topics a person could add. `infer` brings the suggestions up to date first (only someone who may write does that). */
 export async function listTopicLinks(db: Queryable, workspaceId: string, projectId: string, infer: boolean): Promise<TopicLinks> {
   if (!(await pulseEnabled(db, workspaceId))) return { links: [], available: [], locked: false }
-  const locked = (await db.query(`select 1 from delivery.launch_watches where project_id = $1`, [projectId])).rows.length > 0
+  const locked = await watched(db, projectId)
   if (infer && !locked) await inferTopicLinks(db, workspaceId, projectId)
   const rows = (
     await db.query(
