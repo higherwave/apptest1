@@ -3409,8 +3409,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes a card's owner team or priority. If-Match is the card's version. Needs the token. */
-        patch: operations["updateStory"];
+        patch?: never;
         trace?: never;
     };
     "/integrations/jira": {
@@ -3447,40 +3446,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stories/{id}/move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Moves a card to a column, just before another card there or last. Only that card's row changes (the column is renumbered first if the neighbours are too close). Dropping a card where it already is changes nothing. Recorded for Undo. If-Match is the card's version. Needs the token. */
-        post: operations["moveStory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/stories/{id}/checklist": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Saves the card's checklist (criteria and tasks) as a whole. An item with an id is updated in place, one without is added, one left out is removed. The card's progress bar counts criteria only. If-Match is the card's version. Needs the token. */
-        put: operations["saveChecklist"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/specs/{id}/confluence": {
         parameters: {
             query?: never;
@@ -3493,23 +3458,6 @@ export interface paths {
         put?: never;
         /** Owners and editors. Publishes the published requirements document as one Confluence page: made the first time, updated each time after (changes made in Confluence are replaced). 409 not_published while the document is a draft; 409 not_connected when the workspace has no destination; 502 confluence_* with what Confluence said. Recorded in the audit log. */
         post: operations["sendToConfluence"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/specs/{id}/undo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reverses the last move this person made on the board. 404 nothing_to_undo if there is none; 409 cannot_undo if the card has been moved again since. Needs the token. */
-        post: operations["undoMove"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4141,7 +4089,7 @@ export interface components {
                 title: string;
                 count: number;
             }[];
-            lastMove: {
+            lastMove?: {
                 storyId: string;
                 key: string;
                 title: string;
@@ -6744,7 +6692,7 @@ export interface components {
                 "application/json": components["schemas"]["VersionConflict"];
             };
         };
-        /** @description Every failure uses this envelope. Codes so far: unauthorized, auth_not_configured, db_unavailable, workspace_not_found, unauthenticated, not_invited, email_unverified, already_member, seat_limit, last_owner, not_found, forbidden, invalid_json, validation_failed (with a field), precondition_required, version_conflict, no_transcripts, theme_superseded, spec_published, no_analysis, step_not_ready, steps_not_approved, no_board, nothing_to_undo, cannot_undo, run_in_progress, ai_budget_reached, rate_limited, already_exists, legal_hold, already_held, internal_error. */
+        /** @description Every failure uses this envelope. Codes so far: unauthorized, auth_not_configured, db_unavailable, workspace_not_found, unauthenticated, not_invited, email_unverified, already_member, seat_limit, last_owner, not_found, forbidden, invalid_json, validation_failed (with a field), precondition_required, version_conflict, no_transcripts, theme_superseded, spec_published, no_analysis, step_not_ready, steps_not_approved, no_board, run_in_progress, ai_budget_reached, rate_limited, already_exists, legal_hold, already_held, internal_error. */
         Error: {
             headers: {
                 [name: string]: unknown;
@@ -13377,35 +13325,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    updateStory: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The version the person was looking at (the ETag of the last read), for example "3". */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateStoryRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["StorySaved"];
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-            428: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     getJiraStatus: {
         parameters: {
             query?: never;
@@ -13462,64 +13381,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    moveStory: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The version the person was looking at (the ETag of the last read), for example "3". */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MoveStoryRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["StorySaved"];
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-            428: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    saveChecklist: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The version the person was looking at (the ETag of the last read), for example "3". */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveChecklistRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["StorySaved"];
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-            428: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     getConfluence: {
         parameters: {
             query?: never;
@@ -13570,33 +13431,6 @@ export interface operations {
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
             502: components["responses"]["Error"];
-        };
-    };
-    undoMove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The card, back where it was. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoryDetail"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
         };
     };
     saveTasks: {

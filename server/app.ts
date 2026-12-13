@@ -53,9 +53,9 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, checklistSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, moveStorySchema, patchStorySchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
-  CannotUndo, getBoard, getStory, moveStory, NoBoard, NothingToUndo, patchStory, saveChecklist, StoryNotFound, StoryVersionConflict, undoMove, UnknownChecklistItem,
+  getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
 import { AlreadySent, createTicket, listTickets, NoStory, NotTicketable, RecordFailed } from './tickets.js'
 import { NOT_CONNECTED, type JiraFetch } from './jira.js'
@@ -2200,10 +2200,6 @@ export function createApp(options: AppOptions = {}) {
 
   const storyError = (err: unknown): never => {
     if (err instanceof StoryNotFound) throw new ApiError(404, 'not_found', 'No such story.')
-    if (err instanceof StoryVersionConflict) throw new ApiError(409, 'version_conflict', 'Someone else changed this card since you opened it.', undefined, { current: { version: err.current } })
-    if (err instanceof NothingToUndo) throw new ApiError(404, 'nothing_to_undo', 'There is no move of yours to undo.')
-    if (err instanceof CannotUndo) throw new ApiError(409, 'cannot_undo', 'That card has been moved again since, so the move cannot be undone.')
-    if (err instanceof UnknownChecklistItem) throw new ApiError(422, 'validation_failed', 'That checklist item does not belong to this card.', 'items')
     throw err
   }
 
@@ -2213,7 +2209,7 @@ export function createApp(options: AppOptions = {}) {
     if (!(await getProjectDetail(getDb(), ctx.workspaceId, id))) throw new ApiError(404, 'not_found', 'No such project.')
     let board
     try {
-      board = await getBoard(getDb(), ctx.workspaceId, id, ctx.anonymous ? null : ctx.userId)
+      board = await getBoard(getDb(), ctx.workspaceId, id)
     } catch (err) {
       if (err instanceof NoBoard) throw new ApiError(404, 'no_board', 'There is no board yet. Publish a requirements document to create one.')
       throw err
@@ -2653,26 +2649,6 @@ export function createApp(options: AppOptions = {}) {
     return c.json(story)
   })
 
-  // A card action carries the version of that card, so two people changing the same card cannot both succeed.
-  const storyAction = async (c: Context, schema: Parameters<typeof parseBody>[0], run: (id: string, expected: number, input: any) => Promise<void>) => {
-    requireEditor(c)
-    const id = storyId(c)
-    const expected = expectedVersion(c)
-    const input = parseBody(schema, await readJson(c))
-    try {
-      await run(id, expected, input)
-    } catch (err) {
-      return storyError(err)
-    }
-    const story = await storyDetail(c, id)
-    c.header('Cache-Control', 'no-store')
-    c.header('ETag', `"${story.version}"`)
-    return c.json(story)
-  }
-  app.post('/stories/:id/move', withContext, (c) => storyAction(c, moveStorySchema, (id, v, input) => moveStory(getDb(), c.get('ctx'), id, v, { status: input.status, beforeId: input.beforeId })))
-  app.patch('/stories/:id', withContext, (c) => storyAction(c, patchStorySchema, (id, v, input) => patchStory(getDb(), c.get('ctx'), id, v, input)))
-  app.put('/stories/:id/checklist', withContext, (c) => storyAction(c, checklistSchema, (id, v, input) => saveChecklist(getDb(), c.get('ctx'), id, v, input.items)))
-
   // What the Create ticket dialog offers: the connected Jira project's issue types, priorities and people (nothing to offer while it is simulated).
   app.get('/integrations/jira', withContext, async (c) => {
     requireEditor(c)
@@ -2720,19 +2696,6 @@ export function createApp(options: AppOptions = {}) {
     const base = await baseUrlFor(getDb(), env, ctx.workspaceId)
     c.header('Cache-Control', 'no-store')
     return c.json(await sendRequirements(getDb(), ctx, id, cf, { appName: 'Signal Flow', sourceUrl: (projectId) => (base ? `${base}/projects/${projectId}/requirements` : null) }))
-  })
-
-  app.post('/specs/:id/undo', withContext, async (c) => {
-    requireEditor(c)
-    let id: string
-    try {
-      id = await undoMove(getDb(), c.get('ctx'), specId(c))
-    } catch (err) {
-      return storyError(err)
-    }
-    const story = await storyDetail(c, id)
-    c.header('Cache-Control', 'no-store')
-    return c.json(story)
   })
 
   app.put('/projects/:id/tasks', withContext, (c) => save(c, saveTasksSchema, (id, v, input) => saveTasks(getDb(), c.get('ctx'), id, v, input)))
