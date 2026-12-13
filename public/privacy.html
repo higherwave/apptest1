@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Privacy Policy – {{appName}}</title>
-  <meta name="description" content="How {{appName}}, a development, testing, and demonstration environment, handles information, including Google Sign-In." />
+  <meta name="description" content="How {{appName}} and its companion apps, a development, testing, and demonstration environment, handle information, including sign-in." />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
   <link rel="shortcut icon" href="/favicon.ico" />
@@ -29,18 +29,25 @@
 <main>
   <nav><img src="/logo.png" alt="" width="24" height="24" /><a href="/about">{{appName}}</a> · <a href="/projects">Open the app</a></nav>
   <h1>Privacy Policy</h1>
-  <p class="meta">{{appName}} · Last updated November 2, 2026</p>
+  <p class="meta">{{appName}} · Last updated December 12, 2026</p>
 
   <div class="notice">
-    <p>Welcome to {{appName}}. This website is a development, testing, and demonstration environment used solely to showcase technical features and test functionality, including user authentication via Google Sign-In.</p>
+    <p>Welcome to {{appName}} and its companion apps, Pulse, Resonance and Harmonic. This website is a development, testing, and demonstration environment used solely to showcase technical features and test functionality, including user sign-in with Google or an organization’s single sign-on.</p>
     <p>Because this is a testing environment, please do not use real personal data, sensitive information, or production credentials when interacting with this site.</p>
   </div>
 
   <h2>Who runs this site</h2>
-  <p>{{appName}} is run by {{orgName}} ({{orgDomain}}) as a private, invitation-only demonstration of a research-to-requirements tool. It is not a commercial service, and it is shared only with people who have been invited. Questions about this policy can be sent to <a href="mailto:{{contactEmail}}">{{contactEmail}}</a>.</p>
+  <p>{{appName}} is run by {{orgName}} ({{orgDomain}}) as a private, invitation-only demonstration of tools for product teams. It is not a commercial service, and it is shared only with people who have been invited. Questions about this policy can be sent to <a href="mailto:{{contactEmail}}">{{contactEmail}}</a>.</p>
 
-  <h2>What {{appName}} is, and why it handles information</h2>
-  <p>{{appName}} lets a team plan a research study, upload interview transcripts, review the themes found in them, and turn those themes into requirements and stories. To keep the demonstration limited to invited people, signing in is done with a Google account.</p>
+  <h2>What the apps are, and why they handle information</h2>
+  <p>Four apps share one sign-in and one set of data. This policy covers all of them, and "{{appName}}" below means all four.</p>
+  <ul>
+    <li><strong>Pulse</strong> gathers what customers say in the places a team connects and groups it into topics.</li>
+    <li><strong>{{appName}}</strong> takes a research study from interview transcripts to themes, requirements, stories and a signed-off launch.</li>
+    <li><strong>Resonance</strong> shows how each launch turned out, with a case study for what worked.</li>
+    <li><strong>Harmonic</strong> keeps a team’s design system, checks pages and code against its rules, and collects prototypes.</li>
+  </ul>
+  <p>To keep the demonstration limited to invited people, signing in is done with a Google account or an organization’s single sign-on. With single sign-on, your organization’s sign-in service gives the app your name, your email address and, where it is set up to, the groups that decide your role and team.</p>
 
   <h2>Information we receive from Google when you sign in</h2>
   <p>When you choose "Continue with Google", Google shares these basic profile details with {{appName}}:</p>
@@ -53,7 +60,7 @@
 
   <h2>How we use that information</h2>
   <ul>
-    <li>To check that your email address has been invited, and to give you the access level (owner, editor, or viewer) that was set for it.</li>
+    <li>To check that your email address is allowed to sign in, and to give you the access level (owner, editor, or viewer) that was set for it.</li>
     <li>To show your name and role in the app, and to record who made a change.</li>
     <li>To keep you signed in for the length of your session.</li>
   </ul>
@@ -73,16 +80,22 @@
     <li><strong>Matching themes.</strong> To avoid listing the same problem twice across projects, the app sends the title, a short description, and the suggested opportunity of each new theme, together with the titles of the themes already shared across projects, and the name of the experience category each belongs to when it has one. The same details are sent when the app compares shared themes to find ones that say the same thing. No transcript text is sent for this.</li>
     <li><strong>Sorting customer signals (Pulse).</strong> To group customer signals into topics, name the topics, and say what kind each signal is (a complaint, a request, a question, praise or other), the app sends the text of the signals being sorted, with the channel each came from (call notes, Slack, Salesforce opportunity notes or HubSpot support tickets, depending on what your team has connected), and the titles and a few example signals of the topics that already exist. The names of people and accounts, Salesforce amounts and ARR, and links are not sent. Names that someone typed inside the text of a signal are not removed, so connect only channels where customer feedback is written. The counts, scores and dollar figures on topics are always calculated by the app from the signals, never written by the model, and a topic you rename, merge, split or dismiss stays as you set it. The Topics page says whether an AI model or the simulated grouping formed the topics.</li>
   </ul>
-  <p>Before anything is sent, the app removes email addresses and phone numbers and, for transcripts, replaces speaker names with labels such as P1 and removes participant names it recognizes; file names are not sent. Your name, email address, and profile picture from Google are never sent to an AI service. Per Anthropic's API terms, Anthropic keeps this input and the model's output for 30 days by default for safety and security purposes. {{appName}} has not joined any Anthropic program that shares data for model improvement. When AI is switched off, or its monthly budget or credit is used up, the app uses a simulated keyword version of these steps and nothing is sent to an AI service. Because this is a testing environment, please enter only made-up or sample data.</p>
+  <p>Before anything is sent, the app removes email addresses and phone numbers and, for transcripts, replaces speaker names with labels such as P1 and removes participant names it recognizes; file names are not sent. Your name, email address, and profile picture from sign-in are never sent to an AI service. Per Anthropic's API terms, Anthropic keeps this input and the model's output for 30 days by default for safety and security purposes. {{appName}} has not joined any Anthropic program that shares data for model improvement. When AI is switched off, or its monthly budget or credit is used up, the app uses a simulated keyword version of these steps and nothing is sent to an AI service. Because this is a testing environment, please enter only made-up or sample data.</p>
+
+  <h2>Customer feedback sources (Pulse)</h2>
+  <p>Pulse reads only what an owner or editor connects or adds: the messages in chosen Slack channels, opportunity notes and account revenue from Salesforce (read only, nothing is written back), support tickets and their company names from HubSpot, and call notes that someone types or uploads. These are stored with the source they came from. A connection’s access token is stored encrypted, and an owner can remove it.</p>
+
+  <h2>Email</h2>
+  <p>Reminders, approval requests, decisions and summaries are sent by email through Microsoft (Microsoft 365). Microsoft receives the recipient’s address, the subject and the message. A person can turn off the optional emails in Settings, Notifications, or with the link in the email.</p>
+
+  <h2>Design system, prototypes and code checks (Harmonic)</h2>
+  <p>Harmonic stores the design system a team builds or imports, its rules, and the prototypes added to the gallery. To check a prototype or take its picture, our server opens the link on our own systems. When a team connects a code repository, the check runs on their side and sends back results only, never the code: the repository name, branch, commit, pull request number, file paths, line numbers and the names of the rules.</p>
 
   <h2>Slack</h2>
-  <p>When a Slack connection is set up and a team has chosen a channel for its launches, the app posts to that channel in {{orgName}}’s Slack workspace (Slack, slack.com): the launch’s name, team, target date and owner’s name with a link to it, and then, in a thread under that message, short notes when answers are asked for, when a step is answered (the step, the answer, who gave it and the reason they wrote) and when the final decision is made. Anyone in that channel can read these. Nothing is read back from Slack, and approvals are given only in the app. Without a Slack connection, or for a team with no channel, nothing is sent. Because this is a testing environment, please enter only made-up or sample data.</p>
+  <p>When a Slack connection is set up and a team has chosen a channel for its launches, the app posts to that channel in {{orgName}}’s Slack workspace (Slack, slack.com): the launch’s name, team, target date and owner’s name with a link to it, and then, in a thread under that message, short notes when answers are asked for, when a step is answered (the step, the answer, who gave it and the reason they wrote) and when the final decision is made. Anyone in that channel can read these. The app reads channel messages only for the channels chosen as Pulse sources. A person who has connected their Slack account also gets approval requests as direct messages. Without a Slack connection, or for a team with no channel, nothing is sent. Because this is a testing environment, please enter only made-up or sample data.</p>
 
   <h2>Answering from Slack</h2>
-  <p>A person can connect their Slack account to their account here with a one-time code, so that a button on a launch’s Slack thread records their answer as them. Slack sends the app the Slack user’s id, the workspace id and what the person typed in the answer form (the reason, or a link and its title), signed so the app can tell it came from Slack; the app keeps the Slack user id with the connection and the answer or link in the launch record. The app does not read channel messages: it sees a message only when a person chooses “Add link as evidence” on it, and then only the link they confirm. Because this is a testing environment, please enter only made-up or sample data.</p>
-
-  <h2>Following a launch</h2>
-  <p>An editor can add colleagues to follow a launch and share an early digest with them. The digest is built from the project’s own data without any AI rewriting: the themes the research found, a few customer quotes as they were said (never with the speaker’s name), and the plain-language brief. It is sent by email to the followers and, if the team has a Slack channel, posted in the launch’s Slack thread, where everyone in that channel can read it. A follower gets the digest and brief only, not access to the research. Because this is a testing environment, please enter only made-up or sample data.</p>
+  <p>A person can connect their Slack account to their account here with a one-time code, so that a button on a launch’s Slack thread records their answer as them. Slack sends the app the Slack user’s id, the workspace id and what the person typed in the answer form (the reason, or a link and its title), signed so the app can tell it came from Slack; the app keeps the Slack user id with the connection and the answer or link in the launch record. For launches, the app sees a message only when a person chooses “Add link as evidence” on it, and then only the link they confirm. Because this is a testing environment, please enter only made-up or sample data.</p>
 
   <h2>Jira tickets</h2>
   <p>When an editor chooses Create Jira ticket and a Jira connection is set up, the app sends what is shown in that dialog (the summary, description, issue type, priority, labels and, if chosen, the assignee) to {{orgName}}’s Jira site (Atlassian, atlassian.com), where it becomes an issue. Nothing is sent until an editor confirms the dialog, and the description is the requirement as written in the app, with a link back to it. Without a Jira connection the ticket is only recorded here and nothing is sent. Because this is a testing environment, please enter only made-up or sample data.</p>
@@ -93,7 +106,7 @@
   <p>{{appName}} sets one first-party cookie, a session cookie (named like <code>better-auth.session_token</code>), that keeps you signed in for up to seven days or until you sign out. It is needed for sign-in to work. We do not use advertising or analytics cookies.</p>
 
   <h2>Where information is stored, and who else handles it</h2>
-  <p>The information above is stored in a Postgres database hosted by Neon (in the United States). The site is hosted by Vercel, which may keep ordinary server logs, such as IP addresses and requests, as part of hosting. Google provides the sign-in service, and Anthropic handles transcript text, research summaries and the text of customer signals when the AI features are on (see above). These providers handle information only to run the service for us. We do not share your information with anyone else, except if the law requires it.</p>
+  <p>The information above is stored in a Postgres database hosted by Neon (in the United States). The site is hosted by Vercel, which may keep ordinary server logs, such as IP addresses and requests, as part of hosting. Google or your organization provides the sign-in service, Microsoft delivers email, and Anthropic handles transcript text, research summaries and the text of customer signals when the AI features are on (see above). Slack, Atlassian, Salesforce and HubSpot are involved only where a team connects them. These providers handle information only to run the service for us. We do not share your information with anyone else, except if the law requires it.</p>
 
   <h2>How long we keep it, and how to have it removed</h2>
   <p>Because this is a testing environment, we keep information only while the environment exists, and it may be reset or deleted at any time without notice. An owner can remove your access on the Members page, which also ends your session. To have your name, email address, and sign-in record deleted, email <a href="mailto:{{contactEmail}}">{{contactEmail}}</a> and we will remove them. You can also withdraw {{appName}}'s access to your Google account at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
