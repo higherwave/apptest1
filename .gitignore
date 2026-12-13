@@ -27,3 +27,6 @@ e2e/failure.png
 # Test failure screenshots, and the design handoff folder (source material, not part of the app)
 e2e/failure*.png
 design-handoff/
+
+# TypeScript build cache
+*.tsbuildinfo
