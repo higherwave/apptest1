@@ -1,4 +1,4 @@
-import { addressedLabel } from './addressed'
+import { addressedLabel, addressedTag } from './addressed'
 import { Fragment, useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp, Information } from '@carbon/icons-react'
 import { Button, Checkbox, Tab, TabList, TabPanel, TabPanels, Tabs, InlineNotification, Modal, OverflowMenu, RadioButton, OverflowMenuItem, Select, SelectItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextArea, TextInput } from '@carbon/react'
@@ -20,6 +20,7 @@ import styles from './TopicsPage.module.scss'
 
 /** Top Priorities shows this many topics; All Topics has them all. */
 const TOP_N = 6
+const STANDING = { active: 0, quiet: 1, resolved: 2 } as const
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 // "claude-sonnet-5-5" reads as "Claude Sonnet 5.5".
 const modelName = (id: string | null) => {
@@ -64,11 +65,12 @@ export function TopicsPage() {
   const orderedTopics = list
     ? [...list.topics].sort((a, b) => {
         const by = rankBy === 'arr' && hasArr ? (b.arr ?? 0) - (a.arr ?? 0) : rankBy === 'play' && hasPlay ? playOf(b) - playOf(a) : 0
-        return by || a.rank - b.rank
+        // One list for both tabs: active topics first, then quiet ones, then resolved ones (the server's rank already is in that order); "Rank by" reorders within each.
+        return STANDING[a.standing] - STANDING[b.standing] || by || a.rank - b.rank
       })
     : []
-  // Top Priorities leaves out quiet topics (nothing heard for about two months) and topics a launch has addressed (they are watched, not new work); both stay in All Topics.
-  const topPriorities = orderedTopics.filter((t) => !t.quiet && !t.addressed).slice(0, TOP_N)
+  // Top Priorities is the top of that list: when a topic leaves, the next one moves up, so it is empty only when there are no topics at all.
+  const topPriorities = orderedTopics.slice(0, TOP_N)
   // Owners and editors change things; a member who was only given view sees the topics, quotes and numbers.
   const canStart = me.data.features.pulseEdit
   // Anyone who can see Pulse can pick topics and look at what a project would start from; only an editor can create it, add notes, rename, merge or dismiss.
@@ -146,9 +148,7 @@ export function TopicsPage() {
             <TabPanel className={styles.tabPanel}>
               {tab === 0 && (
                 <>
-                  {topPriorities.length === 0 ? (
-                    <p className={styles.text} data-testid="top-empty">Nothing has been heard about any topic lately, so no topic is a priority right now. Every topic is in All Topics.</p>
-                  ) : (
+                  {topPriorities.length > 0 && (
                     <TopPriorities rankBar={rankBarFor(true)} allTopics={list.topics} topics={topPriorities} ordered={topPriorities} hasArr={hasArr} canStart={canStart} selected={selected} onToggle={toggle} onDismiss={setDismissing} unsorted={list.unsorted} />
                   )}
                 </>
@@ -223,7 +223,7 @@ export function TopicsPage() {
                                     </Tag>
                                   )}
                                   {t.addressed && (
-                                    <Tag type="green" size="sm" data-testid={`addressed-${t.id}`}>
+                                    <Tag type={addressedTag(t.addressed)} size="sm" data-testid={`addressed-${t.id}`}>
                                       {addressedLabel(t.addressed)}
                                     </Tag>
                                   )}

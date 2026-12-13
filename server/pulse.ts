@@ -15,6 +15,7 @@ import type { SalesforceClient } from './salesforce.js'
 import type { HubspotClient } from './hubspot.js'
 import { callAiWithFallback, simulatedProvider, type Ai } from './ai.js'
 import { MAX_SIGNALS_PER_CALL, type PulseGroupInput, type PulseGroupOutput } from './ai-pulse-topics.js'
+import { PRIORITY_WEIGHT, topicReadings, type TopicStatus } from './topic-verdicts.js'
 import { CHANNELS, CHANNEL_LABEL, DEFAULT_WEIGHTS, isChannel, playStats, topicStats, type Channel, type InPlay, type TopicStats } from './pulse-topics.js'
 
 export { CHANNELS, isChannel, type Channel }
@@ -278,14 +279,22 @@ export type Topic = TopicStats & {
   inPlay: InPlay | null
   projects: { id: string; name: string }[]
   researched: { id: string; title: string }[]
-  /** Set once a launch that came from this topic has its final go: the topic is addressed, and new signals about it are watched (server/closed-loop.ts), not new work. */
+  /** Set once a launch that came from this topic has its final go. What customers say about THIS topic since then (server/topic-verdicts.ts) sets how much it counts toward its rank. */
   addressed: Addressed | null
+  /** The score as it counts toward the rank: the score, times 1.5 when it got worse after its launch, times 0.5 when it is improving or resolved. */
+  priority: number
+  /** Where it sits in the one ranked list both tabs show: active topics first, then quiet ones (nothing heard for about two months), then ones a launch resolved. */
+  standing: 'active' | 'quiet' | 'resolved'
   /** The accounts behind the topic's signals, each once, with how many signals named it and its ARR when found in Salesforce. */
   accounts: { name: string; signals: number; arr: number | null }[]
 }
-export type Addressed = { launchId: string; launchName: string; projectId: string; startedOn: string; /** What customers say now (the watch's latest verdict), or null before the first reading. */ verdict: string | null }
-/** A topic that competes for attention: not quiet and not already addressed by a launch. What Top Priorities, the alerts and the digest are built from. */
-export const competing = (t: Pick<Topic, 'quiet' | 'addressed'>) => !t.quiet && !t.addressed
+export type Addressed = { launchId: string; launchName: string; projectId: string; startedOn: string; /** This topic's own verdict since the go. */ verdict: string; status: TopicStatus; reason: string }
+/** A topic that competes for attention: neither quiet nor resolved. */
+export const competing = (t: Pick<Topic, 'standing'>) => t.standing === 'active'
+/** How many topics Top Priorities shows. The list is already ranked, so they are its first ones: when a topic leaves, the next moves up. */
+export const TOP_N = 6
+export const topPriorities = <T extends Pick<Topic, 'id'>>(topics: T[]): T[] => topics.slice(0, TOP_N)
+const STANDING_ORDER = { active: 0, quiet: 1, resolved: 2 } as const
 
 export type TopicList = {
   topics: Topic[]
@@ -471,20 +480,30 @@ export async function listTopics(db: Queryable, ctx: RequestContext, today: Date
       }
     })
     .filter((t) => t.signals > 0)
-    .sort((a, b) => b.score - a.score || b.signals - a.signals || a.title.localeCompare(b.title))
   const links = await linksFor(db, ws, topics)
-  // A topic a launch came from, once that launch has its final go, is addressed. The watch holds the topic ids as they were at the go.
+  // A topic a launch came from, once that launch has its final go, is addressed, and judged on its own from what customers say about it since. The watch holds the topic ids as they were at the go.
   const watches = (
     await db.query(
-      `select w.launch_id, w.project_id, w.topics, to_char(w.started_on, 'YYYY-MM-DD') as started_on, l.name,
-              (select c.verdict from delivery.launch_watch_checks c where c.watch_id = w.id order by c.checked_on desc limit 1) as verdict
+      `select w.launch_id, w.project_id, w.topics, to_char(w.started_on, 'YYYY-MM-DD') as started_on, w.scope, w.words, w.rollout, l.name
          from delivery.launch_watches w join delivery.launches l on l.id = w.launch_id where w.workspace_id = $1 order by w.started_on`,
       [ws],
     )
   ).rows
+  const readings = await topicReadings(db, ws, watches.map((w) => ({ launchId: w.launch_id, startedOn: w.started_on, topics: w.topics ?? [], scope: w.scope ?? 'topic', words: w.words ?? [], rollout: Array.isArray(w.rollout) ? w.rollout : null })), today.toISOString().slice(0, 10))
+  const byLaunch = new Map(watches.map((w) => [w.launch_id as string, w]))
   const addressed = new Map<string, Addressed>()
-  for (const w of watches) for (const t of (w.topics ?? []) as { id: string }[]) addressed.set(t.id, { launchId: w.launch_id, launchName: w.name, projectId: w.project_id, startedOn: w.started_on, verdict: w.verdict ?? null })
-  const ranked: Topic[] = topics.map(({ bodies: _bodies, ...t }, i) => ({ ...t, rank: i + 1, projects: links.get(t.id)?.projects ?? [], researched: links.get(t.id)?.researched ?? [], addressed: addressed.get(t.id) ?? null }))
+  for (const [topicId, r] of readings) {
+    const w = byLaunch.get(r.launchId)!
+    addressed.set(topicId, { launchId: w.launch_id, launchName: w.name, projectId: w.project_id, startedOn: w.started_on, verdict: r.verdict, status: r.status, reason: r.reason })
+  }
+  const ranked: Topic[] = topics
+    .map(({ bodies: _bodies, ...t }) => {
+      const a = addressed.get(t.id) ?? null
+      const standing: Topic['standing'] = a?.status === 'resolved' ? 'resolved' : t.quiet ? 'quiet' : 'active'
+      return { ...t, rank: 0, projects: links.get(t.id)?.projects ?? [], researched: links.get(t.id)?.researched ?? [], addressed: a, priority: Math.round(t.score * (a ? PRIORITY_WEIGHT[a.status] : 1) * 100) / 100, standing }
+    })
+    .sort((a, b) => STANDING_ORDER[a.standing] - STANDING_ORDER[b.standing] || b.priority - a.priority || b.signals - a.signals || a.title.localeCompare(b.title))
+    .map((t, i) => ({ ...t, rank: i + 1 }))
   const state = (await db.query(`select updated_at, grouped_by, grouped_model, grouped_fallback, grouped_at from core.pulse_state where workspace_id = $1`, [ws])).rows[0]
   const counts = (
     await db.query(

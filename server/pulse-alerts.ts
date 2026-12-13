@@ -1,6 +1,6 @@
 // Pulse alerts, by email. EVENT-DRIVEN: a message goes out when a topic ENTERS one of these states, not while it stays there.
 //
-//   top           the topic is among the Top Priorities (the page's list: not quiet, first TOP_N by rank)
+//   top           the topic is among the Top Priorities (the page's list: the first TOP_N of the one ranked list)
 //   rising        more signals in the last two weeks than in the two before, with at least RISING_MIN signals in all
 //   arr           the ARR of the accounts behind the topic reaches PULSE_ALERT_ARR (default 250,000); only where Salesforce accounts have been copied
 //   unresearched  the topic is in the Top Priorities and nothing in Signal Flow covers it (no project started from it, no platform theme)
@@ -18,12 +18,12 @@ import type { Db, Env } from './db.js'
 import type { Mailer } from './mailer.js'
 import { holdReason } from './launch-notices.js'
 import { PULSE_ALERT, unsubscribeLink } from './notifications.js'
-import { competing, listTopics, pulseEnabled, type Topic } from './pulse.js'
+import { competing, listTopics, pulseEnabled, topPriorities, type Topic } from './pulse.js'
 import { baseUrlFor } from './workspace-urls.js'
 import type { RequestContext } from './context.js'
 
 export type Condition = 'top' | 'rising' | 'arr' | 'unresearched'
-export const TOP_N = 6
+export { TOP_N } from './pulse.js'
 export const RISING_MIN = 3
 export const DEFAULT_ARR = 250_000
 export const ALERT_COOLDOWN_DAYS = 14
@@ -35,12 +35,14 @@ export const arrThreshold = (env: Env): number => {
 
 /** Which states each topic is in now. The Top Priorities list is built the way the page builds it, so an alert never names a topic the page does not show there. */
 export function conditionsNow(topics: Topic[], arrAtLeast: number): Map<string, Condition[]> {
-  const top = new Set(topics.filter(competing).slice(0, TOP_N).map((t) => t.id))
+  const top = new Set(topPriorities(topics).map((t) => t.id))
   const out = new Map<string, Condition[]>()
   for (const t of topics) {
     const c: Condition[] = []
-    // A topic a launch has addressed raises no alert: what customers say about it is watched, and a worse verdict is announced with the launch.
-    if (t.addressed) { out.set(t.id, c); continue }
+    // A topic a launch addressed is quiet while that is being watched, improving or resolved; once customers say it is not fixed (no change, or worse) it alerts like any other.
+    // A quiet or resolved topic that fills a gap in Top Priorities raises nothing either.
+    const settled = t.addressed && !['still_raised', 'worse'].includes(t.addressed.status)
+    if (settled || !competing(t)) { out.set(t.id, c); continue }
     if (top.has(t.id)) c.push('top')
     if (t.trend === 'rising' && t.signals >= RISING_MIN) c.push('rising')
     if (t.arr !== null && t.arr >= arrAtLeast) c.push('arr')
@@ -201,7 +203,7 @@ export type TestOutcome = 'sent' | 'no_topics' | 'not_configured' | 'held' | 'fa
 export async function sendTestAlert(deps: Deps, who: { workspaceId: string; userId: string; email: string; name: string }): Promise<{ outcome: TestOutcome; error?: string }> {
   if (!deps.mailer.live) return { outcome: 'not_configured' }
   const topics = (await listTopics(deps.db.inWorkspace(who.workspaceId), { workspaceId: who.workspaceId } as RequestContext, deps.now ?? new Date())).topics
-  const t = topics.find(competing)
+  const t = topics.find(competing) ?? topics[0]
   if (!t) return { outcome: 'no_topics' }
   if (holdReason(deps.env, who.email)) return { outcome: 'held' }
   const base = await baseUrlFor(deps.db, deps.env, who.workspaceId)

@@ -25,6 +25,12 @@ export function Why({ topic }: { topic: PulseTopic }) {
           <dt>Score</dt>
           <dd>{topic.score}</dd>
         </div>
+        {topic.priority !== topic.score && (
+          <div className={styles.sumTotal} data-testid={`why-priority-${topic.id}`}>
+            <dt>{topic.priority > topic.score ? 'Worse since its launch: × 1.5' : 'Quieter since its launch: × 0.5'}</dt>
+            <dd>{topic.priority}</dd>
+          </div>
+        )}
       </dl>
     </div>
   )

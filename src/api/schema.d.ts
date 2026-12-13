@@ -4951,20 +4951,34 @@ export interface components {
             };
         };
         PulseTopic: {
-            /** @description Set once a launch that came from this topic has its final go. The topic then leaves Top Priorities, the alerts and the digest, and what customers say about it is watched (the launch's verdict), not treated as new work. */
+            /** @description Set once a launch that came from this topic has its final go. The topic stays in the list and is judged on its own from what the accounts that raised it say since: status watching (too early or not enough signal) and still_raised (no change) keep its rank, worse counts 1.5 times, improving counts half, and resolved (improving at the 90-day review and still improving) moves it to the end of the list. */
             addressed: null | {
                 launchId: string;
                 launchName: string;
                 projectId: string;
                 startedOn: string;
-                /** @enum {string|null} */
-                verdict: "improving" | "no_change" | "worse" | "too_early" | "not_enough_signal" | null;
+                /**
+                 * @description This topic’s own verdict since the go.
+                 * @enum {string}
+                 */
+                verdict: "improving" | "no_change" | "worse" | "too_early" | "not_enough_signal";
+                /** @enum {string} */
+                status: "watching" | "still_raised" | "worse" | "improving" | "resolved";
+                /** @description The verdict in a sentence, with the counts behind it. */
+                reason: string;
             };
+            /** @description The score as it counts toward the rank (times 1.5 when worse since its launch, times 0.5 when improving or resolved). */
+            priority: number;
+            /**
+             * @description The list is active topics first, then quiet ones, then resolved ones; Top Priorities is its first six.
+             * @enum {string}
+             */
+            standing: "active" | "quiet" | "resolved";
             id: string;
             title: string;
             /** @description A person renamed, merged or split it: the daily regrouping leaves it alone. */
             edited: boolean;
-            /** @description 1 is the highest score. */
+            /** @description Place in the one ranked list (1 is first): by standing, then priority. */
             rank: number;
             signals: number;
             /** @description Kept signals per channel; a channel with none is left out. */

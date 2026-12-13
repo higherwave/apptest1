@@ -36,10 +36,10 @@ export const addDays = (d: string, n: number) => {
   return day(x)
 }
 
-type SignalRow = { id: string; on: string; account: string | null; topicId: string | null; body: string }
+export type SignalRow = { id: string; on: string; account: string | null; topicId: string | null; body: string }
 
 /** Problem signals (kept, not praise) dated from `from` up to but not including `to`, each with the topic it is in. */
-async function problemSignals(db: Queryable, workspaceId: string, from: string, to: string): Promise<SignalRow[]> {
+export async function problemSignals(db: Queryable, workspaceId: string, from: string, to: string): Promise<SignalRow[]> {
   const rows = (
     await db.query(
       `select s.id, to_char(coalesce(s.occurred_on, s.created_at::date), 'YYYY-MM-DD') as day, s.account, s.body, ts.topic_id

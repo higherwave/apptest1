@@ -472,7 +472,7 @@ try {
   await page.waitForSelector('[data-testid="quote"]', { timeout: 10000 })
   ok('a topic page labels the quotes from tickets HubSpot Support, and has no link to open the source: not everyone can open the tools behind it', await page.evaluate(() => /HubSpot Support/.test(document.querySelector('[data-testid="topic-quotes"]').innerText) && !/Open the source/.test(document.body.innerText) && ![...document.querySelectorAll('a')].some((a) => /hubspot\.com|salesforce\.com|slack\.com/.test(a.href))))
 
-  // A topic nothing has been heard about for over two months is Quiet: it leaves Top Priorities and stays in All Topics.
+  // A topic nothing has been heard about for over two months is Quiet: it goes after every active topic, so it is in Top Priorities only to fill a place no active topic takes.
   for (const body of ['New admins take weeks to finish onboarding because the setup steps are unclear.', 'Our onboarding checklist leaves the integrations step for last and nobody completes it.']) await api('POST', '/pulse/signals', { body, channel: 'call_notes', account: 'Umbrella', occurredOn: new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10) })
   await api('POST', '/pulse/topics/update', {})
   const quietTopic = (await api('GET', '/pulse/topics')).topics.find((t) => t.quiet)
@@ -482,7 +482,12 @@ try {
   ok('All Topics still lists it, tagged Quiet', await page.evaluate((id) => /Quiet/.test(document.querySelector(`[data-testid="trend-${id}"]`)?.innerText ?? ''), quietTopic.id))
   await page.goto(`${BASE}/pulse`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="top-priorities"]', { timeout: 10000 })
-  ok('Top Priorities leaves it out', await page.evaluate((id) => !document.querySelector(`[data-testid="card-${id}"]`) && !document.querySelector(`[data-testid="bubble-${id}"]`), quietTopic.id))
+  const active = (await api('GET', '/pulse/topics')).topics.filter((t) => t.standing === 'active').length
+  ok('Top Priorities shows it only when fewer than six topics are active, and then after all of them', await page.evaluate((id, active) => {
+    const cards = [...document.querySelectorAll('[data-testid^="card-"][data-rank]')].map((c) => c.dataset.testid)
+    const at = cards.indexOf(`card-${id}`)
+    return active >= 6 ? at === -1 && !document.querySelector(`[data-testid="bubble-${id}"]`) : at === -1 ? cards.length === 6 : at >= active
+  }, quietTopic.id, active), `${active} active`)
 
   // Top Priorities shows at most six topics; dismissing a topic asks first, hides it for everyone, and it returns after three new signals.
   await page.evaluate(() => sessionStorage.removeItem('signalflow.pulse.selection'))

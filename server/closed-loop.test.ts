@@ -337,7 +337,7 @@ test('a person who switched launch results off gets no email about a verdict, bu
   assert.ok(link.includes('k=launch.verdict'))
 })
 
-test('a topic a launch has addressed is flagged, leaves Top Priorities’ alerts, and shows what customers say; other topics are untouched', async () => {
+test('a topic a launch has addressed stays in Top Priorities, watching, with no alert; other topics are untouched', async () => {
   const f = await fixture()
   await f.call(f.owner, 'PUT', '/pulse/preview', { enabled: true })
   const t = await f.topic('Trust in the health score')
@@ -345,20 +345,24 @@ test('a topic a launch has addressed is flagged, leaves Top Priorities’ alerts
   await f.link(t)
   for (let i = 0; i < 6; i++) await f.signal(t, 3 + i, ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail'][i % 3])
   for (let i = 0; i < 4; i++) await f.signal(other, 2 + i, ['Tailspin Travel', 'Adventure Works'][i % 2])
-  const topics = async () => ((await (await f.call(f.owner, 'GET', '/pulse/topics')).json()) as any).topics as any[]
+  const listed = async () => (await (await f.call(f.owner, 'GET', '/pulse/topics')).json()) as any
+  const topics = async () => (await listed()).topics as any[]
   assert.equal((await topics()).find((x) => x.id === t).addressed, null, 'not addressed before the launch')
+  const rankBefore = (await topics()).find((x) => x.id === t).rank
   await f.approve()
   const list = await topics()
-  const a = list.find((x) => x.id === t).addressed
-  assert.deepEqual([a.launchName, a.startedOn, a.verdict], ['Health score release', new Date().toISOString().slice(0, 10), null])
+  const mine = list.find((x) => x.id === t)
+  const a = mine.addressed
+  assert.deepEqual([a.launchName, a.startedOn, a.verdict, a.status], ['Health score release', new Date().toISOString().slice(0, 10), 'too_early', 'watching'], 'its own verdict, at once')
+  assert.match(a.reason, /days old/)
+  assert.deepEqual([mine.rank, mine.standing, mine.priority], [rankBefore, 'active', mine.score], 'it keeps its place: watching counts in full')
   assert.equal(list.find((x) => x.id === other).addressed, null)
   const { conditionsNow } = await import('./pulse-alerts.js')
+  const { topPriorities } = await import('./pulse.js')
+  assert.ok(topPriorities(list).some((x: any) => x.id === t), 'still among Top Priorities')
   const now = conditionsNow(list, 1)
-  assert.deepEqual(now.get(t), [], 'no alert for an addressed topic')
+  assert.deepEqual(now.get(t), [], 'no alert while it is watched')
   assert.ok(now.get(other)!.includes('top'), 'the other topic still ranks')
-  // After the first reading the verdict shows on the topic.
-  await checkWatches(f.wdb, f.ws, new Date())
-  assert.ok((await topics()).find((x) => x.id === t).addressed.verdict, 'the latest verdict is on the topic')
 })
 
 test('the demo script makes a launch with a go read as improving, and a dry run changes nothing', async () => {

@@ -14,15 +14,17 @@ declare global {
   }
 }
 const headers = { authorization: 'Bearer s3cret', 'content-type': 'application/json' }
-const topic = (o: Record<string, unknown>) => ({ id: 't', title: 'T', quiet: false, trend: 'steady', signals: 5, arr: null, projects: [], researched: [], rank: 1, reach: 2, ...o }) as any
+const topic = (o: Record<string, unknown>) => ({ id: 't', title: 'T', quiet: false, trend: 'steady', signals: 5, arr: null, projects: [], researched: [], rank: 1, reach: 2, standing: 'active', addressed: null, ...o }) as any
 
 test('the states a topic is in: top priorities, rising fast, large ARR, high-ranked with no research', () => {
   const topics = [
     topic({ id: 'a', trend: 'rising', arr: 900_000 }),
     topic({ id: 'b', projects: [{ id: 'p', name: 'P' }] }),
-    topic({ id: 'c', quiet: true }),
     ...['d', 'e', 'f', 'g'].map((id) => topic({ id })),
     topic({ id: 'h', trend: 'rising', signals: 2 }),
+    topic({ id: 'c', quiet: true, standing: 'quiet' }), // the server lists quiet topics after the active ones
+    topic({ id: 'w', addressed: { status: 'watching' } }),
+    topic({ id: 'x', addressed: { status: 'still_raised' }, arr: 900_000 }),
   ]
   const now = conditionsNow(topics, 250_000)
   assert.deepEqual(now.get('a'), ['top', 'rising', 'arr', 'unresearched'])
@@ -30,6 +32,8 @@ test('the states a topic is in: top priorities, rising fast, large ARR, high-ran
   assert.deepEqual(now.get('c'), [], 'a quiet topic is not in Top Priorities')
   assert.deepEqual(now.get('g'), ['top', 'unresearched'], 'the sixth topic that is not quiet is still in')
   assert.deepEqual(now.get('h'), [], 'the seventh is outside the top six, and two signals are not rising fast')
+  assert.deepEqual(now.get('w'), [], 'a launched topic raises nothing while it is watched')
+  assert.deepEqual(now.get('x'), ['arr'], 'one customers still raise after its launch alerts like any other')
 })
 
 test('an alert line and the email carry titles and counts only, with a link to the topic and a way to stop', () => {

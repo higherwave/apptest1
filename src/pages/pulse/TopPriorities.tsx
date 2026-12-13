@@ -1,3 +1,4 @@
+import { addressedLabel, addressedTag } from './addressed'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp } from '@carbon/icons-react'
 import { Button, Checkbox, Tag } from '@carbon/react'
@@ -88,6 +89,11 @@ export function TopPriorities({ rankBar, topics, allTopics, ordered, hasArr, can
                     <Tag type={trendTag(t).type} size="sm">
                       {trendTag(t).label}
                     </Tag>
+                    {t.addressed && (
+                      <Tag type={addressedTag(t.addressed)} size="sm" data-testid={`card-addressed-${t.id}`}>
+                        {addressedLabel(t.addressed)}
+                      </Tag>
+                    )}
                     {t.researched.length > 0 && (
                       <Tag type="teal" size="sm">
                         Signal Flow Match

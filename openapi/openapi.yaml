@@ -6404,24 +6404,31 @@ components:
             support_tickets: { type: number }
     PulseTopic:
       type: object
-      required: [id, title, edited, rank, signals, channels, channelCount, reach, score, breakdown, trend, lastHeardOn, quiet, arr, arrMatched, arrUnmatched, inPlay, accounts, projects, researched, addressed]
+      required: [id, title, edited, rank, signals, channels, channelCount, reach, score, breakdown, trend, lastHeardOn, quiet, arr, arrMatched, arrUnmatched, inPlay, accounts, projects, researched, addressed, priority, standing]
       properties:
         addressed:
-          description: Set once a launch that came from this topic has its final go. The topic then leaves Top Priorities, the alerts and the digest, and what customers say about it is watched (the launch's verdict), not treated as new work.
+          description: >
+            Set once a launch that came from this topic has its final go. The topic stays in the list and is judged on its own from what the accounts that raised it say since:
+            status watching (too early or not enough signal) and still_raised (no change) keep its rank, worse counts 1.5 times, improving counts half, and resolved (improving at the
+            90-day review and still improving) moves it to the end of the list.
           oneOf:
             - type: 'null'
             - type: object
-              required: [launchId, launchName, projectId, startedOn, verdict]
+              required: [launchId, launchName, projectId, startedOn, verdict, status, reason]
               properties:
                 launchId: { type: string }
                 launchName: { type: string }
                 projectId: { type: string }
                 startedOn: { type: string }
-                verdict: { type: [string, 'null'], enum: [improving, no_change, worse, too_early, not_enough_signal, null] }
+                verdict: { type: string, enum: [improving, no_change, worse, too_early, not_enough_signal], description: 'This topic’s own verdict since the go.' }
+                status: { type: string, enum: [watching, still_raised, worse, improving, resolved] }
+                reason: { type: string, description: 'The verdict in a sentence, with the counts behind it.' }
+        priority: { type: number, description: 'The score as it counts toward the rank (times 1.5 when worse since its launch, times 0.5 when improving or resolved).' }
+        standing: { type: string, enum: [active, quiet, resolved], description: 'The list is active topics first, then quiet ones, then resolved ones; Top Priorities is its first six.' }
         id: { type: string }
         title: { type: string }
         edited: { type: boolean, description: 'A person renamed, merged or split it: the daily regrouping leaves it alone.' }
-        rank: { type: integer, description: '1 is the highest score.' }
+        rank: { type: integer, description: 'Place in the one ranked list (1 is first): by standing, then priority.' }
         signals: { type: integer }
         channels:
           type: object
