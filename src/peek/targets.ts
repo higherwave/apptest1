@@ -6,7 +6,7 @@ export type PeekTarget = { kind: PeekKind; id: string }
 export function peekHref(target: PeekTarget, project?: { status: 'draft' | 'analyzed' }): string {
   if (target.kind === 'theme') return `/insights/themes?theme=${encodeURIComponent(target.id)}`
   if (target.kind === 'topic') return `/pulse/topics/${encodeURIComponent(target.id)}`
-  if (target.kind === 'case') return `/insights/case-studies?project=${encodeURIComponent(target.id)}` // the id is the project's
+  if (target.kind === 'case') return `/measure/case-studies?project=${encodeURIComponent(target.id)}` // the id is the project's
   return `/projects/${encodeURIComponent(target.id)}/${project?.status === 'analyzed' ? 'themes' : 'plan'}`
 }
 

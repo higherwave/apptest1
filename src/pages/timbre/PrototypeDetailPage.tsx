@@ -47,7 +47,7 @@ export function PrototypeDetailPage() {
   const points = (xs: string[]) => (xs.length ? <ul className={styles.protoPoints}>{xs.map((x) => <li key={x}>{x}</li>)}</ul> : <p className={styles.protoEmpty}>{empty}</p>)
   return (
     <div className={styles.page}>
-      <div><Link to="/timbre/gallery" className={styles.protoBack} data-testid="proto-back"><ChevronLeft size={20} aria-hidden />Prototype gallery</Link></div>
+      <div><Link to="/timbre/gallery" className={styles.protoBack} data-testid="proto-back"><ChevronLeft size={20} aria-hidden />Prototypes</Link></div>
       {!p && <SkeletonRegion label="Loading the prototype"><SkeletonCard lines={4} /></SkeletonRegion>}
       {p && (
         <>
@@ -91,7 +91,7 @@ export function PrototypeDetailPage() {
         size="sm"
         danger
         modalHeading="Remove this prototype?"
-        modalLabel="Prototype gallery"
+        modalLabel="Prototypes"
         primaryButtonText={remove.isPending ? 'Removing…' : 'Remove'}
         secondaryButtonText="Keep it"
         primaryButtonDisabled={remove.isPending}

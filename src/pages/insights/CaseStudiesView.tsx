@@ -6,7 +6,7 @@ import type { CaseBrief, CaseStudy } from '../../api/client'
 import { groupByArea } from './areaGroups'
 import { GroupBy, type Grouping } from './GroupBy'
 import groupStyles from './GroupBy.module.scss'
-import { InsightsHeader } from './InsightsHeader'
+import { PageHero } from '../../shell/PageHero'
 import styles from './CaseStudiesView.module.scss'
 
 export type CaseStudiesViewProps = {
@@ -227,7 +227,7 @@ export function CaseStudiesView({ state, cases, briefs, errorText, onCopy, onOpe
   const all = [...briefs.map((b) => `p-${b.projectId}`), ...cases.map((c) => `c-${c.id}`)]
   return (
     <div className={styles.page}>
-      <InsightsHeader title="Platform Insights" description="What the team changed because of what it learned" />
+      <PageHero title="Case studies" description="What the team changed because of what it learned, for each project where something it shipped worked." glow="left" variant="wave" />
       {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
       {state === 'loading' && <Loading small withOverlay={false} description="Loading case studies" />}
       {state === 'empty' && <p className={styles.small}>No case studies yet. A project appears here once something it shipped has worked: the latest reading of one of its launch’s measures says Worked, and none needs attention.</p>}

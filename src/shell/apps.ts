@@ -56,10 +56,13 @@ export const APPS: Record<AppKey, AppDef> = {
     key: 'resonance',
     name: 'Resonance',
     tagline: 'Whether it worked',
-    description: 'Shows what happened after each launch: how each measure turned out and what customers say now, gathered by theme. The next study starts from what worked and what did not.',
+    description: 'Shows what happened after each launch: how each measure turned out and what customers say now, gathered by theme, with a case study for what worked. The next study starts from there.',
     icon: '/app-icons/resonance.svg',
     mark: '/app-icons/resonance-mark.svg',
-    items: [{ to: '/measure', label: 'Results', match: startsWith('/measure') }],
+    items: [
+      { to: '/measure', label: 'Results', match: (p) => startsWith('/measure')(p) && !startsWith('/measure/case-studies')(p) },
+      { to: '/measure/case-studies', label: 'Case studies', match: startsWith('/measure/case-studies') },
+    ],
     hasTour: false,
     owns: startsWith('/measure'),
   },
@@ -71,10 +74,10 @@ export const APPS: Record<AppKey, AppDef> = {
     icon: '/app-icons/harmonic.svg',
     mark: '/app-icons/harmonic-mark.svg',
     items: [
-      // Home (2026-12-11), then two items (2026-12-10); everything that is neither Home nor the gallery is a tab of Design system (DESIGN_SYSTEM_TABS in pages/timbre/DesignSystemHeader.tsx).
+      // Home (2026-12-11), then two items, each with tabs of its own (DESIGN_SYSTEM_TABS and PATTERN_TABS in pages/timbre/DesignSystemHeader.tsx).
       { to: '/timbre', label: 'Home', match: (p) => p === '/timbre' || p === '/timbre/' },
-      { to: '/timbre/system', label: 'Design system', match: (p) => startsWith('/timbre')(p) && p !== '/timbre' && p !== '/timbre/' && !startsWith('/timbre/gallery')(p) },
-      { to: '/timbre/gallery', label: 'Prototype gallery', match: startsWith('/timbre/gallery') },
+      { to: '/timbre/system', label: 'Design system', match: (p) => startsWith('/timbre')(p) && p !== '/timbre' && p !== '/timbre/' && !startsWith('/timbre/gallery')(p) && !startsWith('/timbre/patterns')(p) },
+      { to: '/timbre/patterns', label: 'Patterns and prototypes', match: (p) => startsWith('/timbre/patterns')(p) || startsWith('/timbre/gallery')(p) },
     ],
     hasTour: false,
     owns: startsWith('/timbre'),

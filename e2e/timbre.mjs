@@ -59,12 +59,16 @@ const typeInto = async (page, selector, value) => {
 }
 // The design system is a browser: the catalog's sections are tabs, and the left menu lists the chosen tab's items. Choosing an item opens its tab if it is not shown, then waits until the item is the one shown
 // (typing before it shows goes into an input that is then replaced, and the edit is lost).
-// Page patterns are their own Design system tab (Page-level patterns), not a section of the catalog; going back to a catalog section from there opens Latest version first.
+// Page patterns are a tab of Patterns and prototypes, not a section of the catalog; going back to a catalog section from there opens Design system's Latest version first.
 const pick = async (page, testid, section) => {
   if (!(await page.$(`[data-testid="${testid}"]`))) {
-    if (section === 'page-patterns') await click(page, 'timbre-tab-patterns')
+    const header = async (tab, label) => {
+      if (!(await page.$(`[data-testid="${tab}"]`))) await page.click(`nav[data-nav] a[data-label="${label}"]`)
+      await click(page, tab)
+    }
+    if (section === 'page-patterns') await header('timbre-tab-patterns', 'Patterns and prototypes')
     else {
-      if (!(await page.$(`[data-testid="timbre-section-${section}"]`))) await click(page, 'timbre-tab-latest')
+      if (!(await page.$(`[data-testid="timbre-section-${section}"]`))) await header('timbre-tab-latest', 'Design system')
       await click(page, `timbre-section-${section}`)
     }
   }
@@ -112,7 +116,7 @@ try {
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="home-release"]', { timeout: 8000 })
   ok('Harmonic opens on its Home, asking what you are building', await page.evaluate(() => document.querySelector('main h1')?.innerText.trim() === 'What are you building?' && document.querySelector('[data-testid="app-brand"]').innerText.trim() === 'Harmonic'))
-  ok('the header has three items, Home, Design system and Prototype gallery, Home current', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Home*|Design system|Prototype gallery'))
+  ok('the header has three items, Home, Design system and Patterns and prototypes, Home current', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Home*|Design system|Patterns and prototypes'))
   ok('with nothing released, the release card says so', await page.$eval('[data-testid="home-release"]', (e) => e.dataset.state === 'none'))
   ok('Home shows the page patterns', !!(await page.$('[data-testid="home-pattern-review-a-list"]')))
   await page.type('#home-search', 'table')
@@ -138,7 +142,7 @@ try {
   await page.goto(`${BASE}/timbre/system`, { waitUntil: 'networkidle0' })
   await waitText(page, 'Nothing is released yet')
   ok('Design system is current in the header on its own page', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].find((a) => a.getAttribute('aria-current') === 'page')?.innerText.trim() === 'Design system'))
-  ok('Design system\'s tabs run along its title region, Latest version open', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-tab-"]')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Latest version*|Page-level patterns|Rules|Checks|Source|Version history'))
+  ok('Design system\'s tabs run along its title region, Latest version open', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-tab-"]')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Latest version*|Rules|Checks|Source|Version history'))
   ok('the catalog\'s sections are tabs, Color, Type, Shape, Layout, Slots and Data visualization, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 17|Data visualization 20'))
   await click(page, 'timbre-section-color')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-background"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
@@ -696,7 +700,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   const readWith = (out, args) => spawnSync(process.execPath, ['vendor/design-rules/packages/cli/bin.js', 'import', ...args, '--out', join(work, out)], { encoding: 'utf8' })
   const carbonRun = readWith('carbon.json', ['--tokens', 'src/theme.scss', '--set', 'radius=0', '--package', '@carbon/react'])
   const shadcnRun = readWith('shadcn.json', ['--tokens', 'vendor/design-rules/starters/shadcn/src/styles/tokens.css', '--folder', 'vendor/design-rules/starters/shadcn/src/components/ui', '--import-base', '@/components/ui'])
-  ok('gate: design-rules import reads Signal Flow\'s Carbon with no problems and recognises it', carbonRun.status === 0 && carbonRun.stdout.includes('Recognised as Carbon'), carbonRun.status === 0 ? '' : carbonRun.stdout + carbonRun.stderr)
+  ok('gate: design-rules import reads Signal Flow\'s Carbon with no problems and recognises it', carbonRun.status === 0 && carbonRun.stdout.includes('Recognised as Clean Carbon'), carbonRun.status === 0 ? '' : carbonRun.stdout + carbonRun.stderr)
   ok('gate: design-rules import reads the shadcn starter with no problems and recognises it', shadcnRun.status === 0 && shadcnRun.stdout.includes('Recognised as the shadcn/ui starter'), shadcnRun.status === 0 ? '' : shadcnRun.stdout + shadcnRun.stderr)
   await page.goto(`${BASE}/timbre/sources`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="sources-current"]', { timeout: 8000 })
@@ -719,7 +723,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.waitForSelector('[data-testid="import-ready"]', { timeout: 8000 })
   ok('gate: the shadcn starter needs nothing fixed by hand and could be submitted', !(await page.$('[data-testid="import-problems"]')) && !(await page.$eval('[data-testid="import-submit"]', (b) => b.disabled)))
   await upload('carbon.json')
-  ok('gate: the Carbon file uploads, is recognised, and has no file problems', (await text(page)).includes('Recognised as Carbon') && !(await page.$('[data-testid="import-problems"]')))
+  ok('gate: the Carbon file uploads, is recognised, and has no file problems', (await text(page)).includes('Recognised as Clean Carbon') && !(await page.$('[data-testid="import-problems"]')))
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-tokens"]', { timeout: 8000 })
   ok('Tokens: each core token with where it came from, in the Design system page\'s order', await page.$eval('[data-testid="import-tokens"]', (e) => e.innerText.includes('Found in --at-primary') && e.innerText.includes('Set when importing') && e.querySelector('tbody tr').innerText.startsWith('Background')))

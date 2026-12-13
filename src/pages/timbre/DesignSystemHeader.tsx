@@ -1,16 +1,36 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PageHero } from '../../shell/PageHero'
 
-// Harmonic's header has Home (2026-12-11), Design system and Prototype gallery (2026-12-10, so it has room to grow); everything about the design system itself is a tab of
-// Design system, along the bottom of one shared title region.
+// Harmonic's header has Home (2026-12-11), Design system, and Patterns and prototypes (2026-12-12). Each of the last two has its sections as tabs along the bottom of
+// one shared title region.
 export const DESIGN_SYSTEM_TABS = [
   { key: 'latest', label: 'Latest version', to: '/timbre/system', match: (p: string) => p.startsWith('/timbre/system') },
-  { key: 'patterns', label: 'Page-level patterns', to: '/timbre/patterns', match: (p: string) => p.startsWith('/timbre/patterns') },
   { key: 'rules', label: 'Rules', to: '/timbre/rules', match: (p: string) => p.startsWith('/timbre/rules') },
   { key: 'checks', label: 'Checks', to: '/timbre/checks', match: (p: string) => p.startsWith('/timbre/checks') },
   { key: 'source', label: 'Source', to: '/timbre/sources', match: (p: string) => p.startsWith('/timbre/sources') || p.startsWith('/timbre/import') },
   { key: 'versions', label: 'Version history', to: '/timbre/versions', match: (p: string) => p.startsWith('/timbre/versions') },
 ] as const
+
+export const PATTERN_TABS = [
+  { key: 'patterns', label: 'Page-level patterns', to: '/timbre/patterns', match: (p: string) => p.startsWith('/timbre/patterns') },
+  { key: 'prototypes', label: 'Prototypes', to: '/timbre/gallery', match: (p: string) => p.startsWith('/timbre/gallery') },
+] as const
+
+export function PatternsHeader() {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  return (
+    <PageHero
+      title="Patterns and prototypes"
+      description="The page-level patterns your products are built from, and the prototypes that put them to use. Open one to see what it shows and how it is used."
+      variant="wave"
+      graphic="harmonic"
+      tabsLabel="Patterns and prototypes sections"
+      tabs={PATTERN_TABS.map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
+      onTab={(to) => navigate(to)}
+    />
+  )
+}
 
 export function DesignSystemHeader() {
   const { pathname } = useLocation()

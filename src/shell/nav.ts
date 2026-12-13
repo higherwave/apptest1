@@ -20,7 +20,6 @@ export const INSIGHT_SECTIONS = [
   { key: 'themes', label: 'Platform Themes' },
   { key: 'personas', label: 'Personas' },
   { key: 'journey', label: 'Journeys' },
-  { key: 'case-studies', label: 'Case studies' },
 ]
 
 // The Settings tab (its pages live under /settings/<key>): Experience Categories and Notifications for owners and editors; Usage and Costs, User Access, Data and the Audit log are for owners (SettingsHeader hides the ones a person cannot use).

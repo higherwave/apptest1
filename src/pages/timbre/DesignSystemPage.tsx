@@ -5,14 +5,15 @@ import { ApiRequestError, checkTimbreChanges, friendlyMessage } from '../../api/
 import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreApproval, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
 import { ApprovalPanel, ApproverSettingsLink } from './ApprovalPanel'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
-import { DesignSystemHeader } from './DesignSystemHeader'
+import { DesignSystemHeader, PatternsHeader } from './DesignSystemHeader'
 import { SystemBrowser } from './SystemBrowser'
 import { SYSTEMS, type SystemId } from '../../previews/protocol'
 import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
 import { VersionsPanel } from './VersionsPanel'
 import styles from './Timbre.module.scss'
 
-// Three of Design system's tabs by address: Latest version (/timbre/system; Harmonic's home is /timbre since 2026-12-11), Page-level patterns (/timbre/patterns) and Version history (/timbre/versions).
+// Three tabs by address: Design system's Latest version (/timbre/system; Harmonic's home is /timbre since 2026-12-11) and Version history (/timbre/versions), and
+// Patterns and prototypes' Page-level patterns (/timbre/patterns).
 // The core design system as this team has made it, as a browser (the catalog, the chosen item, how it is used); a draft that becomes a numbered version when an
 // owner asks and Design, Engineering and Accessibility approve (slice A5). A release never touches a page that is already in use.
 export function DesignSystemPage() {
@@ -143,7 +144,7 @@ export function DesignSystemPage() {
 
   return (
     <div className={styles.page}>
-      <DesignSystemHeader />
+      {section === 'patterns' ? <PatternsHeader /> : <DesignSystemHeader />}
       {section !== 'versions' ? (
         <>
             {system.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(system.error)} />}

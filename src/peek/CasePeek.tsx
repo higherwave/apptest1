@@ -83,7 +83,7 @@ export function CasePeek({ id, onClose }: { id: string | null; onClose: () => vo
           </div>
           <div className={panel.actions}>
             <Link className={styles.more} to={peekHref({ kind: 'case', id: shown })} data-testid="peek-more">
-              View details in Signal Flow
+              View details in Resonance
               <ArrowRight size={16} aria-hidden />
             </Link>
           </div>

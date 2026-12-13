@@ -35,7 +35,7 @@ export function PrototypeForm({ open, prototype, onClose, onSaved }: { open: boo
     <Modal
       open={open}
       size="md"
-      modalLabel="Prototype gallery"
+      modalLabel="Prototypes"
       modalHeading={prototype ? 'Change prototype' : 'Add a prototype'}
       primaryButtonText={pending ? 'Saving…' : 'Save'}
       secondaryButtonText="Cancel"

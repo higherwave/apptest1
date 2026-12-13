@@ -647,7 +647,7 @@ try {
   for (const width of [744, 1024]) {
     await page.setViewport({ width, height: 900 })
     const wide = []
-    for (const path of ['/projects', '/projects/new', `/projects/${projectId}/plan`, `/projects/${projectId}/plan/ask`, `/projects/${projectId}/participants`, `/projects/${projectId}/tasks`, `/projects/${projectId}/transcripts`, `/projects/${projectId}/themes`, `/projects/${projectId}/storyboard`, `/projects/${projectId}/prio`, '/insights/themes', '/insights/personas', '/insights/journey', '/insights/case-studies']) {
+    for (const path of ['/projects', '/projects/new', `/projects/${projectId}/plan`, `/projects/${projectId}/plan/ask`, `/projects/${projectId}/participants`, `/projects/${projectId}/tasks`, `/projects/${projectId}/transcripts`, `/projects/${projectId}/themes`, `/projects/${projectId}/storyboard`, `/projects/${projectId}/prio`, '/insights/themes', '/insights/personas', '/insights/journey', '/measure/case-studies']) {
       await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' })
       await new Promise((r) => setTimeout(r, 300))
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) wide.push(path.replace(projectId, ':id'))
@@ -1084,10 +1084,10 @@ try {
   await tid('copy-summary')
   await page.waitForFunction(() => window.__copied !== null, { timeout: 5000 })
   ok('Copy summary puts the theme on the clipboard as text (the summary, the project, what was expected and what was read) and says so', await page.evaluate(() => /1 worked across 1 project\./.test(window.__copied) && /We'll know this worked when/.test(window.__copied) && /Read: 38/.test(window.__copied) && /Copied/.test(document.querySelector('[data-testid^="measure-panel-"] [role="status"]').innerText)))
-  ok('a project that is a case study is tagged and links to its row on Case studies', await page.evaluate((pid) => { const c = document.querySelector(`[data-testid="case-study-${pid}"]`); return !!c && /Case study/.test(c.innerText) && c.querySelector('a')?.getAttribute('href') === `/insights/case-studies?project=${pid}` }, projectId))
+  ok('a project that is a case study is tagged and links to its row on Case studies', await page.evaluate((pid) => { const c = document.querySelector(`[data-testid="case-study-${pid}"]`); return !!c && /Case study/.test(c.innerText) && c.querySelector('a')?.getAttribute('href') === `/measure/case-studies?project=${pid}` }, projectId))
   const measureUrl = page.url()
   await page.evaluate((pid) => document.querySelector(`[data-testid="case-study-${pid}"] a`).click(), projectId)
-  await throughDrawer('case', 'What happened', async () => ok('the case study link opens a drawer with the case scaled down (the problem, what was decided, what happened) and Resonance stays where it was', page.url() === measureUrl && await page.evaluate(() => { const d = document.querySelector('[data-testid="peek-case"]'); return /The problem/.test(d.innerText) && /What we decided/.test(d.innerText) && /View details in Signal Flow/.test(d.querySelector('[data-testid="peek-more"]').innerText) })))
+  await throughDrawer('case', 'What happened', async () => ok('the case study link opens a drawer with the case scaled down (the problem, what was decided, what happened) and Resonance stays where it was', page.url() === measureUrl && await page.evaluate(() => { const d = document.querySelector('[data-testid="peek-case"]'); return /The problem/.test(d.innerText) && /What we decided/.test(d.innerText) && /View details in Resonance/.test(d.querySelector('[data-testid="peek-more"]').innerText) })))
   await page.waitForSelector(`[data-testid="case-row-p-${projectId}"]`, { timeout: 8000 })
   ok('that link opens Case studies with the project’s row open', await page.evaluate((pid) => document.querySelector(`[data-testid="case-row-p-${pid}"]`)?.dataset.open === 'true' && document.querySelectorAll('[data-testid^="case-row-"][data-open="true"]').length === 1, projectId))
   // A reading that needs attention: the count appears, the project is no longer a case study, and "Show only these" narrows the list.
@@ -1101,7 +1101,7 @@ try {
   ok('"Show only these" lists only what needs attention, and offers to show everything again', await page.evaluate(() => location.search.includes('result=needs_attention') && [...document.querySelectorAll('button')].some((b) => /Show everything again/.test(b.innerText))))
   // Put it back to a success, so the project is a case study again for the Case Studies checks below.
   await fetch(`${API}/api/v1/launches/${launchId}/measures/${launchNow.measures[1].id}/reading`, { method: 'PUT', headers: auth, body: JSON.stringify({ on: new Date().toISOString().slice(0, 10), value: '5', verdict: 'worked' }) })
-  await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' }) // Projects is in Signal Flow; Resonance's own menu has only Results
+  await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' }) // Projects is in Signal Flow; Resonance's own menu has only Results and Case studies
   await page.waitForFunction(() => document.querySelector('h1')?.innerText === 'Projects', { timeout: 8000 })
   ok('the menu says Projects and its page is titled Projects', true)
   await page.waitForSelector('[data-status]')
@@ -1159,7 +1159,7 @@ try {
   // A success for the Case Studies page: the reading recorded above says it worked, and nothing needs attention, so the project is a case study.
 
   // Platform Insights: themes across projects, where one comes from, case studies, onboarding.
-  await page.goto(`${BASE}/insights/themes`, { waitUntil: 'networkidle0' }) // going back above can land on Resonance, whose menu has only Results
+  await page.goto(`${BASE}/insights/themes`, { waitUntil: 'networkidle0' }) // going back above can land on Resonance, whose menu has only Results and Case studies
   await page.waitForSelector('[data-testid^="platform-theme-"]')
   const insights = await (await fetch(`${API}/api/v1/insights/themes`)).json()
   const shown = await page.$$eval('[data-testid^="platform-theme-"]', (els) => els.map((e) => e.innerText))
@@ -1378,7 +1378,8 @@ try {
   ok('the old Customers address leads to Personas', await page.evaluate(() => location.pathname === '/insights/personas'))
   await page.evaluate(() => [...document.querySelectorAll('[data-label]')].find((a) => a.dataset.label === 'Personas').click())
   await page.waitForSelector('[data-testid^="customer-"]')
-  await page.evaluate(() => [...document.querySelectorAll('[data-label]')].find((a) => a.dataset.label === 'Case studies').click())
+  await page.goto(`${BASE}/insights/case-studies`, { waitUntil: 'networkidle0' })
+  ok('the old Case studies address leads to Resonance, where Case studies is an item of its own', await page.evaluate(() => location.pathname === '/measure/case-studies' && document.querySelector('[data-testid="app-brand"]').innerText.trim() === 'Resonance' && document.querySelector('nav[data-nav] a[aria-current="page"]')?.dataset.label === 'Case studies'))
 
   await page.waitForSelector('[data-testid^="case-row-"]', { timeout: 8000 })
   const cases = (await (await fetch(`${API}/api/v1/insights/case-studies`)).json()).data
@@ -1440,7 +1441,7 @@ try {
   await page.goto(`${BASE}/insights/journey`, { waitUntil: 'networkidle0' })
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.innerText.includes('Add the Anchor CX example')), { timeout: 8000 })
   ok('with no workflow yet, an editor is offered the Anchor CX example', true)
-  ok('the Platform Insights tab is called Journeys', await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Platform Insights sections"] [data-label]')].map((b) => b.dataset.label).join('|') === 'Platform Themes|Personas|Journeys|Case studies'))
+  ok('the Platform Insights tab is called Journeys', await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Platform Insights sections"] [data-label]')].map((b) => b.dataset.label).join('|') === 'Platform Themes|Personas|Journeys'))
   ok('New Journey is the primary (blue) button above the content at its right edge, as Save is on the Test Plan', await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'New Journey'); if (!b) return false; const r = b.getBoundingClientRect(); const bg = getComputedStyle(b).backgroundColor.match(/\d+/g).map(Number); const tabs = document.querySelector('nav[aria-label="Platform Insights sections"]').getBoundingClientRect(); const first = [...document.querySelectorAll('p')].find((p) => /A journey is the blueprint/.test(p.innerText)); return bg.slice(0, 3).join(',') === '37,99,235' && Math.abs(r.right - tabs.right) < 40 && r.top > tabs.bottom && !!first && r.bottom <= first.getBoundingClientRect().top }))
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Add the Anchor CX example')).click())
   await page.waitForSelector('[data-testid="workflow-map"]', { timeout: 8000 })
@@ -1484,13 +1485,12 @@ try {
 
   ok('the Personas row sits just under Stage goal, then Themes, Pain points, Opportunity, Sentiment and Backstage', await page.evaluate(() => { const map = document.querySelector('[data-testid="workflow-map"]'); const labels = [...map.children].slice(1).map((r) => r.children[0].innerText.trim().split('\n')[0].toUpperCase()); return labels.join('|') === 'STAGE GOAL|PERSONAS|THEMES|PAIN POINTS|OPPORTUNITY|SENTIMENT|BACKSTAGE' }))
   const titles = []
-  for (const path of ['/insights/themes', '/insights/personas', '/insights/journey', '/insights/case-studies']) {
+  for (const path of ['/insights/themes', '/insights/personas', '/insights/journey']) {
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' })
     await page.waitForSelector('h1')
     titles.push(await page.evaluate(() => document.querySelector('h1').innerText.trim()))
   }
   ok('every Platform Insights tab keeps the same title, Platform Insights (only the description changes)', titles.every((t) => t === 'Platform Insights'), titles.join(' | '))
-  ok('the Case studies tab count is the number of rows on that page (a project with a shipped success counts as one, like a written case study)', await page.evaluate(() => { const rows = document.querySelectorAll('ul[aria-label="Case studies"] > li').length; const count = Number(document.querySelector('nav[aria-label="Platform Insights sections"] [data-label="Case studies"]').innerText.match(/· (\d+)/)?.[1] ?? -1); return rows > 0 && count === rows }))
   await page.goto(`${BASE}/insights/journey`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="workflow-map"]', { timeout: 8000 })
 

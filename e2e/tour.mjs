@@ -127,7 +127,7 @@ try {
       await sp.setRequestInterception(true)
       sp.on('request', (r) => { const u = new URL(r.url()); if (u.pathname === '/api/v1/projects') setTimeout(() => r.continue().catch(() => {}), 1500); else r.continue().catch(() => {}) })
       await sp.evaluateOnNewDocument(() => localStorage.setItem('signal-flow-tour', JSON.stringify({ welcomed: true, finished: ['insights'] })))
-      await sp.goto(`${BASE}/insights/case-studies`, { waitUntil: 'networkidle0' })
+      await sp.goto(`${BASE}/insights/journey`, { waitUntil: 'networkidle0' })
       await sp.evaluate(() => window.scrollTo(0, 600))
       await click(sp, 'take-a-tour')
       await sp.waitForSelector('[data-testid="start-project"]')

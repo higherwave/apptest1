@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppShell } from './shell/AppShell'
 import { TourProvider } from './tour/TourProvider'
 import { PeekProvider } from './peek/PeekProvider'
@@ -51,6 +51,12 @@ import { NewTestPlanPage } from './pages/testplan/NewTestPlanPage'
 
 // Routes follow the prototype's handoff. Each placeholder is replaced by a real screen in its slice.
 // The project step that used to be the Journey Map is the Storyboard; old addresses and bookmarks lead there.
+// Case studies moved from Platform Insights to Resonance (2026-12-12): old links keep their project and grouping.
+function OldCaseStudies() {
+  const { search } = useLocation()
+  return <Navigate to={`/measure/case-studies${search}`} replace />
+}
+
 function JourneyRedirect() {
   const { projectId = '' } = useParams()
   return <Navigate to={`/projects/${projectId}/storyboard`} replace />
@@ -91,6 +97,7 @@ export function App() {
         <Route path="launches/:launchId" element={<LaunchByIdPage />} />
         <Route path="projects/:projectId/measure" element={<MeasureOfProject />} />
         <Route path="measure" element={<MeasurePage />} />
+        <Route path="measure/case-studies" element={<CaseStudiesPage />} />
         <Route path="pulse" element={<TopicsPage />} />
         <Route path="pulse/topics/:id" element={<TopicDetailPage />} />
         <Route path="pulse/signals" element={<Navigate to="/pulse?tab=all" replace />} />
@@ -110,7 +117,7 @@ export function App() {
         <Route path="insights/themes" element={<InsightThemesPage />} />
         <Route path="insights/personas" element={<CustomersPage />} />
         <Route path="insights/customers" element={<Navigate to="/insights/personas" replace />} />
-        <Route path="insights/case-studies" element={<CaseStudiesPage />} />
+        <Route path="insights/case-studies" element={<OldCaseStudies />} />
         <Route path="insights/journey" element={<PlatformJourneyPage />} />
         <Route path="insights/areas" element={<Navigate to="/settings/categories" replace />} />
         <Route path="notifications" element={<NotificationsPage standalone />} />

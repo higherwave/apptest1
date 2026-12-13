@@ -71,14 +71,14 @@ export const TOURS: Tour[] = [
       },
       {
         title: 'Proof that it worked',
-        body: 'When something Anchor CX shipped is measured and works, it becomes a case study here. Closing the loop is how research earns its next round of funding.',
-        route: '/insights/case-studies',
+        body: 'When something Anchor CX shipped is measured and works, it becomes a case study in Resonance. Closing the loop is how research earns its next round of funding.',
+        route: '/measure/case-studies',
         target: '[data-testid^="case-row-"]',
       },
       {
         title: 'That is the view from the top',
         body: 'Everything here was built bottom-up from individual research projects. Want to see how one of them goes from customer conversations to tickets ready for Jira? The second tour follows one project all the way.',
-        route: '/insights/case-studies',
+        route: '/insights/themes',
       },
     ],
   },
