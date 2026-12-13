@@ -178,7 +178,7 @@ export async function submitImport(db: Db, ctx: RequestContext, id: string): Pro
       if (rows.length) await insertMany(tx, 'core.timbre_overrides', rows)
     })
   await replace(layer)
-  const what = detail.system === 'carbon' ? 'Carbon' : detail.system === 'shadcn' ? 'the shadcn/ui starter' : 'an imported design system'
+  const what = detail.system === 'carbon' ? 'Clean Carbon' : detail.system === 'shadcn' ? 'the shadcn/ui starter' : 'an imported design system'
   const from = [...(detail.file.tokens?.files ?? []), ...detail.file.components.map((c) => c.from)].join(', ')
   let proposal: string
   try {

@@ -99,7 +99,7 @@ function SourcesStep({ data, canEdit, onUploaded }: { data: TimbreImport | null;
       <h2 id="import-sources" className={styles.heading}>1. Read your design system where it lives</h2>
       <p className={styles.body}>Run this in your app’s folder. It reads your token files and components on your machine and writes <span className={styles.code}>harmonic-import.json</span>: token values, component names and their import paths, and anything it could not read. No code leaves your machine.</p>
       <dl className={styles.commands}>
-        <dt>Carbon</dt><dd className={styles.codeBlock}>{COMMANDS.carbon}</dd>
+        <dt>Clean Carbon</dt><dd className={styles.codeBlock}>{COMMANDS.carbon}</dd>
         <dt>Tailwind + shadcn/ui</dt><dd className={styles.codeBlock}>{COMMANDS.shadcn}</dd>
         <dt>Your own tokens and package</dt><dd className={styles.codeBlock}>{COMMANDS.dtcg}</dd>
       </dl>

@@ -279,7 +279,7 @@ These checks are evidence, not certification. Nothing here claims a page is comp
 <h2 id="built-h">How it is built, and how it treats your data</h2>
 <div class="built">
 <div><h3>The stack</h3><dl>
-<dt>Interface</dt><dd>React with IBM Carbon, held to a design-system linter in the build.</dd>
+<dt>Interface</dt><dd>React with Clean Carbon (our customized version of IBM’s Carbon), held to a design-system linter in the build.</dd>
 <dt>API</dt><dd>Hono, written spec first: the OpenAPI file comes before the code, tests check every route against it, and the client types are generated.</dd>
 <dt>Data</dt><dd>Postgres. Every customer is a workspace, and the database itself refuses another workspace's rows (row-level security) in addition to the API's own checks.</dd>
 <dt>Sign-in</dt><dd>Google or a company OpenID Connect provider, with roles from invitations or sign-in groups.</dd>

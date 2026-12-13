@@ -44,7 +44,7 @@ async function fixture() {
 const results = (over: Record<string, unknown> = {}) => ({
   run: { branch: 'feature/cart', commit: 'a1b2c3d4e5f6', pullRequest: 42 },
   results: {
-    pack: { name: 'Carbon', version: 'harmonic-v1', id: 'a'.repeat(64) },
+    pack: { name: 'Clean Carbon', version: 'harmonic-v1', id: 'a'.repeat(64) },
     files: 12, passed: 11, failed: 1, warned: 1,
     byRule: { 'no-raw-px': 2, 'a11y-missing-alt': 1 },
     modes: { 'no-raw-px': 'warn', 'a11y-missing-alt': 'enforce' },
