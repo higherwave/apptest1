@@ -22,7 +22,8 @@ export function WatchTopics({ projectId, canEdit, launched, goOn, verdict }: { p
   const data = q.data
   // Nothing to show when Pulse is off, or has no topics for this project and none to add.
   if (q.isError || !data || (data.links.length === 0 && data.available.length === 0)) return null
-  const editable = canEdit && !data.locked
+  // Links stay open after the go (automatic matching, slice 5): a link made then is marked, and counts only when a person makes or confirms it.
+  const editable = canEdit
   const change = async (topicId: string, state: 'confirmed' | 'removed') => {
     setError(undefined)
     try {
@@ -38,7 +39,7 @@ export function WatchTopics({ projectId, canEdit, launched, goOn, verdict }: { p
       <h2 id="topics-heading" className={styles.heading}>The customer signals we will watch</h2>
       <p className={styles.meta}>
         {data.locked
-          ? 'The launch has its go, so the topics being watched are fixed.'
+          ? 'The launch has its go. Changing the topics here changes what is watched from now on; a topic linked now is marked as added after launch and counts once a person confirms it.'
           : 'What customers say about these topics is read automatically after the final go. Suggestions are found from the words this project and the topic share. A strong match counts at once; a weaker one waits for you. You can change this until the go.'}
       </p>
       <LifecycleStrip label="Where this release is" stage={launched ? 'launched' : 'launch'} signals={data.links.filter((l) => l.counts).reduce((a, l) => a + l.signals, 0)} goOn={goOn} verdict={verdict} />
@@ -53,6 +54,7 @@ export function WatchTopics({ projectId, canEdit, launched, goOn, verdict }: { p
               </div>
               <span className={styles.tags}>
                 <Tag size="sm" type={l.counts ? 'green' : 'outline'}>{l.counts ? 'Watched' : 'Not watched yet'}</Tag>
+                {l.afterLaunch && <Tag size="sm" type="outline">Added after launch</Tag>}
               </span>
               {editable && (
                 <span className={styles.actions}>

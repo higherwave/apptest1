@@ -167,6 +167,11 @@ try {
   ok('and the questions are in What to ask or observe beside it, one fewer than drafted (one was removed)', asked.length === panel.qs - 1 && asked.every((v) => v.length > 15 && /[?.]$/.test(v.trim())), `${asked.length} of ${panel.qs - 1}`)
   const noteTopic = await page.evaluate(() => document.querySelector('[data-testid="from-pulse"] button')?.innerText)
   ok('the note links to the topics it came from', !!noteTopic)
+  await page.waitForSelector('[data-testid="customer-topics"]', { timeout: 8000 })
+  ok('the Test Plan has a Customer topics card listing the topics it was started from as linked, with where each came from', await page.evaluate((ids) => {
+    const card = document.querySelector('[data-testid="customer-topics"]')
+    return ids.every((id) => !!card.querySelector(`[data-testid="customer-topic-${id}"]`)) && card.innerText.includes('Started from this topic') && card.querySelector('h2').innerText === 'Customer topics'
+  }, [topicIds[0], topicIds[1]]))
   // The quick-reference drawer: a link to a topic from another page opens it beside the page instead of leaving it.
   const planUrl = page.url()
   await page.evaluate(() => document.querySelector('[data-testid="from-pulse"] button').click())

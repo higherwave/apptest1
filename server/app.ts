@@ -96,8 +96,10 @@ import { addOpportunitySource, addSource, addTicketSource, BadSource, checkSourc
 import { runDemoFeed } from './pulse-demo-feed.js'
 import { receivesAlerts, runPulseAlerts, sendTestAlert } from './pulse-alerts.js'
 import { runPulseDigest, sendSampleDigest } from './pulse-digest.js'
-import { runClosedLoop, startWatch } from './closed-loop.js'
-import { aiMatchingOn, listTopicLinks, matchAfterChange, runTopicMatching, setLinkState, UnknownTopic as UnknownLinkTopic, WatchStarted } from './topic-links.js'
+import { refreshWatchTopics, runClosedLoop, startWatch } from './closed-loop.js'
+import { runThemeMatching } from './theme-topic-links.js'
+import { knownAbout } from './topic-knowledge.js'
+import { aiMatchingOn, listTopicLinks, matchAfterChange, runTopicMatching, setLinkState, UnknownTopic as UnknownLinkTopic, LastWatchedTopic } from './topic-links.js'
 import { demoInbox, listInbox, markRead } from './inbox.js'
 import { lastSent, sendRequirements } from './confluence-pages.js'
 import { baseUrlFor } from './workspace-urls.js'
@@ -1316,15 +1318,20 @@ export function createApp(options: AppOptions = {}) {
     return c.json({ ...lock, canReopen: lock.locked && !lock.permanent && !c.get('ctx').anonymous && (await mayReopen(getDb(), c.get('ctx'), id)) })
   })
 
+  // What is already known about each linked topic (automatic matching, slice 6): accounts, other projects the caller's teams can see, and themes that cover it.
+  const withKnown = async (ctx: RequestContext, id: string, links: Awaited<ReturnType<typeof listTopicLinks>>) => ({
+    ...links,
+    known: await knownAbout(getDb(), ctx.workspaceId, id, links.links.map((l) => l.topicId), visibleTeamIds(ctx)),
+  })
   // The Pulse topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share. Anyone who may
-  // see the project reads them; someone who may edit also brings the suggestions up to date. They are fixed once the launch's watch has started.
+  // see the project reads them; someone who may edit also brings the suggestions up to date. After the launch's go they can still change; a link made then is marked as after launch.
   app.get('/projects/:id/topic-links', withReadContext, async (c) => {
     const id = projectId(c)
     const ctx = c.get('ctx')
     if (!(await getProjectDetail(getDb(), ctx.workspaceId, id))) throw new ApiError(404, 'not_found', 'No such project.')
     c.header('Cache-Control', 'no-store')
     // With AI matching on, the hourly run keeps the suggestions; a look here does not overwrite the model's with shared words.
-    return c.json(await listTopicLinks(getDb(), ctx.workspaceId, id, !ctx.anonymous && (ctx.role === 'owner' || ctx.role === 'editor') && !aiMatchingOn(env, ai.provider)))
+    return c.json(await withKnown(ctx, id, await listTopicLinks(getDb(), ctx.workspaceId, id, !ctx.anonymous && (ctx.role === 'owner' || ctx.role === 'editor') && !aiMatchingOn(env, ai.provider))))
   })
   app.put('/projects/:id/topic-links', withContext, async (c) => {
     const id = projectId(c)
@@ -1332,14 +1339,16 @@ export function createApp(options: AppOptions = {}) {
     const input = parseBody(topicLinkSchema, await readJson(c))
     const ctx = c.get('ctx')
     try {
-      await setLinkState(getDb(), ctx, id, input.topicId, input.state)
+      const { watched } = await setLinkState(getDb(), ctx, id, input.topicId, input.state)
+      // After the go the watch follows the links as they are now (automatic matching, slice 5).
+      if (watched) await refreshWatchTopics(getDb(), ctx.workspaceId, id)
     } catch (err) {
-      if (err instanceof WatchStarted) throw new ApiError(409, 'watch_started', 'The launch is already being watched, so the topics it watches are fixed.')
+      if (err instanceof LastWatchedTopic) throw new ApiError(409, 'last_watched_topic', 'This is the only topic the launch is watched on. Add another before removing it.')
       if (err instanceof UnknownLinkTopic) throw new ApiError(404, 'not_found', 'No such topic.')
       throw err
     }
     c.header('Cache-Control', 'no-store')
-    return c.json(await listTopicLinks(getDb(), ctx.workspaceId, id, false))
+    return c.json(await withKnown(ctx, id, await listTopicLinks(getDb(), ctx.workspaceId, id, false)))
   })
 
   // Returns published requirements to draft (a workspace owner, or the launch's final approver; never once a Jira ticket exists). A reason is required and is audited.
@@ -2928,6 +2937,11 @@ export function createApp(options: AppOptions = {}) {
       console.error('topic matching failed', err instanceof Error ? err.message : err)
       return null
     })
+    // And the same for Platform Insights themes, so Pulse and Platform Insights give one answer about which topics a theme covers. Never fails the reminders.
+    const themeMatching = await runThemeMatching(platformDb(), ai).catch((err) => {
+      console.error('theme matching failed', err instanceof Error ? err.message : err)
+      return null
+    })
     // The closed loop: launches that came from Pulse topics are watched from their go. Never fails the reminders.
     const closedLoop = await runClosedLoop({ db: platformDb(), env, mailer }).catch((err) => {
       console.error('closed loop failed', err instanceof Error ? err.message : err)
@@ -2948,7 +2962,7 @@ export function createApp(options: AppOptions = {}) {
       console.error('pulse digest failed', err instanceof Error ? err.message : err)
       return null
     })
-    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(topicMatching ? { topicMatching } : {}), ...(closedLoop ? { closedLoop } : {}), ...(pulseAlerts ? { pulseAlerts } : {}), ...(pulseDigest ? { pulseDigest } : {}), ...(approvals ? { approvals } : {}) })
+    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(topicMatching ? { topicMatching } : {}), ...(themeMatching ? { themeMatching } : {}), ...(closedLoop ? { closedLoop } : {}), ...(pulseAlerts ? { pulseAlerts } : {}), ...(pulseDigest ? { pulseDigest } : {}), ...(approvals ? { approvals } : {}) })
   })
 
   return app

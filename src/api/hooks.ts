@@ -203,6 +203,8 @@ function useSave<B>(id: string, save: (id: string, version: number, body: B) => 
     onSuccess: (detail) => {
       queryClient.setQueryData(['project', id], detail)
       queryClient.invalidateQueries({ queryKey: ['projects'] })
+      // A save matches the project to its customer topics again (server/topic-links.ts), so the Customer topics card reads them afresh.
+      queryClient.invalidateQueries({ queryKey: ['topic-links', id] })
     },
   })
 }

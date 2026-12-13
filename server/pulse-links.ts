@@ -1,8 +1,10 @@
 // Pulse and Signal Flow point at each other instead of copying each other (links, not duplicates): a topic says which projects were started from it and which Platform Insights themes
 // already cover it ("already researched"), and a theme can say which topics heard the same thing. Matching a topic to a theme is a simulated, deterministic reading of the words
-// (the same `terms` the topic grouping uses), ready to be replaced by the AI provider seam.
+// (the same `terms` the topic grouping uses). With AI matching on, the model's answer for a theme (server/theme-topic-links.ts) replaces the words.
 import type { Queryable } from './db.js'
 import { terms } from './pulse-topics.js'
+import { storedThemeLinks } from './theme-topic-links.js'
+import { COUNTS_SQL } from './topic-links.js'
 
 export type TopicLinks = {
   /** Projects started from the topic (a project that was deleted drops out by itself). */
@@ -39,13 +41,20 @@ export async function linksFor(db: Queryable, workspaceId: string, topics: { id:
   if (!topics.length) return out
   const made = (
     await db.query(
-      `select l.topic_id, p.id, p.name from core.pulse_project_links l join core.projects p on p.id = l.project_id
-        where l.workspace_id = $1 and l.topic_id = any($2::uuid[]) and (l.state = 'confirmed' or (l.state = 'suggested' and l.strength >= 0.7)) order by p.created_at, p.name`,
+      `select k.topic_id, p.id, p.name from core.pulse_project_links k join core.projects p on p.id = k.project_id
+        where k.workspace_id = $1 and k.topic_id = any($2::uuid[]) and ${COUNTS_SQL} order by p.created_at, p.name`,
       [workspaceId, topics.map((t) => t.id)],
     )
   ).rows
   for (const r of made) out.get(r.topic_id)?.projects.push({ id: r.id, name: r.name })
   const themes = (await db.query(`select id, title from insights.platform_themes where workspace_id = $1 order by position, title`, [workspaceId])).rows as ThemeRow[]
-  for (const t of topics) out.get(t.id)!.researched = matchThemes(t, themes)
+  // One matcher (automatic matching, slice 4): a theme the model has judged keeps its answer; any other is matched by shared words, as before.
+  const stored = await storedThemeLinks(db, workspaceId)
+  const byId = new Map(themes.map((t) => [t.id, t]))
+  const unjudged = themes.filter((t) => !stored.judged.has(t.id))
+  for (const t of topics) {
+    const byModel = (stored.byTopic.get(t.id) ?? []).map((l) => byId.get(l.themeId)).filter((x): x is ThemeRow => !!x)
+    out.get(t.id)!.researched = [...byModel, ...matchThemes(t, unjudged)].slice(0, MAX_THEMES)
+  }
   return out
 }

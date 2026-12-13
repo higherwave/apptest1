@@ -2259,7 +2259,8 @@ paths:
       operationId: getTopicLinks
       summary: >
         The Pulse topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share (a suggestion
-        counts only when strong, or once a person confirms it). Anyone who may see the project reads it; an editor also brings the suggestions up to date. Fixed once the launch's watch has started.
+        counts only when strong, or once a person confirms it). Anyone who may see the project reads it; an editor also brings the suggestions up to date (unless AI matching is on, when
+        the hourly run does). After the launch's go, links can still change: a suggestion found then never counts by itself, and a link a person makes then is marked as after launch.
       parameters:
         - { $ref: '#/components/parameters/Id' }
       responses:
@@ -2273,7 +2274,9 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
     put:
       operationId: setTopicLink
-      summary: Confirms a link (adding it when there was none) or removes it. Editors of the project's team only. 409 `watch_started` once the launch's watch has started.
+      summary: >
+        Confirms a link (adding it when there was none) or removes it. Editors of the project's team only. After the launch's go the watch then follows the links as they are now;
+        409 `last_watched_topic` for removing the only topic it is watched on.
       parameters:
         - { $ref: '#/components/parameters/Id' }
       requestBody:
@@ -6688,13 +6691,13 @@ components:
         state: { type: string, enum: [confirmed, removed] }
     TopicLinks:
       type: object
-      required: [links, available, locked]
+      required: [links, available, locked, known]
       properties:
         links:
           type: array
           items:
             type: object
-            required: [id, topicId, title, origin, state, strength, reason, signals, counts]
+            required: [id, topicId, title, origin, state, strength, reason, signals, counts, afterLaunch]
             properties:
               id: { type: string }
               topicId: { type: string }
@@ -6704,12 +6707,37 @@ components:
               strength: { type: [number, 'null'], description: How well an inferred link matches, 0 to 1. Null for a link a person made. }
               reason: { type: [string, 'null'], description: The words they share, for an inferred link. }
               signals: { type: integer, description: Signals in the topic now. }
-              counts: { type: boolean, description: True when the link counts (confirmed, or a suggestion strong enough). }
+              counts: { type: boolean, description: True when the link counts (confirmed, or a suggestion strong enough that was found before the launch's go). }
+              afterLaunch: { type: boolean, description: True when the link was made after the launch's go. }
         available:
           type: array
           description: Topics a person could add.
           items: { type: object, required: [id, title, signals], properties: { id: { type: string }, title: { type: string }, signals: { type: integer } } }
-        locked: { type: boolean, description: True once the launch's watch has started; the topics are then fixed. }
+        locked: { type: boolean, description: "True once the launch's watch has started: links can still change, and one made from then on is marked as after launch." }
+        known:
+          type: array
+          description: What is already known about each linked topic, so research does not start from nothing. Other projects are only those in teams the caller can see.
+          items:
+            type: object
+            required: [topicId, accounts, projects, themes]
+            properties:
+              topicId: { type: string }
+              accounts: { type: integer, description: Distinct accounts that raised the topic. }
+              projects:
+                type: array
+                description: Other projects on the topic, launched first.
+                items:
+                  type: object
+                  required: [id, name, stage, verdict]
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
+                    stage: { type: string, enum: [research, requirements, launch, launched] }
+                    verdict: { type: [string, 'null'], description: What customers say since the launch (the latest check), for a launched project. }
+              themes:
+                type: array
+                description: Platform Insights themes that already cover the topic.
+                items: { type: object, required: [id, title], properties: { id: { type: string }, title: { type: string } } }
     LaunchReadingRequest:
       type: object
       required: [on, value, verdict]

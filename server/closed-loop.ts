@@ -132,26 +132,19 @@ export async function getWatch(db: Queryable, workspaceId: string, launchId: str
 }
 
 /**
- * Freezes the watch for a launch that has its final go and came from Pulse topics. Safe to call again: a launch has one watch, and once it exists it is left as it was (what was
- * expected stays the record). The baseline is read from the signals dated before the go, so a launch approved before this existed gets the same baseline it would have had.
+ * What a watch is judged on, from the links that count now and the signals dated before the go: the topics, the cohort (every account that raised them before the go, however
+ * long ago; first by the words of the release, since a broad topic may be split over several projects, and when too little matches to compare with, the whole topic), and the
+ * baseline counts. Null when no topic counts. Used when the watch starts, and again when a person changes the links after the go (slice 5), so both follow the same rules.
  */
-/** `wordMatching`: find the strong topics by shared words first (as before). False when AI matching is on: the model's links, at most an hour old, stand as they are. */
-export async function startWatch(db: Queryable, workspaceId: string, launchId: string, wordMatching = true): Promise<StartResult> {
-  const launch = (await db.query(`select project_id from delivery.launches where id = $1 and workspace_id = $2`, [launchId, workspaceId])).rows[0]
-  if (!launch) return 'not_launched'
-  const started = await goDay(db, launchId)
-  if (!started) return 'not_launched'
-  if ((await db.query(`select 1 from delivery.launch_watches where launch_id = $1`, [launchId])).rows.length) return 'exists'
-  // Topics the project is about but was not started from are found now, so the watch includes the strong ones.
-  if (wordMatching) await inferTopicLinks(db, workspaceId, launch.project_id)
-  const topics = await watchedTopics(db, workspaceId, launch.project_id)
-  if (!topics.length) return 'not_from_pulse'
+async function watchInputs(db: Queryable, workspaceId: string, projectId: string, started: string): Promise<{ topics: WatchedTopic[]; cohort: string[]; baseline: Counts; scope: Scope; words: string[] } | null> {
+  const topics = await watchedTopics(db, workspaceId, projectId)
+  if (!topics.length) return null
   const topicIds = topics.map((t) => t.id)
   // The cohort: every account that raised these topics before the go, however long ago. First by the words of the release (a broad topic may be split over several projects); when too little
   // matches to compare with, the whole topic is watched instead.
   const before = await problemSignals(db, workspaceId, '1970-01-01', started)
   const inTopic = before.filter((r) => r.topicId && topicIds.includes(r.topicId) && r.account)
-  const words = await releaseWords(db, workspaceId, launch.project_id)
+  const words = await releaseWords(db, workspaceId, projectId)
   const cohortOf = (rows: SignalRow[]) => [...new Set(rows.map((r) => r.account as string))].sort()
   let scope: Scope = 'topic'
   let cohort = cohortOf(inTopic)
@@ -166,6 +159,39 @@ export async function startWatch(db: Queryable, workspaceId: string, launchId: s
       baseline = counts
     }
   }
+  return { topics, cohort, baseline, scope, words }
+}
+
+/**
+ * A person changed a launched project's topic links (slice 5): the watch now follows the links as they are, with its cohort and baseline worked out again from the signals
+ * before the go, by the same rules as at the start. The checks already made stay as they were (they are the record of what was judged then); later checks use the new topics.
+ * Its rollout is kept. Nothing happens when no topic counts any more (the API refuses removing the last one).
+ */
+export async function refreshWatchTopics(db: Queryable, workspaceId: string, projectId: string): Promise<boolean> {
+  const w = (await db.query(`select id, to_char(started_on, 'YYYY-MM-DD') as started_on from delivery.launch_watches where workspace_id = $1 and project_id = $2`, [workspaceId, projectId])).rows[0] as { id: string; started_on: string } | undefined
+  if (!w) return false
+  const inputs = await watchInputs(db, workspaceId, projectId, w.started_on)
+  if (!inputs) return false
+  await db.query(`update delivery.launch_watches set topics = $2::jsonb, cohort = $3::jsonb, baseline = $4::jsonb, scope = $5, words = $6::jsonb where id = $1`, [w.id, JSON.stringify(inputs.topics), JSON.stringify(inputs.cohort), JSON.stringify(inputs.baseline), inputs.scope, JSON.stringify(inputs.scope === 'words' ? inputs.words : [])])
+  return true
+}
+
+/**
+ * Freezes the watch for a launch that has its final go and came from Pulse topics. Safe to call again: a launch has one watch, and once it exists it is left as it was (what was
+ * expected stays the record). The baseline is read from the signals dated before the go, so a launch approved before this existed gets the same baseline it would have had.
+ */
+/** `wordMatching`: find the strong topics by shared words first (as before). False when AI matching is on: the model's links, at most an hour old, stand as they are. */
+export async function startWatch(db: Queryable, workspaceId: string, launchId: string, wordMatching = true): Promise<StartResult> {
+  const launch = (await db.query(`select project_id from delivery.launches where id = $1 and workspace_id = $2`, [launchId, workspaceId])).rows[0]
+  if (!launch) return 'not_launched'
+  const started = await goDay(db, launchId)
+  if (!started) return 'not_launched'
+  if ((await db.query(`select 1 from delivery.launch_watches where launch_id = $1`, [launchId])).rows.length) return 'exists'
+  // Topics the project is about but was not started from are found now, so the watch includes the strong ones.
+  if (wordMatching) await inferTopicLinks(db, workspaceId, launch.project_id)
+  const inputs = await watchInputs(db, workspaceId, launch.project_id, started)
+  if (!inputs) return 'not_from_pulse'
+  const { topics, cohort, baseline, scope, words } = inputs
   const made = await db.query(
     `insert into delivery.launch_watches (workspace_id, launch_id, project_id, started_on, topics, cohort, baseline, scope, words) values ($1, $2, $3, $4::date, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9::jsonb)
      on conflict (launch_id) do nothing returning id`,

@@ -115,7 +115,7 @@ test('someone who may only read the project sees the links but does not create s
   assert.equal((await f.put(f.weak, 'confirmed', viewer)).status, 403)
 })
 
-test('the watch is frozen with the topics that count (confirmed and strong), found even when the project was not started from a topic, and then the links are fixed', async () => {
+test('the watch starts with the topics that count (confirmed and strong), found even when the project was not started from a topic', async () => {
   const f = await linksFixture()
   const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
   for (let i = 0; i < 6; i++) await f.signal(f.strong, 10 + i, accounts[i % 4], 'complaint', `booking at the clinic again ${i}`)
@@ -124,10 +124,39 @@ test('the watch is frozen with the topics that count (confirmed and strong), fou
   await f.approve()
   const w = (await getWatch(f.wdb, f.ws, f.launch.id))!
   assert.deepEqual(w.topics.map((t) => t.id).sort(), [f.strong, f.other].sort(), 'strong and confirmed; the weak suggestion is left out')
-  const locked = await f.put(f.weak, 'confirmed')
-  assert.equal(locked.status, 409)
-  assert.equal((await locked.json()).error.code, 'watch_started')
   assert.equal((await f.get()).locked, true)
+})
+
+// ---- Automatic matching, slice 5: links after launch ----
+test('after the go a person can still confirm a topic: it is marked as after launch, counts, and the watch follows it with its own cohort', async () => {
+  const f = await linksFixture()
+  for (let i = 0; i < 3; i++) await f.signal(f.weak, 20 + i, 'Fabrikam Retail', 'complaint', `booking again ${i}`)
+  await f.get()
+  await f.approve()
+  const before = (await getWatch(f.wdb, f.ws, f.launch.id))!
+  assert.deepEqual(before.topics.map((t) => t.id), [f.strong])
+  const res = await f.put(f.weak, 'confirmed')
+  assert.equal(res.status, 200)
+  const link = (await res.json()).links.find((l: any) => l.topicId === f.weak)
+  assert.deepEqual([link.counts, link.afterLaunch], [true, true])
+  const after = (await getWatch(f.wdb, f.ws, f.launch.id))!
+  assert.deepEqual(after.topics.map((t) => t.id).sort(), [f.strong, f.weak].sort(), 'the watch now follows both')
+  assert.ok(after.cohort.includes('fabrikam retail') || after.cohort.some((a) => /fabrikam/i.test(a)), 'the late topic brings the accounts that raised it before the go')
+  assert.equal(after.startedOn, before.startedOn, 'still judged from the day of the go')
+  const audit = (await f.pg.query(`select verb from core.audit_log where entity = 'core.pulse_project_links' order by created_at desc limit 1`)).rows.map((r: any) => r.verb)
+  assert.deepEqual(audit, ['confirmed a topic link after launch'])
+})
+
+test('after the go a topic can be removed from the watch, but not the last one', async () => {
+  const f = await linksFixture()
+  await f.get()
+  await f.put(f.other, 'confirmed')
+  await f.approve()
+  assert.equal((await f.put(f.other, 'removed')).status, 200)
+  assert.deepEqual((await getWatch(f.wdb, f.ws, f.launch.id))!.topics.map((t) => t.id), [f.strong])
+  const last = await f.put(f.strong, 'removed')
+  assert.equal(last.status, 409)
+  assert.equal((await last.json()).error.code, 'last_watched_topic')
 })
 
 test('with no link made beforehand, the go still finds the strong topic; a project with no match is not watched', async () => {
@@ -160,7 +189,7 @@ test('a new project is matched as it is made', async () => {
   assert.ok(rows.includes(f.strong))
 })
 
-test('the hourly run brings a topic that appeared later to the projects it fits, and leaves a watched project as it was', async () => {
+test('the hourly run brings a topic that appeared later to the projects it fits; after the go, only as a question', async () => {
   const f = await linksFixture()
   await f.get()
   const later = await f.topic('Clinic booking reminders')
@@ -173,8 +202,12 @@ test('the hourly run brings a topic that appeared later to the projects it fits,
   await f.approve()
   const newest = await f.topic('Clinic booking on mobile')
   for (const b of ['clinic booking on mobile is broken', 'mobile clinic booking fails']) await f.signal(newest, 1, 'Contoso Health', 'complaint', b)
+  const watchedBefore = (await getWatch(f.wdb, f.ws, f.launch.id))!.topics.map((t) => t.id)
   await runTopicMatching(f.db)
-  assert.ok(!(await inferred(f)).includes(newest), 'once the launch is watched, its topics stay as they were')
+  const late = (await (await f.call(f.alex, 'GET', `/projects/${f.project}/topic-links`)).json()).links.find((l: any) => l.topicId === newest)
+  assert.ok(late, 'after the go, a new topic is still suggested')
+  assert.deepEqual([late.afterLaunch, late.counts], [true, false], 'but only as a question: a suggestion after launch never counts by itself, however strong')
+  assert.deepEqual((await getWatch(f.wdb, f.ws, f.launch.id))!.topics.map((t) => t.id), watchedBefore, 'and the watch is unchanged until a person confirms it')
 })
 
 test('a matching failure never fails the save that caused it', async () => {
@@ -270,6 +303,24 @@ test('with AI matching on, a save and a look leave the model’s suggestions alo
   assert.equal(res.status, 200)
   await f.call(app, 'GET', `/projects/${f.project}/topic-links`)
   assert.deepEqual(await suggestions(f), before)
+})
+
+// ---- Automatic matching, slice 6: what we already know ----
+test('a linked topic says what is already known: accounts, other projects the caller can see and how far they got', async () => {
+  const f = await linksFixture()
+  const other = ((await f.pg.query<any>(`select id, team_id from core.projects where id <> $1 order by created_at limit 1`, [f.project])).rows[0]) as { id: string; team_id: string }
+  await f.pg.query(`insert into core.pulse_project_links (workspace_id, project_id, topic_id, topic_title, origin, state, signal_count) values ($1, $2, $3, 'Clinic booking', 'added', 'confirmed', 0)`, [f.ws, other.id, f.strong])
+  const d = await f.get()
+  const k = d.known.find((x: any) => x.topicId === f.strong)
+  assert.ok(k, 'every linked topic has an entry')
+  assert.equal(k.accounts, 1, 'Northwind Logistics raised it')
+  assert.deepEqual(k.projects.map((p: any) => [p.id, p.stage]), [[other.id, 'research']])
+  assert.ok(!k.projects.some((p: any) => p.id === f.project), 'not the project itself')
+  const { knownAbout } = await import('./topic-knowledge.js')
+  const hidden = await knownAbout(f.wdb, f.ws, f.project, [f.strong], ['00000000-0000-0000-0000-000000000000'])
+  assert.deepEqual(hidden[0].projects, [], 'a project in a team the caller cannot see is left out')
+  const all = await knownAbout(f.wdb, f.ws, f.project, [f.strong], [other.team_id])
+  assert.equal(all[0].projects.length, 1)
 })
 
 // ---- Slice B: the lifecycle thread ----

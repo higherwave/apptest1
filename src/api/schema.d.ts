@@ -1695,9 +1695,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The Pulse topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share (a suggestion counts only when strong, or once a person confirms it). Anyone who may see the project reads it; an editor also brings the suggestions up to date. Fixed once the launch's watch has started. */
+        /** The Pulse topics a project is about: the ones it was started from, ones a person added, and suggestions the system found by the words they share (a suggestion counts only when strong, or once a person confirms it). Anyone who may see the project reads it; an editor also brings the suggestions up to date (unless AI matching is on, when the hourly run does). After the launch's go, links can still change: a suggestion found then never counts by itself, and a link a person makes then is marked as after launch. */
         get: operations["getTopicLinks"];
-        /** Confirms a link (adding it when there was none) or removes it. Editors of the project's team only. 409 `watch_started` once the launch's watch has started. */
+        /** Confirms a link (adding it when there was none) or removes it. Editors of the project's team only. After the launch's go the watch then follows the links as they are now; 409 `last_watched_topic` for removing the only topic it is watched on. */
         put: operations["setTopicLink"];
         post?: never;
         delete?: never;
@@ -5214,6 +5214,8 @@ export interface components {
                 signals: number;
                 /** @description True when the link counts (confirmed */
                 counts: boolean;
+                /** @description True when the link was made after the launch's go. */
+                afterLaunch: boolean;
             }[];
             /** @description Topics a person could add. */
             available: {
@@ -5221,8 +5223,28 @@ export interface components {
                 title: string;
                 signals: number;
             }[];
-            /** @description True once the launch's watch has started; the topics are then fixed. */
+            /** @description True once the launch's watch has started: links can still change, and one made from then on is marked as after launch. */
             locked: boolean;
+            /** @description What is already known about each linked topic, so research does not start from nothing. Other projects are only those in teams the caller can see. */
+            known: {
+                topicId: string;
+                /** @description Distinct accounts that raised the topic. */
+                accounts: number;
+                /** @description Other projects on the topic, launched first. */
+                projects: {
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    stage: "research" | "requirements" | "launch" | "launched";
+                    /** @description What customers say since the launch (the latest check) */
+                    verdict: string | null;
+                }[];
+                /** @description Platform Insights themes that already cover the topic. */
+                themes: {
+                    id: string;
+                    title: string;
+                }[];
+            }[];
         };
         LaunchReadingRequest: {
             /** @description The day the reading is as of */

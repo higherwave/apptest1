@@ -1,0 +1,130 @@
+@use '../../tokens' as tokens;
+
+// The customer topics a project is about, on its first page: what is linked, and the few questions only a person can answer.
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-lg);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-canvas);
+  min-inline-size: 0;
+}
+
+.heading {
+  @include tokens.role('heading-3');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.subheading {
+  @include tokens.role('label-md');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.meta {
+  @include tokens.role('meta');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.empty {
+  @include tokens.role('body-md');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-sm);
+  padding-block: var(--at-space-sm);
+  border-block-start: 1px solid var(--at-hairline);
+
+  &:first-child { border-block-start: 0; padding-block-start: 0; }
+}
+
+.what {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  min-inline-size: 0;
+}
+
+.question {
+  @include tokens.role('body-md');
+  margin: 0;
+  color: var(--at-body);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-xs);
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  padding: var(--at-space-md);
+  border-radius: var(--at-radius-md);
+  background: var(--at-surface-slate);
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--at-space-sm);
+}
+
+.pick { flex: 1 1 16rem; }
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// What we already know about a topic: a short, quiet list under it.
+.known {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  padding-inline-start: var(--at-space-sm);
+  border-inline-start: 1px solid var(--at-hairline);
+}
+
+.knownTitle {
+  @include tokens.role('eyebrow-sm');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.knownList {
+  @include tokens.role('meta');
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--at-body);
+}
