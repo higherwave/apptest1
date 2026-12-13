@@ -170,6 +170,15 @@ Anchor CX sample signal (from a pool of 30, so a month before one repeats) to ea
 simulation. No model is called and no source is read, so it costs nothing; real workspaces are never touched; the hourly job runs it many times a day but a day's signal is keyed on the date, so it is added once
 (its answer says `demoFeed: { workspaces, added }`).
 
+**Automatic matching** (`server/topic-links.ts`; plan: the "Automatic topic matching plan" doc). Projects are connected to the Pulse topics they are about without anyone linking them:
+right after a project is made, its plan saved, its research analysed, a theme edited or its requirements published (`matchAfterChange`), and for every project not yet watched in the
+hourly job (`runTopicMatching`; its answer says `topicMatching`). By default this is shared-word matching, which costs nothing. With `TOPIC_MATCHING_AI=true` (off by default, and kept off
+until the review below) and a live model, the model judges by meaning instead (`server/ai-topic-links.ts`, Haiku 5.5 unless `AI_MATCH_MODEL` says otherwise): "same" at 0.8 confidence or more
+counts, "same" below that or "related" is shown for a person to confirm, the rest is not suggested. Only the hourly job calls it, only for a project whose text or topics changed
+(`core.topic_link_runs`), at most 40 calls a workspace an hour; shared words stand in when the model cannot be used, and with it on, saves and the links panel do not run word matching
+(they would overwrite the model's suggestions). It sends project text, topic titles and up to three recent signals per topic, never names of people or accounts. Before switching it on, run
+`ANTHROPIC_API_KEY=... npx tsx scripts/topic-match-review.ts`: a fixed Anchor CX set where the answer is known, read from the "counts wrongly" line first.
+
 **Alerts** (`server/pulse-alerts.ts`, run last in the hourly job; its answer says `pulseAlerts`): an email when a topic ENTERS a state: Top Priorities, rising fast (3+ signals, more in the last two weeks than the two before),
 ARR at stake of `PULSE_ALERT_ARR` or more (default 250000, needs Salesforce accounts), or high-ranked with no research. Titles and counts only, linked to the topic; owners and members granted Pulse
 receive it; the link in the email switches off kind `pulse.alert`. The first check of a workspace only records the starting point (`core.pulse_state.alert_state`). A topic that leaves and re-enters within 14 days is not repeated.

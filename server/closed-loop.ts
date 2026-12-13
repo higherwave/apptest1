@@ -13,7 +13,7 @@ import { ApiError } from './errors.js'
 import { insertMany } from './sql.js'
 import { noticeVerdict } from './launch-notices.js'
 import { normalizeAccount } from './pulse-accounts.js'
-import { COUNTS_SQL, inferTopicLinks } from './topic-links.js'
+import { aiMatchingOn, COUNTS_SQL, inferTopicLinks } from './topic-links.js'
 import { terms } from './pulse-topics.js'
 import { rulesFor } from './watch-rules.js'
 import { checkWatches, worthTelling } from './closed-loop-verdict.js'
@@ -135,14 +135,15 @@ export async function getWatch(db: Queryable, workspaceId: string, launchId: str
  * Freezes the watch for a launch that has its final go and came from Pulse topics. Safe to call again: a launch has one watch, and once it exists it is left as it was (what was
  * expected stays the record). The baseline is read from the signals dated before the go, so a launch approved before this existed gets the same baseline it would have had.
  */
-export async function startWatch(db: Queryable, workspaceId: string, launchId: string): Promise<StartResult> {
+/** `wordMatching`: find the strong topics by shared words first (as before). False when AI matching is on: the model's links, at most an hour old, stand as they are. */
+export async function startWatch(db: Queryable, workspaceId: string, launchId: string, wordMatching = true): Promise<StartResult> {
   const launch = (await db.query(`select project_id from delivery.launches where id = $1 and workspace_id = $2`, [launchId, workspaceId])).rows[0]
   if (!launch) return 'not_launched'
   const started = await goDay(db, launchId)
   if (!started) return 'not_launched'
   if ((await db.query(`select 1 from delivery.launch_watches where launch_id = $1`, [launchId])).rows.length) return 'exists'
   // Topics the project is about but was not started from are found now, so the watch includes the strong ones.
-  await inferTopicLinks(db, workspaceId, launch.project_id)
+  if (wordMatching) await inferTopicLinks(db, workspaceId, launch.project_id)
   const topics = await watchedTopics(db, workspaceId, launch.project_id)
   if (!topics.length) return 'not_from_pulse'
   const topicIds = topics.map((t) => t.id)
@@ -174,7 +175,7 @@ export async function startWatch(db: Queryable, workspaceId: string, launchId: s
 }
 
 /** Starts the watch of every launch that has its go and came from Pulse but has none yet (launches approved before watches existed, or whose start failed). Returns how many were started. */
-export async function startMissingWatches(db: Queryable, workspaceId: string): Promise<number> {
+export async function startMissingWatches(db: Queryable, workspaceId: string, wordMatching = true): Promise<number> {
   const rows = (
     await db.query(
       `select l.id from delivery.launches l
@@ -186,7 +187,7 @@ export async function startMissingWatches(db: Queryable, workspaceId: string): P
   let started = 0
   for (const r of rows) {
     try {
-      if ((await startWatch(db, workspaceId, r.id)) === 'created') started++
+      if ((await startWatch(db, workspaceId, r.id, wordMatching)) === 'created') started++
     } catch (err) {
       console.error('watch start failed', err instanceof Error ? err.message : err)
     }
@@ -206,7 +207,7 @@ export async function runClosedLoop(deps: { db: Db; env: Env; mailer: Mailer; no
   for (const { workspace_id } of on) {
     try {
       const db = platformDb.inWorkspace(workspace_id)
-      started += await startMissingWatches(db, workspace_id)
+      started += await startMissingWatches(db, workspace_id, !aiMatchingOn(deps.env))
       const readings = await checkWatches(db, workspace_id, now)
       checked += readings.length
       changed += readings.filter((r) => r.check.changed).length

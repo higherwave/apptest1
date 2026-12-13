@@ -6,7 +6,9 @@ import { createApp } from './app.js'
 import { recordingMailer } from './mailer.js'
 import { createDemoDatabase, setApprovers } from './test-utils.js'
 import { getWatch } from './closed-loop.js'
-import { matchAfterChange, runTopicMatching, scoreTopic, STRONG } from './topic-links.js'
+import { aiMatchingOn, matchAfterChange, runTopicMatching, scoreTopic, STRONG } from './topic-links.js'
+import { simulatedProvider, type AiProvider } from './ai.js'
+import type { Judgement, LinkInput } from './ai-topic-links.js'
 import { terms } from './pulse-topics.js'
 
 declare global {
@@ -177,7 +179,97 @@ test('the hourly run brings a topic that appeared later to the projects it fits,
 
 test('a matching failure never fails the save that caused it', async () => {
   const broken = { query: async () => { throw new Error('down') } } as any
-  await matchAfterChange(broken, 'w', '00000000-0000-0000-0000-000000000000')
+  await matchAfterChange(broken, { env: {}, provider: { live: false } as any }, 'w', '00000000-0000-0000-0000-000000000000')
+})
+
+// ---- Automatic matching, slice 2: the model judges by meaning ----
+// A stand-in model: decides by topic title, so the tests can show it overruling shared words both ways.
+function fakeModel(decide: (title: string) => Omit<Judgement, 'topicId'>, fail = false) {
+  const calls: LinkInput[] = []
+  const provider: AiProvider = {
+    ...simulatedProvider,
+    name: 'fake',
+    live: true,
+    linkTopics: async (input) => {
+      calls.push(input)
+      if (fail) throw new Error('model down')
+      return { value: { judgements: input.topics.map((t) => ({ topicId: t.id, ...decide(t.title) })), promptVersion: 'test' }, usage: { inputTokens: 120, outputTokens: 30, costUsd: 0.0002, model: 'claude-haiku-5-5' } }
+    },
+  }
+  return { calls, ai: { provider, env: { TOPIC_MATCHING_AI: 'true' } } }
+}
+const byTitle = (t: string): Omit<Judgement, 'topicId'> =>
+  t === 'Reporting and digests' ? { decision: 'same', confidence: 0.9, reason: 'Both are about reports' }
+  : t === 'Booking a visit' ? { decision: 'related', confidence: 0.7, reason: 'Close, but about visits' }
+  : { decision: 'different', confidence: 0.9, reason: '' }
+const suggestions = async (f: { pg: any; project: string }) =>
+  Object.fromEntries(((await f.pg.query(`select topic_id, strength, reason from core.pulse_project_links where project_id = $1 and origin = 'inferred'`, [f.project])).rows as any[]).map((r) => [r.topic_id, { strength: Number(r.strength), reason: r.reason }]))
+
+test('AI matching is off unless TOPIC_MATCHING_AI is "true" and a live model can judge links', () => {
+  const { ai } = fakeModel(byTitle)
+  assert.equal(aiMatchingOn(ai.env, ai.provider), true)
+  assert.equal(aiMatchingOn({}, ai.provider), false)
+  assert.equal(aiMatchingOn(ai.env, simulatedProvider), false)
+  assert.equal(aiMatchingOn({ TOPIC_MATCHING_AI: 'true' }), false, 'no model configured')
+})
+
+test('the hourly run with the model: same and sure counts, related is asked about, and shared words alone no longer link; its cost is recorded', async () => {
+  const f = await linksFixture()
+  const m = fakeModel(byTitle)
+  const run = await runTopicMatching(f.db, m.ai)
+  assert.equal(run.failed, 0)
+  assert.ok(run.byModel >= 1)
+  const s = await suggestions(f)
+  assert.deepEqual(s[f.other], { strength: 0.9, reason: 'Both are about reports' }, 'found by meaning, with no shared title words')
+  assert.equal(s[f.weak].strength, 0.5, 'related: shown, not counted')
+  assert.equal(s[f.strong], undefined, 'shared words, but the model says it is a different problem')
+  const sent = m.calls.find((c) => c.project.name === 'Clinic booking, usability round 1')!
+  assert.ok(sent.topics.every((t) => t.samples.length <= 3))
+  const spent = (await f.pg.query(`select count(*)::int n from core.ai_usage where purpose = 'topic_link' and workspace_id = $1`, [f.ws])).rows[0] as any
+  assert.ok(spent.n >= 1)
+})
+
+test('the model is asked again only when the project or the topics changed', async () => {
+  const f = await linksFixture()
+  const m = fakeModel(byTitle)
+  await runTopicMatching(f.db, m.ai)
+  const first = m.calls.length
+  await runTopicMatching(f.db, m.ai)
+  assert.equal(m.calls.length, first, 'nothing changed: no call')
+  await f.signal(f.other, 1, 'Contoso Health', 'complaint', 'the report is late again')
+  await runTopicMatching(f.db, m.ai)
+  assert.equal(m.calls.length, first, 'a new signal alone does not call again')
+  await f.pg.query(`update core.projects set name = 'Clinic booking and reporting' where id = $1`, [f.project])
+  await runTopicMatching(f.db, m.ai)
+  assert.equal(m.calls.length, first + 1, 'the project changed: one call, for that project')
+  await f.topic('Clinic booking on mobile').then((id) => f.signal(id, 1, 'Contoso Health', 'complaint', 'mobile booking fails'))
+  const before = m.calls.length
+  await runTopicMatching(f.db, m.ai)
+  assert.ok(m.calls.length > before, 'a new topic: every project is judged again')
+})
+
+test('when the model cannot be used, shared words stand in', async () => {
+  const f = await linksFixture()
+  const m = fakeModel(byTitle, true)
+  const run = await runTopicMatching(f.db, m.ai)
+  assert.equal(run.failed, 0)
+  assert.equal(run.byModel, 0)
+  const s = await suggestions(f)
+  assert.ok(s[f.strong].strength >= STRONG, 'the word match is back')
+  assert.match(s[f.strong].reason, /Shares/)
+})
+
+test('with AI matching on, a save and a look leave the model’s suggestions alone', async () => {
+  const f = await linksFixture()
+  const m = fakeModel(byTitle)
+  const app = createApp({ env: { DEV_TOKEN: 's3cret', BETTER_AUTH_URL: 'https://app.example.test', DEV_USER_EMAIL: 'alex@acme-research.com', TOPIC_MATCHING_AI: 'true' }, getDb: () => f.db, mailer: recordingMailer(), provider: m.ai.provider })
+  await runTopicMatching(f.db, m.ai)
+  const before = await suggestions(f)
+  const detail = await (await f.call(app, 'GET', `/projects/${f.project}`)).json()
+  const res = await app.request(`/api/v1/projects/${f.project}/study`, { method: 'PUT', headers: { ...headers, 'if-match': `"${detail.version}"` }, body: JSON.stringify({ name: detail.name, methods: [], description: null }) })
+  assert.equal(res.status, 200)
+  await f.call(app, 'GET', `/projects/${f.project}/topic-links`)
+  assert.deepEqual(await suggestions(f), before)
 })
 
 // ---- Slice B: the lifecycle thread ----

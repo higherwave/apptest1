@@ -10,6 +10,7 @@ import type { DedupeInput, MergeGroup } from './ai-dedupe.js'
 import type { RationaleInput, Rationale } from './ai-rationale.js'
 import type { StoryboardDraft, StoryboardInput } from './ai-storyboard.js'
 import type { PulseGroupInput, PulseGroupOutput } from './ai-pulse-topics.js'
+import type { Judgement, LinkInput } from './ai-topic-links.js'
 import { simulateGrouping } from './pulse-topics.js'
 
 // The one seam between the app and any model. Each method has the input and output of the simulated function it replaces
@@ -37,10 +38,12 @@ export type AiProvider = {
   writeStoryboard?(input: StoryboardInput): Promise<Priced<{ draft: StoryboardDraft; promptVersion: string }>>
   /** Pulse: sorts customer signals into topics and says what kind each is. Providers without it use the word-overlap grouping. */
   groupPulse?(input: PulseGroupInput): Promise<Priced<{ output: PulseGroupOutput; promptVersion: string; model?: string }>>
+  /** Judges which Pulse topics a project is about, by meaning. Providers without it leave matching to shared words (topic-links.ts). */
+  linkTopics?(input: LinkInput): Promise<Priced<{ judgements: Judgement[]; promptVersion: string }>>
   analyzeProject?(input: AnalysisInput): Promise<Priced<{ themes: ReturnType<Fn<'analyze'>>; promptVersion: string }>>
 }
 export type Ai = { provider: AiProvider; env: Env }
-export type Purpose = 'analysis' | 'spec_step' | 'theme_match' | 'storyboard' | 'pulse_topics'
+export type Purpose = 'analysis' | 'spec_step' | 'theme_match' | 'storyboard' | 'pulse_topics' | 'topic_link'
 
 const FREE: Usage = { inputTokens: 0, outputTokens: 0, costUsd: 0 }
 

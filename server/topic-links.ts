@@ -4,9 +4,12 @@
 //
 // What counts (for the watch, for "projects started from it", for the flag on a topic): a confirmed link, or a suggestion strong enough (STRONG) that a person would almost surely agree.
 // A weaker suggestion is shown, never counted, until someone confirms it. A removed link is never counted and never suggested again. Rules only (word overlap): no model, no cost.
+import { createHash } from 'node:crypto'
 import type { RequestContext } from './context.js'
-import type { Queryable } from './db.js'
+import type { Env, Queryable } from './db.js'
 import { terms } from './pulse-topics.js'
+import { callAi, getProvider, type Ai, type AiProvider } from './ai.js'
+import { LINK_PROMPT_VERSION, linkStrength, MAX_CANDIDATES, SAMPLES_PER_TOPIC, type LinkInput } from './ai-topic-links.js'
 
 /** A suggestion at least this good counts without a person's confirmation; a weaker one waits for it. */
 export const STRONG = 0.7
@@ -47,25 +50,30 @@ export function scoreTopic(project: Set<string>, topic: { title: string; bodies:
   return { strength, shared: [...new Set([...titleHits, ...sharedBody])].slice(0, 6) }
 }
 
-/** The words that describe a project: its name, what it is testing and expecting, the titles of its themes, and its published requirements. */
-export async function projectTerms(db: Queryable, workspaceId: string, projectId: string): Promise<Set<string>> {
+/** What a project says it is about: its name, what it is testing and expecting, the titles of its themes, and its published requirements. Null when there is no such project. */
+export async function projectText(db: Queryable, workspaceId: string, projectId: string): Promise<{ name: string; about: string[] } | null> {
   const parts: string[] = []
   const p = (await db.query(`select name from core.projects where id = $1 and workspace_id = $2`, [projectId, workspaceId])).rows[0]
-  if (!p) return new Set()
-  parts.push(p.name)
+  if (!p) return null
   const study = (await db.query(`select what_testing, outcomes from research.studies where project_id = $1`, [projectId])).rows[0]
   if (study) parts.push(study.what_testing ?? '', ...((study.outcomes ?? []) as string[]))
   for (const t of (await db.query(`select title, description from research.themes where project_id = $1`, [projectId])).rows) parts.push(t.title, t.description ?? '')
   const spec = (await db.query(`select id from delivery.specs where project_id = $1 and status = 'published' order by published_at desc limit 1`, [projectId])).rows[0]
   if (spec) for (const s of (await db.query(`select title, summary from delivery.stories where spec_id = $1 and kind = 'requirement'`, [spec.id])).rows) parts.push(s.title, s.summary ?? '')
-  return new Set(terms(parts.join(' \n ')))
+  return { name: p.name as string, about: parts.filter((x) => x && x.trim()) }
+}
+
+/** The words that describe a project (projectText as words). */
+export async function projectTerms(db: Queryable, workspaceId: string, projectId: string): Promise<Set<string>> {
+  const text = await projectText(db, workspaceId, projectId)
+  return text ? new Set(terms([text.name, ...text.about].join(' \n '))) : new Set()
 }
 
 type TopicRow = { id: string; title: string; bodies: string[] }
 const liveTopics = async (db: Queryable, workspaceId: string): Promise<TopicRow[]> => {
   const topics = (await db.query(`select id, title from core.pulse_topics where workspace_id = $1 and status = 'active' order by created_at`, [workspaceId])).rows as { id: string; title: string }[]
   const bodies = new Map<string, string[]>()
-  for (const r of (await db.query(`select ts.topic_id, s.body from core.pulse_topic_signals ts join core.pulse_signals s on s.id = ts.signal_id where ts.workspace_id = $1 and s.status = 'kept'`, [workspaceId])).rows) bodies.set(r.topic_id, [...(bodies.get(r.topic_id) ?? []), r.body])
+  for (const r of (await db.query(`select ts.topic_id, s.body from core.pulse_topic_signals ts join core.pulse_signals s on s.id = ts.signal_id where ts.workspace_id = $1 and s.status = 'kept' order by s.occurred_on desc, s.id`, [workspaceId])).rows) bodies.set(r.topic_id, [...(bodies.get(r.topic_id) ?? []), r.body])
   return topics.map((t) => ({ ...t, bodies: bodies.get(t.id) ?? [] })).filter((t) => t.bodies.length > 0)
 }
 
@@ -78,13 +86,26 @@ export async function inferTopicLinks(db: Queryable, workspaceId: string, projec
   const words = await projectTerms(db, workspaceId, projectId)
   if (!words.size) return
   const topics = preloaded ?? (await liveTopics(db, workspaceId))
+  const found = new Map<string, { strength: number; reason: string }>()
+  for (const t of topics) {
+    const { strength, shared } = scoreTopic(words, t)
+    if (strength >= MIN_SUGGEST) found.set(t.id, { strength, reason: `Shares ${shared.map((w) => `“${w}”`).join(', ')}` })
+  }
+  await writeSuggestions(db, workspaceId, projectId, topics, found)
+}
+
+/**
+ * Records what matching found as suggestions. A confirmed, added or removed link is never touched; a suggestion is brought up to date, and one that no longer fits
+ * is dropped. Shared by word matching and the model.
+ */
+async function writeSuggestions(db: Queryable, workspaceId: string, projectId: string, topics: TopicRow[], found: Map<string, { strength: number; reason: string }>): Promise<void> {
   const existing = new Map(((await db.query(`select id, topic_id, state from core.pulse_project_links where workspace_id = $1 and project_id = $2 and topic_id is not null`, [workspaceId, projectId])).rows as { id: string; topic_id: string; state: LinkState }[]).map((r) => [r.topic_id, r]))
   const keep = new Set<string>()
   for (const t of topics) {
-    const { strength, shared } = scoreTopic(words, t)
-    if (strength < MIN_SUGGEST) continue
+    const f = found.get(t.id)
+    if (!f) continue
+    const { strength, reason } = f
     const have = existing.get(t.id)
-    const reason = `Shares ${shared.map((w) => `“${w}”`).join(', ')}`
     if (!have) {
       await db.query(`insert into core.pulse_project_links (workspace_id, project_id, topic_id, topic_title, origin, state, strength, reason) values ($1, $2, $3, $4, 'inferred', 'suggested', $5, $6)`, [workspaceId, projectId, t.id, t.title, strength, reason])
       keep.add(t.id)
@@ -97,15 +118,67 @@ export async function inferTopicLinks(db: Queryable, workspaceId: string, projec
   for (const [topicId, row] of existing) if (row.state === 'suggested' && !keep.has(topicId)) await db.query(`delete from core.pulse_project_links where id = $1 and state = 'suggested'`, [row.id])
 }
 
+
+/**
+ * AI matching (automatic matching, slice 2) is on when TOPIC_MATCHING_AI is "true" and a live model that can judge links is configured. Off by default: it stays
+ * off until the matches have been reviewed on the demo data (the gate after slice 2). While it is on, word matching is only the fallback, so the two never
+ * overwrite each other's suggestions.
+ */
+export function aiMatchingOn(env: Env, provider?: AiProvider): boolean {
+  if (env.TOPIC_MATCHING_AI !== 'true') return false
+  const p = provider ?? getProvider(env)
+  return p.live && !!p.linkTopics
+}
+
+/** Most model calls one workspace makes in one hourly run; the rest wait for the next hour. */
+export const MAX_AI_PER_RUN = 40
+
+const sha = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex')
+
+/**
+ * The model judges a project's topics. The closest MAX_CANDIDATES by shared words are sent (all of them, in a workspace with fewer), each with its newest
+ * signals. Asked again only when the project's text or the topics sent have changed (`core.topic_link_runs`), so an untouched project costs nothing.
+ * Throws when the model cannot be used (budget, credit, an unusable reply); the caller falls back to word matching.
+ */
+export async function matchWithModel(db: Queryable, ai: Ai, workspaceId: string, projectId: string, topics: TopicRow[]): Promise<'ai' | 'unchanged'> {
+  const text = await projectText(db, workspaceId, projectId)
+  if (!text) return 'unchanged'
+  const words = new Set(terms([text.name, ...text.about].join(' \n ')))
+  const candidates = topics
+    .map((t) => ({ t, s: scoreTopic(words, t).strength }))
+    .sort((a, b) => b.s - a.s || a.t.title.localeCompare(b.t.title))
+    .slice(0, MAX_CANDIDATES)
+    .map((x) => x.t)
+  const input: LinkInput = { project: text, topics: candidates.map((t) => ({ id: t.id, title: t.title, samples: t.bodies.slice(0, SAMPLES_PER_TOPIC) })) }
+  // New signals alone do not call the model again: what a topic is about is its title, and the project is its text.
+  const hash = sha([LINK_PROMPT_VERSION, text, candidates.map((t) => [t.id, t.title]).sort()])
+  const last = (await db.query(`select input_hash, method from core.topic_link_runs where project_id = $1`, [projectId])).rows[0]
+  if (last?.method === 'ai' && last.input_hash === hash) return 'unchanged'
+  const result = await callAi(db, ai, workspaceId, 'topic_link', (p) => p.linkTopics!(input))
+  const found = new Map<string, { strength: number; reason: string }>()
+  for (const j of result.judgements) {
+    const strength = linkStrength(j)
+    if (strength !== null) found.set(j.topicId, { strength, reason: j.reason || (j.decision === 'same' ? 'The same customer problem' : 'A related customer problem') })
+  }
+  await writeSuggestions(db, workspaceId, projectId, topics, found)
+  await db.query(
+    `insert into core.topic_link_runs (project_id, workspace_id, input_hash, method, prompt_version, matched_at) values ($1, $2, $3, 'ai', $4, now())
+     on conflict (project_id) do update set input_hash = excluded.input_hash, method = 'ai', prompt_version = excluded.prompt_version, matched_at = now()`,
+    [projectId, workspaceId, hash, result.promptVersion],
+  )
+  return 'ai'
+}
+
 const watched = async (db: Queryable, projectId: string) => (await db.query(`select 1 from delivery.launch_watches where project_id = $1`, [projectId])).rows.length > 0
 
 /**
  * Matching at every meaningful moment (automatic matching, slice 1): called right after a save that changes what a project is about (created, its plan saved, its
  * research analysed or a theme edited, its requirements published). Never fails or undoes the save: a failure is logged and the hourly run catches up. A project
- * whose launch is being watched keeps the topics it had (links after launch come later, and only by a person).
+ * whose launch is being watched keeps the topics it had (links after launch come later, and only by a person). With AI matching on, nothing runs here: the save
+ * stays fast and the hourly run asks the model, because the project's text has changed.
  */
-export async function matchAfterChange(db: Queryable, workspaceId: string, projectId: string | null | undefined): Promise<void> {
-  if (!projectId) return
+export async function matchAfterChange(db: Queryable, ai: Pick<Ai, 'env' | 'provider'>, workspaceId: string, projectId: string | null | undefined): Promise<void> {
+  if (!projectId || aiMatchingOn(ai.env, ai.provider)) return
   try {
     if (await watched(db, projectId)) return
     await inferTopicLinks(db, workspaceId, projectId)
@@ -116,18 +189,35 @@ export async function matchAfterChange(db: Queryable, workspaceId: string, proje
 
 /**
  * The hourly run: every project not yet watched, in every workspace with Pulse on, is matched again, so a new or merged topic, or new signals on one, reach the projects
- * without anyone opening them. Word matching only, so it costs nothing; the topics are read once per workspace. Runs on the owner role (the scheduler acts for no one
- * workspace), and every query names its workspace. One project's failure never stops the others.
+ * without anyone opening them. With AI matching on, the model judges each project whose text or topics changed (at most MAX_AI_PER_RUN calls a workspace an hour), and
+ * word matching stands in when the model cannot be used. Without it, word matching only, which costs nothing. The topics are read once per workspace. Runs on the owner
+ * role (the scheduler acts for no one workspace), and every query names its workspace. One project's failure never stops the others.
  */
-export async function runTopicMatching(db: Queryable): Promise<{ workspaces: number; projects: number; failed: number }> {
-  const out = { workspaces: 0, projects: 0, failed: 0 }
+export async function runTopicMatching(db: Queryable, ai?: Ai): Promise<{ workspaces: number; projects: number; byModel: number; failed: number }> {
+  const out = { workspaces: 0, projects: 0, byModel: 0, failed: 0 }
+  const useModel = !!ai && aiMatchingOn(ai.env, ai.provider)
   const spaces = (await db.query(`select workspace_id from core.workspace_features where feature = 'pulse' and enabled`)).rows as { workspace_id: string }[]
   for (const { workspace_id: ws } of spaces) {
     out.workspaces++
     const topics = await liveTopics(db, ws)
     const projects = (await db.query(`select p.id from core.projects p where p.workspace_id = $1 and not exists (select 1 from delivery.launch_watches w where w.project_id = p.id) order by p.created_at`, [ws])).rows as { id: string }[]
+    let calls = 0
     for (const p of projects) {
       try {
+        if (useModel && calls < MAX_AI_PER_RUN) {
+          try {
+            if ((await matchWithModel(db, ai!, ws, p.id, topics)) === 'ai') {
+              calls++
+              out.byModel++
+            }
+            out.projects++
+            continue
+          } catch (err) {
+            console.error('topic matching by model failed; using shared words', err instanceof Error ? err.message : err)
+          }
+        }
+        // Waiting for the model's turn (over this hour's calls): leave the project as it is rather than overwrite the model's suggestions with words.
+        if (useModel && calls >= MAX_AI_PER_RUN) continue
         await inferTopicLinks(db, ws, p.id, topics)
         out.projects++
       } catch (err) {

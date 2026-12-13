@@ -5,6 +5,7 @@ import { ApiError } from './errors.js'
 import { analyzeWithModel, type AnalysisInput, type ModelCall } from './ai-analysis.js'
 import { draftWithModel } from './ai-drafting.js'
 import { matchWithModel } from './ai-matching.js'
+import { linkWithModel } from './ai-topic-links.js'
 import { dedupeWithModel } from './ai-dedupe.js'
 import { rationalesWithModel } from './ai-rationale.js'
 import { storyboardWithModel } from './ai-storyboard.js'
@@ -109,6 +110,11 @@ export function anthropicProvider(env: Env, fetchImpl?: typeof fetch): AiProvide
     groupPulse: async (input) => {
       const r = await groupWithModel(topicCall, input)
       return { value: { output: r.output, promptVersion: r.promptVersion, model: r.usage.model }, usage: r.usage }
+    },
+    // Automatic matching (slice 2): the small, fast model (Haiku 5.5 unless AI_MATCH_MODEL says otherwise), decided 2026-12-13.
+    linkTopics: async (input) => {
+      const r = await linkWithModel(matchCall, input)
+      return { value: { judgements: r.judgements, promptVersion: r.promptVersion }, usage: r.usage }
     },
     draftStep: async (input) => {
       const r = await draftWithModel(draftCall, input)

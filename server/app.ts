@@ -97,7 +97,7 @@ import { runDemoFeed } from './pulse-demo-feed.js'
 import { receivesAlerts, runPulseAlerts, sendTestAlert } from './pulse-alerts.js'
 import { runPulseDigest, sendSampleDigest } from './pulse-digest.js'
 import { runClosedLoop, startWatch } from './closed-loop.js'
-import { listTopicLinks, matchAfterChange, runTopicMatching, setLinkState, UnknownTopic as UnknownLinkTopic, WatchStarted } from './topic-links.js'
+import { aiMatchingOn, listTopicLinks, matchAfterChange, runTopicMatching, setLinkState, UnknownTopic as UnknownLinkTopic, WatchStarted } from './topic-links.js'
 import { demoInbox, listInbox, markRead } from './inbox.js'
 import { lastSent, sendRequirements } from './confluence-pages.js'
 import { baseUrlFor } from './workspace-urls.js'
@@ -596,7 +596,7 @@ export function createApp(options: AppOptions = {}) {
       return launchErrors(err)
     }
     // A launch that came from Pulse topics starts being watched at its go (the baseline is frozen now). A failure never fails the answer; the hourly run starts a missing one.
-    if (step === 'final_decision') await startWatch(getDb(), c.get('ctx').workspaceId, id).catch((err) => console.error('watch start failed', err instanceof Error ? err.message : err))
+    if (step === 'final_decision') await startWatch(getDb(), c.get('ctx').workspaceId, id, !aiMatchingOn(env, ai.provider)).catch((err) => console.error('watch start failed', err instanceof Error ? err.message : err))
     // The owner is told (the whole launch, for the final decision). A failed email never fails the answer.
     await noticeAnswered({ db: getDb(), env, mailer, slack: await slackOf(c) }, c.get('ctx').workspaceId, id, step, c.get('ctx').userId).catch((err) => console.error('launch notice failed', err instanceof Error ? err.message : err))
     c.header('Cache-Control', 'no-store')
@@ -972,7 +972,7 @@ export function createApp(options: AppOptions = {}) {
       if (err instanceof TemplateMissing) throw new ApiError(422, 'validation_failed', 'That template does not exist in this workspace.', 'templateKey')
       throw err
     }
-    await matchAfterChange(getDb(), ctx.workspaceId, id)
+    await matchAfterChange(getDb(), ai, ctx.workspaceId, id)
     const summary = await getProjectSummary(getDb(), ctx.workspaceId, id)
     c.header('Cache-Control', 'no-store')
     return c.json(summary, 201)
@@ -1057,7 +1057,7 @@ export function createApp(options: AppOptions = {}) {
   app.put('/projects/:id/study', withContext, (c) =>
     save(c, savePlanSchema, async (id, v, input) => {
       const saved = await savePlan(getDb(), c.get('ctx'), id, v, input)
-      await matchAfterChange(getDb(), c.get('ctx').workspaceId, id) // its name and what it tests decide which topics it is about
+      await matchAfterChange(getDb(), ai, c.get('ctx').workspaceId, id) // its name and what it tests decide which topics it is about
       return saved
     }),
   )
@@ -1088,7 +1088,7 @@ export function createApp(options: AppOptions = {}) {
         if (matched && 'created' in matched && matched.created) await autoMergeDuplicates(getDb(), ai, c.get('ctx')).catch(() => undefined)
         // The storyboard was written after the analysis: start the launch (the first time) and tell the active approvers, for awareness.
         await afterStoryboard({ db: getDb(), env, mailer, slack: await slackOf(c) }, c.get('ctx'), id)
-        await matchAfterChange(getDb(), c.get('ctx').workspaceId, id) // the new themes say more about which topics it is about
+        await matchAfterChange(getDb(), ai, c.get('ctx').workspaceId, id) // the new themes say more about which topics it is about
         return result
       },
       'raw',
@@ -1145,7 +1145,7 @@ export function createApp(options: AppOptions = {}) {
       if (err instanceof ThemeConflict) throw new ApiError(409, 'version_conflict', 'Someone else changed this theme since you opened it.', undefined, { current: { version: err.current } })
       throw err
     }
-    await matchAfterChange(getDb(), c.get('ctx').workspaceId, themeProject)
+    await matchAfterChange(getDb(), ai, c.get('ctx').workspaceId, themeProject)
     c.header('Cache-Control', 'no-store')
     return c.json(await getTheme(getDb(), c.get('ctx').workspaceId, themeId))
   })
@@ -1213,7 +1213,7 @@ export function createApp(options: AppOptions = {}) {
     const input = parseBody(standaloneSpecSchema, await readJson(c))
     const ctx = c.get('ctx')
     const created = await createStandaloneSpec(getDb(), ai, ctx, input, await newProjectTeam(getDb(), ctx))
-    await matchAfterChange(getDb(), ctx.workspaceId, (await getDb().query(`select project_id from delivery.specs where id = $1`, [created])).rows[0]?.project_id)
+    await matchAfterChange(getDb(), ai, ctx.workspaceId, (await getDb().query(`select project_id from delivery.specs where id = $1`, [created])).rows[0]?.project_id)
     c.header('Cache-Control', 'no-store')
     return c.json(await specDetail(c, created), 201)
   })
@@ -1286,7 +1286,7 @@ export function createApp(options: AppOptions = {}) {
     }
     // The approvers are told the requirements are out (and the launch is started if it was not): a failure here never undoes the publish.
     await afterRequirements({ db: getDb(), env, mailer, slack: await slackOf(c) }, c.get('ctx'), result.projectId)
-    await matchAfterChange(getDb(), c.get('ctx').workspaceId, result.projectId) // the published requirements are part of what it is about
+    await matchAfterChange(getDb(), ai, c.get('ctx').workspaceId, result.projectId) // the published requirements are part of what it is about
     c.header('Cache-Control', 'no-store')
     return c.json({ specId: id, ...result }, 201)
   })
@@ -1323,7 +1323,8 @@ export function createApp(options: AppOptions = {}) {
     const ctx = c.get('ctx')
     if (!(await getProjectDetail(getDb(), ctx.workspaceId, id))) throw new ApiError(404, 'not_found', 'No such project.')
     c.header('Cache-Control', 'no-store')
-    return c.json(await listTopicLinks(getDb(), ctx.workspaceId, id, !ctx.anonymous && (ctx.role === 'owner' || ctx.role === 'editor')))
+    // With AI matching on, the hourly run keeps the suggestions; a look here does not overwrite the model's with shared words.
+    return c.json(await listTopicLinks(getDb(), ctx.workspaceId, id, !ctx.anonymous && (ctx.role === 'owner' || ctx.role === 'editor') && !aiMatchingOn(env, ai.provider)))
   })
   app.put('/projects/:id/topic-links', withContext, async (c) => {
     const id = projectId(c)
@@ -1926,7 +1927,7 @@ export function createApp(options: AppOptions = {}) {
     const input = parseBody(pulseProjectSchema, await readJson(c))
     try {
       const projectId = await createProjectFromTopics(getDb(), ctx, { ...input, teamId: await newProjectTeam(getDb(), ctx) })
-      await matchAfterChange(getDb(), ctx.workspaceId, projectId) // beyond the topics it was started from, others it is also about
+      await matchAfterChange(getDb(), ai, ctx.workspaceId, projectId) // beyond the topics it was started from, others it is also about
       c.header('Cache-Control', 'no-store')
       return c.json({ projectId }, 201)
     } catch (err) {
@@ -2921,9 +2922,9 @@ export function createApp(options: AppOptions = {}) {
       console.error('demo feed failed', err instanceof Error ? err.message : err)
       return null
     })
-    // Automatic topic matching: every project not yet watched is matched again with the topics as they are now (new, merged, or with new signals). Word matching
-    // only, so no cost. Before the closed loop, so a launch that goes this hour starts from current links. Never fails the reminders.
-    const topicMatching = await runTopicMatching(platformDb()).catch((err) => {
+    // Automatic topic matching: every project not yet watched is matched again with the topics as they are now (new, merged, or with new signals). By the model
+    // when TOPIC_MATCHING_AI is on (only what changed, capped per hour), otherwise by shared words at no cost. Before the closed loop, so a launch that goes this hour starts from current links. Never fails the reminders.
+    const topicMatching = await runTopicMatching(platformDb(), ai).catch((err) => {
       console.error('topic matching failed', err instanceof Error ? err.message : err)
       return null
     })
