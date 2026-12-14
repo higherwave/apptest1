@@ -80,7 +80,7 @@ export function TestPlanTabsPage() {
       errors={errors}
       methodOptions={templates.data?.methodOptions ?? []}
       fromPulse={origin.data ? { ...origin.data, onOpenTopic: (id) => peek.open({ kind: 'topic', id }) } : undefined}
-      topics={me.data?.features.pulse ? { onOpenTopic: (id) => peek.open({ kind: 'topic', id }) } : undefined}
+      topics={!!me.data?.features.pulse}
       errorText={project.isError ? friendlyMessage(project.error) : undefined}
       save={{
         dirty, canEdit, saving: flow.saving, conflict: flow.conflict, error: flow.error, savedAt: flow.savedAt, saveLabel: 'Save test plan',

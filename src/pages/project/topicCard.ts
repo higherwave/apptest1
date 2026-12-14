@@ -24,3 +24,9 @@ export const projectStatus = (p: Pick<KnownProject, 'stage' | 'verdict'>) => (p.
 
 /** Whether there is anything to say beyond the topic's own signal count. */
 export const knowsMore = (k: Known | undefined) => !!k && (k.accounts > 0 || k.projects.length > 0 || k.themes.length > 0)
+
+/**
+ * Why a link was made, in words a person reads. A shared-word match stores the word stems it found ("prepar", "mean"), which read as typos, so it is said plainly instead; the
+ * model's one-line reason is shown as it is.
+ */
+export const reasonText = (l: Pick<TopicLinks['links'][number], 'reason'>): string | null => (!l.reason ? null : /^Shares /.test(l.reason) ? 'Uses the same words as this project' : l.reason)

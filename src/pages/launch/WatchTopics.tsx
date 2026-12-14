@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { friendlyMessage, type TopicLinks } from '../../api/client'
 import { useSetTopicLink, useTopicLinks } from '../../api/hooks'
 import { LifecycleStrip } from '../../components/LifecycleStrip'
+import { reasonText } from '../project/topicCard'
 import styles from './WatchTopics.module.scss'
 
 type Link = TopicLinks['links'][number]
@@ -40,7 +41,7 @@ export function WatchTopics({ projectId, canEdit, launched, goOn, verdict }: { p
       <p className={styles.meta}>
         {data.locked
           ? 'The launch has its go. Changing the topics here changes what is watched from now on; a topic linked now is marked as added after launch and counts once a person confirms it.'
-          : 'What customers say about these topics is read automatically after the final go. Suggestions are found from the words this project and the topic share. A strong match counts at once; a weaker one waits for you. You can change this until the go.'}
+          : 'What customers say about these topics is read automatically after the final go. Suggestions are found automatically. A strong match counts at once; a weaker one waits for you. You can change this until the go.'}
       </p>
       <LifecycleStrip label="Where this release is" stage={launched ? 'launched' : 'launch'} signals={data.links.filter((l) => l.counts).reduce((a, l) => a + l.signals, 0)} goOn={goOn} verdict={verdict} />
       {data.links.length === 0 && <p className={styles.empty} data-testid="watch-topics-empty">No topic is linked yet.</p>}
@@ -50,7 +51,7 @@ export function WatchTopics({ projectId, canEdit, launched, goOn, verdict }: { p
             <li key={l.id} className={styles.row} data-testid={`watch-topic-${l.topicId}`} data-counts={l.counts}>
               <div className={styles.what}>
                 <p className={styles.title}>{l.title}</p>
-                <p className={styles.meta}>{plural(l.signals, 'signal', 'signals')} · {originLabel(l)}{l.reason ? ` · ${l.reason}` : ''}</p>
+                <p className={styles.meta}>{plural(l.signals, 'signal', 'signals')} · {originLabel(l)}{reasonText(l) ? ` · ${reasonText(l)}` : ''}</p>
               </div>
               <span className={styles.tags}>
                 <Tag size="sm" type={l.counts ? 'green' : 'outline'}>{l.counts ? 'Watched' : 'Not watched yet'}</Tag>

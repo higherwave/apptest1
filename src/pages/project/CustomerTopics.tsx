@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { friendlyMessage, type TopicLinks } from '../../api/client'
 import { useSetTopicLink, useTopicLinks } from '../../api/hooks'
 import styles from './CustomerTopics.module.scss'
-import { knowsMore, projectStatus, splitLinks } from './topicCard'
+import { knowsMore, projectStatus, reasonText, splitLinks } from './topicCard'
 import { PeekLink } from '../../peek/PeekLink'
 
 type Link = TopicLinks['links'][number]
@@ -16,7 +16,7 @@ const madeBy = (l: Link) => (l.origin === 'started_from' ? 'Started from this to
 // The Pulse topics a project is about, on its Test Plan, so the people running it see what customers are already saying, whether or not it was started from Pulse.
 // Links are found automatically; a strong one counts at once, and a weaker one is a question ("Is this the same problem?") for an owner or editor, who is wearing the
 // product manager's hat. Readers see the same list without the buttons. Nothing shows when Pulse is off for the caller.
-export function CustomerTopics({ projectId, canEdit, onOpenTopic }: { projectId: string; canEdit: boolean; onOpenTopic: (id: string) => void }) {
+export function CustomerTopics({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
   const q = useTopicLinks(projectId)
   const set = useSetTopicLink(projectId)
   const [adding, setAdding] = useState<Choice | null>(null)
@@ -72,9 +72,9 @@ export function CustomerTopics({ projectId, canEdit, onOpenTopic }: { projectId:
     )
   }
   const title = (l: Link) => (
-    <Button kind="ghost" size="sm" className={styles.subheading} onClick={() => onOpenTopic(l.topicId)}>
+    <PeekLink target={{ kind: 'topic', id: l.topicId }} className={styles.topicTitle} data-testid="customer-topic-title">
       {l.title}
-    </Button>
+    </PeekLink>
   )
   return (
     <section className={styles.section} aria-labelledby="customer-topics-heading" data-testid="customer-topics">
@@ -93,7 +93,7 @@ export function CustomerTopics({ projectId, canEdit, onOpenTopic }: { projectId:
                 {title(l)}
                 <p className={styles.meta}>
                   {plural(l.signals, 'signal', 'signals')} · {madeBy(l)}
-                  {l.reason ? ` · ${l.reason}` : ''}
+                  {reasonText(l) ? ` · ${reasonText(l)}` : ''}
                 </p>
                 {knownLine(l)}
               </div>
@@ -119,7 +119,7 @@ export function CustomerTopics({ projectId, canEdit, onOpenTopic }: { projectId:
                   {title(l)}
                   <p className={styles.meta}>
                     {plural(l.signals, 'signal', 'signals')}
-                    {l.reason ? ` · ${l.reason}` : ''}
+                    {reasonText(l) ? ` · ${reasonText(l)}` : ''}
                   </p>
                   {knownLine(l)}
                 </div>

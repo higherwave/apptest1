@@ -26,3 +26,10 @@ test('another project on the topic says how far it got, and what customers say o
   assert.equal(knowsMore({ topicId: 't', accounts: 0, projects: [], themes: [] }), false)
   assert.equal(knowsMore({ topicId: 't', accounts: 2, projects: [], themes: [] }), true)
 })
+
+test('a shared-word reason is said plainly; the model’s reason is shown as it is', async () => {
+  const { reasonText } = await import('./topicCard')
+  assert.equal(reasonText({ reason: 'Shares “renewal”, “prepar”' }), 'Uses the same words as this project')
+  assert.equal(reasonText({ reason: 'Both are about rebuilding the report by hand' }), 'Both are about rebuilding the report by hand')
+  assert.equal(reasonText({ reason: null }), null)
+})

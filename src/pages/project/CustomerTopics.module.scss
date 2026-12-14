@@ -128,3 +128,8 @@
   list-style: none;
   color: var(--at-body);
 }
+
+.topicTitle {
+  @include tokens.role('label-md');
+  align-self: flex-start;
+}

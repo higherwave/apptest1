@@ -22,7 +22,7 @@ export type TestPlanTabsViewProps = {
   /** When the project was started from Pulse topics: a note saying so, with a way back to each topic that still exists. */
   fromPulse?: { signals: number; topics: { id: string | null; title: string }[]; onOpenTopic: (id: string) => void }
   /** For people who can see Pulse: the customer topics this project is about, found automatically, with the questions a person answers. */
-  topics?: { onOpenTopic: (id: string) => void }
+  topics?: boolean
 }
 
 // Presentational: the Test Plan, one title and one Save. The setup fields are on the left and the questions and tasks on the right, so what the test is,
@@ -50,7 +50,7 @@ export function TestPlanTabsView({ state, project, form, tasks, errors, methodOp
           )}
         </div>
       )}
-      {topics && <CustomerTopics projectId={project.id} canEdit={save.canEdit} onOpenTopic={topics.onOpenTopic} />}
+      {topics && <CustomerTopics projectId={project.id} canEdit={save.canEdit} />}
       <div className={styles.split}>
         <div className={styles.setup} data-testid="plan-setup">
           <TestPlanForm form={form} errors={errors} methodOptions={methodOptions} readOnly={!save.canEdit} show="test" onChange={onChangePlan} />
