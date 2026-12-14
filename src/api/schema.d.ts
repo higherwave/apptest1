@@ -4953,6 +4953,25 @@ export interface components {
         PulseTopic: {
             /** @description Set once a launch that came from this topic has its final go. The topic stays in the list and is judged on its own from what the accounts that raised it say since: status watching (too early or not enough signal) and still_raised (no change) keep its rank, worse counts 1.5 times, improving counts half, and resolved (improving at the 90-day review and still improving) moves it to the end of the list. */
             addressed: null | {
+                /**
+                 * @description The shared verdict over every source: better, unchanged, worse, or unclear (too early or too little said).
+                 * @enum {string}
+                 */
+                direction: "better" | "unchanged" | "worse" | "unclear";
+                /**
+                 * @description too_early before there is enough time; early until 90 days after the go; confirmed from then on.
+                 * @enum {string}
+                 */
+                confidence: "too_early" | "early" | "confirmed";
+                /** @description True when two sources read the topic differently (for example call notes say better while Slack says worse). */
+                disagree: boolean;
+                /** @description Each channel the topic is heard in, read on its own signals alone. */
+                sources: {
+                    channel: string;
+                    /** @enum {string} */
+                    direction: "better" | "unchanged" | "worse" | "unclear";
+                    reason: string;
+                }[];
                 launchId: string;
                 launchName: string;
                 projectId: string;

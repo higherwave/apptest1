@@ -1,4 +1,4 @@
-import { addressedNote } from './addressed'
+import { addressedNote, confidenceLabel, disagreeNote, sourceLines } from './addressed'
 import { LifecycleStrip } from '../../components/LifecycleStrip'
 import { useState } from 'react'
 import { ArrowLeft } from '@carbon/icons-react'
@@ -88,9 +88,26 @@ export function TopicDetailPage() {
               <p className={styles.note}>No Signal Flow match: no theme in Platform Insights covers this.</p>
             )}
             {t.addressed && (
-              <p className={styles.note} data-testid="topic-addressed">
-                {addressedNote(t.addressed)}
-              </p>
+              <>
+                <p className={styles.note} data-testid="topic-addressed">
+                  {addressedNote(t.addressed)}
+                </p>
+                {t.addressed.sources.length > 0 && (
+                  <div className={styles.note} data-testid="topic-sources">
+                    <p>
+                      {confidenceLabel(t.addressed)}, by source:
+                    </p>
+                    <ul className={styles.sources}>
+                      {sourceLines(t.addressed, (c) => CHANNEL_LABEL[c as keyof typeof CHANNEL_LABEL] ?? c).map((s) => (
+                        <li key={s.channel} data-testid={`topic-source-${s.channel}`}>
+                          {s.text}
+                        </li>
+                      ))}
+                    </ul>
+                    {t.addressed.disagree && <p data-testid="topic-sources-disagree">{disagreeNote}</p>}
+                  </div>
+                )}
+              </>
             )}
             {t.projects.length > 0 && (
               <p className={styles.note}>

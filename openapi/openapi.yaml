@@ -6417,8 +6417,21 @@ components:
           oneOf:
             - type: 'null'
             - type: object
-              required: [launchId, launchName, projectId, startedOn, verdict, status, reason]
+              required: [launchId, launchName, projectId, startedOn, verdict, status, reason, direction, confidence, sources, disagree]
               properties:
+                direction: { type: string, enum: [better, unchanged, worse, unclear], description: 'The shared verdict over every source: better, unchanged, worse, or unclear (too early or too little said).' }
+                confidence: { type: string, enum: [too_early, early, confirmed], description: 'too_early before there is enough time; early until 90 days after the go; confirmed from then on.' }
+                disagree: { type: boolean, description: 'True when two sources read the topic differently (for example call notes say better while Slack says worse).' }
+                sources:
+                  type: array
+                  description: Each channel the topic is heard in, read on its own signals alone.
+                  items:
+                    type: object
+                    required: [channel, direction, reason]
+                    properties:
+                      channel: { type: string }
+                      direction: { type: string, enum: [better, unchanged, worse, unclear] }
+                      reason: { type: string }
                 launchId: { type: string }
                 launchName: { type: string }
                 projectId: { type: string }

@@ -16,6 +16,7 @@ import { normalizeAccount } from './pulse-accounts.js'
 import { aiMatchingOn, COUNTS_SQL, inferTopicLinks } from './topic-links.js'
 import { terms } from './pulse-topics.js'
 import { rulesFor } from './watch-rules.js'
+import { recordTopicVerdicts } from './topic-verdicts.js'
 import { checkWatches, worthTelling } from './closed-loop-verdict.js'
 
 export const BASELINE_DAYS = 60
@@ -36,19 +37,19 @@ export const addDays = (d: string, n: number) => {
   return day(x)
 }
 
-export type SignalRow = { id: string; on: string; account: string | null; topicId: string | null; body: string }
+export type SignalRow = { id: string; on: string; account: string | null; topicId: string | null; body: string; /** Which channel it was heard in: each is its own source in the shared verdict. */ channel?: string }
 
 /** Problem signals (kept, not praise) dated from `from` up to but not including `to`, each with the topic it is in. */
 export async function problemSignals(db: Queryable, workspaceId: string, from: string, to: string): Promise<SignalRow[]> {
   const rows = (
     await db.query(
-      `select s.id, to_char(coalesce(s.occurred_on, s.created_at::date), 'YYYY-MM-DD') as day, s.account, s.body, ts.topic_id
+      `select s.id, to_char(coalesce(s.occurred_on, s.created_at::date), 'YYYY-MM-DD') as day, s.account, s.body, s.channel, ts.topic_id
          from core.pulse_signals s left join core.pulse_topic_signals ts on ts.signal_id = s.id
         where s.workspace_id = $1 and s.status = 'kept' and s.kind <> 'praise' and coalesce(s.occurred_on, s.created_at::date) >= $2::date and coalesce(s.occurred_on, s.created_at::date) < $3::date`,
       [workspaceId, from, to],
     )
   ).rows
-  return rows.map((r) => ({ id: r.id as string, on: r.day as string, account: r.account ? normalizeAccount(String(r.account)) || null : null, topicId: (r.topic_id as string | null) ?? null, body: r.body as string }))
+  return rows.map((r) => ({ id: r.id as string, on: r.day as string, account: r.account ? normalizeAccount(String(r.account)) || null : null, topicId: (r.topic_id as string | null) ?? null, body: r.body as string, channel: r.channel as string }))
 }
 
 /** Whether a signal uses at least MIN_SHARED of the release's words. */
@@ -222,7 +223,7 @@ export async function startMissingWatches(db: Queryable, workspaceId: string, wo
 }
 
 /** The hourly run, for every workspace that shows Pulse. Never throws for one workspace. */
-export async function runClosedLoop(deps: { db: Db; env: Env; mailer: Mailer; now?: Date }): Promise<{ workspaces: number; started: number; checked: number; changed: number; told: number }> {
+export async function runClosedLoop(deps: { db: Db; env: Env; mailer: Mailer; now?: Date }): Promise<{ workspaces: number; started: number; checked: number; changed: number; told: number; recorded: number }> {
   const platformDb = deps.db
   const now = deps.now ?? new Date()
   let told = 0
@@ -230,6 +231,7 @@ export async function runClosedLoop(deps: { db: Db; env: Env; mailer: Mailer; no
   let started = 0
   let checked = 0
   let changed = 0
+  let recorded = 0
   for (const { workspace_id } of on) {
     try {
       const db = platformDb.inWorkspace(workspace_id)
@@ -237,6 +239,11 @@ export async function runClosedLoop(deps: { db: Db; env: Env; mailer: Mailer; no
       const readings = await checkWatches(db, workspace_id, now)
       checked += readings.length
       changed += readings.filter((r) => r.check.changed).length
+      // Each watched topic's own reading, by source, recorded for the day (the shared verdict). A failure here never stops the launch checks above.
+      recorded += await recordTopicVerdicts(db, workspace_id, now.toISOString().slice(0, 10)).catch((err) => {
+        console.error('topic verdicts not recorded', err instanceof Error ? err.message : err)
+        return 0
+      })
       // A verdict that moved is told to the people around the launch (the bell and an email), once. A failed message never fails the run.
       for (const r of readings.filter((x) => worthTelling(x.check))) {
         try {
@@ -249,7 +256,7 @@ export async function runClosedLoop(deps: { db: Db; env: Env; mailer: Mailer; no
       console.error('closed loop failed', err instanceof Error ? err.message : err)
     }
   }
-  return { workspaces: on.length, started, checked, changed, told }
+  return { workspaces: on.length, started, checked, changed, told, recorded }
 }
 
 /**

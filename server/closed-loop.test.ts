@@ -194,7 +194,13 @@ test('the hourly run reads a due watch, keeps the reading once a day, and marks 
   let checks = await getChecks(f.wdb, f.ws, watch.id)
   assert.equal(checks.length, 1)
   assert.deepEqual([checks[0].verdict, checks[0].changed, checks[0].counts.cohort, checks[0].counts.expected], ['improving', true, 2, 8])
+  // The topic's own reading is recorded for the day, by source; a second run the same day rewrites that day's row, never adds one.
+  const day = async () => (await f.pg.query<any>(`select topic_id, direction, confidence, sources from core.topic_verdict_days`)).rows
+  assert.equal(first.recorded, 1)
+  const [rec] = await day()
+  assert.deepEqual([rec.topic_id, rec.direction, rec.confidence, rec.sources.map((s: any) => s.channel)], [t, 'better', 'early', ['other']])
   assert.equal((await runClosedLoop({ db: f.db, env: {} as any, mailer: recordingMailer() })).checked, 0, 'the same day reads nothing more')
+  assert.equal((await day()).length, 1, 'one row a day')
   // A week on, the same: read again, not a change.
   const week = new Date(Date.now() + 8 * 86_400_000)
   assert.equal((await checkWatches(f.wdb, f.ws, week)).length, 1)

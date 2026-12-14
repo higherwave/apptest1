@@ -18,3 +18,13 @@ export const addressedTag = (a: Addressed) => STATUS[a.status].tag
 /** The sentences for a topic a launch has addressed: what launched, what customers say about this topic since, and what that does to its place. */
 export const addressedNote = (a: Addressed) =>
   `${a.launchName} launched on ${new Date(`${a.startedOn}T00:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })} to address this. ${a.reason} ${STATUS[a.status].effect}`
+
+// The shared verdict (server/topic-verdicts.ts): how sure the reading is, and what each channel says on its own.
+const CONFIDENCE: Record<Addressed['confidence'], string> = { too_early: 'Too early to tell', early: 'Early signal', confirmed: 'Confirmed' }
+const DIRECTION: Record<Addressed['direction'], string> = { better: 'better', unchanged: 'no change', worse: 'worse', unclear: 'not enough said yet' }
+/** "Early signal" or "Confirmed": confirmed from 90 days after the go. */
+export const confidenceLabel = (a: Addressed) => CONFIDENCE[a.confidence]
+/** One line per channel the topic is heard in: "Call notes: better". */
+export const sourceLines = (a: Addressed, label: (channel: string) => string) => a.sources.map((s) => ({ channel: s.channel, text: `${label(s.channel)}: ${DIRECTION[s.direction]}`, reason: s.reason }))
+/** Said when two sources read the topic differently, so nobody takes one channel's word for all of them. */
+export const disagreeNote = 'The sources disagree: check each before treating this as settled.'

@@ -48,3 +48,21 @@ test('only the accounts that raised the topic before, and that have the release,
   const partial = { ...watch, rollout: ['northwind'] }
   assert.equal(readTopic([...before('a')], partial, 'a', day(60)).verdict, 'not_enough_signal', 'one account alone is too little to compare with')
 })
+
+test('each channel is its own source: a topic heard in two channels that disagree says so', () => {
+  const on = (channel: string) => (r: SignalRow) => ({ ...r, channel })
+  const rows = [...before('a').map(on('call_notes')), ...before('a').map(on('slack')), ...after('a', 24).map(on('slack'))]
+  const r = readTopic(rows, watch, 'a', day(60))
+  assert.deepEqual(r.sources.map((s) => [s.channel, s.direction]), [['call_notes', 'better'], ['slack', 'worse']])
+  assert.equal(r.disagree, true)
+  assert.equal(r.direction, 'unchanged', 'over both sources it is raised as much as before')
+  const agree = readTopic([...before('a').map(on('call_notes')), ...before('a').map(on('slack'))], watch, 'a', day(60))
+  assert.deepEqual([agree.direction, agree.disagree], ['better', false])
+})
+
+test('confidence: too early right after the go, an early signal until 90 days, confirmed from then', () => {
+  const quiet = [...before('a')]
+  assert.equal(readTopic(quiet, watch, 'a', day(5)).confidence, 'too_early')
+  assert.equal(readTopic(quiet, watch, 'a', day(60)).confidence, 'early')
+  assert.equal(readTopic(quiet, watch, 'a', day(120)).confidence, 'confirmed')
+})

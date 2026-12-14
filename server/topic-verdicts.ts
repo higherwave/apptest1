@@ -10,13 +10,23 @@
 //   improving     counts IMPROVING_WEIGHT, so it moves down
 //   resolved      improving at the RESOLVED_AFTER_DAYS review and still improving now: goes to the end of the list (out of Top Priorities while others remain)
 // Readings stop WATCH_DAYS after the go; the topic keeps the state it had then.
+//
+// The shared verdict (step 2, decided 2026-12-13): each channel a topic is heard in is its own source, read by the same rules on that channel's signals alone, so a topic
+// heard in two channels that disagree says so. Over all of them the topic has a direction (better, unchanged, worse, unclear) and a confidence (too early, early signal,
+// or confirmed once RESOLVED_AFTER_DAYS have passed since the go). The hourly run records each topic's reading once a day (core.topic_verdict_days) so its history can be shown.
 import type { Queryable } from './db.js'
 import { addDays, aboutWords, BASELINE_DAYS, problemSignals, type Counts, type SignalRow, type WatchedTopic } from './closed-loop.js'
 import { judge, RULES, type Rules, type Verdict } from './closed-loop-verdict.js'
 import { rulesFor } from './watch-rules.js'
 
 export type TopicStatus = 'watching' | 'still_raised' | 'worse' | 'improving' | 'resolved'
-export type TopicReading = { verdict: Verdict; status: TopicStatus; reason: string }
+export type Direction = 'better' | 'unchanged' | 'worse' | 'unclear'
+export type VerdictConfidence = 'too_early' | 'early' | 'confirmed'
+/** One channel's own reading of a topic. */
+export type SourceReading = { channel: string; direction: Direction; reason: string }
+export type TopicReading = { verdict: Verdict; status: TopicStatus; reason: string; direction: Direction; confidence: VerdictConfidence; sources: SourceReading[]; disagree: boolean }
+
+export const directionOf = (v: Verdict): Direction => (v === 'improving' ? 'better' : v === 'no_change' ? 'unchanged' : v === 'worse' ? 'worse' : 'unclear')
 
 export const RESOLVED_AFTER_DAYS = 90
 export const WORSE_WEIGHT = 1.5
@@ -29,8 +39,22 @@ export type WatchLike = { startedOn: string; topics: WatchedTopic[]; scope: stri
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
 
-/** One topic of a watch, judged on its own. Pure: the signals are given. */
+/** One topic of a watch, judged on its own, overall and channel by channel. Pure: the signals are given. */
 export function readTopic(rows: SignalRow[], watch: WatchLike, topicId: string, today: string, rules: Rules = RULES): TopicReading {
+  const all = judgeTopic(rows, watch, topicId, today, rules)
+  const go = watch.startedOn
+  const end = today < addDays(go, rules.WATCH_DAYS) ? today : addDays(go, rules.WATCH_DAYS)
+  const channels = [...new Set(rows.filter((r) => r.topicId === topicId && r.channel).map((r) => r.channel as string))].sort()
+  const sources = channels.map((channel) => {
+    const own = judgeTopic(rows.filter((r) => r.channel === channel), watch, topicId, today, rules)
+    return { channel, direction: directionOf(own.verdict), reason: own.reason }
+  })
+  const heard = new Set(sources.map((s) => s.direction).filter((d) => d !== 'unclear'))
+  const confidence: VerdictConfidence = all.verdict === 'too_early' ? 'too_early' : daysBetween(go, end) >= RESOLVED_AFTER_DAYS ? 'confirmed' : 'early'
+  return { ...all, direction: directionOf(all.verdict), confidence, sources, disagree: heard.size > 1 }
+}
+
+function judgeTopic(rows: SignalRow[], watch: WatchLike, topicId: string, today: string, rules: Rules): { verdict: Verdict; status: TopicStatus; reason: string } {
   const go = watch.startedOn
   const words = watch.scope === 'words' && watch.words.length ? watch.words : null
   const mine = rows.filter((r) => r.topicId === topicId && (!words || aboutWords(r.body, words)))
@@ -61,4 +85,33 @@ export async function topicReadings(db: Queryable, workspaceId: string, watches:
     for (const t of w.topics) out.set(t.id, { ...readTopic(rows, w, t.id, today, rules), launchId: w.launchId })
   }
   return out
+}
+
+/**
+ * Records today's reading of every watched topic, once a day (a second run the same day rewrites that day's row, so the row is the day's latest reading).
+ * Run from the hourly closed loop. Returns how many topics were recorded.
+ */
+export async function recordTopicVerdicts(db: Queryable, workspaceId: string, today: string): Promise<number> {
+  const watches = (
+    await db.query(`select launch_id, topics, to_char(started_on, 'YYYY-MM-DD') as started_on, scope, words, rollout from delivery.launch_watches where workspace_id = $1`, [workspaceId])
+  ).rows
+  const readings = await topicReadings(db, workspaceId, watches.map((w) => ({ launchId: w.launch_id, startedOn: w.started_on, topics: w.topics ?? [], scope: w.scope ?? 'topic', words: w.words ?? [], rollout: Array.isArray(w.rollout) ? w.rollout : null })), today)
+  for (const [topicId, r] of readings) {
+    await db.query(
+      `insert into core.topic_verdict_days (workspace_id, topic_id, launch_id, on_day, direction, confidence, status, disagree, sources)
+       values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::jsonb)
+       on conflict (workspace_id, topic_id, on_day) do update set launch_id = excluded.launch_id, direction = excluded.direction, confidence = excluded.confidence, status = excluded.status, disagree = excluded.disagree, sources = excluded.sources, recorded_at = now()`,
+      [workspaceId, topicId, r.launchId, today, r.direction, r.confidence, r.status, r.disagree, JSON.stringify(r.sources)],
+    )
+  }
+  return readings.size
+}
+
+export type VerdictDay = { on: string; direction: Direction; confidence: VerdictConfidence; disagree: boolean }
+/** A topic's recorded readings, oldest first. */
+export async function verdictHistory(db: Queryable, workspaceId: string, topicId: string): Promise<VerdictDay[]> {
+  const rows = (
+    await db.query(`select to_char(on_day, 'YYYY-MM-DD') as on_day, direction, confidence, disagree from core.topic_verdict_days where workspace_id = $1 and topic_id = $2 order by on_day`, [workspaceId, topicId])
+  ).rows
+  return rows.map((r) => ({ on: r.on_day as string, direction: r.direction as Direction, confidence: r.confidence as VerdictConfidence, disagree: !!r.disagree }))
 }

@@ -15,7 +15,7 @@ import type { SalesforceClient } from './salesforce.js'
 import type { HubspotClient } from './hubspot.js'
 import { callAiWithFallback, simulatedProvider, type Ai } from './ai.js'
 import { MAX_SIGNALS_PER_CALL, type PulseGroupInput, type PulseGroupOutput } from './ai-pulse-topics.js'
-import { PRIORITY_WEIGHT, topicReadings, type TopicStatus } from './topic-verdicts.js'
+import { PRIORITY_WEIGHT, topicReadings, type Direction, type SourceReading, type TopicStatus, type VerdictConfidence } from './topic-verdicts.js'
 import { CHANNELS, CHANNEL_LABEL, DEFAULT_WEIGHTS, isChannel, playStats, topicStats, type Channel, type InPlay, type TopicStats } from './pulse-topics.js'
 
 export { CHANNELS, isChannel, type Channel }
@@ -288,7 +288,7 @@ export type Topic = TopicStats & {
   /** The accounts behind the topic's signals, each once, with how many signals named it and its ARR when found in Salesforce. */
   accounts: { name: string; signals: number; arr: number | null }[]
 }
-export type Addressed = { launchId: string; launchName: string; projectId: string; startedOn: string; /** This topic's own verdict since the go. */ verdict: string; status: TopicStatus; reason: string }
+export type Addressed = { launchId: string; launchName: string; projectId: string; startedOn: string; /** This topic's own verdict since the go. */ verdict: string; status: TopicStatus; reason: string; direction: Direction; confidence: VerdictConfidence; sources: SourceReading[]; disagree: boolean }
 /** A topic that competes for attention: neither quiet nor resolved. */
 export const competing = (t: Pick<Topic, 'standing'>) => t.standing === 'active'
 /** How many topics Top Priorities shows. The list is already ranked, so they are its first ones: when a topic leaves, the next moves up. */
@@ -494,7 +494,7 @@ export async function listTopics(db: Queryable, ctx: RequestContext, today: Date
   const addressed = new Map<string, Addressed>()
   for (const [topicId, r] of readings) {
     const w = byLaunch.get(r.launchId)!
-    addressed.set(topicId, { launchId: w.launch_id, launchName: w.name, projectId: w.project_id, startedOn: w.started_on, verdict: r.verdict, status: r.status, reason: r.reason })
+    addressed.set(topicId, { launchId: w.launch_id, launchName: w.name, projectId: w.project_id, startedOn: w.started_on, verdict: r.verdict, status: r.status, reason: r.reason, direction: r.direction, confidence: r.confidence, sources: r.sources, disagree: r.disagree })
   }
   const ranked: Topic[] = topics
     .map(({ bodies: _bodies, ...t }) => {
