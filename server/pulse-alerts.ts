@@ -108,7 +108,8 @@ export async function recipientsOf(db: Db, workspaceId: string, kind: string = P
   return rows.map((r) => ({ userId: r.id, email: r.email, name: r.name, timeZone: r.time_zone, emailOn: !!r.email_on }))
 }
 
-export type AlertResult = { workspaces: number; baselined: number; alerts: number; sent: number; held: number; failed: number }
+/** `kept`: messages stored for the bell and the weekly digest (alerts are no longer emailed on their own); `sent` and `held` stay for older callers and are 0. */
+export type AlertResult = { workspaces: number; baselined: number; alerts: number; sent: number; held: number; failed: number; kept?: number }
 type Deps = { db: Db; env: Env; mailer: Mailer; now?: Date }
 
 /** Checks every workspace that has Pulse on and sends what is new. Safe to run every hour. */
@@ -161,28 +162,21 @@ async function checkWorkspace(deps: Deps, workspaceId: string, result: AlertResu
 }
 
 async function send(deps: Deps, workspaceId: string, alerts: Alert[], result: AlertResult): Promise<void> {
-  const base = await baseUrlFor(deps.db, deps.env, workspaceId)
   const dedupe = `pulse-alert:${createHash('sha1').update(alerts.map((a) => a.key).sort().join('|')).digest('hex').slice(0, 20)}`
   const payload = JSON.stringify({ items: alerts.map((a) => ({ topicId: a.topicId, condition: a.condition, line: alertLine(a) })) })
   for (const to of await recipientsOf(deps.db, workspaceId, PULSE_ALERT, true)) {
-    const hold = to.emailOn ? holdReason(deps.env, to.email) : 'emails switched off'
     try {
-      const claimed = (
+      // Notifications slice 3: an alert is kept for the person's Monday email (its Customer topics section) and shown in the bell at once; it is not emailed on its own.
+      const kept = (
         await deps.db.query(
-          `insert into core.notifications (workspace_id, recipient_id, kind, dedupe_key, project_id, payload, status, error) values ($1, $2, $3, $4, null, $5, $6, $7)
+          `insert into core.notifications (workspace_id, recipient_id, kind, dedupe_key, project_id, payload, status, error) values ($1, $2, $3, $4, null, $5, 'digest', null)
            on conflict (recipient_id, dedupe_key) do nothing returning id`,
-          [workspaceId, to.userId, PULSE_ALERT, dedupe, payload, !to.emailOn ? 'skipped' : hold ? 'held' : 'pending', hold],
+          [workspaceId, to.userId, PULSE_ALERT, dedupe, payload],
         )
       ).rows[0]
-      if (!claimed) continue
-      if (!to.emailOn) continue // kept for the bell only
-      if (hold) { result.held++; continue }
-      if (!base) throw new Error('APP_URL or BETTER_AUTH_URL is needed to build the links in the email.')
-      await deps.mailer.send({ to: to.email, ...composeAlerts({ name: to.name, alerts, base, unsubscribe: unsubscribeLink(deps.env, base, to.userId, PULSE_ALERT) }) })
-      await deps.db.query(`update core.notifications set status = 'sent', sent_at = now() where id = $1`, [claimed.id])
-      result.sent++
+      if (kept) result.kept = (result.kept ?? 0) + 1
     } catch (err) {
-      console.error('pulse alert email failed', err instanceof Error ? err.name : 'error', err instanceof Error ? err.message : err)
+      console.error('pulse alert failed', err instanceof Error ? err.name : 'error', err instanceof Error ? err.message : err)
       result.failed++
     }
   }

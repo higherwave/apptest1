@@ -133,7 +133,7 @@ async function launchStates(db: Queryable, ids: string[]): Promise<Map<string, {
 
 /**
  * The page: this person's sections for a week (or the last seven days). Only what they would have been told, and Customer topics only for those Pulse is given to.
- * `forEmail`: what the Monday email needs: no standing lists it does not carry yet (Waiting on you, Your open work), and Customer topics only when something moved.
+ * `forEmail`: what the Monday email needs: no standing list it does not carry yet (Waiting on you), and Customer topics only when something moved.
  */
 export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?: string | null; now?: Date; forEmail?: boolean } = {}): Promise<MyNotifications> {
   const now = opts.now ?? new Date()
@@ -184,8 +184,8 @@ export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?
     if (s) sections.set('topics', s)
   }
 
-  // Your open work: projects of the teams they edit with a step still to do.
-  if (!opts.forEmail && !ctx.external && ['owner', 'editor'].includes(ctx.role)) {
+  // Your open work: projects of the teams they edit with a step still to do (once the daily reminder).
+  if (!ctx.external && ['owner', 'editor'].includes(ctx.role)) {
     const editing = new Set((await db.query(`select team_id from core.team_memberships where user_id = $1 and workspace_id = $2 and role in ('owner', 'editor')`, [ctx.userId, ctx.workspaceId])).rows.map((r) => r.team_id as string))
     for (const i of await openItems(db, ctx.workspaceId)) if (i.teamId && editing.has(i.teamId)) add('openWork', { id: `open:${i.projectId}`, title: i.name, detail: i.text, path: i.path, at: null, state: null })
   }

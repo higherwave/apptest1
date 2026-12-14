@@ -92,7 +92,7 @@ export const PULSE_DIGEST = 'pulse.digest'
  * emailed one by one. Asks stay immediate (an answer requested or reopened, ready for sign-off, escalations, cover for someone away, changes requested), and
  * so does the final launch decision.
  */
-export const WEEKLY_KINDS = new Set(['launch.answered', 'launch.storyboard', 'launch.requirements_reopened', 'launch.requirements_locked', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'approval.decided'])
+export const WEEKLY_KINDS = new Set(['launch.answered', 'launch.storyboard', 'launch.requirements_reopened', 'launch.requirements_locked', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'approval.decided', 'pulse.alert'])
 /** The kinds a one-click link can switch off. The daily reminder's links carry no kind, so every link already sent keeps working. */
 /** What customers say about a launch moved (the closed loop's verdict). Everyone a launch tells gets it unless they switch it off; the bell still lists it. */
 export const LAUNCH_VERDICT = 'launch.verdict'
@@ -227,6 +227,9 @@ export async function runDigest(deps: { db: Db; env: Env; mailer: Mailer; now?: 
         }
       }
     }
+    // Notifications slice 3: the daily reminder became the Monday email's "Your open work" section. The scheduled run now only keeps the monthly notice above;
+    // a forced run ("Send me a reminder now", kept for the API) still sends one.
+    if (!only) continue
     if (!itemsByWorkspace.has(who.workspace_id)) itemsByWorkspace.set(who.workspace_id, await openItems(db, who.workspace_id))
     // Only projects of teams they edit: a project of another team is not theirs to be reminded about.
     const editing = new Set((await db.query(`select team_id from core.team_memberships where user_id = $1 and workspace_id = $2 and role in ('owner', 'editor')`, [who.user_id, who.workspace_id])).rows.map((r) => r.team_id as string))

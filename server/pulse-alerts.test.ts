@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createApp } from './app.js'
+import { unsubscribeLink } from './notifications.js'
 import { recordingMailer } from './mailer.js'
 import { createDemoDatabase } from './test-utils.js'
 import { fillDemoSignals } from '../scripts/demo-pulse-signals.js'
@@ -80,7 +81,7 @@ test('the first check only records where things stand and sends nothing', async 
   assert.equal(again.alerts, 0, 'nothing changed, nothing sent')
 })
 
-test('a topic entering a state sends one email to the owners, once, and staying in it sends nothing', async () => {
+test('a topic entering a state is kept once for each owner (bell and weekly digest, no email of its own), and staying in it adds nothing', async () => {
   const f = await fixture()
   await f.run()
   const state = await f.state()
@@ -88,53 +89,32 @@ test('a topic entering a state sends one email to the owners, once, and staying 
   await f.pg.query(`update core.pulse_state set alert_state = $1`, [JSON.stringify({ ...state, [id]: state[id].filter((c) => c !== 'top') })])
   const r = await f.run()
   assert.equal(r.alerts, 1)
-  assert.ok(r.sent >= 1)
-  const mail = f.mailer.sent[0]
-  assert.match(mail.subject, /1 alert in Pulse/)
-  assert.match(mail.text, /Top Priorities/)
-  assert.match(mail.text, new RegExp(`/pulse/topics/${id}`))
+  assert.ok((r.kept ?? 0) >= 1)
+  assert.equal(r.sent, 0)
+  assert.equal(f.mailer.sent.length, 0, 'not emailed on its own (notifications slice 3)')
+  const rows = (await f.pg.query<any>(`select status, payload from core.notifications where kind = 'pulse.alert'`)).rows
+  assert.ok(rows.length >= 1 && rows.every((x: any) => x.status === 'digest'))
+  assert.match(rows[0].payload.items[0].line, /Top Priorities/)
+  assert.equal(rows[0].payload.items[0].topicId, id)
   assert.deepEqual(Object.keys(await f.state()).sort(), Object.keys(state).sort())
-  const sentBefore = f.mailer.sent.length
+  const before = rows.length
   assert.equal((await f.run()).alerts, 0)
-  assert.equal(f.mailer.sent.length, sentBefore, 'the next hour sends nothing')
   // It left and came back within the cooldown: said already.
   await f.pg.query(`update core.pulse_state set alert_state = $1`, [JSON.stringify({ ...state, [id]: state[id].filter((c) => c !== 'top') })])
   assert.equal((await f.run(new Date('2026-12-03T18:00:00Z'))).alerts, 0)
-  assert.equal(f.mailer.sent.length, sentBefore)
+  assert.equal((await f.pg.query<any>(`select count(*)::int as n from core.notifications where kind = 'pulse.alert'`)).rows[0].n, before)
 })
 
-test('the recipient limit holds the message, an unsubscribe link switches it off, and the signed link is valid only for this kind', async () => {
-  const f = await fixture({ REMINDERS_ONLY_FOR: 'nobody@acme-research.com' })
-  await f.run()
-  const state = await f.state()
-  const id = Object.keys(state).find((k) => state[k].includes('top'))!
-  await f.pg.query(`update core.pulse_state set alert_state = $1`, [JSON.stringify({ ...state, [id]: [] })])
-  const held = await f.run()
-  assert.equal(f.mailer.sent.length, 0)
-  assert.ok(held.held >= 1)
-  assert.ok((await f.pg.query<any>(`select 1 from core.notifications where kind = 'pulse.alert' and status = 'held'`)).rows.length >= 1)
-
+test('an old stop link for alerts still works and is valid only for this kind', async () => {
   const g = await fixture()
-  await g.run()
-  const s = await g.state()
-  const tid = Object.keys(s).find((k) => s[k].includes('top'))!
-  await g.pg.query(`update core.pulse_state set alert_state = $1`, [JSON.stringify({ ...s, [tid]: [] })])
-  await g.run()
-  const link = /Stop these alerts: (\S+)/.exec(g.mailer.sent[0].text)![1]
+  const user = (await g.pg.query<any>(`select u.id from core.memberships m join core.users u on u.id = m.user_id where m.role = 'owner' limit 1`)).rows[0].id as string
+  const link = unsubscribeLink(g.env, 'https://app.example.test', user, 'pulse.alert')!
   const u = new URL(link)
-  const user = u.searchParams.get('u')!
   assert.equal(u.searchParams.get('k'), 'pulse.alert')
   assert.ok(unsubscribeValid(g.env, user, u.searchParams.get('t')!, 'pulse.alert'))
   assert.ok(!unsubscribeValid(g.env, user, u.searchParams.get('t')!), 'a link for alerts cannot switch off the daily reminder')
   const app = createApp({ env: g.env, getDb: () => g.db, mailer: g.mailer })
   assert.equal((await app.request(`/api/v1/notifications/unsubscribe${u.search}`)).status, 200)
-  const pref = (await g.pg.query<any>(`select enabled from core.notification_preferences where user_id = $1 and kind = 'pulse.alert'`, [user])).rows[0]
-  assert.equal(pref.enabled, false)
-  const count = g.mailer.sent.length
-  await g.pg.query(`update core.pulse_state set alert_state = $1`, [JSON.stringify({ ...s, [tid]: [] })])
-  await g.pg.query(`delete from core.notifications where kind = 'pulse.alert'`)
-  await g.run()
-  assert.ok(!g.mailer.sent.slice(count).some((m) => m.to === g.mailer.sent[0].to), 'the person who stopped them gets no more')
 })
 
 test('the settings: alerts are on for an owner, the choice is saved, and the person who stopped them by link sees it off', async () => {

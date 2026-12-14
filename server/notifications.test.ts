@@ -41,63 +41,28 @@ test('local time: 6am is read where the person is', () => {
   assert.equal(localParts(DAY(0), 'Not/AZone'), null)
 })
 
-test('the reminder goes to the editor at 6am their time, once, with a link to the next step', async () => {
+test('the scheduled run no longer sends the daily reminder: open work is a section of the Monday email (notifications slice 3)', async () => {
   const { db, mailer } = await setup()
   const deps = { db, env: ENV, mailer }
-  assert.equal((await runDigest({ ...deps, now: new Date(Date.UTC(2026, 10, 10, 10, 30)) })).sent, 0, 'not 6am yet there (5:30)')
-  assert.equal((await runDigest({ ...deps, now: new Date(Date.UTC(2026, 10, 10, 23, 0)) })).sent, 0, 'too late in the day (18:00)')
-  const r = await runDigest({ ...deps, now: DAY(0) })
-  assert.equal(r.sent, 1)
-  assert.equal(mailer.sent.length, 1)
-  assert.equal(mailer.sent[0].to, 'david@acme-research.com')
-  assert.match(mailer.sent[0].text, /https:\/\/app\.example\.test\/projects\/[0-9a-f-]+\/\w+/)
-  assert.match(mailer.sent[0].text, /unsubscribe\?u=/i)
-  assert.equal((await runDigest({ ...deps, now: DAY(0) })).alreadySent, 1)
-  assert.equal(mailer.sent.length, 1, 'a second run in the same hour sends nothing')
+  for (const now of [DAY(0), new Date(Date.UTC(2026, 10, 10, 13, 20)), new Date(Date.UTC(2026, 10, 10, 20, 46))]) assert.equal((await runDigest({ ...deps, now })).sent, 0)
+  assert.equal(mailer.sent.length, 0)
+  assert.equal((await db.query(`select count(*)::int n from core.notifications where kind = $1`, [DIGEST])).rows[0].n, 0)
 })
 
-test('a late scheduled run still sends that morning, and only once', async () => {
-  const { db, mailer } = await setup()
-  const late = new Date(Date.UTC(2026, 10, 10, 13, 20)) // 8:20 in New York
-  assert.equal((await runDigest({ db, env: ENV, mailer, now: late })).sent, 1)
-  assert.equal((await runDigest({ db, env: ENV, mailer, now: DAY(0) })).alreadySent, 1)
-})
-
-test('a run any time from 6am to 6pm where they are sends the day’s reminder, once', async () => {
-  const { db, mailer } = await setup()
-  const afternoon = new Date(Date.UTC(2026, 10, 10, 20, 46)) // 15:46 in New York: the kind of late run GitHub makes
-  assert.equal((await runDigest({ db, env: ENV, mailer, now: afternoon })).sent, 1)
-  assert.equal((await runDigest({ db, env: ENV, mailer, now: DAY(0) })).alreadySent, 1)
-})
-
-test('limited to named people: only they are reminded, only about projects they created or last edited, and a monthly note says it is still on', async () => {
-  const { db, david, mailer } = await setup()
+test('while reminders are limited to named people, a monthly note still says so', async () => {
+  const { db } = await setup()
   const env = { ...ENV, REMINDERS_ONLY_FOR: ' David@Acme-Research.com ' }
-  // Someone else who edits: not named, so never reminded (even when asked for directly).
-  const other = (await db.query(`select id, email from core.users where email = 'alex@demo.signalflow.example'`)).rows[0]
-  await db.query(`update core.users set email = 'alex@acme-research.com', time_zone = 'America/New_York' where id = $1`, [other.id])
-  // Projects: David created some; the rest were made by others, and none of his.
-  await db.query(`update core.projects set created_by = $1, updated_by = $1 where name in ('Clinic booking, usability round 1')`, [other.id])
-  await db.query(`update core.projects set created_by = $1, updated_by = $1 where name <> 'Clinic booking, usability round 1'`, [david])
-  const first = await runDigest({ db, env, mailer, now: DAY(0) })
-  const toDavid = mailer.sent.filter((m) => m.to === 'david@acme-research.com')
-  assert.equal(mailer.sent.some((m) => m.to === 'alex@acme-research.com'), false, 'the other editor gets nothing')
-  assert.equal(first.sent, 1)
-  assert.ok(toDavid.some((m) => /^Signal Flow: \d+ projects? (is|are) waiting/.test(m.subject)))
-  assert.ok(!toDavid.some((m) => m.text.includes('Clinic booking, usability round 1')), 'a project someone else made and edited is left out')
-  assert.equal(toDavid.filter((m) => /still limited/.test(m.subject)).length, 0, 'the 10th is not the start of the month')
-  // The first days of a month: the note, once.
-  const mailer2 = recordingMailer()
-  const d2 = new Date(Date.UTC(2026, 11, 2, 11, 0))
-  await runDigest({ db, env, mailer: mailer2, now: d2 })
-  await runDigest({ db, env, mailer: mailer2, now: new Date(Date.UTC(2026, 11, 2, 12, 0)) })
-  assert.equal(mailer2.sent.filter((m) => /still limited/.test(m.subject)).length, 1, 'once a month')
-  assert.match(mailer2.sent.find((m) => /still limited/.test(m.subject))!.text, /REMINDERS_ONLY_FOR/)
-  // Unrestricted again: everyone who edits is reminded about their teams' projects.
-  const mailer3 = recordingMailer()
-  await runDigest({ db, env: ENV, mailer: mailer3, now: new Date(Date.UTC(2026, 11, 3, 11, 0)) })
-  assert.ok(mailer3.sent.some((m) => m.to === 'alex@acme-research.com'))
-  assert.equal(mailer3.sent.filter((m) => /still limited/.test(m.subject)).length, 0)
+  const mailer = recordingMailer()
+  await runDigest({ db, env, mailer, now: DAY(0) })
+  assert.equal(mailer.sent.length, 0, 'the 10th is not the start of the month')
+  await runDigest({ db, env, mailer, now: new Date(Date.UTC(2026, 11, 2, 11, 0)) })
+  await runDigest({ db, env, mailer, now: new Date(Date.UTC(2026, 11, 2, 12, 0)) })
+  assert.equal(mailer.sent.filter((m) => /still limited/.test(m.subject)).length, 1, 'once a month')
+  assert.match(mailer.sent.find((m) => /still limited/.test(m.subject))!.text, /REMINDERS_ONLY_FOR/)
+  assert.equal(mailer.sent.length, 1, 'and nothing else')
+  const unrestricted = recordingMailer()
+  await runDigest({ db, env: ENV, mailer: unrestricted, now: new Date(Date.UTC(2026, 11, 3, 11, 0)) })
+  assert.equal(unrestricted.sent.length, 0)
 })
 
 test('people without a time zone, or who switched it off, are left alone', async () => {
@@ -108,28 +73,6 @@ test('people without a time zone, or who switched it off, are left alone', async
   await db.query(`update core.users set time_zone = null where id = $1`, [david])
   assert.equal((await runDigest({ db, env: ENV, mailer, now: DAY(0) })).sent, 0)
   assert.equal(mailer.sent.length, 0)
-})
-
-test('it stops after three reminders that say the same thing, and starts again when the project moves on', async () => {
-  const { db, mailer } = await setup()
-  for (const n of [0, 1, 2]) assert.equal((await runDigest({ db, env: ENV, mailer, now: DAY(n) })).sent, 1, `day ${n + 1}`)
-  const fourth = await runDigest({ db, env: ENV, mailer, now: DAY(3) })
-  assert.deepEqual([fourth.sent, fourth.nothingToSay], [0, 1])
-  // One project moves on (its next step changes): it is mentioned again.
-  const project = (await db.query(`select project_id from core.reminder_state limit 1`)).rows[0].project_id
-  await db.query(`update core.reminder_state set fingerprint = 'something else' where project_id = $1`, [project])
-  assert.equal((await runDigest({ db, env: ENV, mailer, now: DAY(4) })).sent, 1)
-})
-
-test('a failed send is recorded and tried again on the next run', async () => {
-  const { db, mailer } = await setup()
-  mailer.failNext = 'Graph said no'
-  const first = await runDigest({ db, env: ENV, mailer, now: DAY(0) })
-  assert.deepEqual([first.sent, first.failed], [0, 1])
-  assert.equal((await db.query(`select status, error from core.notifications`)).rows[0].error, 'Graph said no')
-  assert.equal((await db.query(`select count(*)::int n from core.reminder_state`)).rows[0].n, 0, 'a failed send does not count toward the stop')
-  assert.equal((await runDigest({ db, env: ENV, mailer, now: DAY(0) })).sent, 1)
-  assert.equal((await db.query(`select status from core.notifications`)).rows[0].status, 'sent')
 })
 
 test('"Send me a reminder now" ignores the clock, the switch and the stop rule, and does not count toward the stop', async () => {

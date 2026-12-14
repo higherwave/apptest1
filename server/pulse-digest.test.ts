@@ -63,6 +63,8 @@ async function fixture(extraEnv: Record<string, string> = {}) {
   return { pg, db, mailer, call, run, env }
 }
 const MON1 = '2026-12-07T08:00:00Z'
+/** The emails that carry Customer topics (owners and leaders also get Your open work, which is about their projects, not the topics). */
+const topicMails = (f: { mailer: { sent: { to: string; text: string; subject: string }[] } }) => f.mailer.sent.filter((m) => /Customer topics/.test(m.text))
 const MON2 = '2026-12-14T08:00:00Z'
 
 test('only on Monday morning, and the first Monday only records where things stand', async () => {
@@ -72,17 +74,18 @@ test('only on Monday morning, and the first Monday only records where things sta
   assert.equal((await f.run('2026-12-07T19:00:00Z')).due, 0, 'Monday after 6pm')
   const first = await f.run(MON1)
   assert.equal(first.baselined, 1)
-  assert.equal(f.mailer.sent.length, 0)
+  assert.equal(topicMails(f).length, 0, 'no topics to compare yet')
   assert.ok((await f.pg.query<any>(`select digest_state from core.pulse_state`)).rows[0].digest_state['2026-12-07'])
 })
 
 test('a quiet week sends nothing, a week with movement sends one email to each owner and leader, once', async () => {
   const f = await fixture()
   await f.run(MON1)
+  const before = f.mailer.sent.length
   const quiet = await f.run(MON2)
   assert.equal(quiet.sent, 0)
   assert.ok(quiet.quiet >= 1, 'nothing moved, so nothing was sent')
-  assert.equal(f.mailer.sent.length, 0)
+  assert.equal(f.mailer.sent.length, before, 'open work that says what last week said does not make the week worth an email')
 
   // A new signal arrives on the next week's Monday: that week has something to say.
   const f2 = await fixture()
@@ -92,7 +95,7 @@ test('a quiet week sends nothing, a week with movement sends one email to each o
   await f2.pg.query(`update core.pulse_state set digest_state = $1`, [JSON.stringify(state)])
   const r = await f2.run(MON2)
   assert.ok(r.sent >= 1)
-  const mail = f2.mailer.sent[0]
+  const mail = topicMails(f2)[0]
   assert.match(mail.subject, /your week/)
   assert.match(mail.text, /since Dec 7/)
   assert.match(mail.text, /Customer topics/)
@@ -109,7 +112,7 @@ test('Customer topics goes only to owners and leaders granted access, in their o
   const owners = (await f.pg.query<any>(`select u.email from core.memberships m join core.users u on u.id = m.user_id where m.role = 'owner'`)).rows.length
   assert.ok(owners >= 1)
   const editors = (await f.pg.query<any>(`select count(*)::int as n from core.memberships where role = 'editor'`)).rows[0].n
-  assert.ok(editors >= 1, 'the demo has editors, who must not be sent the digest')
+  assert.ok(editors >= 1, 'the demo has editors, who must not be sent Customer topics')
 
   const g = await fixture()
   await g.run(MON1)
@@ -117,7 +120,8 @@ test('Customer topics goes only to owners and leaders granted access, in their o
   st['2026-12-07'].signals = 1
   await g.pg.query(`update core.pulse_state set digest_state = $1`, [JSON.stringify(st)])
   await g.run(MON2)
-  const to = new Set(g.mailer.sent.map((m) => m.to))
+  const to = new Set(topicMails(g).map((m) => m.to))
+  assert.ok(to.size >= 1)
   const ownerEmails = new Set((await g.pg.query<any>(`select u.email from core.memberships m join core.users u on u.id = m.user_id where m.role = 'owner'`)).rows.map((r: any) => r.email))
   for (const t of to) assert.ok(ownerEmails.has(t), `${t} is an owner`)
 })
@@ -166,11 +170,31 @@ test('awareness messages wait for Monday: stored for the bell, not emailed, then
   assert.doesNotMatch(theirs[0].text, /Customer topics/, 'no Pulse for them')
   assert.ok(r.sent >= 1)
   const bell = (await f.pg.query<any>(`select payload from core.notifications where recipient_id = $1 and kind = 'pulse.digest'`, [editor.id])).rows[0].payload
-  assert.deepEqual(bell.sections, { launches: 1 })
+  assert.equal(bell.sections.launches, 1)
+  assert.equal(bell.sections.topics, undefined)
   assert.equal(bell.week, '2026-12-14')
 })
 
 test('the final launch decision and asks are still emailed at once', async () => {
   const { WEEKLY_KINDS } = await import('./notifications.js')
   for (const kind of ['launch.decided', 'launch.requested', 'launch.reopened', 'launch.ready_for_signoff', 'launch.escalated', 'launch.reviewer_away', 'approval.requested', 'approval.changes_requested']) assert.ok(!WEEKLY_KINDS.has(kind), kind)
+})
+
+test('the daily reminder is now Your open work: the editor gets it on Monday, and again only when it says something new', async () => {
+  const f = await fixture()
+  const ws = ((await f.pg.query<any>(`select id from core.workspaces limit 1`)).rows[0] as { id: string }).id
+  const editor = (await f.pg.query<any>(`select u.email from core.memberships m join core.users u on u.id = m.user_id where m.role = 'editor' and m.workspace_id = $1 and not exists (select 1 from core.pulse_viewers v where v.user_id = u.id) limit 1`, [ws])).rows[0].email as string
+  await f.run(MON1)
+  const first = f.mailer.sent.filter((m) => m.to === editor)
+  assert.equal(first.length, 1)
+  assert.match(first[0].text, /Your open work: \d+ projects? ha(s|ve) a step still to do/)
+  const { runDigest } = await import('./notifications.js')
+  await runDigest({ db: f.db, env: f.env, mailer: f.mailer, now: new Date('2026-12-08T08:00:00Z') })
+  assert.equal(f.mailer.sent.filter((m) => m.to === editor).length, 1, 'no daily reminder on Tuesday')
+  await f.run(MON2)
+  assert.equal(f.mailer.sent.filter((m) => m.to === editor).length, 1, 'the same open work the next Monday is a quiet week')
+  // A new project with a step to do: the list changes, so the next Monday says so.
+  await f.pg.query(`insert into core.projects (workspace_id, name, team_id) select $1, 'Renewal workspace', tm.team_id from core.team_memberships tm join core.users u on u.id = tm.user_id where u.email = $2 and tm.role in ('owner', 'editor') limit 1`, [ws, editor])
+  await f.run('2026-12-21T08:00:00Z')
+  assert.equal(f.mailer.sent.filter((m) => m.to === editor).length, 2)
 })

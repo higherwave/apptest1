@@ -57,8 +57,8 @@ const isMonday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() ===
 export type DigestRun = { workspaces: number; baselined: number; due: number; sent: number; held: number; quiet: number; failed: number }
 type Deps = { db: Db; env: Env; mailer: Mailer; now?: Date }
 
-/** The sections the Monday email carries. Waiting on you joins in slice 4 and Your open work in slice 3; until then the page shows them and the email does not. */
-export const EMAIL_SECTIONS = new Set<SectionKey>(['launches', 'customers', 'todo', 'releases', 'topics', 'design'])
+/** The sections the Monday email carries. Waiting on you joins in slice 4; until then the page shows it and the email does not. */
+export const EMAIL_SECTIONS = new Set<SectionKey>(['launches', 'customers', 'todo', 'releases', 'topics', 'openWork', 'design'])
 const placeholder = (email: string) => /\.(example|test|invalid)$/i.test(email)
 
 /**
@@ -129,11 +129,17 @@ async function sendOne(deps: Deps, workspaceId: string, to: Person, date: string
     const page = await myNotifications(deps.db.inWorkspace(workspaceId), ctx, { week: date, now, forEmail: true })
     const sections = page.sections.filter((s) => EMAIL_SECTIONS.has(s.key))
     out.due++
+    // Open work does not go quiet on its own: a week where it is the only section, and it says what the last email said, is a quiet week.
+    const open = (sections.find((s) => s.key === 'openWork')?.items ?? []).map((i) => `${i.id}|${i.detail ?? ''}`).sort()
+    if (sections.length === 1 && sections[0].key === 'openWork') {
+      const last = (await deps.db.query(`select payload from core.notifications where recipient_id = $1 and workspace_id = $2 and kind = $3 and payload ? 'open' order by created_at desc limit 1`, [to.userId, workspaceId, PULSE_DIGEST])).rows[0]?.payload as { open?: string[] } | undefined
+      if (last?.open && JSON.stringify(last.open) === JSON.stringify(open)) { out.quiet++; return }
+    }
     if (!sections.length) { out.quiet++; return }
     if (!base) throw new Error('APP_URL or BETTER_AUTH_URL is needed to build the links in the email.')
     const hold = to.emailOn ? holdReason(deps.env, to.email) : 'emails switched off'
     const topics = sections.find((s) => s.key === 'topics')
-    const payload = { week: date, sections: Object.fromEntries(sections.map((s) => [s.key, s.items.length])), topics: topics?.items.filter((i) => i.state === 'Top Priorities').length ?? 0 }
+    const payload = { week: date, sections: Object.fromEntries(sections.map((s) => [s.key, s.items.length])), topics: topics?.items.filter((i) => i.state === 'Top Priorities').length ?? 0, open }
     const claimed = (
       await deps.db.query(
         `insert into core.notifications (workspace_id, recipient_id, kind, dedupe_key, project_id, payload, status, error) values ($1, $2, $3, $4, null, $5, $6, $7)

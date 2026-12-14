@@ -82,14 +82,13 @@ test('one person never sees or clears another person\'s messages', async () => {
   assert.equal((await (await f.call(f.david, 'GET', '/notifications')).json()).unread, 1, 'still unread for the person it was for')
 })
 
-test('someone who turned the emails off still gets the news in the bell, and no email', async () => {
+test('an alert reaches the bell at once and waits for the weekly digest; no email of its own', async () => {
   const f = await fixture()
-  await f.call(f.david, 'PUT', '/notifications/preferences', { alertsEnabled: false })
   await trigger(f)
   assert.equal(f.mailer.sent.length, 0)
   const bell = await (await f.call(f.david, 'GET', '/notifications')).json()
   assert.equal(bell.unread, 1)
-  assert.equal((await f.pg.query<any>(`select status from core.notifications where kind = 'pulse.alert'`)).rows[0].status, 'skipped')
+  assert.equal((await f.pg.query<any>(`select status from core.notifications where kind = 'pulse.alert' limit 1`)).rows[0].status, 'digest')
 })
 
 test('a launch message is in the bell of the person it was sent to, with the launch\'s name and its page', async () => {
