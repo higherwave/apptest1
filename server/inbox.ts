@@ -50,7 +50,8 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
       const one = !!first
       return { title: lines.length === 1 ? lines[0] : `${plural(Array.isArray(payload.items) ? payload.items.length : lines.length || 1, 'alert', 'alerts')} in Pulse`, detail: lines.length > 1 ? lines.join('. ') : null, path: one && first ? `/pulse/topics/${first.topicId}` : '/pulse' }
     }
-    case 'pulse.digest': return { title: 'Your weekly Pulse digest', detail: typeof payload.added === 'number' ? `${plural(payload.added, 'new signal', 'new signals')}, ${plural(Number(payload.topics ?? 0), 'topic', 'topics')} in Top Priorities` : null, path: '/pulse' }
+    // The weekly digest (once only Pulse's); it opens My notifications at the week it covered.
+    case 'pulse.digest': return { title: 'Your weekly digest', detail: typeof payload.added === 'number' ? `${plural(payload.added, 'new signal', 'new signals')}, ${plural(Number(payload.topics ?? 0), 'topic', 'topics')} in Top Priorities` : null, path: typeof payload.week === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.week) ? `/my-notifications?week=${payload.week}` : '/my-notifications' }
     // Shared approvals (slice A3b): the payload carries the kind of item, its title and where to answer.
     case 'approval.requested':
     case 'approval.changes_requested':
@@ -100,7 +101,7 @@ export function demoInbox(now: Date = new Date()): { unread: number; items: Inbo
     { id: 'demo-1', kind: 'pulse.alert', title: 'Trust and accuracy: now number 1 in Top Priorities (14 signals from 6 accounts)', detail: null, path: '/pulse', at: ago(3), read: false },
     { id: 'demo-2', kind: 'launch.requested', title: 'Health score explainer: your answer is needed', detail: '2 steps waiting for you', path: '/launches', at: ago(20), read: false },
     { id: 'demo-3', kind: 'launch.answered', title: 'Health score explainer: a step was answered', detail: null, path: '/launches', at: ago(46), read: true },
-    { id: 'demo-4', kind: 'pulse.digest', title: 'Your weekly Pulse digest', detail: '9 new signals, 6 topics in Top Priorities', path: '/pulse', at: ago(120), read: true },
+    { id: 'demo-4', kind: 'pulse.digest', title: 'Your weekly digest', detail: '9 new signals, 6 topics in Top Priorities', path: '/my-notifications', at: ago(120), read: true },
   ]
   return { unread: items.filter((i) => !i.read).length, items }
 }

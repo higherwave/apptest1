@@ -96,6 +96,7 @@ import { addOpportunitySource, addSource, addTicketSource, BadSource, checkSourc
 import { runDemoFeed } from './pulse-demo-feed.js'
 import { receivesAlerts, runPulseAlerts, sendTestAlert } from './pulse-alerts.js'
 import { runPulseDigest, sendSampleDigest } from './pulse-digest.js'
+import { demoMyNotifications, myNotifications } from './my-notifications.js'
 import { refreshWatchTopics, runClosedLoop, startWatch } from './closed-loop.js'
 import { runThemeMatching } from './theme-topic-links.js'
 import { knownAbout } from './topic-knowledge.js'
@@ -168,7 +169,7 @@ export function createApp(options: AppOptions = {}) {
 
   // The request's identity, then the team check: a route that names a project (or a theme, document, story or step of one) is refused as
   // not found when the project is another team's, and refused as forbidden for a write when the caller may only read in that team.
-  const EXTERNAL_MAY_CALL = /^\/(me(\/slack(\/code)?)?|launches(\/.*)?|notifications(\/read)?)$/
+  const EXTERNAL_MAY_CALL = /^\/(me(\/slack(\/code)?)?|launches(\/.*)?|notifications(\/read|\/weekly)?)$/
   const inTeams = (identity: MiddlewareHandler): MiddlewareHandler => async (c, next) => {
     await identity(c, async () => {})
     // An external member (outside counsel, a partner) may use only what is made for them: their own details and the launches they are asked to review
@@ -2731,6 +2732,13 @@ export function createApp(options: AppOptions = {}) {
     return c.json(ctx.anonymous || ctx.via === 'open' ? demoInbox() : await listInbox(getDb(), ctx.userId))
   })
 
+  // My notifications: the caller's week in sections, each item as it stands now (?week= the Monday of an older digest). The demo visitor gets Anchor CX's week.
+  app.get('/notifications/weekly', withContext, async (c) => {
+    const ctx = c.get('ctx')
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(ctx.anonymous || ctx.via === 'open' ? demoMyNotifications() : await myNotifications(getDb(), ctx, { week: c.req.query('week') ?? null }))
+  })
+
   app.post('/notifications/read', withContext, async (c) => {
     const ctx = c.get('ctx')
     const input = parseBody(notificationsReadSchema, await readJson(c))
@@ -2833,7 +2841,7 @@ export function createApp(options: AppOptions = {}) {
     const ctx = c.get('ctx')
     if (!(await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }))) throw new ApiError(403, 'forbidden', 'The digest goes to owners and to people granted Pulse.')
     c.header('Cache-Control', 'no-store')
-    return c.json(await sendSampleDigest({ db: getDb(), env, mailer }, { workspaceId: ctx.workspaceId, userId: ctx.userId, email: ctx.email, name: ctx.displayName ?? ctx.email.split('@')[0] }))
+    return c.json(await sendSampleDigest({ db: getDb(), env, mailer }, ctx))
   })
 
   // The one-click link in every reminder. Public (it is opened from an email, signed in or not) and it can only switch the reminder off.
@@ -2850,7 +2858,7 @@ export function createApp(options: AppOptions = {}) {
     }
     c.header('Cache-Control', 'no-store')
     c.header('Content-Type', 'text/html; charset=utf-8')
-    return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reminders</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${ok ? 'You are unsubscribed' : 'That link did not work'}</h1><p>${ok ? kind === DIGEST ? 'You will not get the daily reminder any more. You can turn it back on under Settings, Notifications.' : kind === PULSE_DIGEST ? 'You will not get the weekly Pulse digest any more.' : kind === LAUNCH_VERDICT ? 'You will not get emails when what customers say about a launch changes. They still show in the bell.' : 'You will not get Pulse alerts any more.' : 'Open Settings, Notifications in the app to change your reminders.'}</p></body>`, ok ? 200 : 400)
+    return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reminders</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>${ok ? 'You are unsubscribed' : 'That link did not work'}</h1><p>${ok ? kind === DIGEST ? 'You will not get the daily reminder any more. You can turn it back on under Settings, Notifications.' : kind === PULSE_DIGEST ? 'You will not get the weekly digest any more.' : kind === LAUNCH_VERDICT ? 'You will not get emails when what customers say about a launch changes. They still show in the bell.' : 'You will not get Pulse alerts any more.' : 'Open Settings, Notifications in the app to change your reminders.'}</p></body>`, ok ? 200 : 400)
   })
 
   // Connecting Slack: a member asks for a one-time code here and enters it in Slack as /signalflow connect <code>. That link is how a click in Slack is known to be them.

@@ -5,7 +5,8 @@ import { createApp } from './app.js'
 import { recordingMailer } from './mailer.js'
 import { createDemoDatabase } from './test-utils.js'
 import { fillDemoSignals } from '../scripts/demo-pulse-signals.js'
-import { compare, composeDigest, runPulseDigest, type Snapshot } from './pulse-digest.js'
+import { compare, runPulseDigest, type Snapshot } from './pulse-digest.js'
+import { composeWeekly, topicsSection } from './my-notifications.js'
 
 declare global {
   interface Response {
@@ -26,15 +27,24 @@ test('what changed: movement in the top, new topics, topics that left, signals a
   assert.equal(compare(before, before), null, 'a week with no movement sends nothing')
 })
 
-test('the email carries titles and counts, links to the topics, and a stop link; nothing else about the signals', () => {
+test('the email carries titles and counts, links to the topics, a link to the whole page and a stop link; nothing else about the signals', () => {
   const d = compare(snap(1, {}), snap(4, { a: { title: 'Trust and accuracy', rank: 1, signals: 4, top: true } }))!
-  const m = composeDigest({ name: 'Nora Whitfield', digest: d, base: 'https://x.test', since: 'Nov 30', unsubscribe: 'https://x.test/u' })
-  assert.equal(m.subject, 'Signal Flow: your weekly Pulse digest')
-  assert.match(m.text, /since Nov 30/)
+  const m = composeWeekly({ name: 'Nora Whitfield', sections: [topicsSection(d, '2026-11-30')!], base: 'https://x.test', week: '2026-12-07', unsubscribe: 'https://x.test/u' })
+  assert.equal(m.subject, 'Signal Flow: your week')
+  assert.match(m.text, /Customer topics: 3 new signals since Nov 30/)
   assert.match(m.text, /1\. Trust and accuracy: 4 signals, new in the top/)
-  assert.match(m.text, /3 new signals added/)
   assert.match(m.text, /https:\/\/x\.test\/pulse\/topics\/a/)
+  assert.match(m.text, /See it all: https:\/\/x\.test\/my-notifications\?week=2026-12-07/)
   assert.match(m.text, /Stop the weekly digest: https:\/\/x\.test\/u/)
+})
+
+test('the email shows the first three lines of a section and counts the rest', () => {
+  const items = ['A', 'B', 'C', 'D', 'E'].map((t) => ({ id: t, title: `Launch ${t}: a step was answered`, detail: null, path: '/launches', at: null, state: null }))
+  const m = composeWeekly({ name: 'Pat', sections: [{ key: 'launches', title: 'Your launches', summary: '5 updates', items }], base: 'https://x.test', week: '2026-12-07', unsubscribe: null })
+  assert.match(m.text, /Launch C/)
+  assert.doesNotMatch(m.text, /Launch D/)
+  assert.match(m.text, /and 2 more/)
+  assert.match(m.html, /<h3>Your launches<\/h3>/)
 })
 
 async function fixture(extraEnv: Record<string, string> = {}) {
@@ -83,9 +93,10 @@ test('a quiet week sends nothing, a week with movement sends one email to each o
   const r = await f2.run(MON2)
   assert.ok(r.sent >= 1)
   const mail = f2.mailer.sent[0]
-  assert.match(mail.subject, /weekly Pulse digest/)
+  assert.match(mail.subject, /your week/)
   assert.match(mail.text, /since Dec 7/)
-  assert.match(mail.text, /Top Priorities/)
+  assert.match(mail.text, /Customer topics/)
+  assert.match(mail.text, /my-notifications\?week=2026-12-14/)
   const n = f2.mailer.sent.length
   assert.equal((await f2.run('2026-12-14T10:00:00Z')).sent, 0, 'the next hour, the same Monday')
   assert.equal(f2.mailer.sent.length, n)
@@ -122,7 +133,8 @@ test('the settings and the sample: the choice is saved on its own, and a sample 
   const r = await (await f.call('POST', '/notifications/pulse-digest/test')).json()
   assert.equal(r.outcome, 'sent')
   assert.match(f.mailer.sent[0].subject, /^\[Sample\] /)
-  assert.match(f.mailer.sent[0].text, /sample digest/)
+  assert.match(f.mailer.sent[0].text, /This is a sample/)
+  assert.match(f.mailer.sent[0].text, /Customer topics/)
   assert.equal((await f.pg.query<any>(`select count(*)::int as n from core.notifications where kind = 'pulse.digest'`)).rows[0].n, 0)
 
   const held = await fixture({ REMINDERS_ONLY_FOR: 'nobody@acme-research.com' })

@@ -950,6 +950,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My notifications: the signed-in person's week, in sections (Waiting on you, Your launches, What customers say since launch, To do this week, Releases you approve, Customer topics, Your open work, Design system), each item as it stands now. A section with nothing in it is left out. With `week` (the Monday a digest went out) it covers the seven days up to that Monday, so a link in an older email opens that week; without it, the last seven days. Customer topics only for owners and people given Pulse. Titles and counts only. The read-only demo visitor gets Anchor CX's week. Open to external members too. */
+        get: operations["getMyNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/read": {
         parameters: {
             query?: never;
@@ -1063,7 +1080,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sends the signed-in person a sample of the weekly Pulse digest as it stands now, marked as a sample, for checking the email and for demos. Only for those the digest goes to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured`, `held` or `failed` (with `error`). */
+        /** Sends the signed-in person a sample of the weekly digest as it stands now, marked as a sample, for checking the email and for demos: every section of their My notifications page for the last seven days, summarised. Only for those the digest goes to (owners and members granted access). `outcome`: `sent`, `no_topics` (no section has anything in it), `not_configured`, `held` or `failed` (with `error`). */
         post: operations["sendSampleDigest"];
         delete?: never;
         options?: never;
@@ -5927,6 +5944,34 @@ export interface components {
                 read: boolean;
             }[];
         };
+        MyNotifications: {
+            /** @description The Monday asked for, or null for the last seven days. */
+            week: string | null;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            sections: {
+                /** @enum {string} */
+                key: "waiting" | "launches" | "customers" | "todo" | "releases" | "topics" | "openWork" | "design";
+                title: string;
+                summary: string;
+                items: {
+                    id: string;
+                    title: string;
+                    detail: string | null;
+                    /** @description An address inside the app. */
+                    path: string;
+                    /**
+                     * Format: date-time
+                     * @description When it was sent; null for what is worked out now.
+                     */
+                    at: string | null;
+                    /** @description How it stands now, such as Signed off or Watching. */
+                    state: string | null;
+                }[];
+            }[];
+        };
         WatchRules: {
             /** @description The number each rule uses now: MIN_DAYS (days before any verdict), MIN_BASELINE_SIGNALS and MIN_BASELINE_ACCOUNTS (signal needed before launch), IMPROVING_RATIO and WORSE_RATIO (pace after against before). */
             values: {
@@ -8588,6 +8633,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getMyNotifications: {
+        parameters: {
+            query?: {
+                week?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyNotifications"];
                 };
             };
             401: components["responses"]["Error"];

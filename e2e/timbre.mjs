@@ -439,7 +439,7 @@ try {
   ok('the bell says how many answers wait on the owner, the three stages among them', waitingCount >= 3 && (await page.$eval('[data-testid="bell-waiting"]', (e) => e.innerText)).includes(`Waiting on you (${waitingCount})`), String(waitingCount))
   await click(page, 'bell-waiting')
   await page.waitForSelector('[data-testid="waiting-list"]', { timeout: 8000 })
-  ok('the Approvals page lists the three stages of Version 1, each a link to where it is answered', await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid="waiting-row"]')].filter((r) => r.innerText.includes('Design system version')); return rows.length === 3 && rows.every((r) => r.innerText.includes('Version 1') && r.querySelector('a')?.getAttribute('href') === '/timbre/system?panel=approval') }))
+  ok('My notifications lists the three stages of Version 1 under Waiting on you, each a link to where it is answered', await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid="waiting-row"]')].filter((r) => r.innerText.includes('Design system version')); return rows.length === 3 && rows.every((r) => r.innerText.includes('Version 1') && r.querySelector('a')?.getAttribute('href') === '/timbre/system?panel=approval') }))
   await page.evaluate(() => document.querySelector('[data-testid="waiting-list"] a[href="/timbre/system?panel=approval"]').click())
   await page.waitForSelector('[data-testid="timbre-approval"]', { timeout: 8000 })
   // One stage asks for changes: it needs a reason, and it is kept in the history.

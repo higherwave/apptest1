@@ -11,8 +11,9 @@ import type { Db, Env } from './db.js'
 import { holdReason } from './launch-notices.js'
 import type { Mailer } from './mailer.js'
 import { localParts, PULSE_DIGEST, unsubscribeLink } from './notifications.js'
-import { esc, first, plural, recipientsOf, type Recipient } from './pulse-alerts.js'
+import { recipientsOf, type Recipient } from './pulse-alerts.js'
 import { listTopics, topPriorities, type Topic } from './pulse.js'
+import { composeWeekly, myNotifications, topicsSection } from './my-notifications.js'
 import { baseUrlFor } from './workspace-urls.js'
 
 export const SEND_HOUR = 6
@@ -50,39 +51,6 @@ export function compare(before: Snapshot, now: Snapshot): Digest | null {
   const added = Math.max(0, now.signals - before.signals)
   const moved = top.some((t) => t.moved !== 0)
   return moved || isNew.length || left.length || added ? { top, isNew, left, added } : null
-}
-
-const arrow = (m: Digest['top'][number]['moved']) => (m === 'new' ? 'new in the top' : m === 0 ? 'no change' : m > 0 ? `up ${m}` : `down ${-m}`)
-
-export function composeDigest(o: { name: string; digest: Digest; base: string; since: string | null; unsubscribe: string | null; sample?: boolean }) {
-  const d = o.digest
-  const link = (id: string) => `${o.base}/pulse/topics/${id}`
-  const subject = `${o.sample ? '[Sample] ' : ''}Signal Flow: your weekly Pulse digest`
-  const intro = o.since ? `How the topics moved since ${o.since}.` : 'Where the topics stand.'
-  const lines = {
-    top: d.top.map((t) => ({ id: t.id, text: `${t.rank}. ${t.title}: ${plural(t.signals, 'signal', 'signals')}, ${arrow(t.moved)}` })),
-    isNew: d.isNew.map((t) => ({ id: t.id, text: `${t.title}: ${plural(t.signals, 'signal', 'signals')}` })),
-    left: d.left.map((t) => ({ id: t.id, text: t.title })),
-  }
-  const text = [
-    `Hi ${first(o.name)},`, '', ...(o.sample ? ['This is a sample digest. It is not the week\'s digest.', ''] : []), intro, '',
-    `${plural(d.added, 'new signal', 'new signals')} added.`, '',
-    'Top Priorities', ...lines.top.map((l) => `  ${l.text}\n  ${link(l.id)}`),
-    ...(lines.isNew.length ? ['', 'New topics', ...lines.isNew.map((l) => `  ${l.text}\n  ${link(l.id)}`)] : []),
-    ...(lines.left.length ? ['', 'Left the top', ...lines.left.map((l) => `  ${l.text}`)] : []),
-    '', `All topics: ${o.base}/pulse`,
-    ...(o.unsubscribe ? ['', `Stop the weekly digest: ${o.unsubscribe}`] : []),
-  ].join('\n')
-  const item = (l: { id: string; text: string }) => `<li><a href="${esc(link(l.id))}">${esc(l.text)}</a></li>`
-  const html = [
-    `<p>Hi ${esc(first(o.name))},</p>`, ...(o.sample ? ['<p><strong>This is a sample digest. It is not the week\'s digest.</strong></p>'] : []), `<p>${esc(intro)} ${esc(plural(d.added, 'new signal', 'new signals'))} added.</p>`,
-    '<h3>Top Priorities</h3>', `<ol>${lines.top.map(item).join('')}</ol>`,
-    ...(lines.isNew.length ? ['<h3>New topics</h3>', `<ul>${lines.isNew.map(item).join('')}</ul>`] : []),
-    ...(lines.left.length ? ['<h3>Left the top</h3>', `<ul>${lines.left.map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul>`] : []),
-    `<p><a href="${esc(`${o.base}/pulse`)}">All topics</a></p>`,
-    ...(o.unsubscribe ? [`<p><small><a href="${esc(o.unsubscribe)}">Stop the weekly digest</a></small></p>`] : []),
-  ].join('\n')
-  return { subject, text, html }
 }
 
 const isMonday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() === 1
@@ -151,7 +119,9 @@ async function sendOne(deps: Deps, workspaceId: string, to: Recipient, date: str
     if (!claimed) return
     if (!to.emailOn) return // kept for the bell only
     if (hold) { out.held++; return }
-    await deps.mailer.send({ to: to.email, ...composeDigest({ name: to.name, digest, base, since: sinceText(since), unsubscribe: unsubscribeLink(deps.env, base, to.userId, PULSE_DIGEST) }) })
+    // The weekly email (notifications slice 1): the Pulse digest is its Customer topics section; the other sections join it as their messages move into the digest.
+    const topics = topicsSection(digest, since)
+    await deps.mailer.send({ to: to.email, ...composeWeekly({ name: to.name, sections: topics ? [topics] : [], base, week: date, unsubscribe: unsubscribeLink(deps.env, base, to.userId, PULSE_DIGEST) }) })
     await deps.db.query(`update core.notifications set status = 'sent', sent_at = now() where id = $1`, [claimed.id])
     out.sent++
   } catch (err) {
@@ -160,29 +130,21 @@ async function sendOne(deps: Deps, workspaceId: string, to: Recipient, date: str
   }
 }
 
-const sinceText = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-
 /**
- * "Send me a sample digest": the digest as it stands now, to the person who asked. It compares with the last Monday's snapshot when there is one, and otherwise lists where
- * the topics stand with no movement. Marked as a sample, not recorded, ignores the person's on/off choice; the recipient limit and placeholder addresses still hold it back.
+ * "Send me a sample digest": the weekly email as it would be now, to the person who asked: every section of their My notifications page for the last seven days, summarised.
+ * Marked as a sample, not recorded, ignores the person's on/off choice; the recipient limit and placeholder addresses still hold it back.
  */
-export async function sendSampleDigest(deps: Deps, who: { workspaceId: string; userId: string; email: string; name: string }): Promise<{ outcome: 'sent' | 'no_topics' | 'not_configured' | 'held' | 'failed'; error?: string }> {
+export async function sendSampleDigest(deps: Deps, ctx: RequestContext): Promise<{ outcome: 'sent' | 'no_topics' | 'not_configured' | 'held' | 'failed'; error?: string }> {
   if (!deps.mailer.live) return { outcome: 'not_configured' }
   const now = deps.now ?? new Date()
-  const db = deps.db.inWorkspace(who.workspaceId)
-  const topics = (await listTopics(db, { workspaceId: who.workspaceId } as RequestContext, now)).topics
-  if (!topics.length) return { outcome: 'no_topics' }
-  if (holdReason(deps.env, who.email)) return { outcome: 'held' }
-  const base = await baseUrlFor(deps.db, deps.env, who.workspaceId)
+  const page = await myNotifications(deps.db, ctx, { now })
+  if (!page.sections.length) return { outcome: 'no_topics' }
+  if (holdReason(deps.env, ctx.email)) return { outcome: 'held' }
+  const base = await baseUrlFor(deps.db, deps.env, ctx.workspaceId)
   if (!base) return { outcome: 'failed', error: 'APP_URL or BETTER_AUTH_URL is needed to build the links in the email.' }
-  const current = snapshotOf(topics)
-  const weeks = ((await db.query(`select digest_state from core.pulse_state where workspace_id = $1`, [who.workspaceId])).rows[0]?.digest_state ?? {}) as Weeks
-  const earlier = Object.keys(weeks).sort().pop()
-  const digest: Digest = (earlier && compare(weeks[earlier], current)) || { top: [], isNew: [], left: [], added: 0 }
-  // With nothing to compare, the top list still shows (all "no change") so the sample has something to read.
-  if (!digest.top.length) digest.top = Object.entries(current.topics).filter(([, t]) => t.top).sort((a, b) => a[1].rank - b[1].rank).map(([id, t]) => ({ id, title: t.title, rank: t.rank, signals: t.signals, moved: 0 as const }))
+  const week = localParts(now, 'UTC')!.date
   try {
-    await deps.mailer.send({ to: who.email, ...composeDigest({ name: who.name, digest, base, since: earlier ? sinceText(earlier) : null, unsubscribe: unsubscribeLink(deps.env, base, who.userId, PULSE_DIGEST), sample: true }) })
+    await deps.mailer.send({ to: ctx.email, ...composeWeekly({ name: ctx.displayName ?? ctx.email.split('@')[0], sections: page.sections, base, week, unsubscribe: unsubscribeLink(deps.env, base, ctx.userId, PULSE_DIGEST), sample: true }) })
     return { outcome: 'sent' }
   } catch (err) {
     console.error('pulse sample digest failed', err instanceof Error ? err.name : 'error')

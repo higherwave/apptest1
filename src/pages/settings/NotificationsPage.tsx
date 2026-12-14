@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Button, Checkbox, ComboBox, InlineNotification } from '@carbon/react'
+import { Link } from 'react-router-dom'
 import { useNotificationPreferences, useSaveNotificationPreferences, useSendReminderNow, useSendTestAlert, useSendSampleDigest } from '../../api/hooks'
 import { PageHero } from '../../shell/PageHero'
 import styles from './NotificationsPage.module.scss'
@@ -19,7 +20,7 @@ const ALERT_MESSAGE = {
   failed: { kind: 'error', title: 'The test alert could not be sent', subtitle: 'The email service refused it. Try again in a minute.' },
 } as const
 
-const DIGEST_MESSAGE = { ...ALERT_MESSAGE, sent: { kind: 'success', title: 'Sample digest sent', subtitle: 'Check your inbox.' }, failed: { kind: 'error', title: 'The sample digest could not be sent', subtitle: 'The email service refused it. Try again in a minute.' } } as const
+const DIGEST_MESSAGE = { ...ALERT_MESSAGE, no_topics: { kind: 'info', title: 'Nothing to show yet', subtitle: 'Nothing in the last seven days would go in your digest.' }, sent: { kind: 'success', title: 'Sample digest sent', subtitle: 'Check your inbox.' }, failed: { kind: 'error', title: 'The sample digest could not be sent', subtitle: 'The email service refused it. Try again in a minute.' } } as const
 
 // Your own reminder settings: the daily email that lists your projects with a step still to do, each with a link to the next step.
 // Owners and editors get it; the page is the same for both.
@@ -86,7 +87,7 @@ export function NotificationsPage({ standalone = false }: { /** Opened from the 
             <section className={styles.card} aria-label="Weekly digest" data-testid="weekly-card">
               <h2 className={styles.head}>Weekly digest</h2>
               <p className={styles.text}>
-                Every Monday between 6am and 6pm your time, we email {p.email} how the Pulse topics moved since the last digest: the Top Priorities with how far each moved, new topics, topics that left the top, and how many signals were added. A week where nothing moved sends nothing.
+                Every Monday between 6am and 6pm your time, we email {p.email} a short summary of your week, with a link to <Link to="/my-notifications">My notifications</Link> for the detail. Today it has Customer topics: the Top Priorities with how far each moved, new topics, topics that left the top, and how many signals were added. Your launches and the other sections join it soon; the sample already shows them. A week where nothing moved sends nothing.
               </p>
               <Checkbox id="weekly-on" data-testid="weekly-on" labelText="Email me the weekly digest" checked={p.weeklyDigestEnabled} onChange={(_, { checked }) => save.mutate({ weeklyDigestEnabled: checked })} />
               <div>

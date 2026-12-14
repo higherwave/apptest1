@@ -591,6 +591,14 @@ try {
   await click(page, 'digest-now')
   await page.waitForSelector('[data-testid="digest-result"]', { timeout: 8000 })
   ok('"Send me a sample digest" says email is not set up here', await page.evaluate(() => document.querySelector('[data-testid="digest-result"]').dataset.outcome === 'not_configured'))
+  // My notifications: the week in sections; the bell's See all leads there, and the old Approvals address too.
+  await page.goto(`${BASE}/approvals`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="my-period"]', { timeout: 8000 })
+  ok('the old Approvals address opens My notifications', page.url().endsWith('/my-notifications'))
+  ok('My notifications shows Customer topics, each line leading to its topic', await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid="my-section-topics"] [data-testid="my-row"]')]; return rows.length > 0 && rows.every((r) => r.querySelector('a')?.getAttribute('href')?.startsWith('/pulse')) }))
+  await click(page, 'bell')
+  await page.waitForSelector('[data-testid="bell-see-all"]', { timeout: 8000 })
+  ok('the bell panel ends with See all', await page.$eval('[data-testid="bell-see-all"]', (e) => e.innerText.trim() === 'See all'))
   // How a launch is judged: the closed loop's numbers, with their defaults, limits, and a way back.
   await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="watch-rules-card"]', { timeout: 8000 })

@@ -136,7 +136,7 @@ try {
     return big > small * 2 && panel.innerText.toLowerCase().includes('owner') && links.includes('Sign out') && !links.includes('Members') && !links.includes('AI status')
   }))
   ok('an owner sees the AI badge in the account panel, under the email', await page.evaluate(() => { const panel = document.querySelector('[data-testid="account-panel"]'); const tag = [...panel.querySelectorAll('.cds--tag')].find((t) => t.innerText.startsWith('AI:')); const email = [...panel.querySelectorAll('p')].find((p) => p.innerText.includes('@')); return !!tag && !!email && tag.getBoundingClientRect().top > email.getBoundingClientRect().top }))
-  ok('the account panel offers My approvals, the launches a person can see and where their answer waits', await page.evaluate(() => [...document.querySelectorAll('.cds--popover-content button')].some((b) => b.innerText.trim() === 'My approvals')))
+  ok('the account panel offers My notifications, the week in one place with what waits on the person first', await page.evaluate(() => [...document.querySelectorAll('.cds--popover-content button')].some((b) => b.innerText.trim() === 'My notifications')))
   ok('an owner’s account panel has a Settings link, which opens Settings', await (async () => { const has = await page.evaluate(() => [...document.querySelectorAll('.cds--popover-content button')].some((b) => b.innerText.trim() === 'Settings')); await page.click('[data-testid="account-settings"]'); await page.waitForFunction(() => location.pathname.startsWith('/settings'), { timeout: 5000 }); return has })())
   await page.keyboard.press('Escape')
   await page.goto(`${BASE}/settings/status`, { waitUntil: 'networkidle0' })

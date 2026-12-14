@@ -1246,6 +1246,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Inbox' }
         '401': { $ref: '#/components/responses/Error' }
+  /notifications/weekly:
+    get:
+      operationId: getMyNotifications
+      summary: >
+        My notifications: the signed-in person's week, in sections (Waiting on you, Your launches, What customers say since launch, To do this week, Releases you
+        approve, Customer topics, Your open work, Design system), each item as it stands now. A section with nothing in it is left out. With `week` (the Monday a
+        digest went out) it covers the seven days up to that Monday, so a link in an older email opens that week; without it, the last seven days. Customer topics
+        only for owners and people given Pulse. Titles and counts only. The read-only demo visitor gets Anchor CX's week. Open to external members too.
+      parameters:
+        - { name: week, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The sections.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyNotifications' }
+        '401': { $ref: '#/components/responses/Error' }
   /notifications/read:
     post:
       operationId: markNotificationsRead
@@ -1398,8 +1415,9 @@ paths:
     post:
       operationId: sendSampleDigest
       summary: >
-        Sends the signed-in person a sample of the weekly Pulse digest as it stands now, marked as a sample, for checking the email and for demos.
-        Only for those the digest goes to (owners and members granted access). `outcome`: `sent`, `no_topics`, `not_configured`, `held` or `failed` (with `error`).
+        Sends the signed-in person a sample of the weekly digest as it stands now, marked as a sample, for checking the email and for demos: every section of their
+        My notifications page for the last seven days, summarised. Only for those the digest goes to (owners and members granted access). `outcome`: `sent`,
+        `no_topics` (no section has anything in it), `not_configured`, `held` or `failed` (with `error`).
       responses:
         '200':
           description: What happened.
@@ -7450,6 +7468,34 @@ components:
               path: { type: string, description: 'An address inside the app.' }
               at: { type: string, format: date-time }
               read: { type: boolean }
+    MyNotifications:
+      type: object
+      required: [week, from, to, sections]
+      properties:
+        week: { type: [string, 'null'], description: 'The Monday asked for, or null for the last seven days.' }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        sections:
+          type: array
+          items:
+            type: object
+            required: [key, title, summary, items]
+            properties:
+              key: { type: string, enum: [waiting, launches, customers, todo, releases, topics, openWork, design] }
+              title: { type: string }
+              summary: { type: string }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [id, title, detail, path, at, state]
+                  properties:
+                    id: { type: string }
+                    title: { type: string }
+                    detail: { type: [string, 'null'] }
+                    path: { type: string, description: 'An address inside the app.' }
+                    at: { type: [string, 'null'], format: date-time, description: 'When it was sent; null for what is worked out now.' }
+                    state: { type: [string, 'null'], description: 'How it stands now, such as Signed off or Watching.' }
     WatchRules:
       type: object
       required: [values, defaults, changed, limits]

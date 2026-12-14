@@ -44,6 +44,7 @@
 
 .actions { display: flex; justify-content: flex-end; padding-block: var(--at-space-xs); }
 .waiting { display: flex; padding-block: var(--at-space-xs); }
+.seeAll { display: flex; justify-content: flex-end; padding-block: var(--at-space-sm); border-top: 1px solid var(--at-hairline); }
 
 .scroll {
   flex: 1 1 auto;

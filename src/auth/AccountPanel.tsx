@@ -8,7 +8,6 @@ import { Avatar } from './Avatar'
 import { SlackConnectModal } from './SlackConnectModal'
 import { signOut } from './authClient'
 import styles from './AccountPanel.module.scss'
-import { T } from '../../shared/terms.mjs'
 
 type Props = { name: string; email: string; role: string; avatarUrl: string | null }
 
@@ -38,11 +37,11 @@ export function AccountPanel({ name, email, role, avatarUrl }: Props) {
           </div>
         </div>
         <div className={styles.links}>
-          <Button kind="ghost" size="md" className={styles.link} renderIcon={TaskView} data-testid="my-reviews" onClick={() => {
+          <Button kind="ghost" size="md" className={styles.link} renderIcon={TaskView} data-testid="my-notifications-link" onClick={() => {
               setOpen(false)
-              navigate('/launches')
+              navigate('/my-notifications')
             }}>
-            My {T.approvals}
+            My notifications
           </Button>
           {role === 'viewer' && (
             <Button kind="ghost" size="md" className={styles.link} renderIcon={Notification} data-testid="account-notifications" onClick={() => {

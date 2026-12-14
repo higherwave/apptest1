@@ -17,7 +17,7 @@ const ago = (iso: string, now = Date.now()) => {
 }
 
 // The bell in the app header: what has happened lately that concerns this person (a launch asking for an answer, a decision, a Pulse alert or digest). It opens
-// a right-hand panel with two lists: Unread, the ones to act on, and History, the ones already opened. Opening one moves it to History and goes to the page it is about, so Unread
+// a right-hand panel with two lists, and "See all" to My notifications, the whole week in sections: Unread, the ones to act on, and History, the ones already opened. Opening one moves it to History and goes to the page it is about, so Unread
 // stays short. Each list shows the newest 30 of the last 60 days and scrolls; the count on the bell covers every unread one.
 export function NotificationBell() {
   const me = useMe()
@@ -96,7 +96,7 @@ export function NotificationBell() {
           {/* What waits on me across Signal Flow (the shared approvals service): a standing list, so it is a link, not a notification that can be marked read. */}
           {signedIn && (
             <div className={styles.waiting}>
-              <Button kind="tertiary" size="sm" data-testid="bell-waiting" onClick={() => { setOpen(false); navigate('/approvals') }}>
+              <Button kind="tertiary" size="sm" data-testid="bell-waiting" onClick={() => { setOpen(false); navigate('/my-notifications') }}>
                 {waitingCount > 0 ? `Waiting on you (${waitingCount})` : 'Waiting on you'}
               </Button>
             </div>
@@ -123,6 +123,12 @@ export function NotificationBell() {
               </TabPanel>
             </TabPanels>
           </Tabs>
+          {/* The bell is the latest few; My notifications is the whole week, in sections. */}
+          <div className={styles.seeAll}>
+            <a href="/my-notifications" data-testid="bell-see-all" onClick={(e) => { e.preventDefault(); setOpen(false); navigate('/my-notifications') }}>
+              See all
+            </a>
+          </div>
         </div>
         )}
       </RightPanel>

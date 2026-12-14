@@ -23,7 +23,7 @@ import { MeasurePage } from './pages/measure/MeasurePage'
 import { TopicsPage } from './pages/pulse/TopicsPage'
 import { TopicDetailPage } from './pages/pulse/TopicDetailPage'
 import { DesignSystemPage } from './pages/timbre/DesignSystemPage'
-import { WaitingPage } from './pages/approvals/WaitingPage'
+import { MyNotificationsPage } from './pages/notifications/MyNotificationsPage'
 import { GalleryPage } from './pages/timbre/GalleryPage'
 import { HomePage } from './pages/timbre/HomePage'
 import { RulesPage } from './pages/timbre/RulesPage'
@@ -92,7 +92,8 @@ export function App() {
         <Route path="projects/:projectId/stories" element={<StoriesPage />} />
         <Route path="projects/:projectId/launch" element={<LaunchPage />} />
         <Route path="launches" element={<LaunchesPage />} />
-        <Route path="approvals" element={<WaitingPage />} />
+        <Route path="my-notifications" element={<MyNotificationsPage />} />
+        <Route path="approvals" element={<Navigate to="/my-notifications" replace />} />
         <Route path="deleted" element={<TrashPage />} />
         <Route path="launches/:launchId" element={<LaunchByIdPage />} />
         <Route path="projects/:projectId/measure" element={<MeasureOfProject />} />
