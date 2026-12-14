@@ -103,3 +103,7 @@
   padding-block-start: var(--at-space-sm);
   border-block-start: 1px solid var(--at-hairline);
 }
+
+// Each topic beside the launch's result (the shared verdict).
+.topics { margin: 0; padding-inline-start: var(--at-space-md); list-style: disc; }
+.topicTitle { font-weight: 600; }

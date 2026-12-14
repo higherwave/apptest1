@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { addDays, type SignalRow } from './closed-loop.js'
-import { readTopic, type WatchLike } from './topic-verdicts.js'
+import { readTopic, rollUp, type Direction, type VerdictConfidence, type WatchLike } from './topic-verdicts.js'
+import { changedFrom, provenByTopics, worthTelling } from './closed-loop-verdict.js'
 
 // A launch on GO addressed topics a and b. Before it, each was raised 12 times in the 60 days by three accounts (one every five days).
 const GO = '2026-06-01'
@@ -65,4 +66,31 @@ test('confidence: too early right after the go, an early signal until 90 days, c
   assert.equal(readTopic(quiet, watch, 'a', day(5)).confidence, 'too_early')
   assert.equal(readTopic(quiet, watch, 'a', day(60)).confidence, 'early')
   assert.equal(readTopic(quiet, watch, 'a', day(120)).confidence, 'confirmed')
+})
+
+test('launch roll-up: worked when every topic is better; needs attention when any is worse, or still raised once confirmed; otherwise watching', () => {
+  const t = (direction: Direction, confidence: VerdictConfidence = 'early') => ({ direction, confidence })
+  assert.equal(rollUp([t('better'), t('better')]), 'worked')
+  assert.equal(rollUp([t('better'), t('worse')]), 'needs_attention', 'one better and one worse needs attention')
+  assert.equal(rollUp([t('better'), t('unchanged')]), 'watching', 'still raised at an early signal is still being watched')
+  assert.equal(rollUp([t('better'), t('unchanged', 'confirmed')]), 'needs_attention', 'still raised once confirmed needs attention')
+  assert.equal(rollUp([t('better'), t('unclear')]), 'watching', 'a topic with too little said keeps it watching')
+  assert.equal(rollUp([]), 'watching')
+})
+
+test('a launch check counts a change only when its result moves, never on the first reading with a result', () => {
+  assert.equal(changedFrom(undefined, 'watching'), true, 'the first reading')
+  assert.equal(changedFrom({ result: null }, 'worked'), false, 'the roll-up arriving is not news')
+  assert.equal(changedFrom({ result: 'watching' }, 'worked'), true)
+  assert.equal(changedFrom({ result: 'worked' }, 'worked'), false)
+  assert.equal(worthTelling({ result: 'worked', previousResult: null }), false)
+  assert.equal(worthTelling({ result: 'needs_attention', previousResult: 'watching' }), true)
+})
+
+test('a case study needs every topic better and confirmed; a launch without a roll-up is left to its measures', () => {
+  assert.equal(provenByTopics(null), true)
+  assert.equal(provenByTopics({ result: null, topics: [] }), true)
+  assert.equal(provenByTopics({ result: 'worked', topics: [{ direction: 'better', confidence: 'early' }] }), false, 'an early signal is not yet a case study')
+  assert.equal(provenByTopics({ result: 'worked', topics: [{ direction: 'better', confidence: 'confirmed' }] }), true)
+  assert.equal(provenByTopics({ result: 'watching', topics: [{ direction: 'better', confidence: 'confirmed' }] }), false)
 })

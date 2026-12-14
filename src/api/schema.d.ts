@@ -5201,12 +5201,29 @@ export interface components {
                     measures: components["schemas"]["LaunchMeasure"][];
                     /** @description What customers say about the topics the launch came from, from the closed-loop watch's latest reading. Null when the launch did not come from topics or has no reading yet. */
                     watch: null | {
-                        /** @enum {string} */
+                        /**
+                         * @description The launch-level reading over all its topics together; kept as history.
+                         * @enum {string}
+                         */
                         verdict: "improving" | "no_change" | "worse" | "too_early" | "not_enough_signal";
                         /** @enum {string} */
                         confidence: "high" | "medium" | "low";
                         checkedOn: string;
                         reason: string;
+                        /**
+                         * @description The launch's result rolled up from its topics: worked when every topic is better; needs_attention when any is worse, or still raised once confirmed; otherwise watching. Null on a reading made before the roll-up.
+                         * @enum {string|null}
+                         */
+                        result: "worked" | "needs_attention" | "watching" | null;
+                        /** @description Each topic's own reading behind the result. */
+                        topics: {
+                            id: string;
+                            title: string;
+                            /** @enum {string} */
+                            direction: "better" | "unchanged" | "worse" | "unclear";
+                            /** @enum {string} */
+                            confidence: "too_early" | "early" | "confirmed";
+                        }[];
                     };
                 }[];
             }[];
@@ -5284,12 +5301,34 @@ export interface components {
         };
         LaunchWatchCheck: {
             checkedOn: string;
-            /** @enum {string} */
+            /**
+             * @description The launch-level reading over all its topics together; kept as history.
+             * @enum {string}
+             */
             verdict: "improving" | "no_change" | "worse" | "too_early" | "not_enough_signal";
             /** @enum {string} */
             confidence: "high" | "medium" | "low";
-            /** @description The verdict differs from the reading before it. */
+            /** @description The launch's result differs from the reading before it (false against a reading made before the roll-up). */
             changed: boolean;
+            /**
+             * @description The launch's result rolled up from its topics: worked when every topic is better; needs_attention when any is worse, or still raised once confirmed; otherwise watching. Null on a reading made before the roll-up, which shows verdict instead.
+             * @enum {string|null}
+             */
+            result: "worked" | "needs_attention" | "watching" | null;
+            /** @description Each topic's own reading on the day, the evidence for the result. */
+            topics: {
+                id: string;
+                title: string;
+                /** @enum {string} */
+                direction: "better" | "unchanged" | "worse" | "unclear";
+                /** @enum {string} */
+                confidence: "too_early" | "early" | "confirmed";
+                /** @enum {string} */
+                status: "watching" | "still_raised" | "worse" | "improving" | "resolved";
+                reason: string;
+                /** @description Two of its sources read it differently. */
+                disagree: boolean;
+            }[];
             /** @description The verdict in a sentence */
             reason: string;
             counts: {

@@ -115,3 +115,27 @@ export async function verdictHistory(db: Queryable, workspaceId: string, topicId
   ).rows
   return rows.map((r) => ({ on: r.on_day as string, direction: r.direction as Direction, confidence: r.confidence as VerdictConfidence, disagree: !!r.disagree }))
 }
+
+// The launch roll-up (step 2 slice 2, decided 2026-12-13): a launch's result is read from its topics, so Pulse and Resonance cannot disagree.
+export type LaunchResult = 'worked' | 'needs_attention' | 'watching'
+/** One topic's reading as a launch check keeps it. */
+export type CheckTopic = { id: string; title: string; direction: Direction; confidence: VerdictConfidence; status: TopicStatus; reason: string; disagree: boolean }
+
+/** Worked when every topic is better; needs attention when any is worse, or still raised once confirmed; otherwise still being watched. No topics: watching. Pure. */
+export function rollUp(topics: Pick<CheckTopic, 'direction' | 'confidence'>[]): LaunchResult {
+  if (!topics.length) return 'watching'
+  if (topics.some((t) => t.direction === 'worse' || (t.direction === 'unchanged' && t.confidence === 'confirmed'))) return 'needs_attention'
+  if (topics.every((t) => t.direction === 'better')) return 'worked'
+  return 'watching'
+}
+
+/** Each topic of one watch read as of `today`, for that watch (a topic shared with a later launch is still read from this launch's go). */
+export async function launchTopics(db: Queryable, workspaceId: string, watch: WatchLike, today: string, rules?: Rules): Promise<CheckTopic[]> {
+  if (!watch.topics.length) return []
+  const rows = await problemSignals(db, workspaceId, addDays(watch.startedOn, -BASELINE_DAYS), addDays(today, 1))
+  const r = rules ?? (await rulesFor(db, workspaceId))
+  return watch.topics.map((t) => {
+    const x = readTopic(rows, watch, t.id, today, r)
+    return { id: t.id, title: t.title, direction: x.direction, confidence: x.confidence, status: x.status, reason: x.reason, disagree: x.disagree }
+  })
+}

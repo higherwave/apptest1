@@ -2,6 +2,8 @@
 // project the caller can see. A launch's measures are the rolled-up ones set on the Launch tab (server/launch-measures.ts); only a measure with at least one reading appears,
 // and so only a theme with something to show. A measure belongs to the themes of the requirements it covers (every requirement of the release when it names none); one
 // that reaches no platform theme is listed under "Not yet in a theme". Counts are of measures, so a measure shown under two themes counts under each.
+import { provenByTopics } from './closed-loop-verdict.js'
+import type { Direction, VerdictConfidence } from './topic-verdicts.js'
 import type { Queryable } from './db.js'
 import type { LaunchMeasure } from './launch-measures.js'
 import { getLaunchMeasures } from './launch-measures.js'
@@ -21,7 +23,7 @@ export type ResultProject = {
   caseStudy: boolean
   measures: LaunchMeasure[]
   /** What customers say about the topics the launch came from (the closed-loop watch's latest reading); null when it did not come from topics or has no reading yet. */
-  watch: { verdict: string; confidence: string; checkedOn: string; reason: string } | null
+  watch: { verdict: string; confidence: string; checkedOn: string; reason: string; /** The launch's result rolled up from its topics; null on a reading made before the roll-up (show `verdict`). */ result: 'worked' | 'needs_attention' | 'watching' | null; /** Each topic's own reading behind the result. */ topics: { id: string; title: string; direction: Direction; confidence: VerdictConfidence }[] } | null
 }
 export type ResultTheme = { id: string | null; title: string; projects: ResultProject[] }
 export type MeasureResults = { themes: ResultTheme[] }
@@ -54,11 +56,11 @@ export async function getMeasureResults(db: Queryable, workspaceId: string, visi
   const watchOf = new Map<string, NonNullable<ResultProject['watch']>>()
   for (const r of (
     await db.query(
-      `select distinct on (w.launch_id) w.launch_id, c.verdict, c.confidence, c.reason, to_char(c.checked_on, 'YYYY-MM-DD') as checked_on
+      `select distinct on (w.launch_id) w.launch_id, c.verdict, c.confidence, c.reason, c.result, c.topics, to_char(c.checked_on, 'YYYY-MM-DD') as checked_on
          from delivery.launch_watches w join delivery.launch_watch_checks c on c.watch_id = w.id where w.launch_id = any($1::uuid[]) order by w.launch_id, c.checked_on desc`,
       [ids],
     )
-  ).rows) watchOf.set(r.launch_id, { verdict: r.verdict, confidence: r.confidence, checkedOn: r.checked_on, reason: r.reason })
+  ).rows) watchOf.set(r.launch_id, { verdict: r.verdict, confidence: r.confidence, checkedOn: r.checked_on, reason: r.reason, result: r.result ?? null, topics: (Array.isArray(r.topics) ? r.topics : []).map((t: Record<string, any>) => ({ id: t.id, title: t.title, direction: t.direction, confidence: t.confidence })) })
   if (!withReadings.size && !watchOf.size) return { themes: [] }
   const measuresOf = new Map<string, LaunchMeasure[]>()
   for (const id of ids) measuresOf.set(id, (await getLaunchMeasures(db, id)).items.filter((m) => withReadings.has(m.id)))
@@ -85,10 +87,11 @@ export async function getMeasureResults(db: Queryable, workspaceId: string, visi
   }
 
   // A project is a case study once something worked and nothing needs attention (the same rule as the case studies page), and it has an analysis behind it.
+  // A launch whose result is rolled up from its topics also needs every topic better and confirmed (90 days after the go): an early signal is not yet a case study.
   const analysed = new Set((await db.query(`select distinct r.project_id from core.agent_runs r join core.projects p on p.id = r.project_id where r.project_id = any($1::uuid[]) and p.kind = 'research' and r.kind = 'analysis' and r.status = 'complete' and r.superseded_at is null`, [projectIds])).rows.map((r) => r.project_id as string))
   const isCase = (projectId: string, launchId: string) => {
     const results = (measuresOf.get(launchId) ?? []).map((m) => m.result)
-    return analysed.has(projectId) && results.includes('worked') && !results.includes('needs_attention')
+    return analysed.has(projectId) && results.includes('worked') && !results.includes('needs_attention') && provenByTopics(watchOf.get(launchId))
   }
 
   const entryOf = (l: Record<string, any>): ResultProject => ({ projectId: l.project_id, projectName: l.project_name, teamId: l.team_id ?? null, teamName: l.team_name ?? null, launchId: l.launch_id, launchName: l.launch_name, ownerId: l.owner_id ?? null, ownerName: l.owner_name ?? null, approvedOn: l.approved_on ?? null, caseStudy: isCase(l.project_id, l.launch_id), measures: [], watch: watchOf.get(l.launch_id) ?? null })

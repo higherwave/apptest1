@@ -6,7 +6,7 @@ import type { LaunchMeasure, MeasureResults } from '../../api/client'
 import { MEASURE_KINDS, readingText, sentenceText } from '../../../shared/measure.mjs'
 import { PageHero } from '../../shell/PageHero'
 import { dayText } from '../launch/launchText'
-import { VERDICTS } from '../launch/WatchSection'
+import { shownAs, topicReading } from '../launch/WatchSection'
 import { themeSummaryLine, themeSummaryText } from './summaryText'
 import styles from './MeasureView.module.scss'
 
@@ -128,9 +128,11 @@ function ThemePanel({ theme, onCopy }: { theme: Theme; onCopy: MeasureViewProps[
             </p>
           )}
           {p.watch && (
-            <p className={styles.caseLine} data-testid={`watch-${p.projectId}`} data-verdict={p.watch.verdict}>
-              <Tag size="sm" type={VERDICTS[p.watch.verdict as keyof typeof VERDICTS]?.tag ?? 'gray'}>Customers say: {(VERDICTS[p.watch.verdict as keyof typeof VERDICTS]?.label ?? p.watch.verdict).toLowerCase()}</Tag>
-              <span className={styles.projectMeta}>{p.watch.reason}</span>
+            <p className={styles.caseLine} data-testid={`watch-${p.projectId}`} data-verdict={p.watch.verdict} data-result={p.watch.result ?? undefined}>
+              <Tag size="sm" type={shownAs(p.watch).tag}>Customers say: {shownAs(p.watch).label.toLowerCase()}</Tag>
+              <span className={styles.projectMeta}>
+                {p.watch.result && p.watch.topics.length ? p.watch.topics.map((t) => `${t.title}: ${topicReading(t).toLowerCase()}`).join(' · ') : p.watch.reason}
+              </span>
             </p>
           )}
           <ul className={styles.results} aria-label={`Results for ${p.projectName}`}>

@@ -17,13 +17,41 @@ export const VERDICTS: Record<Check['verdict'], { label: string; tag: 'green' | 
   not_enough_signal: { label: 'Not enough signal', tag: 'outline' },
 }
 const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' } as const
+
+// The shared verdict (server/topic-verdicts.ts): a launch's result is rolled up from its topics, each read on its own. Readings made before the roll-up have no result and show the verdict above.
+type Result = NonNullable<Check['result']>
+type CheckTopic = Check['topics'][number]
+export const RESULTS: Record<Result, { label: string; tag: 'green' | 'red' | 'outline' }> = {
+  worked: { label: 'Worked', tag: 'green' },
+  needs_attention: { label: 'Needs attention', tag: 'red' },
+  watching: { label: 'Still watching', tag: 'outline' },
+}
+const DIRECTION: Record<CheckTopic['direction'], string> = { better: 'Better', unchanged: 'Still raised', worse: 'Worse', unclear: 'Too little said yet' }
+const TOPIC_CONFIDENCE: Record<CheckTopic['confidence'], string> = { too_early: 'too early', early: 'early signal', confirmed: 'confirmed' }
+/** The tag a reading shows: its result when it has one, else the launch-level verdict it was made with. */
+export const shownAs = (c: { verdict: Check['verdict']; result: Check['result'] }) => (c.result ? RESULTS[c.result] : VERDICTS[c.verdict])
+/** "Better, early signal" for one topic. */
+export const topicReading = (t: Pick<CheckTopic, 'direction' | 'confidence'>) => `${DIRECTION[t.direction]}, ${TOPIC_CONFIDENCE[t.confidence]}`
+
+/** Each topic beside the result: what it is, and its own reading. */
+export function TopicResults({ topics, testId }: { topics: Pick<CheckTopic, 'id' | 'title' | 'direction' | 'confidence'>[]; testId: string }) {
+  return (
+    <ul className={styles.topics} aria-label="By topic" data-testid={testId}>
+      {topics.map((t) => (
+        <li key={t.id} data-testid={`${testId}-${t.id}`} data-direction={t.direction}>
+          <span className={styles.topicTitle}>{t.title}</span>: {topicReading(t)}
+        </li>
+      ))}
+    </ul>
+  )
+}
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 // After a launch that came from Pulse topics: what the accounts that raised the problem now say, judged by fixed rules (no model), read weekly and at
 // 30, 60 and 90 days. It sets the status of the launch's feedback and ticket measures itself, marked automatic; a person's own reading holds until the verdict changes.
 export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watch; launchId: string; canEdit?: boolean }) {
   const latest = watch.latest
-  const v = latest ? VERDICTS[latest.verdict] : null
+  const v = latest ? shownAs(latest) : null
   const b = watch.baseline
   return (
     <section className={styles.section} aria-labelledby="watch-heading" data-testid="watch-section">
@@ -38,12 +66,17 @@ export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watc
           : 'The whole topic is counted: too few signals matched this release’s own words to read them apart.'}
       </p>
       {latest && v ? (
-        <div className={styles.verdict} data-testid="watch-verdict" data-verdict={latest.verdict}>
+        <div className={styles.verdict} data-testid="watch-verdict" data-verdict={latest.verdict} data-result={latest.result ?? undefined}>
           <div className={styles.head}>
             <Tag size="md" type={v.tag}>{v.label}</Tag>
-            <span className={styles.meta}>{CONFIDENCE[latest.confidence]} · read {dayText(latest.checkedOn)}</span>
+            <span className={styles.meta}>{latest.result ? 'From each topic on its own' : CONFIDENCE[latest.confidence]} · read {dayText(latest.checkedOn)}</span>
           </div>
-          <p className={styles.reason}>{latest.reason}</p>
+          {latest.result && latest.topics.length > 0 && <TopicResults topics={latest.topics} testId="watch-topics" />}
+          <p className={styles.reason}>
+            {latest.result ? `All topics together: ${VERDICTS[latest.verdict].label.toLowerCase()}. ` : ''}
+            {latest.reason}
+          </p>
+          {latest.result && <p className={styles.meta}>It worked when every topic is better. It needs attention when any topic is worse, or still raised 90 days after the go.</p>}
         </div>
       ) : (
         <p className={styles.empty} data-testid="watch-pending">The first reading is made within the hour.</p>
@@ -80,7 +113,7 @@ export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watc
           {[...watch.history].reverse().map((c) => (
             <li key={c.checkedOn} className={styles.row}>
               <span className={styles.meta}>{dayText(c.checkedOn)}</span>
-              <Tag size="sm" type={VERDICTS[c.verdict].tag}>{VERDICTS[c.verdict].label}</Tag>
+              <Tag size="sm" type={shownAs(c).tag}>{shownAs(c).label}</Tag>
               <span className={styles.meta}>{c.counts.cohort} heard, about {c.counts.expected} expected</span>
             </li>
           ))}
@@ -95,14 +128,14 @@ export function BriefVerdict({ launchId }: { launchId: string }) {
   const q = useLaunchSuccess(launchId)
   const latest = q.data?.watch?.latest
   if (!q.data?.watch || !latest) return null
-  const v = VERDICTS[latest.verdict]
+  const v = shownAs(latest)
   return (
-    <div className={styles.verdict} data-testid="brief-verdict" data-verdict={latest.verdict}>
+    <div className={styles.verdict} data-testid="brief-verdict" data-verdict={latest.verdict} data-result={latest.result ?? undefined}>
       <div className={styles.head}>
         <Tag size="md" type={v.tag}>{v.label}</Tag>
-        <span className={styles.meta}>What customers say after launch · {CONFIDENCE[latest.confidence]} · read {dayText(latest.checkedOn)}</span>
+        <span className={styles.meta}>What customers say after launch · {latest.result ? 'from each topic on its own' : CONFIDENCE[latest.confidence]} · read {dayText(latest.checkedOn)}</span>
       </div>
-      <p className={styles.reason}>{latest.reason}</p>
+      {latest.result && latest.topics.length > 0 ? <TopicResults topics={latest.topics} testId="brief-topics" /> : <p className={styles.reason}>{latest.reason}</p>}
       <p className={styles.meta}>The full reading, with the counts and the history, is on the How will we know it worked? tab.</p>
     </div>
   )

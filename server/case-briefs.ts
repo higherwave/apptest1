@@ -1,6 +1,7 @@
 // Case study material. A brief gathers what a project already knows (the problem, the words of the people, what was decided, the designs
 // and what happened after) into one quick view, and the same material becomes a prompt the person pastes into an AI tool such as Claude
 // Design to make the presentation themselves, so they control how it looks.
+import { unprovenProjects } from './closed-loop-verdict.js'
 import type { Queryable } from './db.js'
 import { getDesign } from './design.js'
 import { getProjectMeasures } from './launch-measures.js'
@@ -166,8 +167,11 @@ export async function listCaseBriefs(db: Queryable, workspaceId: string, visible
       [workspaceId, visible ?? null],
     )
   ).rows
+  // A launch read by its topics is a case study only once every topic is better and confirmed (the shared verdict).
+  const unproven = await unprovenProjects(db, workspaceId, ids.map((r) => r.id as string))
   const out: CaseBrief[] = []
   for (const r of ids) {
+    if (unproven.has(r.id)) continue
     const b = await getCaseBrief(db, workspaceId, r.id)
     if (b && isSuccess(b)) out.push(b)
   }

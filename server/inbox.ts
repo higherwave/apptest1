@@ -4,7 +4,7 @@
 // did not send (a recipient limit, emails switched off) is still news in the app. The read-only demo visitor sees a few sample lines (Anchor CX's story) and nothing is stored.
 import type { Queryable } from './db.js'
 import { stepLabel } from '../shared/launch.mjs'
-import { VERDICT_LABEL } from './closed-loop-verdict.js'
+import { RESULT_LABEL, VERDICT_LABEL } from './closed-loop-verdict.js'
 import { T } from '../shared/terms.mjs'
 import { APPROVAL_MESSAGE_KINDS } from './approvals.js'
 
@@ -36,7 +36,8 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
     case 'launch.escalated': return { title: `${name}: a request is still waiting`, detail: labels || null, path: at }
     case 'launch.approver_missing': return { title: `${name}: a step has no ${T.approver}`, detail: null, path: at }
     case 'launch.readings_due': return { title: `${name}: record what the measures show`, detail: null, path: at }
-    case 'launch.verdict': return { title: `${name}: customers say ${typeof payload.verdict === 'string' ? (VERDICT_LABEL[payload.verdict as keyof typeof VERDICT_LABEL] ?? payload.verdict).toLowerCase() : 'it changed'}`, detail: null, path: `${at.split('?')[0]}?tab=success` }
+    // The launch's result rolled up from its topics; notices from before the roll-up carry only the launch-level verdict.
+    case 'launch.verdict': return { title: typeof payload.result === 'string' && payload.result in RESULT_LABEL ? `${name}: ${RESULT_LABEL[payload.result as keyof typeof RESULT_LABEL].toLowerCase()}, from what customers say` : `${name}: customers say ${typeof payload.verdict === 'string' ? (VERDICT_LABEL[payload.verdict as keyof typeof VERDICT_LABEL] ?? payload.verdict).toLowerCase() : 'it changed'}`, detail: null, path: `${at.split('?')[0]}?tab=success` }
     case 'launch.reviewer_away': return { title: typeof payload.away === 'string' ? `You are covering for ${payload.away}` : 'You are covering for someone who is away', detail: Array.isArray(payload.steps) ? payload.steps.join(', ') : null, path: '/launches' }
     case 'launch.storyboard': return { title: `${name}: the storyboard is written`, detail: null, path: brief }
     case 'launch.requirements_locked': return { title: `${name}: the requirements are locked`, detail: null, path: brief }

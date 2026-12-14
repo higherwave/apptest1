@@ -14,6 +14,7 @@ import type { Queryable } from './db.js'
 import type { Reading } from './launch-measures.js'
 import { rulesFor } from './watch-rules.js'
 import { addDays, baselineOf, countsBetween, getWatch, reachedAccounts, type Counts, type Watch } from './closed-loop.js'
+import { launchTopics, rollUp, type CheckTopic, type LaunchResult } from './topic-verdicts.js'
 
 export type Verdict = 'improving' | 'no_change' | 'worse' | 'too_early' | 'not_enough_signal'
 export type Confidence = 'high' | 'medium' | 'low'
@@ -92,25 +93,43 @@ export function judge(baseline: Counts, after: Counts, rules: Rules = RULES): Ju
   return out('no_change', level(!shareRose && !shareFell), `${said} About the same.`)
 }
 
-export type Check = { id: string; checkedOn: string; verdict: Verdict; confidence: Confidence; changed: boolean; counts: AfterCounts; reason: string; /** The verdict of the reading before this one; set only on a reading just made. */ previous?: Verdict | null }
+export type Check = {
+  id: string; checkedOn: string; verdict: Verdict; confidence: Confidence; changed: boolean; counts: AfterCounts; reason: string
+  /** The launch's result, rolled up from its topics (the shared verdict); null on checks made before the roll-up, which show `verdict` instead. */
+  result: LaunchResult | null
+  /** Each topic's own reading on the day, the roll-up's evidence. */
+  topics: CheckTopic[]
+  /** The verdict and result of the reading before this one; set only on a reading just made. */
+  previous?: Verdict | null
+  previousResult?: LaunchResult | null
+}
 
-const REAL: Verdict[] = ['improving', 'no_change', 'worse']
-/** Whether a reading is worth telling people about: a verdict that moved since the last reading, where either side is a real verdict (not only "too early" turning into "not enough signal"). The first reading is not. */
-export const worthTelling = (c: Pick<Check, 'verdict' | 'previous'>) => !!c.previous && c.previous !== c.verdict && (REAL.includes(c.verdict) || REAL.includes(c.previous))
+/**
+ * Whether a reading is worth telling people about: the launch's result moved since the last reading (worked, needs attention, watching). The first reading is not, and
+ * neither is the first one with a result after readings without (the roll-up arriving is not news).
+ */
+export const worthTelling = (c: Pick<Check, 'result' | 'previousResult'>) => !!c.result && !!c.previousResult && c.previousResult !== c.result
 
-const toCheck = (r: Record<string, any>): Check => ({ id: r.id, checkedOn: r.checked_on, verdict: r.verdict, confidence: r.confidence, changed: !!r.changed, counts: r.counts, reason: r.reason })
+/** Whether this reading changed the launch's standing: its result moved. Against a reading made before the roll-up, nothing has moved yet. */
+export const changedFrom = (prior: { result: LaunchResult | null } | undefined, result: LaunchResult) => !prior || (prior.result !== null && prior.result !== result)
+
+const toCheck = (r: Record<string, any>): Check => ({ id: r.id, checkedOn: r.checked_on, verdict: r.verdict, confidence: r.confidence, changed: !!r.changed, counts: r.counts, reason: r.reason, result: r.result ?? null, topics: Array.isArray(r.topics) ? r.topics : [] })
 
 /** The readings of a watch, oldest first. */
 export async function getChecks(db: Queryable, workspaceId: string, watchId: string): Promise<Check[]> {
-  const rows = (await db.query(`select id, to_char(checked_on, 'YYYY-MM-DD') as checked_on, verdict, confidence, changed, counts, reason from delivery.launch_watch_checks where workspace_id = $1 and watch_id = $2 order by checked_on`, [workspaceId, watchId])).rows
+  const rows = (await db.query(`select id, to_char(checked_on, 'YYYY-MM-DD') as checked_on, verdict, confidence, changed, counts, reason, result, topics from delivery.launch_watch_checks where workspace_id = $1 and watch_id = $2 order by checked_on`, [workspaceId, watchId])).rows
   return rows.map(toCheck)
 }
 
 const todayOf = (now: Date) => now.toISOString().slice(0, 10)
 const REVIEW_DAYS = [30, 60, 90]
 
-const AUTO_VERDICT: Record<Verdict, Reading['verdict']> = { improving: 'worked', no_change: 'needs_attention', worse: 'needs_attention', too_early: 'too_early', not_enough_signal: 'too_early' }
+const AUTO_VERDICT: Record<LaunchResult, Reading['verdict']> = { worked: 'worked', needs_attention: 'needs_attention', watching: 'too_early' }
 export const VERDICT_LABEL: Record<Verdict, string> = { improving: 'Improving', no_change: 'No change', worse: 'Worse', too_early: 'Too early to tell', not_enough_signal: 'Not enough signal' }
+export const RESULT_LABEL: Record<LaunchResult, string> = { worked: 'Worked', needs_attention: 'Needs attention', watching: 'Still watching' }
+const DIRECTION_WORD: Record<CheckTopic['direction'], string> = { better: 'better', unchanged: 'still raised', worse: 'worse', unclear: 'too little said yet' }
+/** "Trust in the health score better; Manual reporting still raised." */
+export const topicsLine = (topics: CheckTopic[]) => topics.map((t) => `${t.title} ${DIRECTION_WORD[t.direction]}`).join('; ')
 
 /**
  * Puts the reading on the launch's customer-facing measures (feedback and tickets): the verdict sets their status itself, marked automatic. A reading a person made on a measure holds
@@ -124,8 +143,8 @@ async function recordAutomatic(db: Queryable, workspaceId: string, watch: Watch,
     const latest = all[all.length - 1]
     if (latest && !latest.auto && !check.changed) continue
     const list = all.filter((c) => c.on !== check.checkedOn)
-    const c = check.counts
-    list.push({ on: check.checkedOn, value: `${VERDICT_LABEL[check.verdict]}: ${c.cohort} from the accounts that raised it, about ${c.expected} expected`, verdict: AUTO_VERDICT[check.verdict], note: check.reason, auto: true })
+    const result = check.result ?? 'watching'
+    list.push({ on: check.checkedOn, value: `${RESULT_LABEL[result]}: ${topicsLine(check.topics) || 'no topics to read'}`, verdict: AUTO_VERDICT[result], note: check.topics.map((t) => `${t.title}: ${t.reason}`).join(' ') || check.reason, auto: true })
     list.sort((a, b) => a.on.localeCompare(b.on))
     await db.query(`update delivery.launch_measures set checkins = $2::jsonb where id = $1 and workspace_id = $3`, [m.id, JSON.stringify(list.slice(-60)), workspaceId])
   }
@@ -136,18 +155,22 @@ export async function checkWatch(db: Queryable, workspaceId: string, watch: Watc
   const days = Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${watch.startedOn}T00:00:00Z`)) / 86_400_000))
   // The topics are followed to where they are now (a merged topic's signals live in the one it became).
   const after = await countsBetween(db, workspaceId, watch.topics.map((t) => t.id), reachedAccounts(watch), watch.startedOn, addDays(today, 1), watch.scope === 'words' ? watch.words : null)
-  const j = judge(await baselineOf(db, workspaceId, watch), { ...after, days }, await rulesFor(db, workspaceId))
-  const prior = (await db.query(`select verdict from delivery.launch_watch_checks where watch_id = $1 and checked_on < $2::date order by checked_on desc limit 1`, [watch.id, today])).rows[0]
-  const changed = !prior || prior.verdict !== j.verdict
+  const rules = await rulesFor(db, workspaceId)
+  const j = judge(await baselineOf(db, workspaceId, watch), { ...after, days }, rules)
+  // The result is the roll-up of the topics, each read on its own (server/topic-verdicts.ts). The launch-level verdict above is kept beside it as history.
+  const topics = await launchTopics(db, workspaceId, watch, today, rules)
+  const result = rollUp(topics)
+  const prior = (await db.query(`select verdict, result from delivery.launch_watch_checks where watch_id = $1 and checked_on < $2::date order by checked_on desc limit 1`, [watch.id, today])).rows[0] as { verdict: Verdict; result: LaunchResult | null } | undefined
+  const changed = changedFrom(prior, result)
   const row = (
     await db.query(
-      `insert into delivery.launch_watch_checks (workspace_id, watch_id, checked_on, verdict, confidence, changed, counts, reason) values ($1, $2, $3::date, $4, $5, $6, $7::jsonb, $8)
-       on conflict (watch_id, checked_on) do update set verdict = excluded.verdict, confidence = excluded.confidence, changed = excluded.changed, counts = excluded.counts, reason = excluded.reason
+      `insert into delivery.launch_watch_checks (workspace_id, watch_id, checked_on, verdict, confidence, changed, counts, reason, result, topics) values ($1, $2, $3::date, $4, $5, $6, $7::jsonb, $8, $9, $10::jsonb)
+       on conflict (watch_id, checked_on) do update set verdict = excluded.verdict, confidence = excluded.confidence, changed = excluded.changed, counts = excluded.counts, reason = excluded.reason, result = excluded.result, topics = excluded.topics
        returning id`,
-      [workspaceId, watch.id, today, j.verdict, j.confidence, changed, JSON.stringify(j.counts), j.reason],
+      [workspaceId, watch.id, today, j.verdict, j.confidence, changed, JSON.stringify(j.counts), j.reason, result, JSON.stringify(topics)],
     )
   ).rows[0]
-  const check: Check = { id: row.id, checkedOn: today, verdict: j.verdict, confidence: j.confidence, changed, counts: j.counts, reason: j.reason, previous: (prior?.verdict as Verdict | undefined) ?? null }
+  const check: Check = { id: row.id, checkedOn: today, verdict: j.verdict, confidence: j.confidence, changed, counts: j.counts, reason: j.reason, result, topics, previous: prior?.verdict ?? null, previousResult: prior?.result ?? null }
   await recordAutomatic(db, workspaceId, watch, check)
   return check
 }
@@ -163,12 +186,39 @@ export function due(watch: Pick<Watch, 'startedOn'>, lastChecked: string | null,
 /** Reads every watch of the workspace that is due. Returns the readings made, with the launch each belongs to. */
 export async function checkWatches(db: Queryable, workspaceId: string, now: Date = new Date()): Promise<{ launchId: string; check: Check }[]> {
   const today = todayOf(now)
-  const rows = (await db.query(`select w.launch_id, (select to_char(max(c.checked_on), 'YYYY-MM-DD') from delivery.launch_watch_checks c where c.watch_id = w.id) as last from delivery.launch_watches w where w.workspace_id = $1`, [workspaceId])).rows as { launch_id: string; last: string | null }[]
+  const rows = (
+    await db.query(
+      `select w.launch_id, last.checked_on as last, last.result is null and last.checked_on is not null as before_rollup
+         from delivery.launch_watches w
+         left join lateral (select to_char(c.checked_on, 'YYYY-MM-DD') as checked_on, c.result from delivery.launch_watch_checks c where c.watch_id = w.id order by c.checked_on desc limit 1) last on true
+        where w.workspace_id = $1`,
+      [workspaceId],
+    )
+  ).rows as { launch_id: string; last: string | null; before_rollup: boolean }[]
   const out: { launchId: string; check: Check }[] = []
   for (const r of rows) {
     const watch = await getWatch(db, workspaceId, r.launch_id)
-    if (!watch || !due(watch, r.last, today)) continue
+    // A watch whose latest reading predates the roll-up is read again at once (once), so every launch shows its result without waiting a week.
+    if (!watch || !(due(watch, r.last, today) || (r.before_rollup && today <= addDays(watch.startedOn, RULES.WATCH_DAYS)))) continue
     out.push({ launchId: r.launch_id, check: await checkWatch(db, workspaceId, watch, today) })
   }
   return out
+}
+
+/** Whether a launch's latest reading lets it count as a case study: no roll-up yet (measures decide alone), or worked with every topic better and confirmed. Pure. */
+export const provenByTopics = (latest: { result: LaunchResult | null; topics: Pick<CheckTopic, 'direction' | 'confidence'>[] } | null | undefined) =>
+  !latest?.result || (latest.result === 'worked' && latest.topics.every((t) => t.direction === 'better' && t.confidence === 'confirmed'))
+
+/** The projects among `projectIds` whose launch's latest reading is not yet proven by its topics (see provenByTopics). */
+export async function unprovenProjects(db: Queryable, workspaceId: string, projectIds: string[]): Promise<Set<string>> {
+  if (!projectIds.length) return new Set()
+  const rows = (
+    await db.query(
+      `select distinct on (w.launch_id) w.project_id, c.result, c.topics
+         from delivery.launch_watches w join delivery.launch_watch_checks c on c.watch_id = w.id
+        where w.workspace_id = $1 and w.project_id = any($2::uuid[]) order by w.launch_id, c.checked_on desc`,
+      [workspaceId, projectIds],
+    )
+  ).rows
+  return new Set(rows.filter((r) => !provenByTopics({ result: r.result ?? null, topics: Array.isArray(r.topics) ? r.topics : [] })).map((r) => r.project_id as string))
 }

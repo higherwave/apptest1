@@ -6690,12 +6690,24 @@ components:
                       oneOf:
                         - type: 'null'
                         - type: object
-                          required: [verdict, confidence, checkedOn, reason]
+                          required: [verdict, confidence, checkedOn, reason, result, topics]
                           properties:
-                            verdict: { type: string, enum: [improving, no_change, worse, too_early, not_enough_signal] }
+                            verdict: { type: string, enum: [improving, no_change, worse, too_early, not_enough_signal], description: The launch-level reading over all its topics together; kept as history. }
                             confidence: { type: string, enum: [high, medium, low] }
                             checkedOn: { type: string }
                             reason: { type: string }
+                            result: { type: [string, 'null'], enum: [worked, needs_attention, watching, null], description: "The launch's result rolled up from its topics: worked when every topic is better; needs_attention when any is worse, or still raised once confirmed; otherwise watching. Null on a reading made before the roll-up." }
+                            topics:
+                              type: array
+                              description: Each topic's own reading behind the result.
+                              items:
+                                type: object
+                                required: [id, title, direction, confidence]
+                                properties:
+                                  id: { type: string }
+                                  title: { type: string }
+                                  direction: { type: string, enum: [better, unchanged, worse, unclear] }
+                                  confidence: { type: string, enum: [too_early, early, confirmed] }
     TopicLinkRequest:
       type: object
       required: [topicId, state]
@@ -6770,12 +6782,27 @@ components:
         auto: { type: boolean, description: True when the closed-loop watch made this reading, not a person. A person's reading holds until the watch's verdict changes. }
     LaunchWatchCheck:
       type: object
-      required: [checkedOn, verdict, confidence, changed, reason, counts]
+      required: [checkedOn, verdict, confidence, changed, reason, counts, result, topics]
       properties:
         checkedOn: { type: string }
-        verdict: { type: string, enum: [improving, no_change, worse, too_early, not_enough_signal] }
+        verdict: { type: string, enum: [improving, no_change, worse, too_early, not_enough_signal], description: The launch-level reading over all its topics together; kept as history. }
         confidence: { type: string, enum: [high, medium, low] }
-        changed: { type: boolean, description: The verdict differs from the reading before it. }
+        changed: { type: boolean, description: "The launch's result differs from the reading before it (false against a reading made before the roll-up)." }
+        result: { type: [string, 'null'], enum: [worked, needs_attention, watching, null], description: "The launch's result rolled up from its topics: worked when every topic is better; needs_attention when any is worse, or still raised once confirmed; otherwise watching. Null on a reading made before the roll-up, which shows verdict instead." }
+        topics:
+          type: array
+          description: Each topic's own reading on the day, the evidence for the result.
+          items:
+            type: object
+            required: [id, title, direction, confidence, status, reason, disagree]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              direction: { type: string, enum: [better, unchanged, worse, unclear] }
+              confidence: { type: string, enum: [too_early, early, confirmed] }
+              status: { type: string, enum: [watching, still_raised, worse, improving, resolved] }
+              reason: { type: string }
+              disagree: { type: boolean, description: Two of its sources read it differently. }
         reason: { type: string, description: The verdict in a sentence, with the numbers. }
         counts:
           type: object

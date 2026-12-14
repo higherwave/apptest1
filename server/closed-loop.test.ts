@@ -194,6 +194,9 @@ test('the hourly run reads a due watch, keeps the reading once a day, and marks 
   let checks = await getChecks(f.wdb, f.ws, watch.id)
   assert.equal(checks.length, 1)
   assert.deepEqual([checks[0].verdict, checks[0].changed, checks[0].counts.cohort, checks[0].counts.expected], ['improving', true, 2, 8])
+  // The launch's result is rolled up from its topics, each kept beside it (the shared verdict); the launch-level verdict above stays as history.
+  assert.equal(checks[0].result, 'worked')
+  assert.deepEqual(checks[0].topics.map((x) => [x.id, x.direction, x.confidence]), [[t, 'better', 'early']])
   // The topic's own reading is recorded for the day, by source; a second run the same day rewrites that day's row, never adds one.
   const day = async () => (await f.pg.query<any>(`select topic_id, direction, confidence, sources from core.topic_verdict_days`)).rows
   assert.equal(first.recorded, 1)
@@ -286,20 +289,22 @@ test('a verdict that moves is told to the owner, the people who sign off and who
   const second = await runClosedLoop({ db: f.db, env, mailer, now: later })
   assert.equal(second.changed, 1)
   assert.ok(second.told >= 1)
-  const mail = mailer.sent.find((m) => /customers say worse/.test(m.subject))!
-  assert.ok(mail, 'an email about the move to worse')
+  const mail = mailer.sent.find((m) => /needs attention, from what customers say/.test(m.subject))!
+  assert.ok(mail, 'an email about the move to needs attention (the topic got worse)')
+  assert.match(mail.text, /By topic: Trust worse/)
   assert.match(mail.text, /tab=success/)
   assert.match(mail.text, /Stop these emails: https:\/\/app\.example\.test\/api\/v1\/notifications\/unsubscribe\?.*k=launch\.verdict/, 'every verdict email carries a one-click stop link')
   const rows = (await f.pg.query<any>(`select recipient_id, payload from core.notifications where kind = 'launch.verdict'`)).rows
   assert.equal(rows.length, second.told)
   assert.equal(rows[0].payload.verdict, 'worse')
   assert.equal(rows[0].payload.previous, 'improving')
+  assert.deepEqual([rows[0].payload.result, rows[0].payload.previousResult], ['needs_attention', 'worked'])
   // The same day again tells nobody twice.
   const again = await runClosedLoop({ db: f.db, env, mailer, now: later })
   assert.equal(again.told, 0)
   // And the bell shows it.
   const bell = await (await f.call(f.owner, 'GET', '/notifications')).json()
-  assert.ok(bell.items.some((i: any) => i.kind === 'launch.verdict' && /customers say worse/.test(i.title)))
+  assert.ok(bell.items.some((i: any) => i.kind === 'launch.verdict' && /needs attention/.test(i.title)))
 })
 
 test('a person who switched launch results off gets no email about a verdict, but the bell still lists it; the stop link in the email does the same', async () => {
@@ -407,4 +412,24 @@ test('Measure lists a launch that has a watch reading even when none of its meas
   assert.ok(projects.length >= 1)
   assert.equal(projects[0].watch.verdict, 'improving')
   assert.deepEqual(projects[0].measures, [])
+})
+
+test('a watch whose latest reading was made before the roll-up is read again at once, and nobody is told', async () => {
+  const f = await fixture()
+  const t = await f.topic('Trust')
+  await f.link(t)
+  const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
+  for (let i = 0; i < 12; i++) await f.signal(t, 45 + i * 4, accounts[i % 4])
+  await f.approve()
+  await f.pg.query(`insert into core.workspace_features (workspace_id, feature, enabled) values ($1, 'pulse', true)`, [f.ws])
+  const mailer = recordingMailer()
+  await runClosedLoop({ db: f.db, env: {} as any, mailer })
+  // As if read by the code before the roll-up: no result, no topics.
+  await f.pg.query(`update delivery.launch_watch_checks set result = null, topics = '[]'::jsonb`)
+  const next = await runClosedLoop({ db: f.db, env: {} as any, mailer, now: new Date(Date.now() + 86_400_000) })
+  assert.equal(next.checked, 1, 'read again the next day, not a week on')
+  assert.equal(next.told, 0, 'the roll-up arriving is not news')
+  const rows = (await f.pg.query<any>(`select result from delivery.launch_watch_checks order by checked_on`)).rows
+  assert.deepEqual(rows.map((r) => r.result !== null), [false, true])
+  assert.equal((await runClosedLoop({ db: f.db, env: {} as any, mailer, now: new Date(Date.now() + 2 * 86_400_000) })).checked, 0, 'and then weekly again')
 })

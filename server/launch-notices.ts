@@ -18,7 +18,7 @@ import { allLaunchIds, launchForSystem, type LaunchDetail, type LaunchStep, type
 import type { Mailer } from './mailer.js'
 import { LAUNCH_VERDICT, remindersOnlyFor, unsubscribeLink } from './notifications.js'
 import { launchSuccess } from './launch-success.js'
-import { VERDICT_LABEL, type Check } from './closed-loop-verdict.js'
+import { RESULT_LABEL, topicsLine, VERDICT_LABEL, type Check } from './closed-loop-verdict.js'
 import { linkCard, reply, settleCards, slackLines, upsertMessage } from './launch-slack.js'
 import { slackText, type SlackClient } from './slack.js'
 import { T } from '../shared/terms.mjs'
@@ -516,7 +516,9 @@ export async function noticeVerdict(deps: Deps, workspaceId: string, launchId: s
   for (const s of launch.steps.filter((x) => x.used)) for (const p of s.reviewers.active) people.set(p.userId, p)
   const starter = (await deps.db.query(`select u.id, u.display_name, u.email from core.pulse_project_links k join core.users u on u.id = k.created_by where k.workspace_id = $1 and k.project_id = $2 limit 1`, [workspaceId, launch.projectId])).rows[0]
   if (starter) people.set(starter.id, { userId: starter.id, name: starter.display_name, email: starter.email })
-  const label = VERDICT_LABEL[check.verdict]
+  // The launch's result, rolled up from its topics (only checks with a result are told: see worthTelling).
+  const label = check.result ? RESULT_LABEL[check.result] : VERDICT_LABEL[check.verdict]
+  const why = check.topics.length ? `By topic: ${topicsLine(check.topics)}.` : check.reason
   let told = 0
   const off = new Set((await deps.db.query(`select user_id from core.notification_preferences where kind = $1 and channel = 'email' and enabled = false`, [LAUNCH_VERDICT])).rows.map((r) => r.user_id as string))
   for (const p of people.values()) {
@@ -524,13 +526,13 @@ export async function noticeVerdict(deps: Deps, workspaceId: string, launchId: s
       to: p,
       kind: LAUNCH_VERDICT,
       emailOn: !off.has(p.userId),
-      key: `verdict:${launch.id}:${check.checkedOn}:${check.verdict}`,
-      payload: { verdict: check.verdict, previous: check.previous ?? null },
+      key: `verdict:${launch.id}:${check.checkedOn}:${check.result ?? check.verdict}`,
+      payload: { verdict: check.verdict, previous: check.previous ?? null, result: check.result, previousResult: check.previousResult ?? null },
       build: (link, allReviews) =>
         compose({
           name: p.name,
-          subject: `Signal Flow: ${launch.name}: customers say ${label.toLowerCase()}`,
-          lines: [`What customers say about ${launch.name} has moved: ${label.toLowerCase()}.`, check.reason],
+          subject: `Signal Flow: ${launch.name}: ${label.toLowerCase()}, from what customers say`,
+          lines: [`What customers say about ${launch.name} has moved: ${label.toLowerCase()}.`, why],
           link: `${link.split('?')[0]}?tab=success`,
           linkText: 'See what customers are saying',
           allReviews,
