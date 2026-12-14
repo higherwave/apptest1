@@ -20,7 +20,7 @@ import styles from './TopicsPage.module.scss'
 
 /** Top Priorities shows this many topics; All Topics has them all. */
 const TOP_N = 6
-const STANDING = { active: 0, quiet: 1, resolved: 2 } as const
+const STANDING = { active: 0, quiet: 1, resolved: 2, solved: 3 } as const
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 // "claude-sonnet-5-5" reads as "Claude Sonnet 5.5".
 const modelName = (id: string | null) => {
@@ -69,8 +69,8 @@ export function TopicsPage() {
         return STANDING[a.standing] - STANDING[b.standing] || by || a.rank - b.rank
       })
     : []
-  // Top Priorities is the top of that list: when a topic leaves, the next one moves up, so it is empty only when there are no topics at all.
-  const topPriorities = orderedTopics.slice(0, TOP_N)
+  // Top Priorities is the top of that list: when a topic leaves, the next one moves up. A solved topic has left the focus list and never fills a gap there (server/pulse.ts topPriorities).
+  const topPriorities = orderedTopics.filter((t) => t.standing !== 'solved').slice(0, TOP_N)
   // Owners and editors change things; a member who was only given view sees the topics, quotes and numbers.
   const canStart = me.data.features.pulseEdit
   // Anyone who can see Pulse can pick topics and look at what a project would start from; only an editor can create it, add notes, rename, merge or dismiss.

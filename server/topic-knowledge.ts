@@ -17,7 +17,7 @@ export type Known = {
   /** Platform Insights themes that already cover the topic. */
   themes: { id: string; title: string }[]
   /** The topic's verdict now (the shared verdict, the same one Pulse shows), when a launch is watching it; null otherwise. */
-  reading: { direction: Direction; confidence: VerdictConfidence } | null
+  reading: { direction: Direction; confidence: VerdictConfidence; solved: boolean } | null
 }
 
 export async function knownAbout(db: Queryable, workspaceId: string, projectId: string, topicIds: string[], visibleTeams: string[] | null): Promise<Known[]> {
@@ -47,7 +47,7 @@ export async function knownAbout(db: Queryable, workspaceId: string, projectId: 
       .filter((e) => (seen.has(e.projectId) ? false : (seen.add(e.projectId), true)))
       .map((e) => ({ id: e.projectId, name: e.projectName, stage: e.stage, verdict: e.verdict }))
     const v = verdicts.get(id)
-    out.push({ topicId: id, accounts: accounts.get(id) ?? 0, projects, themes: themes.get(id)?.researched ?? [], reading: v ? { direction: v.direction, confidence: v.confidence } : null })
+    out.push({ topicId: id, accounts: accounts.get(id) ?? 0, projects, themes: themes.get(id)?.researched ?? [], reading: v ? { direction: v.direction, confidence: v.confidence, solved: v.solved } : null })
   }
   return out
 }

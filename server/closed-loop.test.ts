@@ -433,3 +433,20 @@ test('a watch whose latest reading was made before the roll-up is read again at 
   assert.deepEqual(rows.map((r) => r.result !== null), [false, true])
   assert.equal((await runClosedLoop({ db: f.db, env: {} as any, mailer, now: new Date(Date.now() + 2 * 86_400_000) })).checked, 0, 'and then weekly again')
 })
+
+test('a solved topic never fills a gap in Top Priorities; it is solved since the first day of its latest unbroken run', async () => {
+  const { topPriorities } = await import('./pulse.js')
+  const list = [{ id: 'a', standing: 'active' as const }, { id: 'r', standing: 'resolved' as const }, { id: 's', standing: 'solved' as const }]
+  assert.deepEqual(topPriorities(list).map((x) => x.id), ['a', 'r'], 'a topic better at 90 days still fills a gap; a solved one does not')
+  const f = await fixture()
+  const { solvedSince } = await import('./topic-verdicts.js')
+  const day = (topic: string, on: string, solved: boolean) =>
+    f.pg.query(`insert into core.topic_verdict_days (workspace_id, topic_id, launch_id, on_day, direction, confidence, status, solved) values ($1, $2, 'l', $3::date, 'better', 'confirmed', 'resolved', $4)`, [f.ws, topic, on, solved])
+  await day('t1', '2027-03-01', true)
+  await day('t1', '2027-03-02', false)
+  await day('t1', '2027-03-03', true)
+  await day('t1', '2027-03-04', true)
+  await day('t2', '2027-03-04', true)
+  const since = await solvedSince(f.wdb, f.ws, ['t1', 't2', 't3'], '2027-03-05')
+  assert.deepEqual(Object.fromEntries(since), { t1: '2027-03-03', t2: '2027-03-04', t3: '2027-03-05' }, 'a break starts the run again; not yet recorded is solved since today')
+})

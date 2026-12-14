@@ -4965,6 +4965,10 @@ export interface components {
                 confidence: "too_early" | "early" | "confirmed";
                 /** @description True when two sources read the topic differently (for example call notes say better while Slack says worse). */
                 disagree: boolean;
+                /** @description Better and confirmed at the 90-day review, at least two sources say better (one of them call notes, Slack or Salesforce), and none says worse. */
+                solved: boolean;
+                /** @description The first day of its latest unbroken run of solved days, YYYY-MM-DD; null when not solved. */
+                solvedSince: string | null;
                 /** @description Each channel the topic is heard in, read on its own signals alone. */
                 sources: {
                     channel: string;
@@ -4989,10 +4993,10 @@ export interface components {
             /** @description The score as it counts toward the rank (times 1.5 when worse since its launch, times 0.5 when improving or resolved). */
             priority: number;
             /**
-             * @description The list is active topics first, then quiet ones, then resolved ones; Top Priorities is its first six.
+             * @description The list is active topics first, then quiet ones, then ones better at the 90-day review (resolved), then solved ones; Top Priorities is its first six that are not solved.
              * @enum {string}
              */
-            standing: "active" | "quiet" | "resolved";
+            standing: "active" | "quiet" | "resolved" | "solved";
             id: string;
             title: string;
             /** @description A person renamed, merged or split it: the daily regrouping leaves it alone. */
@@ -5270,6 +5274,8 @@ export interface components {
                     direction: "better" | "unchanged" | "worse" | "unclear";
                     /** @enum {string} */
                     confidence: "too_early" | "early" | "confirmed";
+                    /** @description Better and confirmed and agreed by two sources (one of them direct customer feedback). */
+                    solved: boolean;
                 };
                 /** @description Distinct accounts that raised the topic. */
                 accounts: number;

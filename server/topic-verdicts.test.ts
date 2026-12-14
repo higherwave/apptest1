@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { addDays, type SignalRow } from './closed-loop.js'
-import { readTopic, rollUp, themeStatusFromTopics, type Direction, type VerdictConfidence, type WatchLike } from './topic-verdicts.js'
+import { isSolved, readTopic, rollUp, themeStatusFromTopics, type Direction, type VerdictConfidence, type WatchLike } from './topic-verdicts.js'
 import { changedFrom, provenByTopics, worthTelling } from './closed-loop-verdict.js'
 
 // A launch on GO addressed topics a and b. Before it, each was raised 12 times in the 60 days by three accounts (one every five days).
@@ -100,4 +100,22 @@ test('a theme takes the verdict of the watched topics it covers; none watched le
   assert.equal(themeStatusFromTopics([{ direction: 'better', confidence: 'early' }]), 'worked')
   assert.equal(themeStatusFromTopics([{ direction: 'better', confidence: 'early' }, { direction: 'worse', confidence: 'early' }]), 'needs_attention')
   assert.equal(themeStatusFromTopics([{ direction: 'unclear', confidence: 'too_early' }]), 'too_early', 'still watching reads as too early')
+})
+
+test('solved: better at the 90-day review, agreed by two sources, one of them customers in their own words, and none worse', () => {
+  const on = (channel: string) => (r: SignalRow) => ({ ...r, channel })
+  // Quiet since the go in both call notes and HubSpot tickets: two sources, one direct.
+  const two = [...before('a').map(on('call_notes')), ...before('a').map(on('support_tickets'))]
+  assert.equal(readTopic(two, watch, 'a', day(120)).solved, true)
+  assert.equal(readTopic(two, watch, 'a', day(60)).solved, false, 'not before it is confirmed at the 90-day review')
+  const ticketsOnly = [...before('a').map(on('support_tickets'))]
+  assert.equal(readTopic(ticketsOnly, watch, 'a', day(120)).status, 'resolved')
+  assert.equal(readTopic(ticketsOnly, watch, 'a', day(120)).solved, false, 'one source, and not a direct one')
+  const s = (channel: string, direction: 'better' | 'worse' | 'unclear') => ({ channel, direction, reason: '' })
+  const base = { status: 'resolved' as const, confidence: 'confirmed' as const }
+  assert.equal(isSolved({ ...base, sources: [s('support_tickets', 'better'), s('other', 'better')] }), false, 'two sources, but neither direct')
+  assert.equal(isSolved({ ...base, sources: [s('slack', 'better'), s('salesforce', 'better'), s('support_tickets', 'worse')] }), false, 'a source that says worse stops it')
+  assert.equal(isSolved({ ...base, sources: [s('slack', 'better'), s('call_notes', 'unclear')] }), false, 'silence is not agreement')
+  assert.equal(isSolved({ ...base, sources: [s('slack', 'better'), s('salesforce', 'better')] }), true)
+  assert.equal(isSolved({ status: 'improving', confidence: 'confirmed', sources: [s('slack', 'better'), s('salesforce', 'better')] }), false)
 })

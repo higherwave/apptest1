@@ -24,7 +24,25 @@ export type Direction = 'better' | 'unchanged' | 'worse' | 'unclear'
 export type VerdictConfidence = 'too_early' | 'early' | 'confirmed'
 /** One channel's own reading of a topic. */
 export type SourceReading = { channel: string; direction: Direction; reason: string }
-export type TopicReading = { verdict: Verdict; status: TopicStatus; reason: string; direction: Direction; confidence: VerdictConfidence; sources: SourceReading[]; disagree: boolean }
+export type TopicReading = {
+  verdict: Verdict; status: TopicStatus; reason: string; direction: Direction; confidence: VerdictConfidence; sources: SourceReading[]; disagree: boolean
+  /** Solved: better and confirmed, agreed by at least two sources, one of them direct customer feedback, and no source worse (see isSolved). */
+  solved: boolean
+}
+
+/** Channels where customers speak for themselves (decided 2026-12-13): call notes, Slack and Salesforce opportunity notes. HubSpot tickets are operational. */
+export const DIRECT_CHANNELS: readonly string[] = ['call_notes', 'slack', 'salesforce']
+/** How many sources must say better before a topic is solved. */
+export const SOLVED_SOURCES = 2
+
+/**
+ * Solved (step 2 slice 4): still quieter at the 90-day review (status resolved) and confirmed, at least SOLVED_SOURCES sources say better, at least one of them direct
+ * customer feedback, and none says worse. Silence is not success: a source with too little to judge does not count either way. Pure.
+ */
+export function isSolved(r: Pick<TopicReading, 'status' | 'confidence' | 'sources'>): boolean {
+  const better = r.sources.filter((s) => s.direction === 'better')
+  return r.status === 'resolved' && r.confidence === 'confirmed' && better.length >= SOLVED_SOURCES && better.some((s) => DIRECT_CHANNELS.includes(s.channel)) && !r.sources.some((s) => s.direction === 'worse')
+}
 
 export const directionOf = (v: Verdict): Direction => (v === 'improving' ? 'better' : v === 'no_change' ? 'unchanged' : v === 'worse' ? 'worse' : 'unclear')
 
@@ -51,7 +69,8 @@ export function readTopic(rows: SignalRow[], watch: WatchLike, topicId: string, 
   })
   const heard = new Set(sources.map((s) => s.direction).filter((d) => d !== 'unclear'))
   const confidence: VerdictConfidence = all.verdict === 'too_early' ? 'too_early' : daysBetween(go, end) >= RESOLVED_AFTER_DAYS ? 'confirmed' : 'early'
-  return { ...all, direction: directionOf(all.verdict), confidence, sources, disagree: heard.size > 1 }
+  const reading = { ...all, direction: directionOf(all.verdict), confidence, sources, disagree: heard.size > 1 }
+  return { ...reading, solved: isSolved(reading) }
 }
 
 function judgeTopic(rows: SignalRow[], watch: WatchLike, topicId: string, today: string, rules: Rules): { verdict: Verdict; status: TopicStatus; reason: string } {
@@ -95,10 +114,10 @@ export async function recordTopicVerdicts(db: Queryable, workspaceId: string, to
   const readings = await currentTopicVerdicts(db, workspaceId, today)
   for (const [topicId, r] of readings) {
     await db.query(
-      `insert into core.topic_verdict_days (workspace_id, topic_id, launch_id, on_day, direction, confidence, status, disagree, sources)
-       values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::jsonb)
-       on conflict (workspace_id, topic_id, on_day) do update set launch_id = excluded.launch_id, direction = excluded.direction, confidence = excluded.confidence, status = excluded.status, disagree = excluded.disagree, sources = excluded.sources, recorded_at = now()`,
-      [workspaceId, topicId, r.launchId, today, r.direction, r.confidence, r.status, r.disagree, JSON.stringify(r.sources)],
+      `insert into core.topic_verdict_days (workspace_id, topic_id, launch_id, on_day, direction, confidence, status, disagree, sources, solved)
+       values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::jsonb, $10)
+       on conflict (workspace_id, topic_id, on_day) do update set launch_id = excluded.launch_id, direction = excluded.direction, confidence = excluded.confidence, status = excluded.status, disagree = excluded.disagree, sources = excluded.sources, solved = excluded.solved, recorded_at = now()`,
+      [workspaceId, topicId, r.launchId, today, r.direction, r.confidence, r.status, r.disagree, JSON.stringify(r.sources), r.solved],
     )
   }
   return readings.size
@@ -153,4 +172,24 @@ export function themeStatusFromTopics(readings: Pick<TopicReading, 'direction' |
   if (!readings.length) return null
   const r = rollUp(readings)
   return r === 'watching' ? 'too_early' : r
+}
+
+/**
+ * Since when each solved topic has been solved without a break: the first day of its latest run of solved days in the daily record. A topic solved now but not yet
+ * recorded (the hourly run has not reached today) is solved since `today`. Only topics in `solvedNow` are answered.
+ */
+export async function solvedSince(db: Queryable, workspaceId: string, solvedNow: string[], today: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  if (!solvedNow.length) return out
+  const rows = (
+    await db.query(
+      `select topic_id, to_char(min(on_day), 'YYYY-MM-DD') as since from core.topic_verdict_days d
+        where workspace_id = $1 and topic_id = any($2::text[]) and solved
+          and on_day > coalesce((select max(n.on_day) from core.topic_verdict_days n where n.workspace_id = d.workspace_id and n.topic_id = d.topic_id and not n.solved), '-infinity'::date)
+        group by topic_id`,
+      [workspaceId, solvedNow],
+    )
+  ).rows as { topic_id: string; since: string }[]
+  for (const id of solvedNow) out.set(id, rows.find((r) => r.topic_id === id)?.since ?? today)
+  return out
 }

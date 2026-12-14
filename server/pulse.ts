@@ -15,7 +15,7 @@ import type { SalesforceClient } from './salesforce.js'
 import type { HubspotClient } from './hubspot.js'
 import { callAiWithFallback, simulatedProvider, type Ai } from './ai.js'
 import { MAX_SIGNALS_PER_CALL, type PulseGroupInput, type PulseGroupOutput } from './ai-pulse-topics.js'
-import { PRIORITY_WEIGHT, topicReadings, type Direction, type SourceReading, type TopicStatus, type VerdictConfidence } from './topic-verdicts.js'
+import { PRIORITY_WEIGHT, solvedSince, topicReadings, type Direction, type SourceReading, type TopicStatus, type VerdictConfidence } from './topic-verdicts.js'
 import { CHANNELS, CHANNEL_LABEL, DEFAULT_WEIGHTS, isChannel, playStats, topicStats, type Channel, type InPlay, type TopicStats } from './pulse-topics.js'
 
 export { CHANNELS, isChannel, type Channel }
@@ -283,18 +283,19 @@ export type Topic = TopicStats & {
   addressed: Addressed | null
   /** The score as it counts toward the rank: the score, times 1.5 when it got worse after its launch, times 0.5 when it is improving or resolved. */
   priority: number
-  /** Where it sits in the one ranked list both tabs show: active topics first, then quiet ones (nothing heard for about two months), then ones a launch resolved. */
-  standing: 'active' | 'quiet' | 'resolved'
+  /** Where it sits in the one ranked list both tabs show: active topics first, then quiet ones (nothing heard for about two months), then ones better at the 90-day review, then solved ones (never in Top Priorities). */
+  standing: 'active' | 'quiet' | 'resolved' | 'solved'
   /** The accounts behind the topic's signals, each once, with how many signals named it and its ARR when found in Salesforce. */
   accounts: { name: string; signals: number; arr: number | null }[]
 }
-export type Addressed = { launchId: string; launchName: string; projectId: string; startedOn: string; /** This topic's own verdict since the go. */ verdict: string; status: TopicStatus; reason: string; direction: Direction; confidence: VerdictConfidence; sources: SourceReading[]; disagree: boolean }
+export type Addressed = { launchId: string; launchName: string; projectId: string; startedOn: string; /** This topic's own verdict since the go. */ verdict: string; status: TopicStatus; reason: string; direction: Direction; confidence: VerdictConfidence; sources: SourceReading[]; disagree: boolean; /** Solved (step 2 slice 4), and since when without a break. */ solved: boolean; solvedSince: string | null }
 /** A topic that competes for attention: neither quiet nor resolved. */
 export const competing = (t: Pick<Topic, 'standing'>) => t.standing === 'active'
 /** How many topics Top Priorities shows. The list is already ranked, so they are its first ones: when a topic leaves, the next moves up. */
 export const TOP_N = 6
-export const topPriorities = <T extends Pick<Topic, 'id'>>(topics: T[]): T[] => topics.slice(0, TOP_N)
-const STANDING_ORDER = { active: 0, quiet: 1, resolved: 2 } as const
+/** A solved topic has left the focus list (step 2 slice 4): it never fills a gap there, however few others there are. */
+export const topPriorities = <T extends Pick<Topic, 'id' | 'standing'>>(topics: T[]): T[] => topics.filter((t) => t.standing !== 'solved').slice(0, TOP_N)
+const STANDING_ORDER = { active: 0, quiet: 1, resolved: 2, solved: 3 } as const
 
 export type TopicList = {
   topics: Topic[]
@@ -492,14 +493,15 @@ export async function listTopics(db: Queryable, ctx: RequestContext, today: Date
   const readings = await topicReadings(db, ws, watches.map((w) => ({ launchId: w.launch_id, startedOn: w.started_on, topics: w.topics ?? [], scope: w.scope ?? 'topic', words: w.words ?? [], rollout: Array.isArray(w.rollout) ? w.rollout : null })), today.toISOString().slice(0, 10))
   const byLaunch = new Map(watches.map((w) => [w.launch_id as string, w]))
   const addressed = new Map<string, Addressed>()
+  const since = await solvedSince(db, ws, [...readings].filter(([, r]) => r.solved).map(([id]) => id), today.toISOString().slice(0, 10))
   for (const [topicId, r] of readings) {
     const w = byLaunch.get(r.launchId)!
-    addressed.set(topicId, { launchId: w.launch_id, launchName: w.name, projectId: w.project_id, startedOn: w.started_on, verdict: r.verdict, status: r.status, reason: r.reason, direction: r.direction, confidence: r.confidence, sources: r.sources, disagree: r.disagree })
+    addressed.set(topicId, { launchId: w.launch_id, launchName: w.name, projectId: w.project_id, startedOn: w.started_on, verdict: r.verdict, status: r.status, reason: r.reason, direction: r.direction, confidence: r.confidence, sources: r.sources, disagree: r.disagree, solved: r.solved, solvedSince: since.get(topicId) ?? null })
   }
   const ranked: Topic[] = topics
     .map(({ bodies: _bodies, ...t }) => {
       const a = addressed.get(t.id) ?? null
-      const standing: Topic['standing'] = a?.status === 'resolved' ? 'resolved' : t.quiet ? 'quiet' : 'active'
+      const standing: Topic['standing'] = a?.solved ? 'solved' : a?.status === 'resolved' ? 'resolved' : t.quiet ? 'quiet' : 'active'
       return { ...t, rank: 0, projects: links.get(t.id)?.projects ?? [], researched: links.get(t.id)?.researched ?? [], addressed: a, priority: Math.round(t.score * (a ? PRIORITY_WEIGHT[a.status] : 1) * 100) / 100, standing }
     })
     .sort((a, b) => STANDING_ORDER[a.standing] - STANDING_ORDER[b.standing] || b.priority - a.priority || b.signals - a.signals || a.title.localeCompare(b.title))

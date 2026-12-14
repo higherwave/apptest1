@@ -6417,11 +6417,13 @@ components:
           oneOf:
             - type: 'null'
             - type: object
-              required: [launchId, launchName, projectId, startedOn, verdict, status, reason, direction, confidence, sources, disagree]
+              required: [launchId, launchName, projectId, startedOn, verdict, status, reason, direction, confidence, sources, disagree, solved, solvedSince]
               properties:
                 direction: { type: string, enum: [better, unchanged, worse, unclear], description: 'The shared verdict over every source: better, unchanged, worse, or unclear (too early or too little said).' }
                 confidence: { type: string, enum: [too_early, early, confirmed], description: 'too_early before there is enough time; early until 90 days after the go; confirmed from then on.' }
                 disagree: { type: boolean, description: 'True when two sources read the topic differently (for example call notes say better while Slack says worse).' }
+                solved: { type: boolean, description: 'Better and confirmed at the 90-day review, at least two sources say better (one of them call notes, Slack or Salesforce), and none says worse.' }
+                solvedSince: { type: [string, 'null'], description: 'The first day of its latest unbroken run of solved days, YYYY-MM-DD; null when not solved.' }
                 sources:
                   type: array
                   description: Each channel the topic is heard in, read on its own signals alone.
@@ -6440,7 +6442,7 @@ components:
                 status: { type: string, enum: [watching, still_raised, worse, improving, resolved] }
                 reason: { type: string, description: 'The verdict in a sentence, with the counts behind it.' }
         priority: { type: number, description: 'The score as it counts toward the rank (times 1.5 when worse since its launch, times 0.5 when improving or resolved).' }
-        standing: { type: string, enum: [active, quiet, resolved], description: 'The list is active topics first, then quiet ones, then resolved ones; Top Priorities is its first six.' }
+        standing: { type: string, enum: [active, quiet, resolved, solved], description: 'The list is active topics first, then quiet ones, then ones better at the 90-day review (resolved), then solved ones; Top Priorities is its first six that are not solved.' }
         id: { type: string }
         title: { type: string }
         edited: { type: boolean, description: 'A person renamed, merged or split it: the daily regrouping leaves it alone.' }
@@ -6752,10 +6754,11 @@ components:
                 oneOf:
                   - type: 'null'
                   - type: object
-                    required: [direction, confidence]
+                    required: [direction, confidence, solved]
                     properties:
                       direction: { type: string, enum: [better, unchanged, worse, unclear] }
                       confidence: { type: string, enum: [too_early, early, confirmed] }
+                      solved: { type: boolean, description: Better and confirmed and agreed by two sources (one of them direct customer feedback). }
               accounts: { type: integer, description: Distinct accounts that raised the topic. }
               projects:
                 type: array

@@ -45,3 +45,9 @@ test('a linked topic shows its verdict now, the one Pulse shows: green when bett
   assert.equal(readingTag({ direction: 'unchanged', confidence: 'confirmed' }), 'red')
   assert.equal(readingText({ direction: 'unclear', confidence: 'too_early' }), 'Too little said yet, too early')
 })
+
+test('a solved topic says so on the card', async () => {
+  const { readingText } = await import('./topicCard')
+  assert.equal(readingText({ direction: 'better', confidence: 'confirmed', solved: true }), 'Solved')
+  assert.equal(readingText({ direction: 'better', confidence: 'confirmed', solved: false }), 'Better, confirmed')
+})

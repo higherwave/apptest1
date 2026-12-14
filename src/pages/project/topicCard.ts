@@ -35,8 +35,8 @@ export const reasonText = (l: Pick<TopicLinks['links'][number], 'reason'>): stri
 type Reading = NonNullable<Known['reading']>
 const DIRECTION: Record<Reading['direction'], string> = { better: 'Better', unchanged: 'Still raised', worse: 'Worse', unclear: 'Too little said yet' }
 const CONFIDENCE: Record<Reading['confidence'], string> = { too_early: 'too early', early: 'early signal', confirmed: 'confirmed' }
-/** The topic's verdict now, the same one Pulse shows: "Better, early signal". */
-export const readingText = (r: Reading) => `${DIRECTION[r.direction]}, ${CONFIDENCE[r.confidence]}`
+/** The topic's verdict now, the same one Pulse shows: "Better, early signal", or "Solved" once two sources agree at the 90-day review. */
+export const readingText = (r: Pick<Reading, 'direction' | 'confidence'> & { solved?: boolean }) => (r.solved ? 'Solved' : `${DIRECTION[r.direction]}, ${CONFIDENCE[r.confidence]}`)
 /** The tag colour for a reading: green when better, red when worse or still raised once confirmed, otherwise outlined. */
-export const readingTag = (r: Reading): 'green' | 'red' | 'outline' =>
+export const readingTag = (r: Pick<Reading, 'direction' | 'confidence'>): 'green' | 'red' | 'outline' =>
   r.direction === 'better' ? 'green' : r.direction === 'worse' || (r.direction === 'unchanged' && r.confidence === 'confirmed') ? 'red' : 'outline'
