@@ -450,3 +450,32 @@ test('a solved topic never fills a gap in Top Priorities; it is solved since the
   const since = await solvedSince(f.wdb, f.ws, ['t1', 't2', 't3'], '2027-03-05')
   assert.deepEqual(Object.fromEntries(since), { t1: '2027-03-03', t2: '2027-03-04', t3: '2027-03-05' }, 'a break starts the run again; not yet recorded is solved since today')
 })
+
+test("a measure a person read is one more source on the launch's topics, in Pulse and in the launch's own check; the watch's automatic readings are not", async () => {
+  const f = await fixture()
+  const t = await f.topic('Trust')
+  await f.link(t)
+  const accounts = ['Northwind Logistics', 'Contoso Health', 'Fabrikam Retail', 'Tailspin Travel']
+  for (let i = 0; i < 12; i++) await f.signal(t, 45 + i * 4, accounts[i % 4])
+  await f.approve()
+  await f.pg.query(`update core.approval_decisions set created_at = now() - interval '40 days' where stage_key = 'final_decision' and request_id = (select id from core.approval_requests where subject_type = 'launch' and subject_id = $1)`, [f.launch.id])
+  await f.pg.query(`delete from delivery.launch_watches`)
+  await f.signal(t, 20, 'Northwind Logistics')
+  await f.pg.query(`insert into core.workspace_features (workspace_id, feature, enabled) values ($1, 'pulse', true)`, [f.ws])
+  const today = new Date().toISOString().slice(0, 10)
+  const measure = (checkins: unknown[]) =>
+    f.pg.query(`insert into delivery.launch_measures (workspace_id, launch_id, position, metric_kind, checkins) values ($1, $2, $3, 'adoption', $4::jsonb)`, [f.ws, f.launch.id, Math.floor(Math.random() * 1e6), JSON.stringify(checkins)])
+  await measure([{ on: today, value: 'x', verdict: 'needs_attention', note: null, auto: true }])
+  await runClosedLoop({ db: f.db, env: {} as any, mailer: recordingMailer() })
+  const { currentTopicVerdicts } = await import('./topic-verdicts.js')
+  const sources = async () => (await currentTopicVerdicts(f.wdb, f.ws, today)).get(t)!.sources.map((s) => [s.channel, s.direction])
+  assert.deepEqual(await sources(), [['other', 'better']], "an automatic reading is the watch's own, not a source")
+  await measure([{ on: today, value: 'Only 12% use it', verdict: 'needs_attention', note: null }])
+  assert.deepEqual(await sources(), [['other', 'better'], ['launch_measures', 'worse']])
+  const pulse = (await (await f.call(f.owner, 'GET', '/pulse/topics')).json()).topics.find((x: any) => x.id === t)
+  assert.deepEqual([pulse.addressed.direction, pulse.addressed.disagree], ['better', true], 'Pulse shows the disagreement; the direction stays what customers say')
+  const watch = (await getWatch(f.wdb, f.ws, f.launch.id))!
+  const { checkWatch } = await import('./closed-loop-verdict.js')
+  const check = await checkWatch(f.wdb, f.ws, watch, today)
+  assert.deepEqual([check.topics[0].direction, check.topics[0].disagree], ['better', true], "the launch's own check reads the same")
+})

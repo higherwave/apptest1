@@ -1,4 +1,5 @@
 import type { PulseTopic } from '../../api/client'
+import { CHANNEL_LABEL } from './channels'
 
 type Addressed = NonNullable<PulseTopic['addressed']>
 
@@ -38,3 +39,5 @@ export const solvedNote = (a: Addressed, label: (channel: string) => string) => 
   const since = a.solvedSince ? ` since ${new Date(`${a.solvedSince}T00:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}` : ''
   return `Solved${since}: ${agreed.length > 2 ? `${agreed.slice(0, -1).join(', ')} and ${agreed.at(-1)}` : agreed.join(' and ')} ${agreed.length === 2 ? 'both say' : 'all say'} better.`
 }
+/** A source's name: a Pulse channel, or the measures the launch's team records (step 2 slice 5). */
+export const sourceLabel = (channel: string) => (channel === 'launch_measures' ? 'Launch measures' : (CHANNEL_LABEL[channel as keyof typeof CHANNEL_LABEL] ?? channel))

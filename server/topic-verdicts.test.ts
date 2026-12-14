@@ -119,3 +119,22 @@ test('solved: better at the 90-day review, agreed by two sources, one of them cu
   assert.equal(isSolved({ ...base, sources: [s('slack', 'better'), s('salesforce', 'better')] }), true)
   assert.equal(isSolved({ status: 'improving', confidence: 'confirmed', sources: [s('slack', 'better'), s('salesforce', 'better')] }), false)
 })
+
+test("people's own measure readings are one operational source: they can agree, disagree, or complete solved, never as the direct source", async () => {
+  const { measureSource, withSource } = await import('./topic-verdicts.js')
+  assert.equal(measureSource([]), null)
+  assert.equal(measureSource([[{ on: '2026-09-01', verdict: 'worked', auto: true }]]), null, "the watch's own readings are not a person's")
+  assert.equal(measureSource([[{ on: '2026-09-01', verdict: 'worked' }], [{ on: '2026-09-01', verdict: 'needs_attention' }]])?.direction, 'worse', 'any measure that needs attention')
+  assert.equal(measureSource([[{ on: '2026-08-01', verdict: 'needs_attention' }, { on: '2026-09-01', verdict: 'worked' }]])?.direction, 'better', 'the newest reading of a measure counts')
+  assert.equal(measureSource([[{ on: '2026-09-01', verdict: 'too_early' }]])?.direction, 'unclear')
+  const on = (channel: string) => (r: SignalRow) => ({ ...r, channel })
+  // Quiet in call notes alone at day 120: better at the review, but one source.
+  const r = readTopic([...before('a').map(on('call_notes'))], watch, 'a', day(120))
+  assert.equal(r.solved, false)
+  const agreed = withSource(r, { channel: 'launch_measures', direction: 'better', reason: '' })
+  assert.deepEqual([agreed.solved, agreed.disagree, agreed.direction], [true, false, 'better'], 'the team agrees: two sources, one direct')
+  const against = withSource(r, { channel: 'launch_measures', direction: 'worse', reason: '' })
+  assert.deepEqual([against.solved, against.disagree, against.direction], [false, true, 'better'], 'disagreement is shown, never averaged: the direction stays what customers say')
+  const ticketsOnly = readTopic([...before('a').map(on('support_tickets'))], watch, 'a', day(120))
+  assert.equal(withSource(ticketsOnly, { channel: 'launch_measures', direction: 'better', reason: '' }).solved, false, 'two operational sources: no direct one')
+})

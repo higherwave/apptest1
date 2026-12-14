@@ -4969,7 +4969,7 @@ export interface components {
                 solved: boolean;
                 /** @description The first day of its latest unbroken run of solved days, YYYY-MM-DD; null when not solved. */
                 solvedSince: string | null;
-                /** @description Each channel the topic is heard in, read on its own signals alone. */
+                /** @description Each channel the topic is heard in, read on its own signals alone; and, when the launch's team has recorded a reading on its measures, one more source, channel launch_measures (operational: it never counts as direct customer feedback). */
                 sources: {
                     channel: string;
                     /** @enum {string} */

@@ -53,7 +53,7 @@ export const IMPROVING_WEIGHT = 0.5
 export const PRIORITY_WEIGHT: Record<TopicStatus, number> = { watching: 1, still_raised: 1, worse: WORSE_WEIGHT, improving: IMPROVING_WEIGHT, resolved: IMPROVING_WEIGHT }
 
 /** The watch fields a topic's reading needs. */
-export type WatchLike = { startedOn: string; topics: WatchedTopic[]; scope: string; words: string[]; rollout: string[] | null }
+export type WatchLike = { startedOn: string; topics: WatchedTopic[]; scope: string; words: string[]; rollout: string[] | null; /** The launch, so its measures can be read as a source; absent in the pure tests. */ launchId?: string }
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
 
@@ -100,8 +100,9 @@ export async function topicReadings(db: Queryable, workspaceId: string, watches:
   if (!watches.length) return out
   const rows = await problemSignals(db, workspaceId, '1970-01-01', addDays(today, 1))
   const rules = await rulesFor(db, workspaceId)
+  const measures = await launchMeasureSources(db, workspaceId, watches.map((w) => w.launchId))
   for (const w of [...watches].sort((a, b) => a.startedOn.localeCompare(b.startedOn))) {
-    for (const t of w.topics) out.set(t.id, { ...readTopic(rows, w, t.id, today, rules), launchId: w.launchId })
+    for (const t of w.topics) out.set(t.id, { ...withSource(readTopic(rows, w, t.id, today, rules), measures.get(w.launchId)), launchId: w.launchId })
   }
   return out
 }
@@ -150,8 +151,9 @@ export async function launchTopics(db: Queryable, workspaceId: string, watch: Wa
   if (!watch.topics.length) return []
   const rows = await problemSignals(db, workspaceId, addDays(watch.startedOn, -BASELINE_DAYS), addDays(today, 1))
   const r = rules ?? (await rulesFor(db, workspaceId))
+  const measure = watch.launchId ? (await launchMeasureSources(db, workspaceId, [watch.launchId])).get(watch.launchId) : undefined
   return watch.topics.map((t) => {
-    const x = readTopic(rows, watch, t.id, today, r)
+    const x = withSource(readTopic(rows, watch, t.id, today, r), measure)
     return { id: t.id, title: t.title, direction: x.direction, confidence: x.confidence, status: x.status, reason: x.reason, disagree: x.disagree }
   })
 }
@@ -191,5 +193,46 @@ export async function solvedSince(db: Queryable, workspaceId: string, solvedNow:
     )
   ).rows as { topic_id: string; since: string }[]
   for (const id of solvedNow) out.set(id, rows.find((r) => r.topic_id === id)?.since ?? today)
+  return out
+}
+
+// People's own readings as a source (step 2 slice 5, 2026-12-14). The measures a launch's team records ("worked", "needs attention", "too early") are one operational
+// source for every topic the launch addresses, since a measure is about the release as a whole. Only readings a person made count: the watch's own automatic readings
+// (auto) would feed the verdict back into itself. The topic's direction still comes from what customers say; this source can agree (and be one of the two a topic needs
+// to be solved, never the direct one) or disagree (shown, and it stops "solved").
+export const MEASURES_SOURCE = 'launch_measures'
+type MeasureReading = { on: string; verdict: string; auto?: boolean }
+
+/** One launch's measures as a source: each measure's newest reading by a person; any needs attention is worse, else any worked is better, else unclear. Null with none. Pure. */
+export function measureSource(measures: MeasureReading[][]): SourceReading | null {
+  const latest = measures.map((m) => m.filter((r) => !r.auto).sort((a, b) => a.on.localeCompare(b.on)).at(-1)).filter((r): r is MeasureReading => !!r)
+  if (!latest.length) return null
+  const n = (v: string) => latest.filter((r) => r.verdict === v).length
+  const plural = (k: number) => `${k} ${k === 1 ? 'measure' : 'measures'}`
+  if (n('needs_attention')) return { channel: MEASURES_SOURCE, direction: 'worse', reason: `The team recorded ${plural(n('needs_attention'))} as needing attention.` }
+  if (n('worked')) return { channel: MEASURES_SOURCE, direction: 'better', reason: `The team recorded ${plural(n('worked'))} as worked.` }
+  return { channel: MEASURES_SOURCE, direction: 'unclear', reason: 'The team has recorded only "too early" so far.' }
+}
+
+/** Adds a source to a reading and works out again whether its sources disagree and whether it is solved. The direction is unchanged. Pure. */
+export function withSource<R extends TopicReading>(r: R, extra: SourceReading | null | undefined): R {
+  if (!extra) return r
+  const sources = [...r.sources, extra]
+  const heard = new Set(sources.map((s) => s.direction).filter((d) => d !== 'unclear'))
+  const next = { ...r, sources, disagree: heard.size > 1 }
+  return { ...next, solved: isSolved(next) }
+}
+
+/** Each launch's measures as a source, for the launches that have a reading by a person. */
+export async function launchMeasureSources(db: Queryable, workspaceId: string, launchIds: string[]): Promise<Map<string, SourceReading>> {
+  const out = new Map<string, SourceReading>()
+  if (!launchIds.length) return out
+  const rows = (await db.query(`select launch_id, checkins from delivery.launch_measures where workspace_id = $1 and launch_id = any($2::uuid[])`, [workspaceId, launchIds])).rows as { launch_id: string; checkins: MeasureReading[] | null }[]
+  const byLaunch = new Map<string, MeasureReading[][]>()
+  for (const r of rows) byLaunch.set(r.launch_id, [...(byLaunch.get(r.launch_id) ?? []), Array.isArray(r.checkins) ? r.checkins : []])
+  for (const [id, measures] of byLaunch) {
+    const src = measureSource(measures)
+    if (src) out.set(id, src)
+  }
   return out
 }

@@ -1,4 +1,4 @@
-import { addressedNote, confidenceLabel, disagreeNote, solvedNote, sourceLines } from './addressed'
+import { addressedNote, confidenceLabel, disagreeNote, solvedNote, sourceLabel, sourceLines } from './addressed'
 import { LifecycleStrip } from '../../components/LifecycleStrip'
 import { useState } from 'react'
 import { ArrowLeft } from '@carbon/icons-react'
@@ -98,14 +98,14 @@ export function TopicDetailPage() {
                       {confidenceLabel(t.addressed)}, by source:
                     </p>
                     <ul className={styles.sources}>
-                      {sourceLines(t.addressed, (c) => CHANNEL_LABEL[c as keyof typeof CHANNEL_LABEL] ?? c).map((s) => (
+                      {sourceLines(t.addressed, sourceLabel).map((s) => (
                         <li key={s.channel} data-testid={`topic-source-${s.channel}`}>
                           {s.text}
                         </li>
                       ))}
                     </ul>
                     {t.addressed.disagree && <p data-testid="topic-sources-disagree">{disagreeNote}</p>}
-                    {t.addressed.solved && <p data-testid="topic-solved">{solvedNote(t.addressed, (c) => CHANNEL_LABEL[c as keyof typeof CHANNEL_LABEL] ?? c)}</p>}
+                    {t.addressed.solved && <p data-testid="topic-solved">{solvedNote(t.addressed, sourceLabel)}</p>}
                   </div>
                 )}
               </>
