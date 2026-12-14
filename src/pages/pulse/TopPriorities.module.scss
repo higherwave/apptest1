@@ -289,7 +289,21 @@ $stack: 56.25rem; // below this the map goes above the cards
   .dot[data-active='true'] & { font-weight: 600; }
 }
 
-.dotMeta {
+// From a bubble to its name, when the name had to move clear of another.
+.dot .leader { stroke: var(--at-muted); stroke-width: 1; }
+
+// The figures of the bubble under the pointer or focus.
+.tip {
+  pointer-events: none;
+
+  rect { fill: var(--at-surface-dark); }
+}
+.tipName {
+  @include tokens.role('body-md');
+  fill: var(--at-on-dark);
+  font-weight: 600;
+}
+.tipMeta {
   @include tokens.role('meta');
-  fill: var(--at-muted);
+  fill: var(--at-on-dark);
 }

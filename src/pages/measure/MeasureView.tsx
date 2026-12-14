@@ -197,7 +197,7 @@ export function MeasureView(props: MeasureViewProps) {
 
   return (
     <div className={styles.page}>
-      <PageHero title="Resonance" description="Did it work? What the measures across every project and launch showed once they were read, gathered by theme, so the next study starts from results. Only what has been read, or watched in what customers say, is here." glow="left" variant="wave" />
+      <PageHero title="Resonance" description="Did it work? What the measures across every project and launch showed once they were read, gathered by theme, so the next study starts from results. Only what has been read, or watched in what customers say, is here." glow="left" variant="wave" graphic="resonance" />
       {state === 'loading' && <Loading small withOverlay={false} description="Loading the results" />}
       {state === 'error' && <p className={styles.muted}>{errorText ?? 'The results could not be loaded.'}</p>}
       {state === 'empty' && (

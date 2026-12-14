@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import {
   getAiStatus, getNotificationPreferences, saveNotificationPreferences, sendReminderNow, sendTestAlert, listNotifications, markNotificationsRead, getMyNotifications, sendSampleDigest, getStoryboard, generateStoryboard, listCaseBriefs, getCustomers, getPlatformJourney, getInsightsThemes, getPlatformTheme, listCaseStudies, markThemeReviewed, listMerges, undoMerge, assignPlatformThemeArea, clearPlatformThemeArea, renamePlatformTheme, mergePlatformTheme, findMergeSuggestions, acceptMergeSuggestion, dismissMergeSuggestion, writeRankRationales,
@@ -608,8 +608,12 @@ export const useDryRunTimbreRule = () => useMutation({ mutationFn: (body: import
 export const useTimbreChecks = (id: string | undefined, enabled = true) => useQuery({ queryKey: ['timbre', 'checks', id], queryFn: () => listTimbreChecks(id!), enabled: !!id && enabled, retry: false, staleTime: 0 })
 export const useCheckTimbrePrototype = () => {
   const queryClient = useQueryClient()
-  return useMutation({ mutationFn: (id: string) => checkTimbrePrototype(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['timbre'] }) })
+  return useMutation({ mutationKey: CHECK_KEY, mutationFn: (id: string) => checkTimbrePrototype(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['timbre'] }) })
 }
+const CHECK_KEY = ['timbre-check'] as const
+/** The newest check of this prototype started in this tab, wherever it was started from (saving its link starts one): whether it is running, and why it failed. */
+export const useTimbreCheckState = (id: string) =>
+  useMutationState({ filters: { mutationKey: CHECK_KEY, predicate: (m) => m.state.variables === id }, select: (m) => ({ running: m.state.status === 'pending', error: m.state.error }) }).at(-1)
 export const useDeleteTimbrePrototype = () => {
   const queryClient = useQueryClient()
   return useMutation({ mutationFn: (id: string) => deleteTimbrePrototype(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['timbre'] }) })

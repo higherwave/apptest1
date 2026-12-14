@@ -5,7 +5,7 @@ import { TestPlanForm } from '../testplan/TestPlanForm'
 import { ProjectHeader } from './ProjectHeader'
 import { SaveAlerts, type SaveBarProps } from './SaveBar'
 import { TaskListBody } from './TaskListView'
-import { CustomerTopics } from './CustomerTopics'
+import { CustomerTopics, type FromPulse } from './CustomerTopics'
 import styles from './TestPlanView.module.scss'
 
 export type TestPlanTabsViewProps = {
@@ -19,8 +19,8 @@ export type TestPlanTabsViewProps = {
   save: SaveBarProps
   onChangePlan: (next: PlanForm) => void
   onChangeTasks: (next: TaskForm) => void
-  /** When the project was started from Pulse topics: a note saying so, with a way back to each topic that still exists. */
-  fromPulse?: { signals: number; topics: { id: string | null; title: string }[]; onOpenTopic: (id: string) => void }
+  /** When the project was started from Pulse topics. */
+  fromPulse?: FromPulse
   /** For people who can see Pulse: the customer topics this project is about, found automatically, with the questions a person answers. */
   topics?: boolean
 }
@@ -34,23 +34,7 @@ export function TestPlanTabsView({ state, project, form, tasks, errors, methodOp
     <div className={styles.page}>
       <ProjectHeader title="Test Plan" description="What you are testing, what you expect to learn, and the questions to ask and tasks to observe." save={save} />
       <SaveAlerts {...save} />
-      {fromPulse && (
-        <div className={styles.fromPulse} data-testid="from-pulse">
-          <span>
-            From Pulse: {fromPulse.topics.length} {fromPulse.topics.length === 1 ? 'topic' : 'topics'}, {fromPulse.signals} {fromPulse.signals === 1 ? 'signal' : 'signals'}.
-          </span>
-          {fromPulse.topics.map((t) =>
-            t.id ? (
-              <Button key={t.title} kind="ghost" size="sm" onClick={() => fromPulse.onOpenTopic(t.id!)}>
-                {t.title}
-              </Button>
-            ) : (
-              <span key={t.title}>{t.title}</span>
-            ),
-          )}
-        </div>
-      )}
-      {topics && <CustomerTopics projectId={project.id} canEdit={save.canEdit} />}
+      {(topics || fromPulse) && <CustomerTopics projectId={project.id} canEdit={save.canEdit} find={!!topics} fromPulse={fromPulse} />}
       <div className={styles.split}>
         <div className={styles.setup} data-testid="plan-setup">
           <TestPlanForm form={form} errors={errors} methodOptions={methodOptions} readOnly={!save.canEdit} show="test" onChange={onChangePlan} />

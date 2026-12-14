@@ -5,6 +5,7 @@ import { Button, Checkbox, Tag } from '@carbon/react'
 import { Link } from 'react-router-dom'
 import type { PulseTopic } from '../../api/client'
 import { activeChannels } from './channels'
+import { placeLabels } from './mapLabels'
 import { money } from './money'
 import { TopicVsSignal } from './TopicVsSignal'
 import { trendTag } from './trend'
@@ -38,6 +39,8 @@ export function TopPriorities({ rankBar, topics, allTopics, ordered, hasArr, can
   onDismiss: (topic: PulseTopic) => void
 }) {
   const [open, setOpen] = useState<string[]>([])
+  // The bubble under the pointer or keyboard focus: its figures show beside it.
+  const [tip, setTip] = useState<string | null>(null)
   const channels = activeChannels(allTopics)
   const max = Math.max(1, ...topics.flatMap((t) => channels.map((c) => t.channels[c.key] ?? 0)))
   const level = (n: number) => (n === 0 ? 0 : Math.min(4, 1 + Math.floor((n / max) * 3.999)))
@@ -68,6 +71,19 @@ export function TopPriorities({ rankBar, topics, allTopics, ordered, hasArr, can
   const midX = PAD.left + PLOT_W / 2
   const midY = PAD.top + PLOT_H / 2
   const unit = (t: PulseTopic) => (hasArr ? `${t.arr !== null ? money(t.arr) : '–'} ARR` : plural(t.reach, 'account'))
+
+  const labels = placeLabels(
+    [...topics].sort((a, b) => a.rank - b.rank).map((t) => ({ id: t.id, x: px(t), y: py(t), r: size(t), label: short(t.title) })),
+    { left: PAD.left, right: W - PAD.right, top: PAD.top + 28, bottom: PAD.top + PLOT_H - 28 }, // clear of the quadrant names
+  )
+  const figures = (t: PulseTopic) => `${unit(t)} · ${plural(t.signals, 'signal')}`
+  const tipped = topics.find((t) => t.id === tip)
+  const tipBox = tipped && (() => {
+    const width = Math.max(tipped.title.length * 7.6, figures(tipped).length * 7) + 24
+    const x = Math.min(Math.max(px(tipped) - width / 2, 4), W - width - 4)
+    const above = py(tipped) - size(tipped) - 56
+    return { x, y: above < 4 ? py(tipped) + size(tipped) + 8 : above, width }
+  })()
 
   return (
     <div className={styles.layout} data-testid="top-priorities">
@@ -158,7 +174,7 @@ export function TopPriorities({ rankBar, topics, allTopics, ordered, hasArr, can
       <section className={styles.mapPanel} aria-label="Impact map">
         <div className={styles.mapHead}>
           <h2 className={styles.mapTitle}>Impact map</h2>
-          <p className={styles.mapNote}>Bubble size = {hasArr ? 'accounts' : 'signals'}</p>
+          <p className={styles.mapNote}>Bubble size = {hasArr ? 'accounts' : 'signals'}. Point at one for its {hasArr ? 'ARR' : 'figures'}.</p>
         </div>
         <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} role="group" aria-label={`Impact map: each topic by its signals (across) and ${hasArr ? 'the ARR behind it' : 'its accounts'} (up)`} data-testid="impact-map">
           <rect className={styles.qQuietCostly} x={PAD.left} y={PAD.top} width={PLOT_W / 2} height={PLOT_H / 2} />
@@ -180,19 +196,25 @@ export function TopPriorities({ rankBar, topics, allTopics, ordered, hasArr, can
             const on = open.includes(t.id)
             const r = size(t)
             const x = px(t)
-            const right = x > PAD.left + PLOT_W * 0.7
+            const y = py(t)
+            const label = labels.get(t.id)!
             return (
-              <g key={t.id} className={styles.dot} data-active={on} data-testid={`bubble-${t.id}`} role="button" tabIndex={0} aria-expanded={on} aria-label={`${t.title}: ${t.signals} signals, ${unit(t)}. Opens its card.`} onClick={() => pick(t.id)} onKeyDown={onKey(() => pick(t.id))}>
-                <circle cx={x} cy={py(t)} r={r} />
-                <text className={styles.dotName} x={right ? x - r - 8 : x + r + 8} y={py(t) - 2} textAnchor={right ? 'end' : 'start'}>
+              <g key={t.id} className={styles.dot} data-active={on} data-testid={`bubble-${t.id}`} role="button" tabIndex={0} aria-expanded={on} aria-label={`${t.title}: ${t.signals} signals, ${unit(t)}. Opens its card.`} onClick={() => pick(t.id)} onKeyDown={(e) => { if (e.key === 'Escape') setTip(null); else onKey(() => pick(t.id))(e) }} onMouseEnter={() => setTip(t.id)} onMouseLeave={() => setTip(null)} onFocus={() => setTip(t.id)} onBlur={() => setTip(null)}>
+                {label.moved && <line className={styles.leader} x1={x} y1={y} x2={label.anchor === 'start' ? label.x - 2 : label.x + 2} y2={label.y} />}
+                <circle cx={x} cy={y} r={r} />
+                <text className={styles.dotName} x={label.x} y={label.y + 5} textAnchor={label.anchor}>
                   {short(t.title)}
-                </text>
-                <text className={styles.dotMeta} x={right ? x - r - 8 : x + r + 8} y={py(t) + 14} textAnchor={right ? 'end' : 'start'}>
-                  {unit(t)} · {plural(t.signals, 'signal')}
                 </text>
               </g>
             )
           })}
+          {tipped && tipBox && (
+            <g className={styles.tip} data-testid="map-tip" aria-hidden="true">
+              <rect x={tipBox.x} y={tipBox.y} width={tipBox.width} height="48" rx="6" />
+              <text className={styles.tipName} x={tipBox.x + 12} y={tipBox.y + 20}>{tipped.title}</text>
+              <text className={styles.tipMeta} x={tipBox.x + 12} y={tipBox.y + 38}>{figures(tipped)}</text>
+            </g>
+          )}
         </svg>
       </section>
       {unsorted > 0 && (

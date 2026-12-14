@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, InlineNotification, Tag } from '@carbon/react'
 import { ArrowRight, Renew } from '@carbon/icons-react'
 import { friendlyMessage, type TimbreCheck, type TimbreRule } from '../../api/client'
-import { useCheckTimbrePrototype, useTimbreCheckImage, useTimbreChecks, useTimbreRules } from '../../api/hooks'
+import { useCheckTimbrePrototype, useTimbreCheckImage, useTimbreCheckState, useTimbreChecks, useTimbreRules } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { ExceptionForm } from './ExceptionForm'
 import { scoreTag } from './scoreTag'
@@ -79,6 +79,7 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled, onSetAside }:
   const checks = useTimbreChecks(id, enabled)
   const rules = useTimbreRules(enabled)
   const run = useCheckTimbrePrototype()
+  const state = useTimbreCheckState(id)
   const [aside, setAside] = useState<{ rule: string; title: string } | null>(null)
   const list = checks.data?.checks ?? []
   const latest = list[0]
@@ -86,13 +87,13 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled, onSetAside }:
     <section aria-label="Rendered checks" className={styles.group} data-testid="proto-checks">
       {canRun && (
         <div className={styles.actions}>
-          <Button kind={latest ? 'tertiary' : 'primary'} size="md" renderIcon={Renew} disabled={run.isPending} data-testid="check-run" onClick={() => run.mutate(id)}>
-            {run.isPending ? 'Checking the page…' : latest ? 'Check again' : 'Check this page'}
+          <Button kind={latest ? 'tertiary' : 'primary'} size="md" renderIcon={Renew} disabled={state?.running} data-testid="check-run" onClick={() => run.mutate(id)}>
+            {state?.running ? 'Checking the page…' : latest ? 'Check again' : 'Check this page'}
           </Button>
         </div>
       )}
       <p className={styles.itemText}>Harmonic opens the page in its own browser and measures colors, sizes, names and structure against the core rules. It reads no text from the page, and it can only open public web addresses.</p>
-      {run.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not checked" subtitle={friendlyMessage(run.error)} data-testid="check-error" />}
+      {state?.error && <InlineNotification hideCloseButton lowContrast kind="error" title="Not checked" subtitle={friendlyMessage(state.error)} data-testid="check-error" />}
       {checks.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(checks.error)} />}
       {!checks.data && !checks.isError && <SkeletonRegion label="Loading the checks"><SkeletonCard lines={3} /></SkeletonRegion>}
       {checks.data && !latest && <p className={styles.empty} data-testid="check-none">This page has not been checked yet.{canRun ? ' Run a check to see its score and findings.' : ''}</p>}

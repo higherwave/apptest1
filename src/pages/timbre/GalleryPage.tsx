@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { friendlyMessage, type TimbreFilter } from '../../api/client'
 import { useMe, useTimbrePrototypes } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
+import { CheckMissing } from './CheckMissing'
 import { PatternsHeader } from './DesignSystemHeader'
 import { PrototypeForm } from './PrototypeForm'
 import { PrototypeThumb as Thumb } from './PrototypeThumb'
@@ -59,6 +60,7 @@ export function GalleryPage() {
         {choose('gallery-product', 'Product', 'product', (facets?.products ?? []).map((p) => ({ value: p, text: p })))}
         {choose('gallery-pattern', 'Pattern', 'pattern', (facets?.patterns ?? []).map((p) => ({ value: p, text: p })))}
       </div>
+      {canEdit && data && <CheckMissing prototypes={data.prototypes} />}
       {list.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(list.error)} />}
       {!data && !list.isError && <SkeletonRegion label="Loading the gallery"><SkeletonList cards={3} rows={0} /></SkeletonRegion>}
       {data && data.prototypes.length === 0 && (

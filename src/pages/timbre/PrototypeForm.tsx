@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { InlineNotification, Modal, Select, SelectItem, TextArea, TextInput } from '@carbon/react'
 import { friendlyMessage, type TimbrePrototype } from '../../api/client'
-import { useCreateTimbrePrototype, useUpdateTimbrePrototype } from '../../api/hooks'
+import { useCheckTimbrePrototype, useCreateTimbrePrototype, useUpdateTimbrePrototype } from '../../api/hooks'
 import { STATUS_LABEL } from './statusLabels'
 import styles from './Timbre.module.scss'
 
@@ -9,6 +9,7 @@ import styles from './Timbre.module.scss'
 export function PrototypeForm({ open, prototype, onClose, onSaved }: { open: boolean; prototype?: TimbrePrototype; onClose: () => void; onSaved?: (p: TimbrePrototype) => void }) {
   const create = useCreateTimbrePrototype()
   const update = useUpdateTimbrePrototype()
+  const check = useCheckTimbrePrototype()
   const [title, setTitle] = useState(prototype?.title ?? '')
   const [url, setUrl] = useState(prototype?.url ?? '')
   const [product, setProduct] = useState(prototype?.product ?? '')
@@ -25,6 +26,8 @@ export function PrototypeForm({ open, prototype, onClose, onSaved }: { open: boo
     const body = { title: title.trim(), url: url.trim(), product: product.trim() || null, pattern: pattern.trim() || null, usageNotes: notes.trim() || null, status: status as TimbrePrototype['status'], tags: tags.split(',').map((t) => t.trim()).filter(Boolean), why: why.trim() || null, principles: lines(principles) }
     try {
       const saved = prototype ? await update.mutateAsync({ id: prototype.id, body }) : await create.mutateAsync(body)
+      // A new link gets its rendered check, and so its picture and score, without being asked. It runs behind the page; a failure shows with the checks.
+      if (!prototype || prototype.url !== saved.url) check.mutate(saved.id)
       onSaved?.(saved)
       onClose()
     } catch {

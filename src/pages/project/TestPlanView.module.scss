@@ -6,18 +6,6 @@
   gap: var(--at-space-lg);
 }
 
-// A note under the title of a project that was started from Pulse topics.
-.fromPulse {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--at-space-xs);
-  padding: var(--at-space-xs) var(--at-space-md);
-  border-radius: var(--at-radius-md);
-  background: var(--at-surface-slate);
-  color: var(--at-body);
-}
-
 // The setup fields on the left and the questions and tasks in a wider panel on the right, so the whole plan is in one view.
 // Narrow windows (a tablet held upright) stack them, setup first.
 .split {

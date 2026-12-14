@@ -133,3 +133,31 @@
   @include tokens.role('label-md');
   align-self: flex-start;
 }
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-sm);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+}
+
+// The topics a project was started from.
+.fromPulse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-xs);
+  color: var(--at-body);
+}
+
+// The heading is the panel's open and close button.
+.heading button {
+  @include tokens.role('heading-3');
+  color: var(--at-ink);
+}

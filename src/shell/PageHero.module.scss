@@ -129,6 +129,10 @@
 .stopBlue { stop-color: var(--at-link); }
 .stopViolet { stop-color: var(--at-glow-violet); }
 .stopLilac { stop-color: var(--at-ribbon-lilac); }
+// Resonance's mark runs green to pink.
+.stopGreen { stop-color: var(--at-success-border); }
+.stopTeal { stop-color: var(--at-ribbon-teal); }
+.stopPink { stop-color: color-mix(in srgb, var(--at-signature-coral) 35%, var(--at-glow-violet)); }
 
 // Harmonic's picture sits 6.25rem (100px) further right than the wave, the same size, its right end running off the edge (the region hides overflow) (2026-12-10).
 .art[data-graphic='harmonic'] {

@@ -205,3 +205,11 @@
 .findingFiles { @include tokens.role('meta'); margin: 0; padding-inline-start: var(--at-space-lg); color: var(--at-body); }
 .filePath { overflow-wrap: anywhere; }
 .connectField { margin-block-start: var(--at-space-md); }
+
+// The gallery's button that checks what has no picture yet, with its progress under the filters.
+.checkMissing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-sm);
+}
