@@ -122,7 +122,8 @@ export async function getChecks(db: Queryable, workspaceId: string, watchId: str
 }
 
 const todayOf = (now: Date) => now.toISOString().slice(0, 10)
-const REVIEW_DAYS = [30, 60, 90]
+// Readings at 30, 60 and 90 days, and one at 180 when a reading is confirmed (CONFIRMED_AFTER_DAYS) and the watch ends, so the confirmed reading is always taken.
+const REVIEW_DAYS = [30, 60, 90, 180]
 
 const AUTO_VERDICT: Record<LaunchResult, Reading['verdict']> = { worked: 'worked', needs_attention: 'needs_attention', watching: 'too_early' }
 export const VERDICT_LABEL: Record<Verdict, string> = { improving: 'Improving', no_change: 'No change', worse: 'Worse', too_early: 'Too early to tell', not_enough_signal: 'Not enough signal' }

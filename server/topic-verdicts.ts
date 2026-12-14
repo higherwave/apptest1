@@ -13,7 +13,7 @@
 //
 // The shared verdict (step 2, decided 2026-12-13): each channel a topic is heard in is its own source, read by the same rules on that channel's signals alone, so a topic
 // heard in two channels that disagree says so. Over all of them the topic has a direction (better, unchanged, worse, unclear) and a confidence (too early, early signal,
-// or confirmed once RESOLVED_AFTER_DAYS have passed since the go). The hourly run records each topic's reading once a day (core.topic_verdict_days) so its history can be shown.
+// or confirmed once CONFIRMED_AFTER_DAYS have passed since the go: time to value at the right scale can take a couple of releases, decided 2026-12-14). The hourly run records each topic's reading once a day (core.topic_verdict_days) so its history can be shown.
 import type { Queryable } from './db.js'
 import { addDays, aboutWords, BASELINE_DAYS, problemSignals, type Counts, type SignalRow, type WatchedTopic } from './closed-loop.js'
 import { judge, RULES, type Rules, type Verdict } from './closed-loop-verdict.js'
@@ -36,7 +36,7 @@ export const DIRECT_CHANNELS: readonly string[] = ['call_notes', 'slack', 'sales
 export const SOLVED_SOURCES = 2
 
 /**
- * Solved (step 2 slice 4): still quieter at the 90-day review (status resolved) and confirmed, at least SOLVED_SOURCES sources say better, at least one of them direct
+ * Solved (step 2 slice 4): still quieter at the 90-day review (status resolved) and confirmed at CONFIRMED_AFTER_DAYS, at least SOLVED_SOURCES sources say better, at least one of them direct
  * customer feedback, and none says worse. Silence is not success: a source with too little to judge does not count either way. Pure.
  */
 export function isSolved(r: Pick<TopicReading, 'status' | 'confidence' | 'sources'>): boolean {
@@ -47,6 +47,9 @@ export function isSolved(r: Pick<TopicReading, 'status' | 'confidence' | 'source
 export const directionOf = (v: Verdict): Direction => (v === 'improving' ? 'better' : v === 'no_change' ? 'unchanged' : v === 'worse' ? 'worse' : 'unclear')
 
 export const RESOLVED_AFTER_DAYS = 90
+/** A reading is confirmed (and a topic can be solved, and a launch's "still raised" needs attention) only this long after the go, decided 2026-12-14: customers need time to
+ * upgrade, adopt, engage and find value, so 90 days is an early signal. Readings still come at 30, 60 and 90 days, and "better at 90 days" stays the provisional tag. */
+export const CONFIRMED_AFTER_DAYS = 180
 export const WORSE_WEIGHT = 1.5
 export const IMPROVING_WEIGHT = 0.5
 /** How much a topic's score counts toward its rank, by what customers say since the launch. */
@@ -68,7 +71,7 @@ export function readTopic(rows: SignalRow[], watch: WatchLike, topicId: string, 
     return { channel, direction: directionOf(own.verdict), reason: own.reason }
   })
   const heard = new Set(sources.map((s) => s.direction).filter((d) => d !== 'unclear'))
-  const confidence: VerdictConfidence = all.verdict === 'too_early' ? 'too_early' : daysBetween(go, end) >= RESOLVED_AFTER_DAYS ? 'confirmed' : 'early'
+  const confidence: VerdictConfidence = all.verdict === 'too_early' ? 'too_early' : daysBetween(go, end) >= CONFIRMED_AFTER_DAYS ? 'confirmed' : 'early'
   const reading = { ...all, direction: directionOf(all.verdict), confidence, sources, disagree: heard.size > 1 }
   return { ...reading, solved: isSolved(reading) }
 }

@@ -283,7 +283,7 @@ export type Topic = TopicStats & {
   addressed: Addressed | null
   /** The score as it counts toward the rank: the score, times 1.5 when it got worse after its launch, times 0.5 when it is improving or resolved. */
   priority: number
-  /** Where it sits in the one ranked list both tabs show: active topics first, then quiet ones (nothing heard for about two months), then ones better at the 90-day review, then solved ones (never in Top Priorities). */
+  /** Where it sits in the one ranked list both tabs show: active topics first, then quiet ones (nothing heard for about two months), then ones better at the 90-day review, then solved ones (confirmed at 180 days) (never in Top Priorities). */
   standing: 'active' | 'quiet' | 'resolved' | 'solved'
   /** The accounts behind the topic's signals, each once, with how many signals named it and its ARR when found in Salesforce. */
   accounts: { name: string; signals: number; arr: number | null }[]

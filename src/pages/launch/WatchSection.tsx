@@ -58,7 +58,7 @@ export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watc
       <p className={styles.group}>What customers are saying</p>
       <h2 id="watch-heading" className={styles.heading}>Is it working for the people who asked?</h2>
       <p className={styles.meta}>
-        Watching {watch.topics.map((t) => t.title).join(', ')} since the final go on {dayText(watch.startedOn)}. It is read automatically every week and at 30, 60 and 90 days from what customers say in Pulse.
+        Watching {watch.topics.map((t) => t.title).join(', ')} since the final go on {dayText(watch.startedOn)}. It is read automatically every week and at 30, 60 and 90 days from what customers say in Pulse, and confirmed at 180 days: time to value at the right scale can take a couple of releases.
       </p>
       <p className={styles.meta} data-testid="watch-scope" data-scope={watch.scope}>
         {watch.scope === 'words'
@@ -76,7 +76,7 @@ export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watc
             {latest.result ? `All topics together: ${VERDICTS[latest.verdict].label.toLowerCase()}. ` : ''}
             {latest.reason}
           </p>
-          {latest.result && <p className={styles.meta}>It worked when every topic is better. It needs attention when any topic is worse, or still raised 90 days after the go.</p>}
+          {latest.result && <p className={styles.meta}>It worked when every topic is better. It needs attention when any topic is worse, or still raised 180 days after the go, when readings are confirmed.</p>}
         </div>
       ) : (
         <p className={styles.empty} data-testid="watch-pending">The first reading is made within the hour.</p>

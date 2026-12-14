@@ -6420,9 +6420,9 @@ components:
               required: [launchId, launchName, projectId, startedOn, verdict, status, reason, direction, confidence, sources, disagree, solved, solvedSince]
               properties:
                 direction: { type: string, enum: [better, unchanged, worse, unclear], description: 'The shared verdict over every source: better, unchanged, worse, or unclear (too early or too little said).' }
-                confidence: { type: string, enum: [too_early, early, confirmed], description: 'too_early before there is enough time; early until 90 days after the go; confirmed from then on.' }
+                confidence: { type: string, enum: [too_early, early, confirmed], description: 'too_early before there is enough time; early until 180 days after the go; confirmed from then on.' }
                 disagree: { type: boolean, description: 'True when two sources read the topic differently (for example call notes say better while Slack says worse).' }
-                solved: { type: boolean, description: 'Better and confirmed at the 90-day review, at least two sources say better (one of them call notes, Slack or Salesforce), and none says worse.' }
+                solved: { type: boolean, description: 'Better at the 90-day review and confirmed at 180 days, at least two sources say better (one of them call notes, Slack or Salesforce), and none says worse.' }
                 solvedSince: { type: [string, 'null'], description: 'The first day of its latest unbroken run of solved days, YYYY-MM-DD; null when not solved.' }
                 sources:
                   type: array

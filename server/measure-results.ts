@@ -87,7 +87,7 @@ export async function getMeasureResults(db: Queryable, workspaceId: string, visi
   }
 
   // A project is a case study once something worked and nothing needs attention (the same rule as the case studies page), and it has an analysis behind it.
-  // A launch whose result is rolled up from its topics also needs every topic better and confirmed (90 days after the go): an early signal is not yet a case study.
+  // A launch whose result is rolled up from its topics also needs every topic better and confirmed (180 days after the go): an early signal is not yet a case study.
   const analysed = new Set((await db.query(`select distinct r.project_id from core.agent_runs r join core.projects p on p.id = r.project_id where r.project_id = any($1::uuid[]) and p.kind = 'research' and r.kind = 'analysis' and r.status = 'complete' and r.superseded_at is null`, [projectIds])).rows.map((r) => r.project_id as string))
   const isCase = (projectId: string, launchId: string) => {
     const results = (measuresOf.get(launchId) ?? []).map((m) => m.result)

@@ -4959,13 +4959,13 @@ export interface components {
                  */
                 direction: "better" | "unchanged" | "worse" | "unclear";
                 /**
-                 * @description too_early before there is enough time; early until 90 days after the go; confirmed from then on.
+                 * @description too_early before there is enough time; early until 180 days after the go; confirmed from then on.
                  * @enum {string}
                  */
                 confidence: "too_early" | "early" | "confirmed";
                 /** @description True when two sources read the topic differently (for example call notes say better while Slack says worse). */
                 disagree: boolean;
-                /** @description Better and confirmed at the 90-day review, at least two sources say better (one of them call notes, Slack or Salesforce), and none says worse. */
+                /** @description Better at the 90-day review and confirmed at 180 days, at least two sources say better (one of them call notes, Slack or Salesforce), and none says worse. */
                 solved: boolean;
                 /** @description The first day of its latest unbroken run of solved days, YYYY-MM-DD; null when not solved. */
                 solvedSince: string | null;

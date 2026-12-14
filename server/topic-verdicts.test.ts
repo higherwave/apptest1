@@ -61,11 +61,13 @@ test('each channel is its own source: a topic heard in two channels that disagre
   assert.deepEqual([agree.direction, agree.disagree], ['better', false])
 })
 
-test('confidence: too early right after the go, an early signal until 90 days, confirmed from then', () => {
+test('confidence: too early right after the go, an early signal until 180 days (time to value takes a couple of releases), confirmed from then', () => {
   const quiet = [...before('a')]
   assert.equal(readTopic(quiet, watch, 'a', day(5)).confidence, 'too_early')
   assert.equal(readTopic(quiet, watch, 'a', day(60)).confidence, 'early')
-  assert.equal(readTopic(quiet, watch, 'a', day(120)).confidence, 'confirmed')
+  assert.equal(readTopic(quiet, watch, 'a', day(120)).confidence, 'early', 'better at 90 days is still an early signal')
+  assert.equal(readTopic(quiet, watch, 'a', day(120)).status, 'resolved')
+  assert.equal(readTopic(quiet, watch, 'a', day(180)).confidence, 'confirmed')
 })
 
 test('launch roll-up: worked when every topic is better; needs attention when any is worse, or still raised once confirmed; otherwise watching', () => {
@@ -106,11 +108,12 @@ test('solved: better at the 90-day review, agreed by two sources, one of them cu
   const on = (channel: string) => (r: SignalRow) => ({ ...r, channel })
   // Quiet since the go in both call notes and HubSpot tickets: two sources, one direct.
   const two = [...before('a').map(on('call_notes')), ...before('a').map(on('support_tickets'))]
-  assert.equal(readTopic(two, watch, 'a', day(120)).solved, true)
+  assert.equal(readTopic(two, watch, 'a', day(180)).solved, true)
+  assert.equal(readTopic(two, watch, 'a', day(120)).solved, false, 'better at 90 days, but not confirmed until 180')
   assert.equal(readTopic(two, watch, 'a', day(60)).solved, false, 'not before it is confirmed at the 90-day review')
   const ticketsOnly = [...before('a').map(on('support_tickets'))]
-  assert.equal(readTopic(ticketsOnly, watch, 'a', day(120)).status, 'resolved')
-  assert.equal(readTopic(ticketsOnly, watch, 'a', day(120)).solved, false, 'one source, and not a direct one')
+  assert.equal(readTopic(ticketsOnly, watch, 'a', day(180)).status, 'resolved')
+  assert.equal(readTopic(ticketsOnly, watch, 'a', day(180)).solved, false, 'one source, and not a direct one')
   const s = (channel: string, direction: 'better' | 'worse' | 'unclear') => ({ channel, direction, reason: '' })
   const base = { status: 'resolved' as const, confidence: 'confirmed' as const }
   assert.equal(isSolved({ ...base, sources: [s('support_tickets', 'better'), s('other', 'better')] }), false, 'two sources, but neither direct')
@@ -128,13 +131,13 @@ test("people's own measure readings are one operational source: they can agree, 
   assert.equal(measureSource([[{ on: '2026-08-01', verdict: 'needs_attention' }, { on: '2026-09-01', verdict: 'worked' }]])?.direction, 'better', 'the newest reading of a measure counts')
   assert.equal(measureSource([[{ on: '2026-09-01', verdict: 'too_early' }]])?.direction, 'unclear')
   const on = (channel: string) => (r: SignalRow) => ({ ...r, channel })
-  // Quiet in call notes alone at day 120: better at the review, but one source.
-  const r = readTopic([...before('a').map(on('call_notes'))], watch, 'a', day(120))
+  // Quiet in call notes alone at day 180: confirmed better, but one source.
+  const r = readTopic([...before('a').map(on('call_notes'))], watch, 'a', day(180))
   assert.equal(r.solved, false)
   const agreed = withSource(r, { channel: 'launch_measures', direction: 'better', reason: '' })
   assert.deepEqual([agreed.solved, agreed.disagree, agreed.direction], [true, false, 'better'], 'the team agrees: two sources, one direct')
   const against = withSource(r, { channel: 'launch_measures', direction: 'worse', reason: '' })
   assert.deepEqual([against.solved, against.disagree, against.direction], [false, true, 'better'], 'disagreement is shown, never averaged: the direction stays what customers say')
-  const ticketsOnly = readTopic([...before('a').map(on('support_tickets'))], watch, 'a', day(120))
+  const ticketsOnly = readTopic([...before('a').map(on('support_tickets'))], watch, 'a', day(180))
   assert.equal(withSource(ticketsOnly, { channel: 'launch_measures', direction: 'better', reason: '' }).solved, false, 'two operational sources: no direct one')
 })

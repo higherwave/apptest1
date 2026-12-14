@@ -1,4 +1,4 @@
-import { addressedNote, confidenceLabel, disagreeNote, solvedNote, sourceLabel, sourceLines } from './addressed'
+import { addressedNote, confidenceLabel, disagreeNote, solvedNote, sourceLabel, sourceLines, timeToValueNote } from './addressed'
 import { LifecycleStrip } from '../../components/LifecycleStrip'
 import { useState } from 'react'
 import { ArrowLeft } from '@carbon/icons-react'
@@ -105,6 +105,7 @@ export function TopicDetailPage() {
                       ))}
                     </ul>
                     {t.addressed.disagree && <p data-testid="topic-sources-disagree">{disagreeNote}</p>}
+                    {t.addressed.confidence === 'early' && <p data-testid="topic-time-to-value">{timeToValueNote}</p>}
                     {t.addressed.solved && <p data-testid="topic-solved">{solvedNote(t.addressed, sourceLabel)}</p>}
                   </div>
                 )}

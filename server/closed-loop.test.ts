@@ -170,6 +170,9 @@ test('a watch is read weekly and at the 30, 60 and 90 day points, then stops', (
   assert.equal(due(w, '2026-01-01', '2026-01-08'), true, 'a week later')
   assert.equal(due(w, '2026-01-27', '2026-01-31'), true, 'the 30 day point (Jan 31) has passed since the last reading')
   assert.equal(due(w, '2026-01-31', '2026-02-02'), false)
+  // The 180-day reading, when readings are confirmed, is always taken, even a day after a weekly one (go Jan 1: day 180 is Jun 30).
+  assert.equal(due(w, '2026-06-29', '2026-06-30'), true, 'the 180 day point')
+  assert.equal(due(w, '2026-06-30', '2026-07-01'), false, 'and nothing after the watch ends')
   assert.equal(due(w, '2026-06-20', '2026-07-30'), false, 'after 180 days nothing more is read')
 })
 
