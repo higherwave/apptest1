@@ -114,14 +114,16 @@ test('readings are recorded after the final go, one result per measure with the 
   const env = { DEV_TOKEN: 's3cret', BETTER_AUTH_URL: 'https://app.example.test' } as never
   const workspaceId = ((await f.pg.query<any>(`select workspace_id from delivery.launches where id = $1`, [launch.id])).rows[0] as { workspace_id: string }).workspace_id
   const sweep = (at: Date) => sweepLaunch({ db: f.db, env, mailer, now: at }, workspaceId, launch.id)
+  // Kept for the owner's Monday email ("To do this week") and the bell, not emailed on its own (notifications slice 2).
+  const due = async (point: string) => (await f.pg.query<any>(`select u.email, n.status from core.notifications n join core.users u on u.id = n.recipient_id where n.kind = 'launch.readings_due' and n.payload->>'point' = $1`, [point])).rows as { email: string; status: string }[]
   await sweep(plus(29))
-  assert.equal(mailer.sent.length, 0, 'not due yet')
+  assert.equal((await due('d30')).length, 0, 'not due yet')
   await sweep(plus(31))
   await sweep(plus(31))
-  const asked = mailer.sent.filter((m) => /30 days look/.test(m.subject))
+  const asked = await due('d30')
   assert.equal(asked.length, 1, 'once per point')
-  assert.deepEqual(asked.map((m) => m.to), ['alex@acme-research.com'])
-  assert.match(asked[0].text, /\?tab=success/)
+  assert.deepEqual(asked.map((m) => [m.email, m.status]), [['alex@acme-research.com', 'digest']])
+  assert.equal(mailer.sent.length, 0)
 
   // A reading: the newest day is the result, a second reading on the same day replaces it, and the history is kept.
   const r1 = await reading(f.alex, adoption.id, { on: '2027-02-01', value: '12', verdict: 'too_early', note: 'Early days' })
@@ -138,10 +140,10 @@ test('readings are recorded after the final go, one result per measure with the 
   // A reading recorded since the last point means no reminder for the next one; with none, the next point asks.
   await f.pg.query(`update delivery.launch_measures set checkins = '[]'::jsonb where id = $1`, [adoption.id])
   await sweep(plus(61))
-  assert.equal(mailer.sent.filter((m) => /60 days look/.test(m.subject)).length, 1, 'no reading since the 30 day point: asked again')
+  assert.equal((await due('d60')).length, 1, 'no reading since the 30 day point: asked again')
   await reading(f.alex, adoption.id, { on: plus(85).toISOString().slice(0, 10), value: '40', verdict: 'worked' })
   await sweep(plus(91))
-  assert.equal(mailer.sent.filter((m) => /90 days look/.test(m.subject)).length, 0, 'a reading since the 60 day point: nothing to ask')
+  assert.equal((await due('d90')).length, 0, 'a reading since the 60 day point: nothing to ask')
 
   // Not for someone who cannot edit the project's team; no such measure is a 404.
   await f.pg.query(`update core.users set email = 'viewer@acme-research.com' where email like 'sam@%'`)

@@ -1080,7 +1080,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sends the signed-in person a sample of the weekly digest as it stands now, marked as a sample, for checking the email and for demos: every section of their My notifications page for the last seven days, summarised. Only for those the digest goes to (owners and members granted access). `outcome`: `sent`, `no_topics` (no section has anything in it), `not_configured`, `held` or `failed` (with `error`). */
+        /** Sends the signed-in person a sample of the weekly digest as it stands now, marked as a sample, for checking the email and for demos: every section of their My notifications page for the last seven days, summarised. For anyone signed in (403 for the read-only demo visitor). `outcome`: `sent`, `no_topics` (no section has anything in it), `not_configured`, `held` or `failed` (with `error`). */
         post: operations["sendSampleDigest"];
         delete?: never;
         options?: never;
@@ -5997,9 +5997,9 @@ export interface components {
             receivesAlerts: boolean;
             /** @description Whether Pulse alert emails are on for this person. */
             alertsEnabled: boolean;
-            /** @description Whether the weekly Pulse digest is on for this person. */
+            /** @description Whether the weekly digest is on for this person (on unless switched off). */
             weeklyDigestEnabled: boolean;
-            /** @description Whether emails about what customers say after a launch are on for this person (on unless switched off). */
+            /** @description Kept for older screens; launch results now go in the weekly digest. */
             launchResultsEnabled: boolean;
             /** @description True for owners and editors. */
             receives: boolean;
@@ -8722,9 +8722,9 @@ export interface operations {
                     digestEnabled?: boolean;
                     /** @description Pulse alerts. */
                     alertsEnabled?: boolean;
-                    /** @description The weekly Pulse digest. */
+                    /** @description The weekly digest (one Monday email summarising My notifications). */
                     weeklyDigestEnabled?: boolean;
-                    /** @description Emails when what customers say about a launch changes (the bell lists them either way). */
+                    /** @description Kept for older screens: launch results now go in the weekly digest, so this no longer sends anything. */
                     launchResultsEnabled?: boolean;
                     /** @description An IANA time zone such as Europe/London. */
                     timeZone?: string;

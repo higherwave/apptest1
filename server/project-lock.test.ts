@@ -137,7 +137,7 @@ test('the first real Jira ticket makes the lock permanent: nobody can reopen; a 
   assert.match((await (await f.call(f.owner, 'PUT', `/projects/${f.project}/transcripts`, { transcripts: [] }, { 'if-match': '1' })).json()).error.message, /locked for good/)
 })
 
-test('a reopen tells the launch once: those who were asked are emailed, the Slack message is edited in place, the sweep stays quiet until it is published again; the first real ticket tells the owner once', async () => {
+test('a reopen tells the launch once: those who were asked are told (in their weekly digest), the Slack message is edited in place, the sweep stays quiet until it is published again; the first real ticket tells the owner once', async () => {
   const f = await fixture()
   await f.reviewer('alex', ['legal', 'sales', 'documentation'])
   await f.reviewer('sam', ['marketing'])
@@ -151,9 +151,12 @@ test('a reopen tells the launch once: those who were asked are emailed, the Slac
   f.mailer.sent.length = 0
 
   assert.equal((await f.call(f.owner, 'POST', `/specs/${f.spec.id}/reopen`, { reason: 'A requirement was missed.' })).status, 200)
-  const told = f.mailer.sent.filter((m) => /were reopened/.test(m.subject))
-  assert.deepEqual(told.map((m) => m.to).sort(), ['alex@acme-research.com', 'sam@acme-research.com'], 'everyone asked, except the person who reopened it')
-  assert.match(told[0].text, /Why: A requirement was missed\./)
+  // Awareness: kept for each person's Monday email and shown in the bell, not emailed on its own (notifications slice 2).
+  const kept = async (kind: string) => (await f.pg.query<any>(`select u.email, n.status from core.notifications n join core.users u on u.id = n.recipient_id where n.kind = $1 order by u.email`, [kind])).rows as { email: string; status: string }[]
+  const told = await kept('launch.requirements_reopened')
+  assert.deepEqual(told.map((m) => m.email), ['alex@acme-research.com', 'sam@acme-research.com'], 'everyone asked, except the person who reopened it')
+  assert.ok(told.every((m) => m.status === 'digest'))
+  assert.equal(f.mailer.sent.filter((m) => /were reopened/.test(m.subject)).length, 0)
   assert.equal(f.rec.posts.length, posts, 'Slack gets no new post')
   assert.ok(f.rec.updates.some((u) => /Requirements reopened/.test(u.text)), 'the requirements message is edited')
   assert.ok(f.rec.updates.some((u) => /Requirements reopened for changes/.test(u.text) && /Where it stands/.test(u.text)), 'and so is the status')
@@ -174,8 +177,7 @@ test('a reopen tells the launch once: those who were asked are emailed, the Slac
   const owner = (await contextForUser(f.db, f.workspaceId, ((await f.pg.query<any>(`select id from core.users where email = 'david@acme-research.com'`)).rows[0] as { id: string }).id))!
   await afterFirstTicket(deps, owner, story.id, false)
   assert.equal((await audit(f, 'locked_permanently')).length, 1)
-  const lockedMail = f.mailer.sent.filter((m) => /are locked/.test(m.subject))
-  assert.deepEqual(lockedMail.map((m) => m.to), ['alex@acme-research.com'], 'the launch owner, once')
+  assert.deepEqual((await kept('launch.requirements_locked')).map((m) => [m.email, m.status]), [['alex@acme-research.com', 'digest']], 'the launch owner, once, in the weekly digest')
   const second = ((await f.pg.query<any>(`select id, key from delivery.stories where spec_id = $1 and kind = 'requirement' order by key offset 1 limit 1`, [f.spec.id])).rows[0]) as { id: string; key: string }
   await f.pg.query(
     `insert into delivery.story_tickets (workspace_id, spec_id, story_id, story_key, jira_key, project, issue_type, summary, priority, simulated) values ($1, $2, $3, $4, 'PLAT-10', 'PLAT', 'Story', 'y', 'High', false)`,
@@ -183,7 +185,7 @@ test('a reopen tells the launch once: those who were asked are emailed, the Slac
   )
   await afterFirstTicket(deps, owner, second.id, false)
   assert.equal((await audit(f, 'locked_permanently')).length, 1, 'a second ticket is not the first')
-  assert.equal(f.mailer.sent.filter((m) => /are locked/.test(m.subject)).length, 1)
+  assert.equal((await kept('launch.requirements_locked')).length, 1, 'told once')
 })
 
 test('the draft banner: any new analysis marks a draft stale, but the warning only appears when the themes actually differ', async () => {

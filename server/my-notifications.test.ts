@@ -15,12 +15,12 @@ declare global {
 }
 const headers = { authorization: 'Bearer s3cret', 'content-type': 'application/json' }
 
-test('a week is the seven days up to and including its Monday; no week, or a bad one, is the last seven days', () => {
+test('a week is the seven days before its Monday (what that Monday\'s email summarised); no week, or a bad one, is the last seven days', () => {
   const now = new Date('2026-12-16T12:00:00Z')
   const w = periodOf('2026-12-14', now)
   assert.equal(w.week, '2026-12-14')
-  assert.equal(w.from.toISOString(), '2026-12-08T00:00:00.000Z')
-  assert.equal(w.to.toISOString(), '2026-12-15T00:00:00.000Z')
+  assert.equal(w.from.toISOString(), '2026-12-07T00:00:00.000Z')
+  assert.equal(w.to.toISOString(), '2026-12-14T00:00:00.000Z')
   for (const bad of [null, 'monday', '2026-13-40']) {
     const p = periodOf(bad, now)
     assert.equal(p.week, null)

@@ -353,7 +353,7 @@ try {
     const zone = document.querySelector('#reminder-zone')
     return tab?.getAttribute('aria-current') === 'page' && box?.checked === true && (zone?.value || '').length > 0 && /6am/.test(document.querySelector('[data-testid="reminder-card"]').innerText)
   }))
-  ok('Notifications has a Launch results card with the emails on', await page.evaluate(() => document.querySelector('[data-testid="launch-results-on"]')?.checked === true))
+  ok('Notifications has the weekly digest on, and requests that need you as always on', await page.evaluate(() => document.querySelector('[data-testid="weekly-on"]')?.checked === true && !!document.querySelector('[data-testid="requests-card"]') && !document.querySelector('[data-testid="launch-results-card"]')))
   await page.click('[data-testid="reminder-now"]')
   await page.waitForSelector('[data-testid="reminder-result"]', { timeout: 8000 })
   ok('"Send me a reminder now" answers plainly when this deployment has no email set up', await page.evaluate(() => document.querySelector('[data-testid="reminder-result"]').dataset.outcome === 'not_configured' && /not set up/i.test(document.querySelector('[data-testid="reminder-result"]').innerText)))

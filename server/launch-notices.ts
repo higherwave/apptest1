@@ -16,7 +16,7 @@ import { answerLabel } from '../shared/launch.mjs'
 import type { Db, Env } from './db.js'
 import { allLaunchIds, launchForSystem, type LaunchDetail, type LaunchStep, type Person } from './launches.js'
 import type { Mailer } from './mailer.js'
-import { LAUNCH_VERDICT, remindersOnlyFor, unsubscribeLink } from './notifications.js'
+import { LAUNCH_VERDICT, remindersOnlyFor, unsubscribeLink, WEEKLY_KINDS } from './notifications.js'
 import { launchSuccess } from './launch-success.js'
 import { RESULT_LABEL, topicsLine, VERDICT_LABEL, type Check } from './closed-loop-verdict.js'
 import { linkCard, reply, settleCards, slackLines, upsertMessage } from './launch-slack.js'
@@ -67,7 +67,7 @@ export async function refreshStatus(deps: Deps, workspaceId: string, launch: Lau
   const card = linkCard({ title: ':bar_chart: Where it stands', line: slackText(standingLine(launch, reopened)), url: `${base}/launches/${launch.id}`, button: 'Open the launch' })
   await upsertMessage(slackOf(deps), workspaceId, launch.id, 'status', 'status', card)
 }
-export type Outcome = 'sent' | 'held' | 'failed' | 'duplicate' | 'skipped'
+export type Outcome = 'sent' | 'held' | 'failed' | 'duplicate' | 'skipped' | 'digest'
 
 export const ESCALATE_ALTERNATE_DAYS = 3
 export const ESCALATE_OWNER_DAYS = 6
@@ -136,17 +136,21 @@ export async function deliver(
   n: { to: Person; kind: string; key: string; payload: Record<string, unknown>; /** False when the person switched this kind of email off: the row is kept (the bell lists it) and nothing is sent. */ emailOn?: boolean; build: (link: string, allReviews: string) => { subject: string; text: string; html: string } },
 ): Promise<Outcome> {
   const { db, env, mailer } = deps
-  const hold = holdReason(env, n.to.email)
+  // Awareness, not an ask: kept for the Monday email (and in the bell at once), never emailed on its own (notifications slice 2).
+  const weekly = WEEKLY_KINDS.has(n.kind)
+  const hold = weekly ? null : holdReason(env, n.to.email)
+  const status = weekly ? 'digest' : n.emailOn === false ? 'skipped' : hold ? 'held' : 'pending'
   const claimed = (
     await db.query(
       `insert into core.notifications (workspace_id, recipient_id, kind, dedupe_key, project_id, payload, status, error) values ($1, $2, $3, $4, $5, $6, $7, $8)
        on conflict (recipient_id, dedupe_key) do update set status = excluded.status, error = excluded.error, payload = excluded.payload
          where core.notifications.status in ('failed', 'held')
        returning id`,
-      [launch.workspaceId, n.to.userId, n.kind, n.key, launch.projectId, JSON.stringify({ launchId: launch.id, ...n.payload }), n.emailOn === false ? 'skipped' : hold ? 'held' : 'pending', n.emailOn === false ? null : hold],
+      [launch.workspaceId, n.to.userId, n.kind, n.key, launch.projectId, JSON.stringify({ launchId: launch.id, ...n.payload }), status, status === 'held' ? hold : null],
     )
   ).rows[0]
   if (!claimed) return 'duplicate'
+  if (weekly) return 'digest'
   if (n.emailOn === false) return 'skipped'
   if (hold) return 'held'
   try {
@@ -179,7 +183,8 @@ async function deliverSteps(
   n: { to: Person; kind: string; items: StepItem[]; payload: Record<string, unknown>; build: (items: StepItem[], link: string, allReviews: string) => { subject: string; text: string; html: string } },
 ): Promise<Outcome> {
   const { db, env, mailer } = deps
-  const hold = holdReason(env, n.to.email)
+  const weekly = WEEKLY_KINDS.has(n.kind)
+  const hold = weekly ? null : holdReason(env, n.to.email)
   const claimed: { id: string; item: StepItem }[] = []
   for (const item of n.items) {
     const row = (
@@ -188,12 +193,13 @@ async function deliverSteps(
          on conflict (recipient_id, dedupe_key) do update set status = excluded.status, error = excluded.error, payload = excluded.payload
            where core.notifications.status in ('failed', 'held')
          returning id`,
-        [launch.workspaceId, n.to.userId, n.kind, item.key, launch.projectId, JSON.stringify({ launchId: launch.id, step: item.step, ...n.payload }), hold ? 'held' : 'pending', hold],
+        [launch.workspaceId, n.to.userId, n.kind, item.key, launch.projectId, JSON.stringify({ launchId: launch.id, step: item.step, ...n.payload }), weekly ? 'digest' : hold ? 'held' : 'pending', hold],
       )
     ).rows[0]
     if (row) claimed.push({ id: row.id, item })
   }
   if (!claimed.length) return 'duplicate'
+  if (weekly) return 'digest'
   if (hold) return 'held'
   try {
     const base = await baseUrlFor(db, env, launch.workspaceId)
@@ -352,11 +358,13 @@ const isoWeek = (d: Date) => {
   return `${t.getUTCFullYear()}-W${Math.ceil(((t.getTime() - start.getTime()) / 86400000 + 1) / 7)}`
 }
 
-export type SweepResult = { sent: number; held: number; failed: number }
+/** `digest`: messages kept for the Monday email instead of sent. */
+export type SweepResult = { sent: number; held: number; failed: number; digest?: number }
 const tally = (r: SweepResult, o: Outcome) => {
   if (o === 'sent') r.sent++
   else if (o === 'held') r.held++
   else if (o === 'failed') r.failed++
+  else if (o === 'digest') r.digest = (r.digest ?? 0) + 1
 }
 
 /** A look is only worth a message while it is fresh: a measure set up long after the point passed is not chased for it. */
@@ -539,7 +547,7 @@ export async function noticeVerdict(deps: Deps, workspaceId: string, launchId: s
           stop: unsubscribeLink(deps.env, allReviews.replace(/\/launches$/, ''), p.userId, LAUNCH_VERDICT),
         }),
     })
-    if (outcome === 'sent' || outcome === 'held' || outcome === 'skipped') told++
+    if (outcome === 'sent' || outcome === 'held' || outcome === 'skipped' || outcome === 'digest') told++
   }
   return told
 }

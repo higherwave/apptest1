@@ -159,7 +159,7 @@ test('a click: someone not connected is told how, a connected non-reviewer is re
   assert.equal(f.rec.views[1].view.blocks[1].optional, true, 'a plain ready does not')
 })
 
-test('submitting the form records the answer as the member, needs a reason where the answer does, updates the card, the status and emails the owner', async () => {
+test('submitting the form records the answer as the member, needs a reason where the answer does, updates the card, the status and tells the owner', async () => {
   const f = await fixture()
   await f.call(f.alex, 'POST', `/launches/${f.launch.id}/request`)
   await oldCards(f)
@@ -180,7 +180,7 @@ test('submitting the form records the answer as the member, needs a reason where
   assert.equal(m.answer.rationale, 'The press page is not ready.')
   assert.ok(f.rec.updates.some((u) => /\*Marketing\*: changes needed, by Sam Patel\./.test(u.text) && !JSON.stringify(u.blocks).includes('"actions"')), 'the card stops offering buttons')
   assert.ok(f.rec.updates.some((u) => /Where it stands/.test(u.text) && /changes needed: Marketing/.test(u.text)), 'and the thread’s status message says it')
-  assert.ok(f.mailer.sent.some((m) => m.to === 'alex@acme-research.com' && /Marketing/.test(m.subject)), 'the owner is emailed, as for an answer given in Signal Flow')
+  assert.ok((await f.pg.query<any>(`select 1 from core.notifications n join core.users u on u.id = n.recipient_id where n.kind = 'launch.answered' and u.email = 'alex@acme-research.com'`)).rows.length === 1, 'the owner is told, as for an answer given in Signal Flow (in their weekly digest)')
   // Someone who may not answer cannot, even with a form in hand.
   const bad = await submit('U_SAM', 'legal', 'ready', '')
   assert.match((await bad.json()).errors.why, /Only Alex Rivera can answer Legal/)

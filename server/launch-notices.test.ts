@@ -69,17 +69,16 @@ test('the launch owner asks the reviewers of the steps still waiting: one email 
   assert.equal((await call(sam, 'POST', `/launches/${launch.id}/request`)).status, 403)
 })
 
-test('an answer is told to the launch owner; the final decision to the owner and every reviewer; nobody is told of their own answer', async () => {
-  const { call, alex, sam, david, mailer, launch } = await launched()
+test('an answer is told to the launch owner (in the weekly digest); the final decision to the owner and every reviewer at once; nobody is told of their own answer', async () => {
+  const { db, call, alex, sam, david, mailer, launch } = await launched()
   await call(alex, 'PUT', `/launches/${launch.id}/steps/legal`, { answer: 'ready' })
   assert.equal(mailer.sent.length, 0, 'the owner answering their own step hears nothing')
   const said = await call(sam, 'PUT', `/launches/${launch.id}/steps/marketing`, { answer: 'changes_needed', rationale: 'The press page is not ready.' })
   assert.equal(said.status, 200)
-  assert.equal(mailer.sent.length, 1)
-  assert.equal(mailer.sent[0].to, 'alex@acme-research.com')
-  assert.equal(mailer.sent[0].subject, 'Signal Flow: Marketing on Spring release: changes needed')
-  assert.match(mailer.sent[0].text, /Why: The press page is not ready\./)
-  mailer.sent.length = 0
+  // An answer is awareness for the owner: kept for their Monday email and bell, not emailed on its own (notifications slice 2).
+  assert.equal(mailer.sent.length, 0)
+  const kept = (await db.query(`select n.status from core.notifications n join core.users u on u.id = n.recipient_id where n.kind = 'launch.answered' and u.email = 'alex@acme-research.com'`)).rows
+  assert.deepEqual(kept.map((r: any) => r.status), ['digest'])
   await call(david, 'PUT', `/launches/${launch.id}/steps/final_decision`, { answer: 'go_with_conditions', rationale: 'Marketing follows.' })
   const told = mailer.sent.map((m) => m.to)
   assert.ok(told.includes('alex@acme-research.com') && told.includes('sam@acme-research.com'), 'the owner and the team')
@@ -137,12 +136,15 @@ test('a step nobody covers is told to the owner once a week, and only after some
   await call(alex, 'POST', `/launches/${launch.id}/request`)
   mailer.sent.length = 0
   const first = await sweepLaunches(deps())
-  assert.equal(first.sent, 1, 'sales and documentation have no reviewer: one email lists both')
-  assert.deepEqual(mailer.sent.map((m) => m.subject), [`Signal Flow: no ${T.approver} for 2 steps on Spring release`])
-  assert.match(mailer.sent[0].text, /Sales, Documentation|Documentation, Sales/)
-  assert.match(mailer.sent[0].text, new RegExp(`Settings, ${T.Approvals}`))
-  assert.equal((await sweepLaunches(deps())).sent, 0, 'once this week')
-  assert.equal((await sweepLaunches(deps(8))).sent >= 1, true, 'and again the next week')
+  // Kept for the owner's Monday email (notifications slice 2): one row per step, no email of its own.
+  assert.equal(first.sent, 0)
+  assert.equal(first.digest, 1, 'sales and documentation have no reviewer: one message lists both')
+  assert.equal(mailer.sent.length, 0)
+  const steps = (await db.query(`select payload->>'step' as step, status from core.notifications where kind = 'launch.approver_missing'`)).rows
+  assert.deepEqual(steps.map((r: any) => r.step).sort(), ['documentation', 'sales'])
+  assert.ok(steps.every((r: any) => r.status === 'digest'))
+  assert.ok(!(await sweepLaunches(deps())).digest, 'once this week')
+  assert.equal(((await sweepLaunches(deps(8))).digest ?? 0) >= 1, true, 'and again the next week')
 })
 
 test('steps that are due together are ONE email per person (an alternate for several steps gets one), and each step is still sent only once', async () => {
@@ -230,6 +232,6 @@ test('the hourly job also sends the launch messages that are due, and says how m
   const run = await owner.request('/api/v1/cron/digest', { headers: { authorization: 'Bearer cron-s3cret' } })
   assert.equal(run.status, 200)
   const body = await run.json()
-  assert.deepEqual(Object.keys(body.launches).sort(), ['failed', 'held', 'sent'])
-  assert.equal(body.launches.sent, 1, 'a step nobody covers: sales and documentation, in one email to the owner')
+  assert.deepEqual(Object.keys(body.launches).sort(), ['digest', 'failed', 'held', 'sent'])
+  assert.equal(body.launches.digest, 1, 'a step nobody covers: sales and documentation, kept for the owner\'s weekly digest')
 })

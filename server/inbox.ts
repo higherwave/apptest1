@@ -18,6 +18,11 @@ export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest', ...A
 
 type Row = { id: string; kind: string; payload: Record<string, any>; created_at: string | Date; read_at: string | Date | null; launch_name: string | null }
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+/** "5 updates in 3 sections", from the counts the weekly email stored. */
+const weeklyDetail = (sections: Record<string, unknown>) => {
+  const counts = Object.values(sections).map(Number).filter((n) => n > 0)
+  return `${plural(counts.reduce((a, n) => a + n, 0), 'update', 'updates')} in ${plural(counts.length, 'section', 'sections')}`
+}
 
 /** The words and the place for one stored message. Pure, so the tests can read every kind. */
 export function describe(kind: string, payload: Record<string, any>, launchName: string | null): { title: string; detail: string | null; path: string } {
@@ -51,7 +56,7 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
       return { title: lines.length === 1 ? lines[0] : `${plural(Array.isArray(payload.items) ? payload.items.length : lines.length || 1, 'alert', 'alerts')} in Pulse`, detail: lines.length > 1 ? lines.join('. ') : null, path: one && first ? `/pulse/topics/${first.topicId}` : '/pulse' }
     }
     // The weekly digest (once only Pulse's); it opens My notifications at the week it covered.
-    case 'pulse.digest': return { title: 'Your weekly digest', detail: typeof payload.added === 'number' ? `${plural(payload.added, 'new signal', 'new signals')}, ${plural(Number(payload.topics ?? 0), 'topic', 'topics')} in Top Priorities` : null, path: typeof payload.week === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.week) ? `/my-notifications?week=${payload.week}` : '/my-notifications' }
+    case 'pulse.digest': return { title: 'Your weekly digest', detail: payload.sections && typeof payload.sections === 'object' ? weeklyDetail(payload.sections) : typeof payload.added === 'number' ? `${plural(payload.added, 'new signal', 'new signals')}, ${plural(Number(payload.topics ?? 0), 'topic', 'topics')} in Top Priorities` : null, path: typeof payload.week === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.week) ? `/my-notifications?week=${payload.week}` : '/my-notifications' }
     // Shared approvals (slice A3b): the payload carries the kind of item, its title and where to answer.
     case 'approval.requested':
     case 'approval.changes_requested':

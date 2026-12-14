@@ -1306,8 +1306,8 @@ paths:
               properties:
                 digestEnabled: { type: boolean }
                 alertsEnabled: { type: boolean, description: 'Pulse alerts.' }
-                weeklyDigestEnabled: { type: boolean, description: 'The weekly Pulse digest.' }
-                launchResultsEnabled: { type: boolean, description: 'Emails when what customers say about a launch changes (the bell lists them either way).' }
+                weeklyDigestEnabled: { type: boolean, description: 'The weekly digest (one Monday email summarising My notifications).' }
+                launchResultsEnabled: { type: boolean, description: 'Kept for older screens: launch results now go in the weekly digest, so this no longer sends anything.' }
                 timeZone: { type: string, description: 'An IANA time zone such as Europe/London.' }
       responses:
         '204': { description: Saved. }
@@ -1416,7 +1416,7 @@ paths:
       operationId: sendSampleDigest
       summary: >
         Sends the signed-in person a sample of the weekly digest as it stands now, marked as a sample, for checking the email and for demos: every section of their
-        My notifications page for the last seven days, summarised. Only for those the digest goes to (owners and members granted access). `outcome`: `sent`,
+        My notifications page for the last seven days, summarised. For anyone signed in (403 for the read-only demo visitor). `outcome`: `sent`,
         `no_topics` (no section has anything in it), `not_configured`, `held` or `failed` (with `error`).
       responses:
         '200':
@@ -7519,8 +7519,8 @@ components:
         email: { type: string, description: 'Where the reminder is sent.' }
         receivesAlerts: { type: boolean, description: 'True for owners and members granted Pulse, while it is on.' }
         alertsEnabled: { type: boolean, description: 'Whether Pulse alert emails are on for this person.' }
-        weeklyDigestEnabled: { type: boolean, description: 'Whether the weekly Pulse digest is on for this person.' }
-        launchResultsEnabled: { type: boolean, description: 'Whether emails about what customers say after a launch are on for this person (on unless switched off).' }
+        weeklyDigestEnabled: { type: boolean, description: 'Whether the weekly digest is on for this person (on unless switched off).' }
+        launchResultsEnabled: { type: boolean, description: 'Kept for older screens; launch results now go in the weekly digest.' }
         receives: { type: boolean, description: 'True for owners and editors.' }
         digestEnabled: { type: boolean }
         timeZone: { type: [string, 'null'] }

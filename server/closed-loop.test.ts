@@ -292,12 +292,10 @@ test('a verdict that moves is told to the owner, the people who sign off and who
   const second = await runClosedLoop({ db: f.db, env, mailer, now: later })
   assert.equal(second.changed, 1)
   assert.ok(second.told >= 1)
-  const mail = mailer.sent.find((m) => /needs attention, from what customers say/.test(m.subject))!
-  assert.ok(mail, 'an email about the move to needs attention (the topic got worse)')
-  assert.match(mail.text, /By topic: Trust worse/)
-  assert.match(mail.text, /tab=success/)
-  assert.match(mail.text, /Stop these emails: https:\/\/app\.example\.test\/api\/v1\/notifications\/unsubscribe\?.*k=launch\.verdict/, 'every verdict email carries a one-click stop link')
-  const rows = (await f.pg.query<any>(`select recipient_id, payload from core.notifications where kind = 'launch.verdict'`)).rows
+  // Awareness, not an ask: kept for each person's Monday email and shown in the bell at once, not emailed on its own (notifications slice 2).
+  assert.equal(mailer.sent.filter((m) => /from what customers say/.test(m.subject)).length, 0, 'no email of its own')
+  const rows = (await f.pg.query<any>(`select recipient_id, payload, status from core.notifications where kind = 'launch.verdict'`)).rows
+  assert.ok(rows.every((r: any) => r.status === 'digest'))
   assert.equal(rows.length, second.told)
   assert.equal(rows[0].payload.verdict, 'worse')
   assert.equal(rows[0].payload.previous, 'improving')
@@ -340,7 +338,7 @@ test('a person who switched launch results off gets no email about a verdict, bu
   assert.ok(second.told >= 1, 'they are still told, in the bell')
   assert.equal(mailer.sent.filter((m) => /customers say/.test(m.subject)).length, 0, 'but no email goes out')
   const rows = (await f.pg.query<any>(`select status from core.notifications where kind = 'launch.verdict'`)).rows
-  assert.ok(rows.length >= 1 && rows.every((r) => r.status === 'skipped'))
+  assert.ok(rows.length >= 1 && rows.every((r) => r.status === 'digest'), 'kept for the weekly digest')
   const bell = await (await f.call(f.owner, 'GET', '/notifications')).json()
   assert.ok(bell.items.some((i: any) => i.kind === 'launch.verdict'))
   // The stop link: switches it off for the person it names, only with a valid token.

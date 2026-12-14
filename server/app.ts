@@ -2836,10 +2836,10 @@ export function createApp(options: AppOptions = {}) {
     return c.json(await sendTestAlert({ db: getDb(), env, mailer }, { workspaceId: ctx.workspaceId, userId: ctx.userId, email: ctx.email, name: ctx.displayName ?? ctx.email.split('@')[0] }))
   })
 
-  // "Send me a sample digest": the weekly digest as it stands now, to the caller. Same audience as the alerts.
+  // "Send me a sample digest": the weekly digest as it stands now, to the caller. Everyone signed in gets the weekly digest (notifications slice 2).
   app.post('/notifications/pulse-digest/test', withContext, async (c) => {
     const ctx = c.get('ctx')
-    if (!(await receivesAlerts(getDb(), { workspaceId: ctx.workspaceId, userId: ctx.userId, role: ctx.role, external: !!ctx.external }))) throw new ApiError(403, 'forbidden', 'The digest goes to owners and to people granted Pulse.')
+    if (ctx.anonymous || ctx.via === 'open') throw new ApiError(403, 'forbidden', 'Sign in to be sent a sample of your weekly digest.')
     c.header('Cache-Control', 'no-store')
     return c.json(await sendSampleDigest({ db: getDb(), env, mailer }, ctx))
   })

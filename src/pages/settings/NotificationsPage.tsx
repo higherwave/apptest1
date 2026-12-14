@@ -38,6 +38,27 @@ export function NotificationsPage({ standalone = false }: { /** Opened from the 
     <div className={styles.page}>
       {p && (
         <>
+            <section className={styles.card} aria-label="Weekly digest" data-testid="weekly-card">
+              <h2 className={styles.head}>Weekly digest</h2>
+              <p className={styles.text}>
+                Every Monday between 6am and 6pm your time, we email {p.email} one short summary of your week, with a link to <Link to="/my-notifications">My notifications</Link> for the detail: your launches, what customers say since a launch, what is due, releases you approve, customer topics if you have Pulse, and the design system. Each message also reaches the bell as it happens. A week with nothing in it sends nothing.
+              </p>
+              <Checkbox id="weekly-on" data-testid="weekly-on" labelText="Email me the weekly digest" checked={p.weeklyDigestEnabled} onChange={(_, { checked }) => save.mutate({ weeklyDigestEnabled: checked })} />
+              <div>
+                <Button kind="tertiary" size="md" data-testid="digest-now" disabled={sampleDigest.isPending} onClick={() => sampleDigest.mutate()}>
+                  {sampleDigest.isPending ? 'Sending…' : 'Send me a sample digest'}
+                </Button>
+              </div>
+              {sampleDigest.data && <InlineNotification hideCloseButton lowContrast data-testid="digest-result" data-outcome={sampleDigest.data.outcome} {...DIGEST_MESSAGE[sampleDigest.data.outcome]} />}
+              {sampleDigest.data?.error && <p className={styles.detail}>What the email service said: {sampleDigest.data.error}</p>}
+              {sampleDigest.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Something went wrong" subtitle="The request did not go through." />}
+            </section>
+          <section className={styles.card} aria-label="Requests that need you" data-testid="requests-card">
+            <h2 className={styles.head}>Requests that need you</h2>
+            <p className={styles.text}>
+              When someone is waiting on you, we email {p.email} at once, and Slack too if you linked it: an answer asked for or asked again, a final decision ready for you, a request that has waited, cover for someone who is away, changes requested on your design system version, and the final launch decision. These are always on, since a release waits until you answer.
+            </p>
+          </section>
           {p.receives && (
           <section className={styles.card} aria-label="Daily reminder" data-testid="reminder-card">
             <h2 className={styles.head}>Daily reminder</h2>
@@ -59,13 +80,6 @@ export function NotificationsPage({ standalone = false }: { /** Opened from the 
             />
           </section>
           )}
-          <section className={styles.card} aria-label="Launch results" data-testid="launch-results-card">
-            <h2 className={styles.head}>Launch results</h2>
-            <p className={styles.text}>
-              When what customers say about a launch moves (improving, no change, worse), we email {p.email} if you own the launch, cover one of its steps or started it from a Pulse topic. Each email has the verdict and the reason, with a link to the launch. The bell lists it whether or not you get the email.
-            </p>
-            <Checkbox id="launch-results-on" data-testid="launch-results-on" labelText="Email me when what customers say about a launch changes" checked={p.launchResultsEnabled} onChange={(_, { checked }) => save.mutate({ launchResultsEnabled: checked })} />
-          </section>
           {p.receivesAlerts && (
             <section className={styles.card} aria-label="Pulse alerts" data-testid="alerts-card">
               <h2 className={styles.head}>Pulse alerts</h2>
@@ -81,23 +95,6 @@ export function NotificationsPage({ standalone = false }: { /** Opened from the 
               {testAlert.data && <InlineNotification hideCloseButton lowContrast data-testid="alert-result" data-outcome={testAlert.data.outcome} {...ALERT_MESSAGE[testAlert.data.outcome]} />}
               {testAlert.data?.error && <p className={styles.detail}>What the email service said: {testAlert.data.error}</p>}
               {testAlert.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Something went wrong" subtitle="The request did not go through." />}
-            </section>
-          )}
-          {p.receivesAlerts && (
-            <section className={styles.card} aria-label="Weekly digest" data-testid="weekly-card">
-              <h2 className={styles.head}>Weekly digest</h2>
-              <p className={styles.text}>
-                Every Monday between 6am and 6pm your time, we email {p.email} a short summary of your week, with a link to <Link to="/my-notifications">My notifications</Link> for the detail. Today it has Customer topics: the Top Priorities with how far each moved, new topics, topics that left the top, and how many signals were added. Your launches and the other sections join it soon; the sample already shows them. A week where nothing moved sends nothing.
-              </p>
-              <Checkbox id="weekly-on" data-testid="weekly-on" labelText="Email me the weekly digest" checked={p.weeklyDigestEnabled} onChange={(_, { checked }) => save.mutate({ weeklyDigestEnabled: checked })} />
-              <div>
-                <Button kind="tertiary" size="md" data-testid="digest-now" disabled={sampleDigest.isPending} onClick={() => sampleDigest.mutate()}>
-                  {sampleDigest.isPending ? 'Sending…' : 'Send me a sample digest'}
-                </Button>
-              </div>
-              {sampleDigest.data && <InlineNotification hideCloseButton lowContrast data-testid="digest-result" data-outcome={sampleDigest.data.outcome} {...DIGEST_MESSAGE[sampleDigest.data.outcome]} />}
-              {sampleDigest.data?.error && <p className={styles.detail}>What the email service said: {sampleDigest.data.error}</p>}
-              {sampleDigest.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Something went wrong" subtitle="The request did not go through." />}
             </section>
           )}
           {p.receives && (

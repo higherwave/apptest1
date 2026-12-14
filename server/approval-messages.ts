@@ -9,6 +9,7 @@ import type { Db, Env } from './db.js'
 import type { Mailer } from './mailer.js'
 import { baseUrlFor } from './workspace-urls.js'
 import { holdReason } from './launch-notices.js'
+import { WEEKLY_KINDS } from './notifications.js'
 import { approvalMessagesDue, kindsWithMessages, type DueMessage } from './approvals.js'
 import { linkCard } from './launch-slack.js'
 import { slackText, type SlackClient } from './slack.js'
@@ -55,12 +56,14 @@ export async function sendApprovalMessages(deps: MessageDeps, workspaceId: strin
   return result
 }
 
-async function deliverOne(deps: MessageDeps, workspaceId: string, m: DueMessage): Promise<'sent' | 'held' | 'failed' | 'duplicate' | 'gone'> {
+async function deliverOne(deps: MessageDeps, workspaceId: string, m: DueMessage): Promise<'sent' | 'held' | 'failed' | 'duplicate' | 'gone' | 'digest'> {
   const { db, env, mailer } = deps
   // Only someone still in the workspace is told.
   const to = (await db.query(`select u.email, u.display_name from core.users u join core.memberships m on m.user_id = u.id and m.workspace_id = $1 where u.id = $2`, [workspaceId, m.to])).rows[0]
   if (!to) return 'gone'
-  const hold = holdReason(env, to.email)
+  // A decision on a design system version is awareness: kept for the Monday email and the bell, not emailed or sent to Slack on its own (notifications slice 2).
+  const weekly = WEEKLY_KINDS.has(m.kind)
+  const hold = weekly ? null : holdReason(env, to.email)
   let claimed: { id: string } | undefined
   try {
     claimed = (
@@ -69,10 +72,11 @@ async function deliverOne(deps: MessageDeps, workspaceId: string, m: DueMessage)
          on conflict (recipient_id, dedupe_key) do update set status = excluded.status, error = excluded.error, payload = excluded.payload
            where core.notifications.status in ('failed', 'held')
          returning id`,
-        [workspaceId, m.to, m.kind, m.key, JSON.stringify(m.payload), hold ? 'held' : 'pending', hold],
+        [workspaceId, m.to, m.kind, m.key, JSON.stringify(m.payload), weekly ? 'digest' : hold ? 'held' : 'pending', hold],
       )
     ).rows[0] as { id: string } | undefined
     if (!claimed) return 'duplicate'
+    if (weekly) return 'digest'
     if (hold) return 'held'
     const base = await baseUrlFor(db, env, workspaceId)
     if (!base) throw new Error('APP_URL or BETTER_AUTH_URL is needed to build the links in the email.')

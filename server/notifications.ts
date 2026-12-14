@@ -87,6 +87,12 @@ export const validTimeZone = (tz: string): boolean => localParts(new Date(), tz)
 // A link in the email turns the reminder off without signing in. It is signed with the sign-in secret, so only this app can make one.
 export const PULSE_ALERT = 'pulse.alert'
 export const PULSE_DIGEST = 'pulse.digest'
+/**
+ * The awareness messages (notifications slice 2): stored at once, so the bell shows them, with status 'digest', and summarised in the Monday email instead of
+ * emailed one by one. Asks stay immediate (an answer requested or reopened, ready for sign-off, escalations, cover for someone away, changes requested), and
+ * so does the final launch decision.
+ */
+export const WEEKLY_KINDS = new Set(['launch.answered', 'launch.storyboard', 'launch.requirements_reopened', 'launch.requirements_locked', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'approval.decided'])
 /** The kinds a one-click link can switch off. The daily reminder's links carry no kind, so every link already sent keeps working. */
 /** What customers say about a launch moved (the closed loop's verdict). Everyone a launch tells gets it unless they switch it off; the bell still lists it. */
 export const LAUNCH_VERDICT = 'launch.verdict'

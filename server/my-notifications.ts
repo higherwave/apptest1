@@ -56,12 +56,12 @@ const isDate = (s: string | undefined | null): s is string => !!s && /^\d{4}-\d{
 const dayOf = (d: Date) => d.toISOString().slice(0, 10)
 
 /**
- * The time a page covers. With a week (the Monday a digest went out), the seven days up to and including that Monday, so a link in an older email opens
- * that week; without one, the last seven days.
+ * The time a page covers. With a week (the Monday a digest went out), the seven days before that Monday, which is what that email summarised, so a link in an older
+ * email opens that week (what happens on the Monday itself goes in the next one); without one, the last seven days.
  */
 export function periodOf(week: string | null | undefined, now: Date): { week: string | null; from: Date; to: Date } {
   if (isDate(week)) {
-    const end = new Date(Date.parse(`${week}T00:00:00Z`) + DAY)
+    const end = new Date(Date.parse(`${week}T00:00:00Z`))
     return { week, from: new Date(end.getTime() - 7 * DAY), to: end }
   }
   return { week: null, from: new Date(now.getTime() - 7 * DAY), to: now }
@@ -86,7 +86,7 @@ export function topicsSection(d: Digest, since: string | null, alerts: MyItem[] 
 
 type Weeks = Record<string, Snapshot>
 /** The comparison the Customer topics section shows: for a past week, that Monday's snapshot against the one before; for now, the latest snapshot against today. */
-async function topicsFor(db: Queryable, ctx: RequestContext, period: { week: string | null }, now: Date): Promise<{ digest: Digest; since: string | null } | null> {
+async function topicsFor(db: Queryable, ctx: RequestContext, period: { week: string | null }, now: Date, onlyChanges = false): Promise<{ digest: Digest; since: string | null } | null> {
   const topics = (await listTopics(db, ctx, now)).topics
   if (!topics.length) return null
   const current = snapshotOf(topics)
@@ -94,11 +94,15 @@ async function topicsFor(db: Queryable, ctx: RequestContext, period: { week: str
   const still = (s: Snapshot): Digest => ({ top: Object.entries(s.topics).filter(([, t]) => t.top).sort((a, b) => a[1].rank - b[1].rank).map(([id, t]) => ({ id, title: t.title, rank: t.rank, signals: t.signals, moved: 0 as const })), isNew: [], left: [], added: 0 })
   if (period.week && weeks[period.week]) {
     const earlier = Object.keys(weeks).filter((k) => k < period.week!).sort().pop()
-    return { digest: (earlier && compare(weeks[earlier], weeks[period.week])) || still(weeks[period.week]), since: earlier ?? null }
+    const moved = earlier ? compare(weeks[earlier], weeks[period.week]) : null
+    if (!moved && onlyChanges) return null
+    return { digest: moved || still(weeks[period.week]), since: earlier ?? null }
   }
   const earlier = Object.keys(weeks).filter((k) => k <= dayOf(now)).sort().pop()
+  const moved = earlier ? compare(weeks[earlier], current) : null
+  if (!moved && onlyChanges) return null
   // Nothing moved (or nothing to compare with): where the top stands now, every line "no change".
-  return { digest: (earlier && compare(weeks[earlier], current)) || still(current), since: earlier ?? null }
+  return { digest: moved || still(current), since: earlier ?? null }
 }
 
 type Row = { id: string; kind: string; payload: Record<string, any>; created_at: string | Date; launch_name: string | null }
@@ -127,8 +131,11 @@ async function launchStates(db: Queryable, ids: string[]): Promise<Map<string, {
   return out
 }
 
-/** The page: this person's sections for a week (or the last seven days). Only what they would have been told, and Customer topics only for those Pulse is given to. */
-export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?: string | null; now?: Date } = {}): Promise<MyNotifications> {
+/**
+ * The page: this person's sections for a week (or the last seven days). Only what they would have been told, and Customer topics only for those Pulse is given to.
+ * `forEmail`: what the Monday email needs: no standing lists it does not carry yet (Waiting on you, Your open work), and Customer topics only when something moved.
+ */
+export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?: string | null; now?: Date; forEmail?: boolean } = {}): Promise<MyNotifications> {
   const now = opts.now ?? new Date()
   const period = periodOf(opts.week, now)
   const sections = new Map<SectionKey, MySection>()
@@ -139,7 +146,7 @@ export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?
   }
 
   // Waiting on you: what is open now, oldest first.
-  for (const w of await approvalsWaitingOn(db, ctx)) {
+  for (const w of opts.forEmail ? [] : await approvalsWaitingOn(db, ctx)) {
     add('waiting', { id: `${w.requestId}:${w.stageKey}`, title: w.title, detail: `${w.subjectLabel}, ${w.stageName}: ${w.role === 'approver' ? T.approver : T.backup}${w.covering ? ', covering while away' : ''}${w.reopened ? ', asked again' : ''}`, path: w.path ?? '/', at: w.askedAt, state: 'Waiting' })
   }
 
@@ -169,7 +176,7 @@ export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?
   }
 
   if (pulse) {
-    const t = await topicsFor(db, ctx, period, now).catch((err) => {
+    const t = await topicsFor(db, ctx, period, now, opts.forEmail).catch((err) => {
       console.error('my notifications: topics failed', err instanceof Error ? err.message : err)
       return null
     })
@@ -178,7 +185,7 @@ export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?
   }
 
   // Your open work: projects of the teams they edit with a step still to do.
-  if (!ctx.external && ['owner', 'editor'].includes(ctx.role)) {
+  if (!opts.forEmail && !ctx.external && ['owner', 'editor'].includes(ctx.role)) {
     const editing = new Set((await db.query(`select team_id from core.team_memberships where user_id = $1 and workspace_id = $2 and role in ('owner', 'editor')`, [ctx.userId, ctx.workspaceId])).rows.map((r) => r.team_id as string))
     for (const i of await openItems(db, ctx.workspaceId)) if (i.teamId && editing.has(i.teamId)) add('openWork', { id: `open:${i.projectId}`, title: i.name, detail: i.text, path: i.path, at: null, state: null })
   }

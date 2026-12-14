@@ -94,8 +94,11 @@ test('a request from asking to approved: each person is told once, when their st
   assert.deepEqual(await f.send(id), { sent: 0, held: 0, failed: 0 })
   await decideApproval(f.db, f.cy, id, 'engineering', { outcome: 'approve', reason: '' })
   await f.send(id)
-  assert.equal(f.mails().at(-1), 'olivia: Signal Flow: Design system version "2.4" was approved')
-  assert.equal(f.mailer.sent.length, 6)
+  // The result is awareness: kept for Olivia's Monday email and her bell, not emailed on its own (notifications slice 2).
+  assert.equal(f.mails().at(-1), 'cy: Signal Flow: Design system version "2.4" needs your answer')
+  assert.equal(f.mailer.sent.length, 5)
+  assert.equal((await f.root.query(`select status from core.notifications where kind = 'approval.decided' and recipient_id = $1`, [f.owner.userId])).rows[0]?.status, 'digest')
+  assert.ok((await listInbox(f.db, f.owner.userId)).items.some((i) => /was approved|: approved/.test(i.title)))
 })
 
 test(`${T.a('backup')} covering for an away ${T.approver} is asked; a placeholder address is held, not sent; a withdrawn request and Launch get nothing from the service`, async () => {

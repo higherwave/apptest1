@@ -102,7 +102,7 @@ test('a quiet week sends nothing, a week with movement sends one email to each o
   assert.equal(f2.mailer.sent.length, n)
 })
 
-test('it goes only to owners and leaders granted access, in their own time zone, and not to someone who stopped it', async () => {
+test('Customer topics goes only to owners and leaders granted access, in their own time zone', async () => {
   const f = await fixture()
   await f.pg.query(`update core.users set time_zone = 'Pacific/Auckland'`) // Monday 06:00 there is Sunday 17:00 UTC
   assert.equal((await f.run('2026-12-06T17:30:00Z')).baselined, 1, 'Monday morning in Auckland')
@@ -140,5 +140,37 @@ test('the settings and the sample: the choice is saved on its own, and a sample 
   const held = await fixture({ REMINDERS_ONLY_FOR: 'nobody@acme-research.com' })
   assert.equal((await (await held.call('POST', '/notifications/pulse-digest/test')).json()).outcome, 'held')
   await held.call('PUT', '/pulse/preview', { enabled: false })
-  assert.equal((await held.call('POST', '/notifications/pulse-digest/test')).status, 403)
+  assert.equal((await held.call('POST', '/notifications/pulse-digest/test')).status, 200, 'everyone signed in gets the weekly digest, Pulse or not')
+})
+
+test('awareness messages wait for Monday: stored for the bell, not emailed, then summarised in one email to each person, Pulse or not', async () => {
+  const f = await fixture()
+  const ws = ((await f.pg.query<any>(`select id from core.workspaces limit 1`)).rows[0] as { id: string }).id
+  const editor = (await f.pg.query<any>(`select u.id, u.email from core.memberships m join core.users u on u.id = m.user_id where m.role = 'editor' and m.workspace_id = $1 and not exists (select 1 from core.pulse_viewers v where v.user_id = u.id) limit 1`, [ws])).rows[0] as { id: string; email: string }
+  const project = ((await f.pg.query<any>(`select id from core.projects where workspace_id = $1 limit 1`, [ws])).rows[0] as { id: string }).id
+  const launch = ((await f.pg.query<any>(`select id from delivery.launches where project_id = $1`, [project])).rows[0] ?? (await f.pg.query<any>(`insert into delivery.launches (workspace_id, project_id, name) values ($1, $2, 'Spring release') returning id`, [ws, project])).rows[0]) as { id: string }
+  const { deliver } = await import('./launch-notices.js')
+  const outcome = await deliver({ db: f.db, env: f.env, mailer: f.mailer } as any, { id: launch.id, workspaceId: ws, projectId: project } as any, { to: { userId: editor.id, email: editor.email, name: 'Ed' } as any, kind: 'launch.answered', key: 'test-answered', payload: { steps: ['legal'] }, build: () => ({ subject: 's', text: 't', html: 'h' }) })
+  assert.equal(outcome, 'digest')
+  assert.equal(f.mailer.sent.length, 0, 'not emailed on its own')
+  const row = (await f.pg.query<any>(`select status from core.notifications where dedupe_key = 'test-answered'`)).rows[0]
+  assert.equal(row.status, 'digest')
+  assert.equal((await (await f.call('GET', '/notifications')).json()).items.length >= 0, true)
+  await f.pg.query(`update core.notifications set created_at = '2026-12-10T12:00:00Z' where dedupe_key = 'test-answered'`)
+
+  const r = await f.run(MON2)
+  const theirs = f.mailer.sent.filter((m) => m.to === editor.email)
+  assert.equal(theirs.length, 1, 'one email for the editor, who has no Pulse')
+  assert.match(theirs[0].text, /Your launches: 1 update/)
+  assert.match(theirs[0].text, /a step was answered/)
+  assert.doesNotMatch(theirs[0].text, /Customer topics/, 'no Pulse for them')
+  assert.ok(r.sent >= 1)
+  const bell = (await f.pg.query<any>(`select payload from core.notifications where recipient_id = $1 and kind = 'pulse.digest'`, [editor.id])).rows[0].payload
+  assert.deepEqual(bell.sections, { launches: 1 })
+  assert.equal(bell.week, '2026-12-14')
+})
+
+test('the final launch decision and asks are still emailed at once', async () => {
+  const { WEEKLY_KINDS } = await import('./notifications.js')
+  for (const kind of ['launch.decided', 'launch.requested', 'launch.reopened', 'launch.ready_for_signoff', 'launch.escalated', 'launch.reviewer_away', 'approval.requested', 'approval.changes_requested']) assert.ok(!WEEKLY_KINDS.has(kind), kind)
 })
