@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { addDays, type SignalRow } from './closed-loop.js'
-import { readTopic, rollUp, type Direction, type VerdictConfidence, type WatchLike } from './topic-verdicts.js'
+import { readTopic, rollUp, themeStatusFromTopics, type Direction, type VerdictConfidence, type WatchLike } from './topic-verdicts.js'
 import { changedFrom, provenByTopics, worthTelling } from './closed-loop-verdict.js'
 
 // A launch on GO addressed topics a and b. Before it, each was raised 12 times in the 60 days by three accounts (one every five days).
@@ -93,4 +93,11 @@ test('a case study needs every topic better and confirmed; a launch without a ro
   assert.equal(provenByTopics({ result: 'worked', topics: [{ direction: 'better', confidence: 'early' }] }), false, 'an early signal is not yet a case study')
   assert.equal(provenByTopics({ result: 'worked', topics: [{ direction: 'better', confidence: 'confirmed' }] }), true)
   assert.equal(provenByTopics({ result: 'watching', topics: [{ direction: 'better', confidence: 'confirmed' }] }), false)
+})
+
+test('a theme takes the verdict of the watched topics it covers; none watched leaves it to its measures', () => {
+  assert.equal(themeStatusFromTopics([]), null)
+  assert.equal(themeStatusFromTopics([{ direction: 'better', confidence: 'early' }]), 'worked')
+  assert.equal(themeStatusFromTopics([{ direction: 'better', confidence: 'early' }, { direction: 'worse', confidence: 'early' }]), 'needs_attention')
+  assert.equal(themeStatusFromTopics([{ direction: 'unclear', confidence: 'too_early' }]), 'too_early', 'still watching reads as too early')
 })

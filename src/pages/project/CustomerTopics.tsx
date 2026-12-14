@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { friendlyMessage, type TopicLinks } from '../../api/client'
 import { useSetTopicLink, useTopicLinks } from '../../api/hooks'
 import styles from './CustomerTopics.module.scss'
-import { knowsMore, projectStatus, reasonText, splitLinks } from './topicCard'
+import { knowsMore, projectStatus, readingTag, readingText, reasonText, splitLinks } from './topicCard'
 import { PeekLink } from '../../peek/PeekLink'
 
 type Link = TopicLinks['links'][number]
@@ -97,6 +97,15 @@ export function CustomerTopics({ projectId, canEdit }: { projectId: string; canE
                 </p>
                 {knownLine(l)}
               </div>
+              {(() => {
+                // The topic's verdict now, the same one Pulse shows (the shared verdict), when a launch is watching it.
+                const r = known.get(l.topicId)?.reading
+                return r ? (
+                  <Tag size="sm" type={readingTag(r)} data-testid={`customer-topic-reading-${l.topicId}`} data-direction={r.direction}>
+                    {readingText(r)}
+                  </Tag>
+                ) : null
+              })()}
               <Tag size="sm" type="green">Linked</Tag>
               {l.afterLaunch && <Tag size="sm" type="outline" data-testid={`customer-topic-late-${l.topicId}`}>Added after launch</Tag>}
               {editable && (

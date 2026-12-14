@@ -92,10 +92,7 @@ export async function topicReadings(db: Queryable, workspaceId: string, watches:
  * Run from the hourly closed loop. Returns how many topics were recorded.
  */
 export async function recordTopicVerdicts(db: Queryable, workspaceId: string, today: string): Promise<number> {
-  const watches = (
-    await db.query(`select launch_id, topics, to_char(started_on, 'YYYY-MM-DD') as started_on, scope, words, rollout from delivery.launch_watches where workspace_id = $1`, [workspaceId])
-  ).rows
-  const readings = await topicReadings(db, workspaceId, watches.map((w) => ({ launchId: w.launch_id, startedOn: w.started_on, topics: w.topics ?? [], scope: w.scope ?? 'topic', words: w.words ?? [], rollout: Array.isArray(w.rollout) ? w.rollout : null })), today)
+  const readings = await currentTopicVerdicts(db, workspaceId, today)
   for (const [topicId, r] of readings) {
     await db.query(
       `insert into core.topic_verdict_days (workspace_id, topic_id, launch_id, on_day, direction, confidence, status, disagree, sources)
@@ -138,4 +135,22 @@ export async function launchTopics(db: Queryable, workspaceId: string, watch: Wa
     const x = readTopic(rows, watch, t.id, today, r)
     return { id: t.id, title: t.title, direction: x.direction, confidence: x.confidence, status: x.status, reason: x.reason, disagree: x.disagree }
   })
+}
+
+/**
+ * Every watched topic's verdict now: the one reading Pulse, the Customer topics card and Platform Insights all show (step 2 slice 3), so the apps cannot disagree.
+ * A topic watched by more than one launch is read for the latest. No watches: an empty map, and no signals are read.
+ */
+export async function currentTopicVerdicts(db: Queryable, workspaceId: string, today: string): Promise<Map<string, TopicReading & { launchId: string }>> {
+  const watches = (
+    await db.query(`select launch_id, topics, to_char(started_on, 'YYYY-MM-DD') as started_on, scope, words, rollout from delivery.launch_watches where workspace_id = $1`, [workspaceId])
+  ).rows
+  return topicReadings(db, workspaceId, watches.map((w) => ({ launchId: w.launch_id, startedOn: w.started_on, topics: w.topics ?? [], scope: w.scope ?? 'topic', words: w.words ?? [], rollout: Array.isArray(w.rollout) ? w.rollout : null })), today)
+}
+
+/** What a theme's status becomes from the topics it covers that are being watched: worked, needs attention, or (still watching) too early. Null when none is watched. Pure. */
+export function themeStatusFromTopics(readings: Pick<TopicReading, 'direction' | 'confidence'>[]): 'worked' | 'needs_attention' | 'too_early' | null {
+  if (!readings.length) return null
+  const r = rollUp(readings)
+  return r === 'watching' ? 'too_early' : r
 }

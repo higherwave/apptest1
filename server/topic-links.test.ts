@@ -340,6 +340,16 @@ test('a topic shows every project linked to it and how far each has come, launch
   const after = await lifecycle()
   assert.deepEqual([after[0].stage, after[0].goOn, after[0].launchName], ['launched', new Date().toISOString().slice(0, 10), 'Health score release'])
   assert.ok(after[0].verdict, 'what customers say is on the topic')
+  assert.ok(['worked', 'needs_attention', 'watching'].includes(after[0].verdict), `the launch's result rolled up from its topics, not the launch-level verdict: ${after[0].verdict}`)
+  // The shared verdict on the Customer topics card: the topic's reading now, the same one Pulse shows.
+  const card = await f.get()
+  const reading = card.known.find((x: any) => x.topicId === f.strong)?.reading
+  assert.ok(reading && ['better', 'unchanged', 'worse', 'unclear'].includes(reading.direction) && ['too_early', 'early', 'confirmed'].includes(reading.confidence), JSON.stringify(reading))
+  const pulse = (await (await f.call(f.owner, 'GET', '/pulse/topics')).json()).topics.find((t: any) => t.id === f.strong)
+  assert.deepEqual([reading.direction, reading.confidence], [pulse.addressed.direction, pulse.addressed.confidence], 'the card and Pulse say the same')
+  // Platform Insights reads the same verdicts for the themes that cover the topic (here, against the real tables).
+  const { themeStatusesFromTopics } = await import('./theme-verdicts.js')
+  assert.ok((await themeStatusesFromTopics(f.wdb, f.ws, new Date().toISOString().slice(0, 10))) instanceof Map)
   // A weak suggestion is listed, marked as not counted.
   const weakLife = await (await f.call(f.owner, 'GET', `/pulse/topics/${f.weak}`)).json()
   assert.deepEqual(weakLife.lifecycle.map((e: any) => [e.projectId, e.counts]), [[f.project, false]])

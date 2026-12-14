@@ -5,6 +5,7 @@ import { applyAreaRule, MAX_THEMES_PER_CALL, type Placement } from './ai-matchin
 import type { Db, Queryable } from './db.js'
 import { buildCaseStudyPrompt } from './case-briefs.js'
 import { requirementResults } from './launch-measures.js'
+import { themeStatusesFromTopics } from './theme-verdicts.js'
 import { insertMany } from './sql.js'
 import { originOf, type Origin } from './origin.js'
 
@@ -314,6 +315,16 @@ export async function getThemesOverview(db: Queryable, workspaceId: string, visi
       matches, priority: null, rationale: (t.rationale ?? null) as string | null, aliases: aliasRows.rows.filter((a) => a.platform_theme_id === t.id).map((a) => a.alias as string),
     }
   })
+  // The shared verdict: a theme that covers customer topics a launch is watching takes their verdict (server/theme-verdicts.ts); the rest keep what their measures say.
+  // A failure here never fails the page: the themes keep their measures' status.
+  const fromTopics = await themeStatusesFromTopics(db, workspaceId, new Date().toISOString().slice(0, 10)).catch((err) => {
+    console.error('theme verdicts not read', err instanceof Error ? err.message : err)
+    return new Map<string, ThemeStatus>()
+  })
+  for (const t of everyTheme) {
+    const s = fromTopics.get(t.id)
+    if (s) Object.assign(t, { status: s, opportunity: false })
+  }
   // A caller who sees only some teams sees only the themes those teams' research raised, not the names of the rest.
   const themes = visible == null ? everyTheme : everyTheme.filter((t) => t.sources.length > 0)
   // Suggested roadmap order: how widely it was raised (people and projects), weighed by what became of it. Delights are not ranked.

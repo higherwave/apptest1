@@ -14,6 +14,7 @@ import { RecommendationStrip } from './RecommendationStrip'
 import { PriorityNote, RecentMerges, type Curation } from './ThemeCuration'
 import { RecommendationBlock, WhereFromBlock } from './ThemeBlocks'
 import { ORIGIN_LABEL, STATUS, teamConversations } from './labels'
+import { readingText } from '../project/topicCard'
 import styles from './InsightThemesView.module.scss'
 
 export type InsightThemesViewProps = {
@@ -196,7 +197,8 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
                                 {heard.map((p, i) => (
                                   <span key={p.id}>
                                     {i > 0 && ', '}
-                                    <PeekLink target={{ kind: 'topic', id: p.id }}>{p.title}</PeekLink> ({p.signals} {p.signals === 1 ? 'signal' : 'signals'})
+                                    <PeekLink target={{ kind: 'topic', id: p.id }}>{p.title}</PeekLink> ({p.signals} {p.signals === 1 ? 'signal' : 'signals'}
+                                    {p.addressed ? <span data-testid={`heard-reading-${p.id}`}>, {readingText(p.addressed).toLowerCase()}</span> : null})
                                   </span>
                                 ))}
                               </p>

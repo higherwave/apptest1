@@ -17,7 +17,8 @@ type Known = TopicLinks['known'][number]
 type KnownProject = Known['projects'][number]
 
 const STAGE: Record<KnownProject['stage'], string> = { research: 'researching', requirements: 'requirements published', launch: 'preparing launch', launched: 'launched' }
-const VERDICT: Record<string, string> = { improving: 'improving', no_change: 'no change yet', worse: 'worse', too_early: 'too early to tell', not_enough_signal: 'not enough signal yet' }
+// A launch's result rolled up from its topics (the shared verdict), or on a check made before the roll-up, the launch-level verdict.
+const VERDICT: Record<string, string> = { worked: 'worked', needs_attention: 'needs attention', watching: 'still watching', improving: 'improving', no_change: 'no change yet', worse: 'worse', too_early: 'too early to tell', not_enough_signal: 'not enough signal yet' }
 
 /** How far another project on the topic has come, in a few words: "launched, improving", "researching". */
 export const projectStatus = (p: Pick<KnownProject, 'stage' | 'verdict'>) => (p.stage === 'launched' && p.verdict && VERDICT[p.verdict] ? `launched, ${VERDICT[p.verdict]}` : STAGE[p.stage])
@@ -30,3 +31,12 @@ export const knowsMore = (k: Known | undefined) => !!k && (k.accounts > 0 || k.p
  * model's one-line reason is shown as it is.
  */
 export const reasonText = (l: Pick<TopicLinks['links'][number], 'reason'>): string | null => (!l.reason ? null : /^Shares /.test(l.reason) ? 'Uses the same words as this project' : l.reason)
+
+type Reading = NonNullable<Known['reading']>
+const DIRECTION: Record<Reading['direction'], string> = { better: 'Better', unchanged: 'Still raised', worse: 'Worse', unclear: 'Too little said yet' }
+const CONFIDENCE: Record<Reading['confidence'], string> = { too_early: 'too early', early: 'early signal', confirmed: 'confirmed' }
+/** The topic's verdict now, the same one Pulse shows: "Better, early signal". */
+export const readingText = (r: Reading) => `${DIRECTION[r.direction]}, ${CONFIDENCE[r.confidence]}`
+/** The tag colour for a reading: green when better, red when worse or still raised once confirmed, otherwise outlined. */
+export const readingTag = (r: Reading): 'green' | 'red' | 'outline' =>
+  r.direction === 'better' ? 'green' : r.direction === 'worse' || (r.direction === 'unchanged' && r.confidence === 'confirmed') ? 'red' : 'outline'

@@ -2,7 +2,8 @@ import styles from './LifecycleStrip.module.scss'
 
 export type LifecycleStage = 'research' | 'requirements' | 'launch' | 'launched'
 
-const VERDICT = { improving: 'improving', no_change: 'no change', worse: 'worse', too_early: 'too early to tell', not_enough_signal: 'not enough signal' } as const
+// The launch's result rolled up from its topics (the shared verdict); a check made before the roll-up carries the launch-level verdict.
+const VERDICT = { worked: 'worked', needs_attention: 'needs attention', watching: 'watching', improving: 'improving', no_change: 'no change', worse: 'worse', too_early: 'too early to tell', not_enough_signal: 'not enough signal' } as const
 const STEPS = ['Customer signals', 'Research', 'Requirements', 'Launch', 'What customers say'] as const
 const CURRENT: Record<LifecycleStage, number> = { research: 1, requirements: 2, launch: 3, launched: 4 }
 const dayText = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })

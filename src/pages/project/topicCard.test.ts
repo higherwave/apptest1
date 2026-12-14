@@ -22,9 +22,11 @@ test('another project on the topic says how far it got, and what customers say o
   assert.equal(projectStatus({ stage: 'research', verdict: null }), 'researching')
   assert.equal(projectStatus({ stage: 'launched', verdict: 'improving' }), 'launched, improving')
   assert.equal(projectStatus({ stage: 'launched', verdict: null }), 'launched')
+  assert.equal(projectStatus({ stage: 'launched', verdict: 'worked' }), 'launched, worked', 'the launch result rolled up from its topics')
+  assert.equal(projectStatus({ stage: 'launched', verdict: 'needs_attention' }), 'launched, needs attention')
   assert.equal(knowsMore(undefined), false)
-  assert.equal(knowsMore({ topicId: 't', accounts: 0, projects: [], themes: [] }), false)
-  assert.equal(knowsMore({ topicId: 't', accounts: 2, projects: [], themes: [] }), true)
+  assert.equal(knowsMore({ topicId: 't', accounts: 0, projects: [], themes: [], reading: null }), false)
+  assert.equal(knowsMore({ topicId: 't', accounts: 2, projects: [], themes: [], reading: null }), true)
 })
 
 test('a shared-word reason is said plainly; the model’s reason is shown as it is', async () => {
@@ -32,4 +34,14 @@ test('a shared-word reason is said plainly; the model’s reason is shown as it 
   assert.equal(reasonText({ reason: 'Shares “renewal”, “prepar”' }), 'Uses the same words as this project')
   assert.equal(reasonText({ reason: 'Both are about rebuilding the report by hand' }), 'Both are about rebuilding the report by hand')
   assert.equal(reasonText({ reason: null }), null)
+})
+
+test('a linked topic shows its verdict now, the one Pulse shows: green when better, red when worse or still raised once confirmed', async () => {
+  const { readingTag, readingText } = await import('./topicCard')
+  assert.equal(readingText({ direction: 'better', confidence: 'early' }), 'Better, early signal')
+  assert.equal(readingTag({ direction: 'better', confidence: 'early' }), 'green')
+  assert.equal(readingTag({ direction: 'worse', confidence: 'early' }), 'red')
+  assert.equal(readingTag({ direction: 'unchanged', confidence: 'early' }), 'outline')
+  assert.equal(readingTag({ direction: 'unchanged', confidence: 'confirmed' }), 'red')
+  assert.equal(readingText({ direction: 'unclear', confidence: 'too_early' }), 'Too little said yet, too early')
 })

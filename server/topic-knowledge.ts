@@ -6,6 +6,7 @@
 import type { Queryable } from './db.js'
 import { linksFor } from './pulse-links.js'
 import { liveTopics, topicLifecycle, type Stage } from './topic-links.js'
+import { currentTopicVerdicts, type Direction, type VerdictConfidence } from './topic-verdicts.js'
 
 export type Known = {
   topicId: string
@@ -15,6 +16,8 @@ export type Known = {
   projects: { id: string; name: string; stage: Stage; verdict: string | null }[]
   /** Platform Insights themes that already cover the topic. */
   themes: { id: string; title: string }[]
+  /** The topic's verdict now (the shared verdict, the same one Pulse shows), when a launch is watching it; null otherwise. */
+  reading: { direction: Direction; confidence: VerdictConfidence } | null
 }
 
 export async function knownAbout(db: Queryable, workspaceId: string, projectId: string, topicIds: string[], visibleTeams: string[] | null): Promise<Known[]> {
@@ -29,6 +32,7 @@ export async function knownAbout(db: Queryable, workspaceId: string, projectId: 
   )
   const topics = (await liveTopics(db, workspaceId)).filter((t) => ids.includes(t.id))
   const themes = await linksFor(db, workspaceId, topics)
+  const verdicts = await currentTopicVerdicts(db, workspaceId, new Date().toISOString().slice(0, 10))
   const out: Known[] = []
   for (const id of ids) {
     const others = (await topicLifecycle(db, workspaceId, id)).filter((e) => e.projectId !== projectId && e.counts)
@@ -42,7 +46,8 @@ export async function knownAbout(db: Queryable, workspaceId: string, projectId: 
       .filter((e) => visibleTeams === null || visibleTeams.includes(teamOf.get(e.projectId) ?? ''))
       .filter((e) => (seen.has(e.projectId) ? false : (seen.add(e.projectId), true)))
       .map((e) => ({ id: e.projectId, name: e.projectName, stage: e.stage, verdict: e.verdict }))
-    out.push({ topicId: id, accounts: accounts.get(id) ?? 0, projects, themes: themes.get(id)?.researched ?? [] })
+    const v = verdicts.get(id)
+    out.push({ topicId: id, accounts: accounts.get(id) ?? 0, projects, themes: themes.get(id)?.researched ?? [], reading: v ? { direction: v.direction, confidence: v.confidence } : null })
   }
   return out
 }

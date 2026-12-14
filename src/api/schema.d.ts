@@ -5264,6 +5264,13 @@ export interface components {
             /** @description What is already known about each linked topic, so research does not start from nothing. Other projects are only those in teams the caller can see. */
             known: {
                 topicId: string;
+                /** @description The topic's verdict now, the same one Pulse shows (the shared verdict), when a launch is watching it; null otherwise. */
+                reading: null | {
+                    /** @enum {string} */
+                    direction: "better" | "unchanged" | "worse" | "unclear";
+                    /** @enum {string} */
+                    confidence: "too_early" | "early" | "confirmed";
+                };
                 /** @description Distinct accounts that raised the topic. */
                 accounts: number;
                 /** @description Other projects on the topic, launched first. */
@@ -5272,7 +5279,7 @@ export interface components {
                     name: string;
                     /** @enum {string} */
                     stage: "research" | "requirements" | "launch" | "launched";
-                    /** @description What customers say since the launch (the latest check) */
+                    /** @description What customers say since the launch, for a launched project: the launch's result (worked, needs_attention, watching) or, on a check made before the roll-up, its verdict. */
                     verdict: string | null;
                 }[];
                 /** @description Platform Insights themes that already cover the topic. */
