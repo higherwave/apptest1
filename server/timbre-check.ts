@@ -6,7 +6,7 @@ import { collect } from './timbre-collect.js'
 import type { CheckService } from './timbre.js'
 
 export function makeCheck(env: Env): CheckService {
-  return (url) => oneAtATime(() => withPage(url, env, { allowPrivate: env.DESIGN_CAPTURE_ALLOW_PRIVATE === 'true' }, async (page) => {
+  return (url, view) => oneAtATime(() => withPage(url, env, { allowPrivate: env.DESIGN_CAPTURE_ALLOW_PRIVATE === 'true', width: view?.width }, async (page) => {
     const snapshot = await collect(page)
     const image = await shoot(page)
     return { snapshot, image: { type: image.type, data: image.data } }

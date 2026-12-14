@@ -119,6 +119,11 @@ export const timbreCodeRuleAnswerSchema = z.object({ outcome: z.enum(['approve',
 export const timbreRepoSchema = z.object({ repo: z.string().trim().min(1, 'Name the repo.').max(201), system: z.enum(['carbon', 'shadcn']).nullish() })
 export const timbreAnswerSchema = z.object({ stage: z.enum(['design', 'engineering', 'accessibility']), outcome: z.enum(['approve', 'request_changes', 'reject']), reason: optionalText(1000) })
 const tag = text(40).min(1)
+export const timbreMonitorPageSchema = z.object({
+  name: text(160).min(1, 'Give the page a name.'),
+  url: text(2000).regex(/^https?:\/\/\S+$/i, 'Enter a link that starts with http:// or https://.'),
+  width: z.union([z.literal(1280), z.literal(1024)]).default(1280),
+})
 export const timbrePrototypeSchema = z.object({
   title: text(160).min(1, 'Enter a title.'),
   url: text(2000).regex(/^https?:\/\/\S+$/i, 'Enter a link that starts with http:// or https://.'),

@@ -32,6 +32,10 @@ export function PatternsHeader() {
   )
 }
 
+export function MonitoringHeader() {
+  return <PageHero title="Monitoring" description="Your live pages, checked against the released design system. See what is off, bring it into line, and check again." variant="wave" graphic="harmonic" />
+}
+
 export function DesignSystemHeader() {
   const { pathname } = useLocation()
   const navigate = useNavigate()

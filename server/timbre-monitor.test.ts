@@ -1,0 +1,73 @@
+// Harmonic drift monitoring, slice 1: who may watch and check pages; a check keeps the newest findings and adds a row of totals; a page that cannot be opened is never shown as clean.
+// The browser is a stand-in (e2e/timbre.mjs runs the real one).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createApp } from './app.js'
+import { CaptureError } from './capture.js'
+import { createDemoDatabase } from './test-utils.js'
+import type { Snapshot } from './timbre-rules.js'
+import type { CheckService } from './timbre.js'
+
+declare global {
+  interface Response {
+    json(): Promise<any>
+  }
+}
+const headers = { authorization: 'Bearer s3cret', 'content-type': 'application/json' }
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+const snapshot = (missingAlt: string[]): Snapshot => ({
+  page: { lang: true, title: true, main: true, h1: 1 }, texts: [], colors: [{ value: '#0f172a', uses: 5 }], fonts: [{ family: 'inter', uses: 6 }], inlineStyles: 0,
+  images: { total: 1, missingAlt }, controls: [], headings: [1, 2], fakeControls: [], truncated: false,
+})
+
+test('pages are watched, checked and removed; totals are kept for every check', async () => {
+  let answer: () => Snapshot = () => snapshot(['img.hero'])
+  const seen: { url: string; width?: number }[] = []
+  const service: CheckService = async (url, view) => (seen.push({ url, width: view?.width }), { snapshot: answer(), image: { type: 'image/jpeg', data: JPEG } })
+  const { db } = await createDemoDatabase()
+  const as = (who?: string) => createApp({ env: { DEV_TOKEN: 's3cret', ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => db, timbreCheck: service })
+  const call = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) => app.request(`/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  const owner = as()
+  const alex = as('alex') // editor
+  const sam = as('sam') // viewer
+  const list = async () => (await (await call(sam, 'GET', '/timbre/monitor/pages')).json()).pages
+
+  assert.equal((await call(owner, 'GET', '/timbre/monitor/pages')).status, 404, 'off: not found')
+  assert.equal((await call(owner, 'PUT', '/timbre/preview', { enabled: true })).status, 200)
+
+  const body = { name: 'Account detail', url: 'https://example.com/account' }
+  assert.equal((await call(sam, 'POST', '/timbre/monitor/pages', body)).status, 403, 'a viewer cannot add')
+  assert.equal((await call(alex, 'POST', '/timbre/monitor/pages', { ...body, url: 'account' })).status, 422)
+  assert.equal((await call(alex, 'POST', '/timbre/monitor/pages', { ...body, width: 500 })).status, 422)
+  const page = await (await call(alex, 'POST', '/timbre/monitor/pages', body)).json()
+  assert.deepEqual([page.width, page.score, page.checkedAt, page.lastError], [1280, null, null, null])
+  assert.equal((await call(alex, 'POST', '/timbre/monitor/pages', body)).status, 409, 'the same page at the same width')
+  const tablet = await (await call(alex, 'POST', '/timbre/monitor/pages', { ...body, name: 'Account detail, tablet', width: 1024 })).json()
+
+  assert.equal((await call(sam, 'POST', `/timbre/monitor/pages/${page.id}/check`)).status, 403)
+  const res = await call(alex, 'POST', `/timbre/monitor/pages/${page.id}/check`)
+  assert.equal(res.status, 201)
+  const checked = await res.json()
+  assert.deepEqual([checked.score, checked.errors, checked.warnings], [85, 1, 0], 'one image without a text alternative is one error')
+  assert.deepEqual(seen.at(-1), { url: body.url, width: 1280 })
+  await call(alex, 'POST', `/timbre/monitor/pages/${tablet.id}/check`)
+  assert.equal(seen.at(-1)!.width, 1024)
+
+  // Fixed, then checked again: the newest result replaces the old one, and both checks' totals stay.
+  answer = () => snapshot([])
+  assert.equal((await (await call(alex, 'POST', `/timbre/monitor/pages/${page.id}/check`)).json()).score, 100)
+  const history = async () => (await db.query('select score, counts from core.timbre_monitor_checks where page_id = $1 order by checked_at', [page.id])).rows
+  assert.deepEqual((await history()).map((r) => [r.score, r.counts]), [[85, { 'image-alt': 1 }], [100, {}]])
+  assert.deepEqual((await list()).map((p: any) => [p.name, p.score]), [['Account detail, tablet', 85], ['Account detail', 100]], 'worst first')
+
+  // It cannot be opened: marked not checked, the earlier result stays, nothing is added to the history.
+  answer = () => { throw new CaptureError('That page answered with an error (500), so there is nothing to capture.') }
+  assert.equal((await call(alex, 'POST', `/timbre/monitor/pages/${page.id}/check`)).status, 422)
+  const after = (await list()).find((p: any) => p.id === page.id)
+  assert.deepEqual([after.score, after.lastError.includes('500'), (await history()).length], [100, true, 2])
+
+  assert.equal((await call(sam, 'DELETE', `/timbre/monitor/pages/${page.id}`)).status, 403)
+  assert.equal((await call(alex, 'DELETE', `/timbre/monitor/pages/${page.id}`)).status, 204)
+  assert.equal((await history()).length, 0, 'its history goes with it')
+  assert.equal((await call(alex, 'POST', `/timbre/monitor/pages/${page.id}/check`)).status, 404)
+})

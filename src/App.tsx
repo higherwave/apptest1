@@ -25,6 +25,7 @@ import { TopicDetailPage } from './pages/pulse/TopicDetailPage'
 import { DesignSystemPage } from './pages/timbre/DesignSystemPage'
 import { MyNotificationsPage } from './pages/notifications/MyNotificationsPage'
 import { GalleryPage } from './pages/timbre/GalleryPage'
+import { MonitoringPage } from './pages/timbre/MonitoringPage'
 import { HomePage } from './pages/timbre/HomePage'
 import { RulesPage } from './pages/timbre/RulesPage'
 import { ChecksPage } from './pages/timbre/ChecksPage'
@@ -111,6 +112,7 @@ export function App() {
         <Route path="timbre/sources" element={<SourcesPage />} />
         <Route path="timbre/import" element={<ImportPage />} />
         <Route path="timbre/import/:id" element={<ImportPage />} />
+        <Route path="timbre/monitoring" element={<MonitoringPage />} />
         <Route path="timbre/gallery" element={<GalleryPage />} />
         <Route path="timbre/gallery/:id" element={<PrototypeDetailPage />} />
         <Route path="projects/:projectId/:section" element={<Placeholder />} />

@@ -3056,6 +3056,78 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /timbre/monitor/pages:
+    get:
+      operationId: listMonitorPages
+      summary: The live pages the workspace watches for drift, worst first; pages never checked come last. Everyone with Harmonic access may read.
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pages]
+                properties:
+                  pages: { type: array, items: { $ref: '#/components/schemas/MonitorPage' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addMonitorPage
+      summary: Starts watching a page by its address, at a desktop (1280) or tablet (1024) width. Owners and editors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, url]
+              properties:
+                name: { type: string, maxLength: 160 }
+                url: { type: string, maxLength: 2000 }
+                width: { type: integer, enum: [1280, 1024], default: 1280 }
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonitorPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/monitor/pages/{id}:
+    delete:
+      operationId: removeMonitorPage
+      summary: Stops watching a page and removes its results. Owners and editors. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/monitor/pages/{id}/check:
+    post:
+      operationId: checkMonitorPage
+      summary: >
+        Opens the page in Harmonic's browser and checks it against the core rules, the owner's rules and the latest released design system. Keeps the findings and adds the check's totals to the
+        history. A page that cannot be opened answers 422 check_failed, is marked not checked, and keeps its earlier results. Owners and editors.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '201':
+          description: The page with its new result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonitorPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /timbre/runs:
     get:
       operationId: listTimbreRuns
@@ -5847,6 +5919,21 @@ components:
             truncated: { type: boolean }
             hasImage: { type: boolean }
             checkedByName: { type: [string, 'null'] }
+    MonitorPage:
+      type: object
+      required: [id, name, url, width, score, errors, warnings, checkedAt, checkedByName, lastError, lastErrorAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        url: { type: string }
+        width: { type: integer, enum: [1280, 1024] }
+        score: { type: [integer, 'null'] }
+        errors: { type: [integer, 'null'] }
+        warnings: { type: [integer, 'null'] }
+        checkedAt: { type: [string, 'null'] }
+        checkedByName: { type: [string, 'null'] }
+        lastError: { type: [string, 'null'] }
+        lastErrorAt: { type: [string, 'null'] }
     TimbreChecks:
       type: object
       required: [checks]

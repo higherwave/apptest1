@@ -117,7 +117,7 @@ export function makeCapture(env: Env): CaptureService {
 }
 
 /** What a person is told when the page could not be opened, then what they can do about it (Design offers an upload; a Harmonic check has no alternative). */
-type PageOpts = { allowPrivate: boolean; hint?: string }
+type PageOpts = { allowPrivate: boolean; hint?: string; width?: number }
 
 /**
  * Opens a public page in our own headless browser with every request checked (see assertCapturable), waits for it to settle, runs `work` on it and always closes the browser.
@@ -143,7 +143,7 @@ export async function withPage<T>(link: string, env: Env, opts: PageOpts, work: 
   const timer = setTimeout(() => void browser.close().catch(() => undefined), OVERALL_MS)
   try {
     const page = await browser.newPage()
-    await page.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: SCALE })
+    await page.setViewport({ width: opts.width ?? WIDTH, height: HEIGHT, deviceScaleFactor: SCALE })
     await page.setUserAgent(`${await browser.userAgent()} SignalFlowThumbnail/1`)
     page.on('dialog', (d) => void d.dismiss().catch(() => undefined))
     // Every request the page makes (redirects, scripts, images) must also be a public web address.

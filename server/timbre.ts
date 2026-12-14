@@ -332,7 +332,7 @@ export async function deletePrototype(db: Db, ctx: RequestContext, id: string): 
 // ---- rendered checks ---------------------------------------------------------------------------------------------------------
 
 /** What a check needs from a browser: the facts off the page and a picture of its first screen. A test passes a stand-in; the real one is in timbre-check.ts. */
-export type CheckService = (url: string) => Promise<{ snapshot: Snapshot; image: { type: 'image/jpeg'; data: Buffer } }>
+export type CheckService = (url: string, view?: { width?: number }) => Promise<{ snapshot: Snapshot; image: { type: 'image/jpeg'; data: Buffer } }>
 export type CheckRow = CheckSummary & { findings: Finding[]; truncated: boolean; hasImage: boolean; checkedByName: string | null }
 const KEEP_CHECKS = 10
 
@@ -348,7 +348,7 @@ export async function palette(db: Queryable, ctx: RequestContext, version?: numb
 }
 
 /** What the owner's rules and the exceptions add to a check of this prototype. An exception counts until its expiry. */
-async function rulesFor(db: Queryable, ctx: RequestContext, prototypeId: string, product: string | null): Promise<Extra> {
+export async function rulesFor(db: Queryable, ctx: RequestContext, prototypeId: string, product: string | null): Promise<Extra> {
   const custom = (await db.query('select * from core.timbre_rules where workspace_id = $1 and enabled order by created_at', [ctx.workspaceId])).rows.map(ruleShape)
   const ex = (await db.query('select rule_ref, reason, expires_at from core.timbre_exceptions where workspace_id = $1 and prototype_id = $2 and expires_at > now()', [ctx.workspaceId, prototypeId])).rows
   return { custom, product, exceptions: Object.fromEntries(ex.map((e) => [e.rule_ref, { reason: e.reason, until: new Date(e.expires_at).toISOString() }])) }

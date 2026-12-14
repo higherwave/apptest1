@@ -269,6 +269,11 @@ export const deleteTimbreRule = (id: string) => request<void>(`/timbre/rules/cus
 export const dryRunTimbreRule = (body: TimbreRuleInput) => request<TimbreDryRun>('/timbre/rules/dry-run', { method: 'POST', body })
 export const createTimbreException = (body: TimbreExceptionInput) => request<TimbreException>('/timbre/exceptions', { method: 'POST', body })
 export const deleteTimbreException = (id: string) => request<void>(`/timbre/exceptions/${id}`, { method: 'DELETE' })
+export type MonitorPage = components['schemas']['MonitorPage']
+export const listMonitorPages = () => request<{ pages: MonitorPage[] }>('/timbre/monitor/pages')
+export const addMonitorPage = (body: { name: string; url: string; width: 1280 | 1024 }) => request<MonitorPage>('/timbre/monitor/pages', { method: 'POST', body })
+export const removeMonitorPage = (id: string) => request<void>(`/timbre/monitor/pages/${id}`, { method: 'DELETE' })
+export const checkMonitorPage = (id: string) => request<MonitorPage>(`/timbre/monitor/pages/${id}/check`, { method: 'POST' })
 export const checkTimbrePrototype = (id: string) => request<TimbreCheck>(`/timbre/prototypes/${id}/check`, { method: 'POST' })
 export const listTimbreChecks = (id: string) => request<{ checks: TimbreCheck[] }>(`/timbre/prototypes/${id}/checks`)
 /** A check's picture, fetched with the same sign-in as every other request (an img tag would send none in a tab that signs in with a token) and handed back as an address the page can show. */

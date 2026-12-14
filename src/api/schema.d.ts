@@ -2279,6 +2279,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/monitor/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The live pages the workspace watches for drift, worst first; pages never checked come last. Everyone with Harmonic access may read. */
+        get: operations["listMonitorPages"];
+        put?: never;
+        /** Starts watching a page by its address, at a desktop (1280) or tablet (1024) width. Owners and editors. */
+        post: operations["addMonitorPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/monitor/pages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stops watching a page and removes its results. Owners and editors. Audited. */
+        delete: operations["removeMonitorPage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/monitor/pages/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Opens the page in Harmonic's browser and checks it against the core rules, the owner's rules and the latest released design system. Keeps the findings and adds the check's totals to the history. A page that cannot be opened answers 422 check_failed, is marked not checked, and keeps its earlier results. Owners and editors. */
+        post: operations["checkMonitorPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/runs": {
         parameters: {
             query?: never;
@@ -4432,6 +4484,20 @@ export interface components {
             truncated: boolean;
             hasImage: boolean;
             checkedByName: string | null;
+        };
+        MonitorPage: {
+            id: string;
+            name: string;
+            url: string;
+            /** @enum {integer} */
+            width: 1280 | 1024;
+            score: number | null;
+            errors: number | null;
+            warnings: number | null;
+            checkedAt: string | null;
+            checkedByName: string | null;
+            lastError: string | null;
+            lastErrorAt: string | null;
         };
         TimbreChecks: {
             checks: components["schemas"]["TimbreCheck"][];
@@ -11299,6 +11365,118 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listMonitorPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pages: components["schemas"]["MonitorPage"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    addMonitorPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    url: string;
+                    /**
+                     * @default 1280
+                     * @enum {integer}
+                     */
+                    width?: 1280 | 1024;
+                };
+            };
+        };
+        responses: {
+            /** @description The page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    removeMonitorPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    checkMonitorPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page with its new result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listTimbreRuns: {
