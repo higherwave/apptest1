@@ -7,7 +7,7 @@
 //   Your launches, What customers say since launch, To do this week, Releases you approve, Design system
 //                             this person's stored messages of the week (core.notifications), grouped by kind, read with the bell's own wording (describe)
 //   Customer topics           the Pulse digest's comparison of the weekly snapshots, plus the week's Pulse alerts; owners and people given Pulse only
-//   Your open work            projects of the teams they edit with a step still to do (the daily reminder's list), now
+//   Your open work            projects they created or last edited, in teams they edit, with a step still to do, now
 // A section with nothing in it is left out. Titles and counts only, as in every other message: no quotes or signal text.
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
@@ -184,10 +184,11 @@ export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?
     if (s) sections.set('topics', s)
   }
 
-  // Your open work: projects of the teams they edit with a step still to do (once the daily reminder).
+  // Your open work: the projects they created or last edited, in teams they still edit, with a step still to do (once the daily reminder; decided 2026-12-14).
   if (!ctx.external && ['owner', 'editor'].includes(ctx.role)) {
     const editing = new Set((await db.query(`select team_id from core.team_memberships where user_id = $1 and workspace_id = $2 and role in ('owner', 'editor')`, [ctx.userId, ctx.workspaceId])).rows.map((r) => r.team_id as string))
-    for (const i of await openItems(db, ctx.workspaceId)) if (i.teamId && editing.has(i.teamId)) add('openWork', { id: `open:${i.projectId}`, title: i.name, detail: i.text, path: i.path, at: null, state: null })
+    const mine = new Set((await db.query(`select id from core.projects where workspace_id = $1 and (created_by = $2 or updated_by = $2)`, [ctx.workspaceId, ctx.userId])).rows.map((r) => r.id as string))
+    for (const i of await openItems(db, ctx.workspaceId)) if (i.teamId && editing.has(i.teamId) && mine.has(i.projectId)) add('openWork', { id: `open:${i.projectId}`, title: i.name, detail: i.text, path: i.path, at: null, state: null })
   }
 
   for (const s of sections.values()) if (!s.summary) s.summary = summaryOf(s)

@@ -180,21 +180,29 @@ test('the final launch decision and asks are still emailed at once', async () =>
   for (const kind of ['launch.decided', 'launch.requested', 'launch.reopened', 'launch.ready_for_signoff', 'launch.escalated', 'launch.reviewer_away', 'approval.requested', 'approval.changes_requested']) assert.ok(!WEEKLY_KINDS.has(kind), kind)
 })
 
-test('the daily reminder is now Your open work: the editor gets it on Monday, and again only when it says something new', async () => {
+test('the daily reminder is now Your open work: the projects a person created or last edited, on Monday, and again only when it says something new', async () => {
   const f = await fixture()
   const ws = ((await f.pg.query<any>(`select id from core.workspaces limit 1`)).rows[0] as { id: string }).id
-  const editor = (await f.pg.query<any>(`select u.email from core.memberships m join core.users u on u.id = m.user_id where m.role = 'editor' and m.workspace_id = $1 and not exists (select 1 from core.pulse_viewers v where v.user_id = u.id) limit 1`, [ws])).rows[0].email as string
+  const ed = (await f.pg.query<any>(`select u.id, u.email from core.memberships m join core.users u on u.id = m.user_id where m.role = 'editor' and m.workspace_id = $1 and not exists (select 1 from core.pulse_viewers v where v.user_id = u.id) limit 1`, [ws])).rows[0] as { id: string; email: string }
+  const editor = ed.email
+  // Only the projects they created or last edited: one of theirs, and the rest someone else's.
+  const projects = (await f.pg.query<any>(`select id, name from core.projects where workspace_id = $1 order by name`, [ws])).rows as { id: string; name: string }[]
+  const other = (await f.pg.query<any>(`select u.id from core.memberships m join core.users u on u.id = m.user_id where m.role = 'owner' and m.workspace_id = $1 limit 1`, [ws])).rows[0].id as string
+  await f.pg.query(`update core.projects set created_by = $2, updated_by = $2 where workspace_id = $1`, [ws, other])
+  await f.pg.query(`update core.projects set created_by = $2, updated_by = $2 where id = $1`, [projects[0].id, ed.id])
   await f.run(MON1)
   const first = f.mailer.sent.filter((m) => m.to === editor)
   assert.equal(first.length, 1)
-  assert.match(first[0].text, /Your open work: \d+ projects? ha(s|ve) a step still to do/)
+  assert.match(first[0].text, /Your open work: 1 project has a step still to do/)
+  assert.ok(first[0].text.includes(projects[0].name))
+  assert.ok(!projects.slice(1).some((p) => first[0].text.includes(`  ${p.name}`)), 'another person\'s project is not theirs to be told about')
   const { runDigest } = await import('./notifications.js')
   await runDigest({ db: f.db, env: f.env, mailer: f.mailer, now: new Date('2026-12-08T08:00:00Z') })
   assert.equal(f.mailer.sent.filter((m) => m.to === editor).length, 1, 'no daily reminder on Tuesday')
   await f.run(MON2)
   assert.equal(f.mailer.sent.filter((m) => m.to === editor).length, 1, 'the same open work the next Monday is a quiet week')
   // A new project with a step to do: the list changes, so the next Monday says so.
-  await f.pg.query(`insert into core.projects (workspace_id, name, team_id) select $1, 'Renewal workspace', tm.team_id from core.team_memberships tm join core.users u on u.id = tm.user_id where u.email = $2 and tm.role in ('owner', 'editor') limit 1`, [ws, editor])
+  await f.pg.query(`insert into core.projects (workspace_id, name, team_id, created_by, updated_by) select $1, 'Renewal workspace', tm.team_id, $2, $2 from core.team_memberships tm where tm.user_id = $2 and tm.role in ('owner', 'editor') limit 1`, [ws, ed.id])
   await f.run('2026-12-21T08:00:00Z')
   assert.equal(f.mailer.sent.filter((m) => m.to === editor).length, 2)
 })
