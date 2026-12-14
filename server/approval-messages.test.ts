@@ -173,3 +173,24 @@ test('a person who linked Slack also gets each message there, once, as a link in
   assert.ok(r.sent >= 2)
   assert.equal(posts.length, 1)
 })
+
+test('the Monday email lists what still waits on a person (a safety net, not a second ask), and stays quiet while that list and their open work are unchanged', async () => {
+  const f = await fixture()
+  const { runPulseDigest } = await import('./pulse-digest.js')
+  const run = (now: string) => runPulseDigest({ db: f.root, env: f.deps.env as any, mailer: f.mailer, now: new Date(now) })
+  await f.ask('2.4')
+  await f.send((await f.root.query(`select id from core.approval_requests order by created_at desc limit 1`)).rows[0].id)
+  const asked = f.mailer.sent.length
+  await run('2026-12-07T08:00:00Z')
+  const toAna = f.mailer.sent.slice(asked).filter((m) => m.to === 'ana@acme.co')
+  assert.equal(toAna.length, 1)
+  assert.match(toAna[0].text, /Waiting on you: 1 answer is needed from you/)
+  assert.match(toAna[0].text, /2\.4: Design system version, Design/)
+  assert.ok(toAna[0].text.indexOf('Waiting on you') < toAna[0].text.indexOf('See it all'), 'first in the email')
+  const after = f.mailer.sent.length
+  await run('2026-12-14T08:00:00Z')
+  assert.equal(f.mailer.sent.slice(after).filter((m) => m.to === 'ana@acme.co').length, 0, 'the same open request the next Monday is a quiet week')
+  await f.ask('2.5')
+  await run('2026-12-21T08:00:00Z')
+  assert.equal(f.mailer.sent.slice(after).filter((m) => m.to === 'ana@acme.co' && /2\.5/.test(m.text)).length, 1, 'a new one makes the week worth an email')
+})

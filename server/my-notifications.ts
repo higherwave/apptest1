@@ -133,7 +133,7 @@ async function launchStates(db: Queryable, ids: string[]): Promise<Map<string, {
 
 /**
  * The page: this person's sections for a week (or the last seven days). Only what they would have been told, and Customer topics only for those Pulse is given to.
- * `forEmail`: what the Monday email needs: no standing list it does not carry yet (Waiting on you), and Customer topics only when something moved.
+ * `forEmail`: what the Monday email needs: Customer topics only when something moved.
  */
 export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?: string | null; now?: Date; forEmail?: boolean } = {}): Promise<MyNotifications> {
   const now = opts.now ?? new Date()
@@ -146,7 +146,7 @@ export async function myNotifications(db: Db, ctx: RequestContext, opts: { week?
   }
 
   // Waiting on you: what is open now, oldest first.
-  for (const w of opts.forEmail ? [] : await approvalsWaitingOn(db, ctx)) {
+  for (const w of await approvalsWaitingOn(db, ctx)) {
     add('waiting', { id: `${w.requestId}:${w.stageKey}`, title: w.title, detail: `${w.subjectLabel}, ${w.stageName}: ${w.role === 'approver' ? T.approver : T.backup}${w.covering ? ', covering while away' : ''}${w.reopened ? ', asked again' : ''}`, path: w.path ?? '/', at: w.askedAt, state: 'Waiting' })
   }
 

@@ -30,7 +30,7 @@ export function NotificationsPage({ standalone = false }: { /** Opened from the 
             <section className={styles.card} aria-label="Weekly digest" data-testid="weekly-card">
               <h2 className={styles.head}>Weekly digest</h2>
               <p className={styles.text}>
-                Every Monday between 6am and 6pm your time, we email {p.email} one short summary of your week, with a link to <Link to="/my-notifications">My notifications</Link> for the detail: your launches, what customers say since a launch, what is due, releases you approve, customer topics and their alerts if you have Pulse, your open work, and the design system. Each message also reaches the bell as it happens. A week with nothing new in it sends nothing.
+                Every Monday between 6am and 6pm your time, we email {p.email} one short summary of your week, with a link to <Link to="/my-notifications">My notifications</Link> for the detail: anything still waiting on you, your launches, what customers say since a launch, what is due, releases you approve, customer topics and their alerts if you have Pulse, your open work, and the design system. Each message also reaches the bell as it happens. A week with nothing new in it sends nothing.
               </p>
               <Checkbox id="weekly-on" data-testid="weekly-on" labelText="Email me the weekly digest" checked={p.weeklyDigestEnabled} onChange={(_, { checked }) => save.mutate({ weeklyDigestEnabled: checked })} />
               <ComboBox
@@ -56,7 +56,7 @@ export function NotificationsPage({ standalone = false }: { /** Opened from the 
             <section className={styles.card} aria-label="Requests that need you" data-testid="requests-card">
               <h2 className={styles.head}>Requests that need you</h2>
               <p className={styles.text}>
-                When someone is waiting on you, we email {p.email} at once, and Slack too if you linked it: an answer asked for or asked again, a final decision ready for you, a request that has waited, cover for someone who is away, changes requested on your design system version, and the final launch decision. These are always on, since a release waits until you answer.
+                When someone is waiting on you, we email {p.email} at once, and Slack too if you linked it: an answer asked for or asked again, a final decision ready for you, a request that has waited, cover for someone who is away, changes requested on your design system version, and the final launch decision. These are always on, since a release waits until you answer, and any still open are listed again in your Monday email.
               </p>
             </section>
             {!p.mailConfigured && <InlineNotification hideCloseButton lowContrast kind="warning" title="Email is not set up on this deployment" subtitle="Emails will not be sent until the mail settings are added." />}
