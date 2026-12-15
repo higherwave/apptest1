@@ -11,12 +11,14 @@ import { GROUP_LABEL, MAPPINGS, SLOTS, STATE_LABEL, SYSTEM_LABEL, SYSTEM_NOTE, s
 import { TIER_POLICY } from './tiers'
 import styles from './SystemBrowser.module.scss'
 
-// The design system as a browser (Harmonic components design, 2026-12-08; slots 2026-12-09; sections as tabs 2026-12-10; page patterns moved to their own Design system tab the same day): the catalog's sections (Color ... Data visualization) as
+// The design system as a browser (Harmonic components design, 2026-12-08; slots 2026-12-09; sections as tabs 2026-12-10; page patterns moved to their own Design system tab the same day): the catalog's sections (Foundation, Slots, Data visualization; Color, Type, Shape and Spacing sit under Foundation since 2026-12-14) as
 // tabs across the top, the chosen section's items on the left, the chosen token or slot in the
 // middle, and how it is used (a token) or mapped (a slot) on the right. The right panel moves under the middle one when the space is narrow. Edits to tokens are kept by the page
 // until Save, across every item, as before. A slot is drawn by a real bundle of the chosen design system's components, in a sandboxed frame (SlotFrame).
 
-export const SECTIONS = ['Color', 'Type', 'Shape', 'Layout'] as const
+/** The Foundation tab: the token categories every page is built from, as groups in its menu. */
+export const FOUNDATION = ['Color', 'Type', 'Shape', 'Spacing'] as const
+const FOUNDATION_SECTION = 'Foundation'
 const TIER: Record<TimbreItem['tier'], { label: string; type: 'blue' | 'cool-gray' | 'gray' }> = {
   free: { label: 'Free', type: 'blue' },
   bounded: { label: 'Bounded', type: 'cool-gray' },
@@ -73,7 +75,7 @@ const VIZ_GROUPS: { label: string; ids: readonly string[] }[] = [
 ]
 
 export function SystemBrowser(p: BrowserProps) {
-  const groups = useMemo(() => SECTIONS.map((s) => ({ section: s, items: p.items.filter((i) => i.kind === 'token' && i.category === s) })).filter((g) => g.items.length), [p.items])
+  const groups = useMemo(() => FOUNDATION.map((s) => ({ section: s, items: p.items.filter((i) => i.kind === 'token' && i.category === s) })).filter((g) => g.items.length), [p.items])
   const pattern = p.patternsOnly ? STARTER_PATTERNS.find((x) => x.id === p.pattern) ?? STARTER_PATTERNS[0] : null
   const slot = p.slot ? SLOTS.find((s) => s.id === p.slot) ?? null : null
   const current = slot || pattern ? null : p.items.find((i) => i.kind === 'token' && i.id === p.selected) ?? null
@@ -82,11 +84,14 @@ export function SystemBrowser(p: BrowserProps) {
   const vizItems = p.items.filter((i) => i.kind === 'token' && i.category === VIZ_SECTION)
   // A tab says when an item in it is not saved or needs a fix, since only the chosen tab's items are listed.
   // The tab is the chosen item's section. Each tab remembers the item last chosen in it, so going back to a tab returns to it; a tab never chosen opens on its first item.
-  const active = pattern ? PATTERN_SECTION : chosenSlot ? (vizSlot ? VIZ_SECTION : SLOT_SECTION) : current?.category ?? SECTIONS[0]
+  const active = pattern ? PATTERN_SECTION : chosenSlot ? (vizSlot ? VIZ_SECTION : SLOT_SECTION) : current?.category === VIZ_SECTION ? VIZ_SECTION : FOUNDATION_SECTION
+  const foundation = groups.flatMap((g) => g.items)
   const last = useRef<Record<string, string>>({})
   last.current[active] = pattern?.id ?? chosenSlot?.id ?? current?.id ?? ''
   const tabs = [
-    ...groups.map((g) => ({ section: g.section as string, count: g.items.length, flag: g.items.some((i) => p.errors[i.id]) ? 'Needs a fix' : g.items.some((i) => p.edits[i.id] !== undefined) ? 'Not saved' : null, open: () => p.onSelect(last.current[g.section] || g.items[0].id) })),
+    ...(foundation.length
+      ? [{ section: FOUNDATION_SECTION, count: foundation.length, flag: foundation.some((i) => p.errors[i.id]) ? 'Needs a fix' : foundation.some((i) => p.edits[i.id] !== undefined) ? 'Not saved' : null, open: () => p.onSelect(last.current[FOUNDATION_SECTION] || foundation[0].id) }]
+      : []),
     { section: SLOT_SECTION, count: PLAIN_SLOTS.length, flag: null, open: () => p.onSlot(last.current[SLOT_SECTION] || PLAIN_SLOTS[0].id) },
     {
       section: VIZ_SECTION, count: vizItems.length + VIZ_SLOTS.length,
@@ -95,7 +100,6 @@ export function SystemBrowser(p: BrowserProps) {
     },
   ]
   const at = Math.max(0, tabs.findIndex((t) => t.section === active))
-  const items = groups.find((g) => g.section === active)?.items ?? []
 
   const body = (
     <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot || pattern ? 'slot' : 'token'}>
@@ -127,19 +131,7 @@ export function SystemBrowser(p: BrowserProps) {
                                 </li>
                               )
                             })
-                          : items.map((i) => {
-                              const on = i.id === current?.id
-                              const edited = p.edits[i.id] !== undefined
-                              return (
-                                <li key={i.id}>
-                                  <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-token-${i.id}`} onClick={() => p.onSelect(i.id)}>
-                                    {i.type === 'color' && <Swatch value={p.values[i.id] ?? i.value ?? ''} />}
-                                    <span>{i.name}</span>
-                                    {p.errors[i.id] ? <span className={styles.flag} data-kind="error">Needs a fix</span> : edited ? <span className={styles.flag}>Not saved</span> : null}
-                                  </Button>
-                                </li>
-                              )
-                            })}
+                          : <FoundationNav {...p} groups={groups} current={current?.id ?? null} />}
                     </ul>
                   </nav>
                   {pattern ? (
@@ -394,46 +386,55 @@ function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onCha
   )
 }
 
-// The Data visualization tab's menu: an accordion of the colours by job (Series, Scales, Status) and the slots that show data. Slots is open
-// at first, the rest closed; a group holding the chosen item opens with it, so a link to a colour shows it in the menu.
-function VizNav(p: BrowserProps & { items: TimbreItem[]; current: string | null; slotOn: string | null }) {
-  const byId = new Map(p.items.map((i) => [i.id, i]))
+// The Foundation and Data visualization tabs' menus are accordions. A group the person has not touched is open when it holds the chosen item, so a link to a token shows it in the menu.
+function useNavGroups(prefix: string, holds: (label: string) => boolean, openAtFirst?: string) {
   const [open, setOpen] = useState<Record<string, boolean>>({})
-  const holds = (label: string) => (label === 'Slots' ? !!p.slotOn : VIZ_GROUPS.find((g) => g.label === label)!.ids.includes(p.current ?? ''))
-  const isOpen = (label: string) => open[label] ?? (label === 'Slots' || holds(label))
-  const toggle = (label: string, count: number, flag: string | null, body: ReactNode) => {
+  return (label: string, count: number, flag: string | null, body: ReactNode) => {
     const key = label.toLowerCase()
-    const on = isOpen(label)
+    const on = open[label] ?? (label === openAtFirst || holds(label))
     return (
       <li key={label} className={styles.navGroup}>
-        <Button kind="ghost" size="sm" className={styles.groupToggle} aria-expanded={on} aria-controls={`timbre-viz-${key}`} data-testid={`timbre-viz-group-${key}`} onClick={() => setOpen((o) => ({ ...o, [label]: !on }))}>
+        <Button kind="ghost" size="sm" className={styles.groupToggle} aria-expanded={on} aria-controls={`timbre-${prefix}-${key}`} data-testid={`timbre-${prefix}-group-${key}`} onClick={() => setOpen((o) => ({ ...o, [label]: !on }))}>
           {on ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
           <span className={styles.groupName}>{label}</span>
           {flag && !on && <span className={styles.flag} data-kind={flag === 'Needs a fix' ? 'error' : undefined}>{flag}</span>}
           <span className={styles.count}>{count}</span>
         </Button>
-        {on && <ul id={`timbre-viz-${key}`} className={styles.groupItems}>{body}</ul>}
+        {on && <ul id={`timbre-${prefix}-${key}`} className={styles.groupItems}>{body}</ul>}
       </li>
     )
   }
-  const flagOf = (ids: readonly string[]) => (ids.some((id) => p.errors[id]) ? 'Needs a fix' : ids.some((id) => p.edits[id] !== undefined) ? 'Not saved' : null)
-  const item = (i: TimbreItem) => {
-    const on = i.id === p.current
-    return (
-      <li key={i.id}>
-        <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-token-${i.id}`} onClick={() => p.onSelect(i.id)}>
-          <Swatch value={p.values[i.id] ?? i.value ?? ''} />
-          <span>{i.name}</span>
-          {p.errors[i.id] ? <span className={styles.flag} data-kind="error">Needs a fix</span> : p.edits[i.id] !== undefined ? <span className={styles.flag}>Not saved</span> : null}
-        </Button>
-      </li>
-    )
-  }
+}
+
+const flagFor = (p: BrowserProps, ids: readonly string[]) => (ids.some((id) => p.errors[id]) ? 'Needs a fix' : ids.some((id) => p.edits[id] !== undefined) ? 'Not saved' : null)
+
+// One token in a menu, with its colour beside it where it is a colour.
+function TokenItem({ p, item, on }: { p: BrowserProps; item: TimbreItem; on: boolean }) {
+  return (
+    <li>
+      <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-token-${item.id}`} onClick={() => p.onSelect(item.id)}>
+        {item.type === 'color' && <Swatch value={p.values[item.id] ?? item.value ?? ''} />}
+        <span>{item.name}</span>
+        {p.errors[item.id] ? <span className={styles.flag} data-kind="error">Needs a fix</span> : p.edits[item.id] !== undefined ? <span className={styles.flag}>Not saved</span> : null}
+      </Button>
+    </li>
+  )
+}
+
+function FoundationNav(p: BrowserProps & { groups: { section: string; items: TimbreItem[] }[]; current: string | null }) {
+  const group = useNavGroups('foundation', (label) => !!p.groups.find((g) => g.section === label)?.items.some((i) => i.id === p.current))
+  return <>{p.groups.map((g) => group(g.section, g.items.length, flagFor(p, g.items.map((i) => i.id)), g.items.map((i) => <TokenItem key={i.id} p={p} item={i} on={i.id === p.current} />)))}</>
+}
+
+// Data visualization: the colours by job (Series, Scales, Status) and the slots that show data. Slots is open at first, the rest closed.
+function VizNav(p: BrowserProps & { items: TimbreItem[]; current: string | null; slotOn: string | null }) {
+  const byId = new Map(p.items.map((i) => [i.id, i]))
+  const toggle = useNavGroups('viz', (label) => (label === 'Slots' ? !!p.slotOn : VIZ_GROUPS.find((g) => g.label === label)!.ids.includes(p.current ?? '')), 'Slots')
   return (
     <>
       {VIZ_GROUPS.map((g) => {
         const items = g.ids.map((id) => byId.get(id)).filter((i): i is TimbreItem => !!i)
-        return toggle(g.label, items.length, flagOf(g.ids), items.map(item))
+        return toggle(g.label, items.length, flagFor(p, g.ids), items.map((i) => <TokenItem key={i.id} p={p} item={i} on={i.id === p.current} />))
       })}
       {toggle('Slots', VIZ_SLOTS.length, null, VIZ_SLOTS.map((s) => {
         const on = s.id === p.slotOn

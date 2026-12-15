@@ -68,8 +68,14 @@ const pick = async (page, testid, section) => {
     }
     if (section === 'page-patterns') await header('timbre-tab-patterns', 'Patterns and prototypes')
     else {
-      if (!(await page.$(`[data-testid="timbre-section-${section}"]`))) await header('timbre-tab-latest', 'Design system')
-      await click(page, `timbre-section-${section}`)
+      if (!(await page.$('[data-testid="timbre-section-foundation"]'))) await header('timbre-tab-latest', 'Design system')
+      // Color, Type, Shape and Spacing are groups in the Foundation tab's menu.
+      const group = ['color', 'type', 'shape', 'spacing'].includes(section) ? section : null
+      await click(page, `timbre-section-${group ? 'foundation' : section}`)
+      if (group) {
+        await page.waitForSelector(`[data-testid="timbre-foundation-group-${group}"]`, { timeout: 8000 })
+        if (!(await page.$(`[data-testid="${testid}"]`))) await click(page, `timbre-foundation-group-${group}`)
+      }
     }
   }
   await click(page, testid)
@@ -143,16 +149,19 @@ try {
   await waitText(page, 'Nothing is released yet')
   ok('Design system is current in the header on its own page', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].find((a) => a.getAttribute('aria-current') === 'page')?.innerText.trim() === 'Design system'))
   ok('Design system\'s tabs run along its title region, Latest version open', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-tab-"]')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Latest version*|Rules|Checks|Source|Version history'))
-  ok('the catalog\'s sections are tabs, Color, Type, Shape, Layout, Slots and Data visualization, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Color 15|Type 3|Shape 1|Layout 2|Slots 17|Data visualization 20'))
-  await click(page, 'timbre-section-color')
+  ok('the catalog\'s sections are tabs, Foundation, Slots and Data visualization, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Foundation 21|Slots 17|Data visualization 20'))
+  await click(page, 'timbre-section-foundation')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-background"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
-  ok('a tab opens on its first item, and the menu then lists that tab\'s items only', await page.evaluate(() => document.querySelectorAll('[data-testid^="timbre-token-"]').length === 15 && !document.querySelector('[data-testid="timbre-slot-data-table"]')))
-  await click(page, 'timbre-token-primary')
-  await click(page, 'timbre-section-shape')
+  ok('Foundation\'s menu groups Color, Type, Shape and Spacing, Color open with the first colour chosen', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-foundation-group-"]')].map((b) => `${b.innerText.replace(/\s+/g, ' ').trim()}${b.getAttribute('aria-expanded') === 'true' ? '*' : ''}`).join('|') === 'Color 15*|Type 3|Shape 1|Spacing 2'))
+  ok('Foundation opens on the first colour, and the menu lists no slots', await page.evaluate(() => document.querySelectorAll('[data-testid^="timbre-token-"]').length === 15 && !document.querySelector('[data-testid="timbre-slot-data-table"]')))
+  await click(page, 'timbre-foundation-group-shape')
+  await click(page, 'timbre-token-radius')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-radius"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
-  await click(page, 'timbre-section-color')
-  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-primary"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
-  ok('going back to a tab returns to the item last chosen in it', true)
+  await click(page, 'timbre-section-slots')
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-slot-data-table"]'), { timeout: 8000 })
+  await click(page, 'timbre-section-foundation')
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-radius"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
+  ok('going back to a tab returns to the item last chosen in it, with its group open', true)
   // Data visualization: an accordion of Series, Scales, Status and Slots. It opens on the slots (what people look for here), with only Slots
   // expanded; the colours are a click away.
   await click(page, 'timbre-section-data-visualization')
@@ -341,7 +350,7 @@ try {
   await typeInto(page, '#timbre-primary', '#7c3aed')
   await page.waitForSelector('[data-testid="timbre-save"]', { timeout: 8000 })
   ok('the edited token is marked in the catalog until it is saved', await page.$eval('[data-testid="timbre-token-primary"]', (b) => b.innerText.includes('Not saved')))
-  ok('and its tab says so, since the other tabs\' items are not listed', await page.$eval('[data-testid="timbre-section-color"]', (b) => b.innerText.includes('Not saved')) && !(await page.$eval('[data-testid="timbre-section-shape"]', (b) => b.innerText.includes('Not saved'))))
+  ok('and its tab says so, since the other tabs\' items are not listed', await page.$eval('[data-testid="timbre-section-foundation"]', (b) => b.innerText.includes('Not saved')) && !(await page.$eval('[data-testid="timbre-section-slots"]', (b) => b.innerText.includes('Not saved'))))
   await pick(page, 'timbre-slot-data-table', 'slots')
   await click(page, 'timbre-system-shadcn')
   tf = await slotFrame('shadcn', 'tbody tr')

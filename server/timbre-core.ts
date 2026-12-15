@@ -68,10 +68,10 @@ export const CORE_ITEMS: CoreItem[] = [
   chart('status-bad', 'Status bad', '#da1e28', 'Bad or critical status, always with an icon and a label.'),
   { id: 'font-sans', kind: 'token', category: 'Type', name: 'Font family', tier: 'free', type: 'font', default: 'Inter, system-ui, sans-serif', description: 'The typeface for all text.' },
   { id: 'radius', kind: 'token', category: 'Shape', name: 'Corner radius', tier: 'free', type: 'length', default: '8px', min: 0, max: 16, unit: 'px', description: 'How rounded buttons, fields and cards are.' },
-  { id: 'density', kind: 'token', category: 'Layout', name: 'Density', tier: 'free', type: 'enum', default: 'comfortable', options: ['compact', 'comfortable', 'spacious'], description: 'How much room components take.' },
+  { id: 'density', kind: 'token', category: 'Spacing', name: 'Density', tier: 'free', type: 'enum', default: 'comfortable', options: ['compact', 'comfortable', 'spacious'], description: 'How much room components take.' },
   { id: 'font-size-base', kind: 'token', category: 'Type', name: 'Base text size', tier: 'bounded', type: 'number', default: '16', min: 14, max: 18, unit: 'px', description: 'The size every other text size is built from.' },
   { id: 'type-scale', kind: 'token', category: 'Type', name: 'Type scale ratio', tier: 'bounded', type: 'number', default: '1.2', min: 1.1, max: 1.333, description: 'How much larger each heading level is than the one below.' },
-  { id: 'spacing-base', kind: 'token', category: 'Layout', name: 'Spacing unit', tier: 'bounded', type: 'number', default: '4', min: 3, max: 6, unit: 'px', description: 'The unit all spacing is a multiple of.' },
+  { id: 'spacing-base', kind: 'token', category: 'Spacing', name: 'Spacing unit', tier: 'bounded', type: 'number', default: '4', min: 3, max: 6, unit: 'px', description: 'The unit all spacing is a multiple of.' },
 ]
 
 const component = (id: string, name: string, description: string, locks: string): CoreItem => ({ id, kind: 'component', category: 'Components', name, tier: 'locked', description, locks })
