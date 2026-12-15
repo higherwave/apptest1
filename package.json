@@ -33,7 +33,7 @@
     "brand:apply": "node scripts/brand-pack.mjs apply",
     "doctor": "node scripts/doctor.mjs",
     "bootstrap": "node scripts/bootstrap.mjs",
-    "check:contrast": "design-rules contrast && node scripts/check-dark-contrast.mjs"
+    "check:contrast": "design-rules contrast && node scripts/check-dark-contrast.mjs && node scripts/check-tag-contrast.mjs"
   },
   "dependencies": {
     "@carbon/charts-react": "^1.27.28",

@@ -3,13 +3,15 @@
 //   node scripts/clean-carbon-sync.mjs --out ../clean-carbon           write the files (replacing what the script wrote before)
 //   node scripts/clean-carbon-sync.mjs --out ../clean-carbon --check   exit 1 when the files there are not what the sources give
 //
-// Sources: src/theme.scss, src/theme-dark.scss, src/_repoints.scss and src/tokens.scss (compiled here, and copied as written), the pinned Harmonic version
+// Sources: the slot mappings and page patterns of the pinned pack (vendor/design-rules/pack) with their sample data (src/previews/fixtures.ts), the versions in package-lock.json, src/theme.scss, src/theme-dark.scss, src/_repoints.scss and src/tokens.scss (compiled here, and copied as written), the pinned Harmonic version
 // (harmonic/version.json and harmonic/theme-map.json) and the component list (vendor/design-rules/pack/components.json). The output holds no dates and no
 // commit ids, so running it twice with the same sources gives the same files and a repeat changes nothing.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import * as sass from 'sass'
+import { STARTER_PATTERNS } from '@higherwave/design-rules'
+import { tsImport } from 'tsx/esm/api'
 
 const root = resolve(import.meta.dirname, '..')
 const args = process.argv.slice(2)
@@ -58,6 +60,35 @@ add('scss/_repoints.scss', read('src/_repoints.scss'))
 add('scss/tokens.scss', read('src/tokens.scss'))
 add('rules/components.json', read('vendor/design-rules/pack/components.json').trimEnd())
 
+// Slots (the organisms: a table with bulk actions, a filter rail, a detail panel...) and page patterns (whole pages built from slots), each with the sample data the
+// previews draw, so a design tool sees the same content the checked previews show. Sample data is the made-up Anchor CX story, never real data.
+const { FIXTURES, PAGE_DATA } = await tsImport('../src/previews/fixtures.ts', import.meta.url)
+const jsonIn = (dir) => readdirSync(join(root, dir)).filter((f) => f.endsWith('.json')).sort()
+const slotCount = []
+for (const f of jsonIn('vendor/design-rules/pack/mappings')) {
+  const mapping = JSON.parse(read(`vendor/design-rules/pack/mappings/${f}`))
+  add(`slots/${f}`, JSON.stringify({ ...mapping, sample: FIXTURES[mapping.slot] ?? null }, null, 2))
+  slotCount.push(mapping.slot)
+}
+const patternCount = []
+for (const pattern of [...STARTER_PATTERNS].sort((a, b) => a.id.localeCompare(b.id))) {
+  add(`page-patterns/${pattern.id}.json`, JSON.stringify({ ...pattern, sampleData: PAGE_DATA[pattern.id] ?? null }, null, 2))
+  patternCount.push(pattern.id)
+}
+// Reference patterns: worked examples (with code) of pages the app already has, from the pack the validator and the MCP search read.
+const referenceCount = []
+for (const f of jsonIn('vendor/design-rules/pack/patterns')) {
+  const pattern = JSON.parse(read(`vendor/design-rules/pack/patterns/${f}`))
+  add(`reference-patterns/${f}`, JSON.stringify(pattern, null, 2))
+  referenceCount.push(pattern.id)
+}
+
+// The versions the app really runs, from the lock file, so a tool builds with the same components (nothing guessed).
+const lock = JSON.parse(read('package-lock.json')).packages
+const versionOf = (name) => lock[`node_modules/${name}`]?.version ?? null
+add('versions.json', JSON.stringify(Object.fromEntries(['@carbon/react', '@carbon/styles', '@carbon/icons-react', '@fontsource-variable/inter', 'react', 'react-dom', 'sass'].map((n) => [n, versionOf(n)])), null, 2))
+const carbon = versionOf('@carbon/react')
+
 // -- Words ----------------------------------------------------------------------
 add(
   'DESIGN-BRIEF.md',
@@ -69,17 +100,22 @@ Read this before drawing anything. Everything you make is checked against these 
 
 1. **Tokens only.** Take every color, space, radius and type style from \`tokens/clean-carbon.css\`. Never write a hex value, an rgb value or a font name in a page.
 2. **No inline styles.** No \`style\` attributes. Style with classes and the tokens.
-3. **Carbon components only.** Build with the components in \`rules/components.json\` (from \`@carbon/react\`). If nothing fits, say what is missing rather than inventing a component.
+3. **Carbon components only.** Build with the components in \`rules/components.json\` (from \`@carbon/react\`, version ${carbon}). If nothing fits, say what is missing rather than inventing a component. The app's own components are not part of this system.
 4. **Sample content only.** Use made-up names, companies and numbers. Never real customer data.
 5. **Semantic structure.** One \`h1\` per page, headings in order, landmarks (\`header\`, \`nav\`, \`main\`), a \`lang\` on the page, and a visible label on every control.
 6. **Both themes.** Light is the default; dark is \`data-theme="dark"\` on the page. A page must read correctly in both, and at tablet width (744 to 1024 px).
 7. **Sentence case** for every label and heading.
+8. **Start from slots and page patterns.** \`slots/\` holds the larger building blocks (tables, filter rail, detail panel, empty state and more) and \`page-patterns/\` whole pages built from them, each with sample content. Pick the nearest one before composing anything yourself, and say which you used.
 
 ## Where things are
 
 - \`tokens/clean-carbon.css\`: the compiled tokens, light and dark. \`tokens/tokens.json\`: the same as a list.
 - \`scss/\`: the sources of those tokens, including the type roles in \`scss/tokens.scss\`.
 - \`harmonic/\`: the released design system version these tokens follow.
+- \`slots/\`: ${slotCount.length} slots, each with the Carbon components that fill it, its rules and sample content.
+- \`page-patterns/\`: ${patternCount.length} page patterns built from slots, with sample data.
+- \`reference-patterns/\`: ${referenceCount.length} worked examples with code, from pages the app already has.
+- \`versions.json\`: the exact versions of Carbon, React and the font that the app runs. Build with these.
 - \`examples/\`: a small static page that shows the tokens and the page structure. It is plain HTML so it needs no build; in React, use the Carbon components from rule 3 for the same elements.
 `,
 )
@@ -103,6 +139,10 @@ The Clean Carbon design system: Carbon's components with a restyled token layer.
 | \`scss/\` | The token sources and type roles. |
 | \`harmonic/\` | The pinned Harmonic version and the map from its tokens to these. |
 | \`rules/components.json\` | The Carbon components a page may use. |
+| \`slots/\` | ${slotCount.length} slots (the larger blocks), with sample content. |
+| \`page-patterns/\` | ${patternCount.length} page patterns, with sample data. |
+| \`reference-patterns/\` | ${referenceCount.length} worked examples with code. |
+| \`versions.json\` | The exact package versions (Carbon ${carbon}). |
 | \`examples/\` | A small example page. |
 
 ## Use

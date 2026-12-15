@@ -29,13 +29,14 @@
   --cds-button-secondary-active: var(--at-surface-strong);
 
   // Tags (badges): soft tints with dark text instead of Carbon's bright fills (2026-11-18). Green is for done and worked, red for needs attention, gray for neutral,
-  // warm gray for needs and cautions, and the cool colours for kinds of thing (a source, a type). Every pair is at least 6.4:1. Text colours that are not in the
+  // warm gray for needs and cautions, and the cool colours for kinds of thing (a source, a type). Every pair is at least 6.4:1, which npm run check:contrast now proves for every tag pair (scripts/check-tag-contrast.mjs). Text colours that are not in the
   // palette are written as rgb() so they are not registry colours.
+  --at-tag-green-text: rgb(14 88 38); // 7.5:1 on the mint tint (the success green was 4.38:1 there, under the 4.5:1 minimum; fixed 2026-12-15)
   --at-tag-purple-text: rgb(75 58 143);
   --at-tag-teal-text: rgb(19 85 89);
   --at-tag-magenta-text: rgb(122 31 66);
   --cds-tag-background-green: var(--at-tint-mint);
-  --cds-tag-color-green: var(--at-success);
+  --cds-tag-color-green: var(--at-tag-green-text);
   --cds-tag-hover-green: var(--at-tint-mint);
   --cds-tag-background-red: var(--at-tint-coral);
   --cds-tag-color-red: var(--at-on-tint-coral);
