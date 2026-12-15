@@ -14,7 +14,7 @@ export function ExceptionForm({ rule, ruleTitle, prototypeId, prototypeTitle, on
 }
 
 // The same dialog for a prototype and for a watched page: only what saving does differs.
-export function ExceptionDialog({ ruleTitle, against, pending, error, onSave, onClose }: { ruleTitle: string; against: string; pending: boolean; error: unknown; onSave: (reason: string, expiresOn: string) => Promise<unknown>; onClose: () => void }) {
+export function ExceptionDialog({ heading = 'Set this rule aside', confirm = 'Set aside', ruleTitle, against, pending, error, onSave, onClose }: { heading?: string; confirm?: string; ruleTitle: string; against: string; pending: boolean; error: unknown; onSave: (reason: string, expiresOn: string) => Promise<unknown>; onClose: () => void }) {
   const [reason, setReason] = useState('')
   const [until, setUntil] = useState(isoDay(90))
   const submit = async () => {
@@ -30,9 +30,9 @@ export function ExceptionDialog({ ruleTitle, against, pending, error, onSave, on
       open
       size="sm"
       modalLabel="Exception"
-      modalHeading="Set this rule aside"
+      modalHeading={heading}
       selectorPrimaryFocus="#exception-reason"
-      primaryButtonText={pending ? 'Saving…' : 'Set aside'}
+      primaryButtonText={pending ? 'Saving…' : confirm}
       secondaryButtonText="Cancel"
       primaryButtonDisabled={pending || reason.trim().length < 3 || !until}
       onRequestSubmit={submit}
