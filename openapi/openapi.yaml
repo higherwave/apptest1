@@ -1444,6 +1444,29 @@ paths:
       responses:
         '200': { description: Unsubscribed (an HTML page). }
         '400': { description: The link is not valid (an HTML page). }
+  /cron/monitor:
+    get:
+      operationId: runWeeklyPageChecks
+      summary: >
+        Harmonic's weekly page checks, called by the same scheduler as `/cron/digest` with `Authorization: Bearer <CRON_SECRET>`. Checks as many due pages as fit in one call, in workspaces that
+        have switched the weekly run on, and writes a workspace's report when none is left. Call again while `remaining` is above zero.
+      responses:
+        '200':
+          description: What this call did.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [remaining]
+                properties:
+                  paused: { type: boolean, description: Page checks are switched off on this deployment. }
+                  week: { type: string }
+                  checked: { type: integer }
+                  failed: { type: integer }
+                  remaining: { type: integer }
+                  reports: { type: integer }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /cron/digest:
     get:
       operationId: runReminderJob
@@ -3056,6 +3079,33 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /timbre/monitor/weekly:
+    put:
+      operationId: setMonitorWeekly
+      summary: Switches the weekly run of every watched page on or off. Owners only. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: The setting now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                properties:
+                  enabled: { type: boolean }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /timbre/monitor/pages:
     get:
       operationId: listMonitorPages
@@ -3067,8 +3117,27 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [pages, trend]
+                required: [pages, trend, weekly]
                 properties:
+                  weekly:
+                    type: object
+                    required: [enabled, lastRun]
+                    properties:
+                      enabled: { type: boolean }
+                      lastRun:
+                        type: [object, 'null']
+                        required: [week, at, total, failed, findings, findingsBefore, slipped, rulesChanged, improved, unreachable]
+                        properties:
+                          week: { type: string }
+                          at: { type: string }
+                          total: { type: integer }
+                          failed: { type: integer }
+                          findings: { type: integer }
+                          findingsBefore: { type: [integer, 'null'] }
+                          slipped: { type: array, items: { $ref: '#/components/schemas/MonitorPageRef' } }
+                          rulesChanged: { type: array, items: { $ref: '#/components/schemas/MonitorPageRef' } }
+                          improved: { type: array, items: { $ref: '#/components/schemas/MonitorPageRef' } }
+                          unreachable: { type: array, items: { $ref: '#/components/schemas/MonitorPageRef' } }
                   pages: { type: array, items: { $ref: '#/components/schemas/MonitorPage' } }
                   trend:
                     type: array
@@ -5982,6 +6051,12 @@ components:
             truncated: { type: boolean }
             hasImage: { type: boolean }
             checkedByName: { type: [string, 'null'] }
+    MonitorPageRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
     MonitorPage:
       type: object
       required: [id, name, url, width, score, errors, warnings, checkedAt, checkedByName, lastError, lastErrorAt, change, previousScore]
@@ -7656,7 +7731,7 @@ components:
             type: object
             required: [key, title, summary, items]
             properties:
-              key: { type: string, enum: [waiting, launches, customers, todo, releases, topics, openWork, design] }
+              key: { type: string, enum: [waiting, launches, customers, todo, releases, topics, openWork, design, pages] }
               title: { type: string }
               summary: { type: string }
               items:

@@ -1105,6 +1105,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cron/monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Harmonic's weekly page checks, called by the same scheduler as `/cron/digest` with `Authorization: Bearer <CRON_SECRET>`. Checks as many due pages as fit in one call, in workspaces that have switched the weekly run on, and writes a workspace's report when none is left. Call again while `remaining` is above zero. */
+        get: operations["runWeeklyPageChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cron/digest": {
         parameters: {
             query?: never;
@@ -2274,6 +2291,23 @@ export interface paths {
         post?: never;
         /** Owners only. Revokes a repo token at once and for good; its past runs stay. Audited. */
         delete: operations["revokeTimbreRepoToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/monitor/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switches the weekly run of every watched page on or off. Owners only. Audited. */
+        put: operations["setMonitorWeekly"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4520,6 +4554,10 @@ export interface components {
             hasImage: boolean;
             checkedByName: string | null;
         };
+        MonitorPageRef: {
+            id: string;
+            name: string;
+        };
         MonitorPage: {
             id: string;
             name: string;
@@ -6072,7 +6110,7 @@ export interface components {
             to: string;
             sections: {
                 /** @enum {string} */
-                key: "waiting" | "launches" | "customers" | "todo" | "releases" | "topics" | "openWork" | "design";
+                key: "waiting" | "launches" | "customers" | "todo" | "releases" | "topics" | "openWork" | "design" | "pages";
                 title: string;
                 summary: string;
                 items: {
@@ -9050,6 +9088,36 @@ export interface operations {
             };
         };
     };
+    runWeeklyPageChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What this call did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Page checks are switched off on this deployment. */
+                        paused?: boolean;
+                        week?: string;
+                        checked?: number;
+                        failed?: number;
+                        remaining: number;
+                        reports?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     runReminderJob: {
         parameters: {
             query?: never;
@@ -11420,6 +11488,38 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    setMonitorWeekly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The setting now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
     listMonitorPages: {
         parameters: {
             query?: never;
@@ -11436,6 +11536,21 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        weekly: {
+                            enabled: boolean;
+                            lastRun: {
+                                week: string;
+                                at: string;
+                                total: number;
+                                failed: number;
+                                findings: number;
+                                findingsBefore: number | null;
+                                slipped: components["schemas"]["MonitorPageRef"][];
+                                rulesChanged: components["schemas"]["MonitorPageRef"][];
+                                improved: components["schemas"]["MonitorPageRef"][];
+                                unreachable: components["schemas"]["MonitorPageRef"][];
+                            } | null;
+                        };
                         pages: components["schemas"]["MonitorPage"][];
                         /** @description One point for each round of checks (less than an hour apart), oldest first. */
                         trend: {

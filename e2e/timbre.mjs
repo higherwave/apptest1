@@ -752,6 +752,12 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   const tiles = await page.$eval('[data-testid="monitor-open"]', (e) => e.innerText)
   ok('a second check shows the trend and lists both checks, with open findings across the pages above', past === 2 && /Open findings/.test(tiles) && !!(await page.$('[data-testid="monitor-clean-pages"]')), JSON.stringify([past, tiles]))
   if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT.replace('.png', '-history.png') })
+  // Slice 4: an owner switches the weekly run on, and the box says when it starts.
+  const offText = await page.$eval('[data-testid="monitor-weekly"]', (e) => e.innerText)
+  await page.click('[data-testid="monitor-weekly"] .cds--toggle__switch')
+  await page.waitForFunction(() => document.querySelector('[data-testid="monitor-weekly"]').innerText.includes('The first run starts'), { timeout: 8000 })
+  ok('the weekly check is off until an owner switches it on', offText.includes('Checks run only when someone runs them') && (await (await api('GET', '/timbre/monitor/pages')).json()).weekly.enabled === true)
+  if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT.replace('.png', '-weekly.png') })
   await page.type('[data-testid="monitor-search"], [data-testid="monitor-search"] input', 'no such page')
   await page.waitForSelector('[data-testid="monitor-no-match"]', { timeout: 8000 })
   ok('search narrows the list and says when nothing matches', true)

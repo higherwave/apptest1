@@ -14,7 +14,7 @@ export const INBOX_LIMIT = 30
 export type InboxItem = { id: string; kind: string; title: string; detail: string | null; path: string; at: string; read: boolean }
 
 const LAUNCH_KINDS = ['launch.requested', 'launch.answered', 'launch.decided', 'launch.ready_for_signoff', 'launch.reopened', 'launch.escalated', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'launch.reviewer_away', 'launch.storyboard', 'launch.requirements_locked', 'launch.requirements_reopened']
-export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest', ...APPROVAL_MESSAGE_KINDS]
+export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest', 'timbre.monitor_report', ...APPROVAL_MESSAGE_KINDS]
 
 type Row = { id: string; kind: string; payload: Record<string, any>; created_at: string | Date; read_at: string | Date | null; launch_name: string | null }
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -57,6 +57,11 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
     }
     // The weekly digest (once only Pulse's); it opens My notifications at the week it covered.
     case 'pulse.digest': return { title: 'Your weekly digest', detail: payload.sections && typeof payload.sections === 'object' ? weeklyDetail(payload.sections) : typeof payload.added === 'number' ? `${plural(payload.added, 'new signal', 'new signals')}, ${plural(Number(payload.topics ?? 0), 'topic', 'topics')} in Top Priorities` : null, path: typeof payload.week === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.week) ? `/my-notifications?week=${payload.week}` : '/my-notifications' }
+    case 'timbre.monitor_report': {
+      const n = (key: string) => Number(payload[key] ?? 0)
+      const bits = [n('slipped') && `${n('slipped')} slipped`, n('improved') && `${n('improved')} improved`, n('rulesChanged') && `${n('rulesChanged')} lower after a change of rules`, n('unreachable') && `${n('unreachable')} could not be opened`, `${plural(n('findings'), 'finding', 'findings')} open`].filter(Boolean)
+      return { title: `Weekly page check: ${plural(n('total'), 'page', 'pages')}`, detail: bits.join(', '), path: '/timbre/monitoring' }
+    }
     // Shared approvals (slice A3b): the payload carries the kind of item, its title and where to answer.
     case 'approval.requested':
     case 'approval.changes_requested':

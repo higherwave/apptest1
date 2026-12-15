@@ -72,13 +72,14 @@ export async function getMonitorPage(db: Queryable, ctx: RequestContext, id: str
 
 /** How the whole list has moved: one point for each round of checks (checks less than an hour apart), from each page's newest totals at that moment. Removed pages drop out with their history. */
 export async function monitorTrend(db: Queryable, ctx: RequestContext): Promise<MonitorTrendPoint[]> {
-  const rows = (await db.query('select page_id, errors, warnings, checked_at from core.timbre_monitor_checks where workspace_id = $1 order by checked_at, id', [ctx.workspaceId])).rows
+  const rows = (await db.query('select page_id, errors, warnings, checked_at, scheduled_week::text as week from core.timbre_monitor_checks where workspace_id = $1 order by checked_at, id', [ctx.workspaceId])).rows
   const latest = new Map<string, { errors: number; warnings: number }>()
   const points: MonitorTrendPoint[] = []
   for (const [i, r] of rows.entries()) {
     latest.set(r.page_id, { errors: r.errors, warnings: r.warnings })
     const next = rows[i + 1]
-    if (next && new Date(next.checked_at).getTime() - new Date(r.checked_at).getTime() < ROUND_MS) continue
+    // One weekly run is one round, however many hourly calls it took.
+    if (next && (new Date(next.checked_at).getTime() - new Date(r.checked_at).getTime() < ROUND_MS || (r.week && next.week === r.week))) continue
     const all = [...latest.values()]
     points.push({ at: iso(r.checked_at)!, pages: all.length, findings: all.reduce((n, p) => n + p.errors + p.warnings, 0), cleanPages: all.filter((p) => !p.errors).length })
   }
@@ -156,7 +157,7 @@ export async function removeMonitorPage(db: Db, ctx: RequestContext, id: string)
 }
 
 /** Checks one watched page. The browser is called before any transaction opens. A page that cannot be opened is recorded as such and keeps its earlier results: it is never shown as clean. */
-export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, service: CheckService): Promise<MonitorPage> {
+export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, service: CheckService, run: { week?: string } = {}): Promise<MonitorPage> {
   const page = await getMonitorPage(db, ctx, id)
   const pal = await palette(db, ctx)
   const open = async () => (await service(page.url, { width: page.width })).snapshot
@@ -189,7 +190,7 @@ export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, 
     )
     if (!updated.rows[0]) throw new TimbreNotFound() // removed while it was being checked
     await insertMany(tx, 'core.timbre_monitor_checks', [{
-      workspace_id: ctx.workspaceId, page_id: id, score: result.score, errors: result.errors, warnings: result.warnings, counts: JSON.stringify(counts), basis: fingerprint(rules.custom ?? []), ignored: result.findings.filter((f) => f.excepted).length, rule_pack: RULE_PACK, ds_version: pal.version, checked_by: ctx.userId,
+      workspace_id: ctx.workspaceId, page_id: id, score: result.score, errors: result.errors, warnings: result.warnings, counts: JSON.stringify(counts), basis: fingerprint(rules.custom ?? []), ignored: result.findings.filter((f) => f.excepted).length, rule_pack: RULE_PACK, ds_version: pal.version, checked_by: ctx.userId, scheduled_week: run.week ?? null,
     }])
     await audit(tx, ctx, id, 'checked', { score: result.score, errors: result.errors, warnings: result.warnings })
   })

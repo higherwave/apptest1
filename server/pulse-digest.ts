@@ -58,7 +58,7 @@ export type DigestRun = { workspaces: number; baselined: number; due: number; se
 type Deps = { db: Db; env: Env; mailer: Mailer; now?: Date }
 
 /** The sections the Monday email carries: all of them. Waiting on you (slice 4) is a safety net for an ask missed during the week, not a second ask. */
-export const EMAIL_SECTIONS = new Set<SectionKey>(['waiting', 'launches', 'customers', 'todo', 'releases', 'topics', 'openWork', 'design'])
+export const EMAIL_SECTIONS = new Set<SectionKey>(['waiting', 'launches', 'customers', 'todo', 'releases', 'topics', 'openWork', 'design', 'pages'])
 /** Standing lists: true every week until someone acts. A week with only these, saying what the last email said, is quiet. */
 const STANDING = new Set<SectionKey>(['waiting', 'openWork'])
 const placeholder = (email: string) => /\.(example|test|invalid)$/i.test(email)

@@ -86,6 +86,7 @@ import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
 import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
+import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
 import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
@@ -1664,7 +1665,13 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
     await refreshExpired(getDb(), c.get('ctx'))
-    return c.json({ pages: await listMonitorPages(getDb(), c.get('ctx')), trend: await monitorTrend(getDb(), c.get('ctx')) })
+    return c.json({ pages: await listMonitorPages(getDb(), c.get('ctx')), trend: await monitorTrend(getDb(), c.get('ctx')), weekly: { enabled: await weeklyEnabled(getDb(), c.get('ctx').workspaceId), lastRun: await lastRun(getDb(), c.get('ctx')) } })
+  })
+  app.put('/timbre/monitor/weekly', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const input = parseBody(pulsePreviewSchema, await readJson(c))
+    await setWeekly(getDb(), c.get('ctx'), input.enabled)
+    return c.json({ enabled: input.enabled })
   })
   app.get('/timbre/monitor/pages/:id', withReadContext, async (c) => {
     await timbreOnly(c)
@@ -2961,14 +2968,24 @@ export function createApp(options: AppOptions = {}) {
     return c.json(await handleCommand({ db: platformDb(), env, mailer, slack }, new URLSearchParams(got.raw)))
   })
 
-  // The hourly job (vercel.json "crons"). Vercel sends CRON_SECRET as a Bearer token. Without that variable the route is closed.
-  app.get('/cron/digest', async (c) => {
+  const fromScheduler = (c: Context) => {
     const secret = env.CRON_SECRET
     if (!secret) throw new ApiError(503, 'cron_not_configured', 'CRON_SECRET is not set.')
     const got = Buffer.from(c.req.header('authorization') ?? '')
     const want = Buffer.from(`Bearer ${secret}`)
     if (got.length !== want.length || !timingSafeEqual(got, want)) throw new ApiError(401, 'unauthorized', 'Missing or invalid token.')
     c.header('Cache-Control', 'no-store')
+  }
+  // The weekly page checks (timbre-weekly.ts), a call of their own: a browser check takes seconds, so it does a few pages and says how many are left, and the caller asks again.
+  app.get('/cron/monitor', async (c) => {
+    fromScheduler(c)
+    if (!timbreCheck || env.DESIGN_CAPTURE === 'false') return c.json({ paused: true, remaining: 0 })
+    return c.json(await runWeeklyChecks(platformDb(), timbreCheck))
+  })
+
+  // The hourly job (vercel.json "crons"). Vercel sends CRON_SECRET as a Bearer token. Without that variable the route is closed.
+  app.get('/cron/digest', async (c) => {
+    fromScheduler(c)
     const digest = await runDigest({ db: platformDb(), env, mailer })
     // The same hourly run also sends the launch messages that are due: reopened answers, requests that have waited, a step nobody covers.
     const launches = await sweepLaunches({ db: platformDb(), env, mailer, slack, slackFor: async (workspaceId) => (await integrations(workspaceId)).slack })

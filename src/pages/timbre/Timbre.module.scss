@@ -263,3 +263,7 @@
 .trendPath { fill: none; stroke: var(--at-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .trendDot { fill: var(--at-primary); stroke: var(--at-canvas); stroke-width: 2; }
 .trendHit { fill: transparent; }
+
+// Monitoring, the weekly run: its switch beside the title, and the pages the last run named.
+.monitorWeeklyHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--at-space-md); }
+.monitorRunList { margin: var(--at-space-xs) 0 0; padding: 0; list-style: none; @include tokens.role('meta'); color: var(--at-body); }

@@ -8,6 +8,7 @@ import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { MonitoringHeader } from './DesignSystemHeader'
 import { MonitorDetail } from './MonitorDetail'
 import { MonitorSummary } from './MonitorSummary'
+import { MonitorWeeklyBox } from './MonitorWeeklyBox'
 import { scoreTag } from './scoreTag'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
@@ -170,6 +171,7 @@ export function MonitoringPage() {
       )}
       {list.length > 0 && (
         <>
+          {pages.data && <MonitorWeeklyBox weekly={pages.data.weekly} isOwner={access === 'owner'} onChoose={choose} />}
           <MonitorSummary pages={list} trend={pages.data?.trend ?? []} />
           <div className={styles.monitorFilters}>
             <Search size="md" labelText="Search the pages" placeholder="Search by name or address" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="monitor-search" />

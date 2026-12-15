@@ -271,11 +271,15 @@ export const createTimbreException = (body: TimbreExceptionInput) => request<Tim
 export const deleteTimbreException = (id: string) => request<void>(`/timbre/exceptions/${id}`, { method: 'DELETE' })
 export type MonitorPage = components['schemas']['MonitorPage']
 export type MonitorTrendPoint = { at: string; pages: number; findings: number; cleanPages: number }
+export type MonitorRun = { week: string; at: string; total: number; failed: number; findings: number; findingsBefore: number | null; slipped: MonitorRef[]; rulesChanged: MonitorRef[]; improved: MonitorRef[]; unreachable: MonitorRef[] }
+export type MonitorRef = { id: string; name: string }
+export type MonitorWeekly = { enabled: boolean; lastRun: MonitorRun | null }
+export const setMonitorWeekly = (enabled: boolean) => request<{ enabled: boolean }>('/timbre/monitor/weekly', { method: 'PUT', body: { enabled } })
 export type MonitorPageDetail = components['schemas']['MonitorPageDetail']
 export const getMonitorPage = (id: string) => request<MonitorPageDetail>(`/timbre/monitor/pages/${id}`)
 export const setMonitorException = (id: string, body: { rule: string; reason: string; expiresOn: string }) => request<MonitorPageDetail>(`/timbre/monitor/pages/${id}/exceptions`, { method: 'POST', body })
 export const removeMonitorException = (id: string, rule: string) => request<void>(`/timbre/monitor/pages/${id}/exceptions/${encodeURIComponent(rule)}`, { method: 'DELETE' })
-export const listMonitorPages = () => request<{ pages: MonitorPage[]; trend: MonitorTrendPoint[] }>('/timbre/monitor/pages')
+export const listMonitorPages = () => request<{ pages: MonitorPage[]; trend: MonitorTrendPoint[]; weekly: MonitorWeekly }>('/timbre/monitor/pages')
 export const addMonitorPage = (body: { name: string; url: string; width: 1280 | 1024 }) => request<MonitorPage>('/timbre/monitor/pages', { method: 'POST', body })
 export const removeMonitorPage = (id: string) => request<void>(`/timbre/monitor/pages/${id}`, { method: 'DELETE' })
 export const checkMonitorPage = (id: string) => request<MonitorPage>(`/timbre/monitor/pages/${id}/check`, { method: 'POST' })
