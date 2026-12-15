@@ -3067,9 +3067,20 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [pages]
+                required: [pages, trend]
                 properties:
                   pages: { type: array, items: { $ref: '#/components/schemas/MonitorPage' } }
+                  trend:
+                    type: array
+                    description: One point for each round of checks (less than an hour apart), oldest first.
+                    items:
+                      type: object
+                      required: [at, pages, findings, cleanPages]
+                      properties:
+                        at: { type: string }
+                        pages: { type: integer }
+                        findings: { type: integer }
+                        cleanPages: { type: integer }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
     post:
@@ -5973,7 +5984,7 @@ components:
             checkedByName: { type: [string, 'null'] }
     MonitorPage:
       type: object
-      required: [id, name, url, width, score, errors, warnings, checkedAt, checkedByName, lastError, lastErrorAt]
+      required: [id, name, url, width, score, errors, warnings, checkedAt, checkedByName, lastError, lastErrorAt, change, previousScore]
       properties:
         id: { type: string }
         name: { type: string }
@@ -5986,16 +5997,31 @@ components:
         checkedByName: { type: [string, 'null'] }
         lastError: { type: [string, 'null'] }
         lastErrorAt: { type: [string, 'null'] }
+        change: { type: [string, 'null'], enum: [slipped, rules, null] }
+        previousScore: { type: [integer, 'null'] }
     MonitorPageDetail:
       allOf:
         - { $ref: '#/components/schemas/MonitorPage' }
         - type: object
-          required: [findings, truncated, dsVersion, canSetAside]
+          required: [findings, truncated, dsVersion, canSetAside, history]
           properties:
             findings: { type: array, items: { $ref: '#/components/schemas/TimbreFinding' } }
             truncated: { type: boolean }
             dsVersion: { type: [integer, 'null'] }
             canSetAside: { type: boolean }
+            history:
+              type: array
+              items:
+                type: object
+                required: [checkedAt, score, errors, warnings, ignored, dsVersion, rulesChanged]
+                properties:
+                  checkedAt: { type: string }
+                  score: { type: integer }
+                  errors: { type: integer }
+                  warnings: { type: integer }
+                  ignored: { type: integer }
+                  dsVersion: { type: [integer, 'null'] }
+                  rulesChanged: { type: boolean }
     TimbreChecks:
       type: object
       required: [checks]

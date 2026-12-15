@@ -86,7 +86,7 @@ import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
 import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
-import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
+import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
@@ -1664,7 +1664,7 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
     await refreshExpired(getDb(), c.get('ctx'))
-    return c.json({ pages: await listMonitorPages(getDb(), c.get('ctx')) })
+    return c.json({ pages: await listMonitorPages(getDb(), c.get('ctx')), trend: await monitorTrend(getDb(), c.get('ctx')) })
   })
   app.get('/timbre/monitor/pages/:id', withReadContext, async (c) => {
     await timbreOnly(c)

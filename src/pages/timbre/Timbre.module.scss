@@ -245,3 +245,21 @@
 }
 .monitorDetail { display: flex; flex-direction: column; gap: var(--at-space-sm); min-inline-size: 0; overflow-wrap: anywhere; }
 .monitorGroup { display: flex; flex-direction: column; gap: var(--at-space-xs); }
+
+// Monitoring, history and trend: two figures across all pages, and a line of one number over the checks.
+.monitorTiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--at-space-lg);
+
+  @media (max-width: 48rem) { grid-template-columns: minmax(0, 1fr); }
+}
+.monitorTile { padding: var(--at-space-md) var(--at-space-lg); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
+.monitorFigure { @include tokens.role('heading-section'); margin: var(--at-space-xxs) 0 0; color: var(--at-ink); }
+.trend { display: block; inline-size: 100%; max-inline-size: 28rem; block-size: auto; overflow: visible; margin-block-start: var(--at-space-xs); }
+.trendBase { stroke: var(--at-hairline); stroke-width: 1; }
+.trendGrid { stroke: var(--at-hairline); stroke-width: 1; stroke-dasharray: 2 4; }
+.trendMark { stroke: var(--at-muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.trendPath { fill: none; stroke: var(--at-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trendDot { fill: var(--at-primary); stroke: var(--at-canvas); stroke-width: 2; }
+.trendHit { fill: transparent; }

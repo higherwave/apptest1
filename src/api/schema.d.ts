@@ -4533,12 +4533,24 @@ export interface components {
             checkedByName: string | null;
             lastError: string | null;
             lastErrorAt: string | null;
+            /** @enum {string|null} */
+            change: "slipped" | "rules" | null;
+            previousScore: number | null;
         };
         MonitorPageDetail: components["schemas"]["MonitorPage"] & {
             findings: components["schemas"]["TimbreFinding"][];
             truncated: boolean;
             dsVersion: number | null;
             canSetAside: boolean;
+            history: {
+                checkedAt: string;
+                score: number;
+                errors: number;
+                warnings: number;
+                ignored: number;
+                dsVersion: number | null;
+                rulesChanged: boolean;
+            }[];
         };
         TimbreChecks: {
             checks: components["schemas"]["TimbreCheck"][];
@@ -11425,6 +11437,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         pages: components["schemas"]["MonitorPage"][];
+                        /** @description One point for each round of checks (less than an hour apart), oldest first. */
+                        trend: {
+                            at: string;
+                            pages: number;
+                            findings: number;
+                            cleanPages: number;
+                        }[];
                     };
                 };
             };

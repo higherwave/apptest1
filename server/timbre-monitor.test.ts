@@ -119,3 +119,58 @@ test('a rule can be set aside for one page by an owner, and hundreds of findings
   assert.equal((await detail()).score, found.score, 'counted again')
   assert.equal((await call(owner, 'DELETE', `${path}/exceptions/image-alt`)).status, 404)
 })
+
+test('history: a planted change lowers the score and flags the page, fixing it shows on the trend, and a change of rules is told apart', async () => {
+  let missing: string[] = []
+  let oneOff = false
+  let headings = 1
+  let opened = 0
+  const service: CheckService = async () => {
+    opened++
+    const bad = oneOff && opened % 2 === 1
+    const read = snapshot(bad ? ['img.slow'] : missing)
+    return { snapshot: { ...read, page: { ...read.page, h1: headings } }, image: { type: 'image/jpeg', data: JPEG } }
+  }
+  const { db } = await createDemoDatabase()
+  const app = createApp({ env: { DEV_TOKEN: 's3cret' }, getDb: () => db, timbreCheck: service })
+  const call = (method: string, path: string, body?: unknown) => app.request(`/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  assert.equal((await call('PUT', '/timbre/preview', { enabled: true })).status, 200)
+  const page = await (await call('POST', '/timbre/monitor/pages', { name: 'Account', url: 'https://example.com/account' })).json()
+  const check = async () => (await call('POST', `/timbre/monitor/pages/${page.id}/check`)).json()
+  const list = async () => (await call('GET', '/timbre/monitor/pages')).json()
+  const history = async () => (await (await call('GET', `/timbre/monitor/pages/${page.id}`)).json()).history
+  // Earlier rounds are more than an hour apart, so each is its own point on the trend.
+  const later = () => db.query(`update core.timbre_monitor_checks set checked_at = checked_at - interval '2 hours'`)
+
+  assert.deepEqual([(await check()).change, (await list()).trend.length], [null, 1])
+
+  // A one-off: the first look finds something, the second does not, and the second is what counts.
+  await later()
+  oneOff = true
+  opened = 0
+  assert.equal((await check()).score, 100)
+  assert.equal(opened, 2, 'a lower score is looked at twice')
+  oneOff = false
+
+  await later()
+  missing = ['img.hero']
+  const slipped = await check()
+  assert.deepEqual([slipped.score, slipped.change, slipped.previousScore], [85, 'slipped', 100])
+
+  await later()
+  missing = []
+  const fixed = await check()
+  assert.deepEqual([fixed.score, fixed.change], [100, null])
+  assert.deepEqual((await history()).map((h: any) => [h.score, h.rulesChanged]), [[100, false], [100, false], [85, false], [100, false]])
+  assert.deepEqual((await list()).trend.map((t: any) => [t.pages, t.findings, t.cleanPages]), [[1, 0, 1], [1, 0, 1], [1, 1, 0], [1, 0, 1]])
+
+  // An owner's new rule lowers a score: it says the rules changed instead of "slipped".
+  // (The second heading alone breaks no core rule.)
+  headings = 2
+  assert.equal((await call('POST', '/timbre/rules/custom', { name: 'One main heading', template: 'one-h1', params: {}, severity: 'error', product: null })).status, 201)
+  await later()
+  const ruled = await check()
+  assert.ok(ruled.score < 100, 'the new rule counts')
+  assert.equal(ruled.change, 'rules')
+  assert.equal((await history()).at(-1).rulesChanged, true)
+})

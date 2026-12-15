@@ -1,6 +1,7 @@
 // Harmonic drift monitoring, slice 1: live pages a team watches, checked by hand. A check is the same rendered check a prototype gets (our browser, the core rules, the owner's
 // rules, the latest released palette). A page keeps its newest findings in full; every check also adds a row of totals, which the history and trend (slice 3) read.
 // Who may do what is timbreAccess, asked by the routes.
+import { createHash } from 'node:crypto'
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { CaptureError } from './capture.js'
@@ -16,20 +17,44 @@ export type MonitorPage = {
   checkedAt: string | null; checkedByName: string | null
   /** Why the last attempt could not open the page; null once a check has got through since. */
   lastError: string | null; lastErrorAt: string | null
+  /** Why the score is lower than the check before: the page slipped (same rules), or what it is checked against changed. Null when it is not lower. */
+  change: 'slipped' | 'rules' | null
+  previousScore: number | null
 }
+/** One check's totals, as the history keeps them. */
+export type MonitorCheckTotals = { checkedAt: string; score: number; errors: number; warnings: number; ignored: number; dsVersion: number | null; rulesChanged: boolean }
+/** The whole list at one moment: the findings open across the checked pages, and how many of them had no errors. */
+export type MonitorTrendPoint = { at: string; pages: number; findings: number; cleanPages: number }
+const HISTORY_SHOWN = 50
+const TREND_SHOWN = 30
+const ROUND_MS = 60 * 60 * 1000
+
+type Against = { rule_pack: string; ds_version: number | null; basis: string | null }
+/** Whether two checks were held to the same rules. An earlier check without a fingerprint is compared on the pack and version alone. */
+const sameRules = (a: Against, b: Against) => a.rule_pack === b.rule_pack && a.ds_version === b.ds_version && (a.basis === null || b.basis === null || a.basis === b.basis)
+const fingerprint = (custom: unknown[]) => createHash('sha1').update(JSON.stringify((custom as { template: string; params: unknown; severity: string }[]).map((r) => [r.template, r.params, r.severity]))).digest('hex').slice(0, 16)
 
 export type MonitorPageDetail = MonitorPage & {
   findings: Finding[]; truncated: boolean; dsVersion: number | null
   /** Whether a rule can be set aside now: the newest check kept what it read, so the findings can be worked out again. */
   canSetAside: boolean
+  history: MonitorCheckTotals[]
 }
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
-const shape = (r: Record<string, any>): MonitorPage => ({
-  id: r.id, name: r.name, url: r.url, width: r.width, score: r.score ?? null, errors: r.errors ?? null, warnings: r.warnings ?? null,
-  checkedAt: iso(r.checked_at), checkedByName: r.display_name ?? r.email ?? null, lastError: r.last_error ?? null, lastErrorAt: iso(r.last_error_at),
-})
-const SELECT = `select p.*, u.display_name, u.email from core.timbre_monitor_pages p left join core.users u on u.id = p.checked_by`
+const shape = (r: Record<string, any>): MonitorPage => {
+  const lower = r.score !== null && r.prev_score !== null && r.prev_score !== undefined && r.score < r.prev_score
+  return {
+    id: r.id, name: r.name, url: r.url, width: r.width, score: r.score ?? null, errors: r.errors ?? null, warnings: r.warnings ?? null,
+    checkedAt: iso(r.checked_at), checkedByName: r.display_name ?? r.email ?? null, lastError: r.last_error ?? null, lastErrorAt: iso(r.last_error_at),
+    change: !lower ? null : sameRules({ rule_pack: r.now_pack, ds_version: r.now_ds, basis: r.now_basis }, { rule_pack: r.prev_pack, ds_version: r.prev_ds, basis: r.prev_basis }) ? 'slipped' : 'rules',
+    previousScore: r.prev_score ?? null,
+  }
+}
+// The page with the totals of its newest check and of the one before, which say whether it slipped.
+const nth = (n: number) => `select score, rule_pack, ds_version, basis from core.timbre_monitor_checks k where k.page_id = p.id order by k.checked_at desc, k.id limit 1 offset ${n}`
+const SELECT = `select p.*, u.display_name, u.email, c.rule_pack as now_pack, c.ds_version as now_ds, c.basis as now_basis, b.score as prev_score, b.rule_pack as prev_pack, b.ds_version as prev_ds, b.basis as prev_basis
+  from core.timbre_monitor_pages p left join core.users u on u.id = p.checked_by left join lateral (${nth(0)}) c on true left join lateral (${nth(1)}) b on true`
 const audit = (tx: Queryable, ctx: RequestContext, id: string, verb: string, after: Record<string, unknown>) =>
   insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity: 'core.timbre_monitor_pages', entity_id: id, verb, after }])
 
@@ -45,11 +70,37 @@ export async function getMonitorPage(db: Queryable, ctx: RequestContext, id: str
   return shape(r)
 }
 
+/** How the whole list has moved: one point for each round of checks (checks less than an hour apart), from each page's newest totals at that moment. Removed pages drop out with their history. */
+export async function monitorTrend(db: Queryable, ctx: RequestContext): Promise<MonitorTrendPoint[]> {
+  const rows = (await db.query('select page_id, errors, warnings, checked_at from core.timbre_monitor_checks where workspace_id = $1 order by checked_at, id', [ctx.workspaceId])).rows
+  const latest = new Map<string, { errors: number; warnings: number }>()
+  const points: MonitorTrendPoint[] = []
+  for (const [i, r] of rows.entries()) {
+    latest.set(r.page_id, { errors: r.errors, warnings: r.warnings })
+    const next = rows[i + 1]
+    if (next && new Date(next.checked_at).getTime() - new Date(r.checked_at).getTime() < ROUND_MS) continue
+    const all = [...latest.values()]
+    points.push({ at: iso(r.checked_at)!, pages: all.length, findings: all.reduce((n, p) => n + p.errors + p.warnings, 0), cleanPages: all.filter((p) => !p.errors).length })
+  }
+  return points.slice(-TREND_SHOWN)
+}
+
+/** A page's checks, oldest first, each marked when it was held to other rules than the one before. */
+async function monitorHistory(db: Queryable, ctx: RequestContext, id: string): Promise<MonitorCheckTotals[]> {
+  const rows = (
+    await db.query('select score, errors, warnings, ignored, rule_pack, ds_version, basis, checked_at from core.timbre_monitor_checks where workspace_id = $1 and page_id = $2 order by checked_at desc, id limit $3', [ctx.workspaceId, id, HISTORY_SHOWN])
+  ).rows.reverse()
+  return rows.map((r, i) => ({
+    checkedAt: iso(r.checked_at)!, score: r.score, errors: r.errors, warnings: r.warnings, ignored: r.ignored, dsVersion: r.ds_version ?? null,
+    rulesChanged: i > 0 && !sameRules(r as Against, rows[i - 1] as Against),
+  }))
+}
+
 /** One page with everything its newest check found. */
 export async function monitorPageDetail(db: Queryable, ctx: RequestContext, id: string): Promise<MonitorPageDetail> {
   const r = (await db.query(`${SELECT} where p.workspace_id = $1 and p.id = $2`, [ctx.workspaceId, id])).rows[0]
   if (!r) throw new TimbreNotFound()
-  return { ...shape(r), findings: r.findings as Finding[], truncated: r.truncated, dsVersion: r.ds_version ?? null, canSetAside: r.snapshot !== null }
+  return { ...shape(r), findings: r.findings as Finding[], truncated: r.truncated, dsVersion: r.ds_version ?? null, canSetAside: r.snapshot !== null, history: await monitorHistory(db, ctx, id) }
 }
 
 /** Sets one rule aside for one watched page until a date, with the reason. A second for the same rule replaces the first. */
@@ -108,16 +159,27 @@ export async function removeMonitorPage(db: Db, ctx: RequestContext, id: string)
 export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, service: CheckService): Promise<MonitorPage> {
   const page = await getMonitorPage(db, ctx, id)
   const pal = await palette(db, ctx)
+  const open = async () => (await service(page.url, { width: page.width })).snapshot
   let snapshot
   try {
-    snapshot = (await service(page.url, { width: page.width })).snapshot
+    snapshot = await open()
   } catch (err) {
     if (err instanceof CaptureError) {
       await db.transaction((tx) => tx.query('update core.timbre_monitor_pages set last_error = $3, last_error_at = now() where workspace_id = $1 and id = $2', [ctx.workspaceId, id, err.message]))
     }
     throw err
   }
-  const result = evaluate(snapshot, pal.colors, pal.fontFamily, await monitorRules(db, ctx, id))
+  const rules = await monitorRules(db, ctx, id)
+  let result = evaluate(snapshot, pal.colors, pal.fontFamily, rules)
+  // A lower score is looked at a second time before it is recorded, to rule out a one-off (a slow image, a half-loaded page). If the second look cannot open the page, the first stands.
+  if (page.score !== null && result.score < page.score) {
+    try {
+      snapshot = await open()
+      result = evaluate(snapshot, pal.colors, pal.fontFamily, rules)
+    } catch (err) {
+      if (!(err instanceof CaptureError)) throw err
+    }
+  }
   const counts = Object.fromEntries(result.findings.filter((f) => !f.excepted).map((f) => [f.rule, f.count]))
   await db.transaction(async (tx) => {
     const updated = await tx.query(
@@ -127,7 +189,7 @@ export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, 
     )
     if (!updated.rows[0]) throw new TimbreNotFound() // removed while it was being checked
     await insertMany(tx, 'core.timbre_monitor_checks', [{
-      workspace_id: ctx.workspaceId, page_id: id, score: result.score, errors: result.errors, warnings: result.warnings, counts: JSON.stringify(counts), rule_pack: RULE_PACK, ds_version: pal.version, checked_by: ctx.userId,
+      workspace_id: ctx.workspaceId, page_id: id, score: result.score, errors: result.errors, warnings: result.warnings, counts: JSON.stringify(counts), basis: fingerprint(rules.custom ?? []), ignored: result.findings.filter((f) => f.excepted).length, rule_pack: RULE_PACK, ds_version: pal.version, checked_by: ctx.userId,
     }])
     await audit(tx, ctx, id, 'checked', { score: result.score, errors: result.errors, warnings: result.warnings })
   })

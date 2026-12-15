@@ -7,6 +7,7 @@ import { RightPanel } from '../../components/RightPanel'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { MonitoringHeader } from './DesignSystemHeader'
 import { MonitorDetail } from './MonitorDetail'
+import { MonitorSummary } from './MonitorSummary'
 import { scoreTag } from './scoreTag'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
@@ -30,6 +31,7 @@ const SHOW: (Option & { keep: (p: MonitorPage) => boolean })[] = [
   { key: 'all', label: 'All pages', keep: () => true },
   { key: 'errors', label: 'With errors', keep: (p) => !!p.errors },
   { key: 'warnings', label: 'With warnings', keep: (p) => !!p.warnings },
+  { key: 'slipped', label: 'Slipped', keep: (p) => p.change === 'slipped' },
   { key: 'clean', label: 'Nothing found', keep: (p) => p.score !== null && !p.errors && !p.warnings },
   { key: 'unchecked', label: 'Not checked', keep: (p) => p.score === null || !!p.lastError },
 ]
@@ -168,6 +170,7 @@ export function MonitoringPage() {
       )}
       {list.length > 0 && (
         <>
+          <MonitorSummary pages={list} trend={pages.data?.trend ?? []} />
           <div className={styles.monitorFilters}>
             <Search size="md" labelText="Search the pages" placeholder="Search by name or address" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="monitor-search" />
             <Dropdown id="monitor-show" titleText="Show" hideLabel label="All pages" size="md" items={SHOW} itemToString={(o) => o?.label ?? ''} selectedItem={show} onChange={({ selectedItem }) => setShow(selectedItem ?? SHOW[0])} />
@@ -194,6 +197,8 @@ export function MonitoringPage() {
                           <Button kind="ghost" size="sm" className={styles.monitorName} aria-pressed={p.id === selected?.id} data-testid={`monitor-open-${p.name}`} onClick={() => choose(p.id)}>{p.name}</Button>
                           {p.width === TABLET && <Tag type="gray" size="sm">Tablet</Tag>}
                           {p.lastError && <Tag type="red" size="sm">Not checked</Tag>}
+                          {p.change === 'slipped' && <Tag type="red" size="sm" data-testid={`monitor-slipped-${p.name}`}>Slipped</Tag>}
+                          {p.change === 'rules' && <Tag type="gray" size="sm">Rules changed</Tag>}
                         </div>
                       </TableCell>
                       <TableCell className={styles.end}>{p.score === null ? '—' : <Tag type={scoreTag(p.score)} size="sm">{p.score}</Tag>}</TableCell>
