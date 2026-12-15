@@ -1,15 +1,15 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "e0a3ca564a35eb60119383835df5240327bb1354",
+  "commit": "5f55d15136a7d90af58d5786e84a76f3ccdb01da",
   "pack": {
     "name": "Clean Carbon (Signal Flow)",
-    "version": "dev-e0a3ca5",
-    "id": "76fd363b3580efe84a7cbab87f721f67abe7aa4dc192e1b82d5cd752d2f163c0"
+    "version": "dev-5f55d15",
+    "id": "d4e3db2a7fabda45f4bc38fb0e9817b1425873dd134f65bf820964eca50d86e0"
   },
   "files": {
     "pack/components.json": {
-      "sha256": "13c46e47657173e973b11cc6d1a0fcaf6825214bbd0447ea15e614e13380598b"
+      "sha256": "fe4428594a354ceb620826cc2f7ab91881b2578ce697d39048a658b829b1356d"
     },
     "pack/mappings/bulk-action-table.json": {
       "sha256": "3b70104adfaaf50e5ec7c6bf42f55c9e4fddfa8ac3c4d5503767a7b81ced9149"
@@ -75,7 +75,7 @@
       "sha256": "3eb9b675ffe72f7227aba8548947973e054c55b06bd8a31061cd9347e9062be0"
     },
     "pack/pack.json": {
-      "sha256": "d239a271befde4ca5b4630b6ed35e01b06cf65a3cb4ac4fee8b3bc785dcb5750"
+      "sha256": "32657aef256ba156aeb9580ba40838ea541d7c5e197d4798dabb472e35624686"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -330,7 +330,7 @@
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "1a0b01f7e31078fcb673f2f051788b613701fe38b439c379bd3dc8524694a6fc"
+      "sha256": "9325535b271ded49f4f283ee6368ae6df0d39214079b608b889955f0edcfdf60"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"
