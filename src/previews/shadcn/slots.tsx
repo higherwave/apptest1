@@ -356,6 +356,58 @@ export function StatusCardGrid({ props, state, render }: SlotProps) {
   )
 }
 
+export function StepCard({ props }: SlotProps) {
+  const ask = flag(props.needsAnswer)
+  const actions = list(props.actions)
+  return (
+    <ol>
+      <li>
+        <Card className={ask ? 'border-amber-500 bg-amber-50' : undefined}>
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-3">
+                {props.number !== undefined && <span aria-hidden="true" className="flex size-6 flex-none items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">{num(props.number)}</span>}
+                <div className="flex flex-col gap-1">
+                  <p className="text-sm">{text(props.text)}</p>
+                  {props.source && <p className="text-xs text-muted-foreground">{text(props.source)}</p>}
+                </div>
+              </div>
+              {props.status && <Badge variant={TONE[(text(props.statusKind, 'neutral') as keyof typeof TONE)] ?? 'outline'}>{text(props.status)}</Badge>}
+            </div>
+            {ask && actions.length > 0 && (
+              <div className="flex flex-wrap gap-2 pl-9">
+                {actions.map((a, i) => <Button key={text(a.id)} size="sm" variant={i === 0 ? 'default' : 'outline'}>{text(a.label)}</Button>)}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </li>
+    </ol>
+  )
+}
+
+export function SideNavSlot({ props }: SlotProps) {
+  const link = (i: Record<string, PropValue>) => (
+    <li key={text(i.id)}>
+      <Button variant="ghost" asChild className={flag(i.current) ? 'w-full justify-start bg-accent' : 'w-full justify-start'}>
+        <a href="#" aria-current={flag(i.current) ? 'page' : undefined} onClick={(e) => e.preventDefault()}>{text(i.label)}</a>
+      </Button>
+    </li>
+  )
+  return (
+    <nav aria-label={text(props.label, 'Sections')} className="flex max-w-64 flex-col gap-6">
+      {props.title && <p className="px-3 font-medium">{text(props.title)}</p>}
+      <ul className="flex flex-col gap-1">{list(props.items).map(link)}</ul>
+      {list(props.groups).map((g) => (
+        <div key={text(g.label)} className="flex flex-col gap-1">
+          <p className="px-3 text-xs text-muted-foreground">{text(g.label)}</p>
+          <ul className="flex flex-col gap-1">{list(g.items).map(link)}</ul>
+        </div>
+      ))}
+    </nav>
+  )
+}
+
 const TREND = { up: 'Up', down: 'Down', flat: 'No change' } as const
 
 export function KeyFigures({ props, state }: SlotProps) {

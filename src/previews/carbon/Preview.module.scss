@@ -164,3 +164,107 @@
 .range {
   min-inline-size: 12rem;
 }
+
+// step-card
+.stepList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepCard,
+.stepAsk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-md);
+  border-radius: var(--at-radius-md);
+  box-shadow: var(--at-ring);
+}
+
+.stepAsk {
+  background: var(--at-tint-cream);
+  box-shadow: 0 0 0 1px var(--at-signature-mustard);
+}
+
+.stepRow {
+  display: flex;
+  gap: var(--at-space-md);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.stepMain {
+  display: flex;
+  gap: var(--at-space-sm);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.stepNum {
+  @include tokens.role('caption');
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--at-radius-full);
+  background: var(--at-surface-dark);
+  color: var(--at-on-dark);
+}
+
+.stepCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+}
+
+.stepActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-xs);
+  padding-left: 2.25rem;
+}
+
+// side-nav
+.sideNav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-lg);
+  max-width: 16rem;
+
+  :global(.cds--side-nav),
+  :global(.cds--side-nav.cds--side-nav--expanded) {
+    position: static;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: auto;
+    inset: auto;
+    z-index: auto;
+    background: transparent;
+  }
+
+  :global(.cds--side-nav__items) {
+    padding: 0;
+  }
+}
+
+.navTitle {
+  @include tokens.role('label-md');
+  margin: 0;
+  padding: 0 var(--at-space-sm);
+}
+
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+}
+
+.navLabel {
+  @include tokens.role('eyebrow-sm');
+  margin: 0;
+  padding: 0 var(--at-space-sm);
+  color: var(--at-muted);
+}

@@ -113,6 +113,30 @@ export const FIXTURES: Record<string, Fixture> = {
       open: 'Open account',
     },
   },
+  'step-card': {
+    props: {
+      number: 3,
+      text: 'Cost center owner approves if the role is budgeted headcount. Contractors skip this step.',
+      source: 'Condition on step 3 matches Employee only; no contractor history',
+      status: 'Inferred',
+      statusKind: 'neutral',
+      needsAnswer: true,
+      actions: [{ id: 'confirm', label: 'Confirm' }, { id: 'correct', label: 'Correct' }, { id: 'why', label: 'Add why' }],
+    },
+  },
+  'side-nav': {
+    props: {
+      title: 'Intelligence',
+      label: 'Sections',
+      items: [
+        { id: 'workspace', label: 'Change workspace' },
+        { id: 'knowledge', label: 'Knowledge base', current: true },
+        { id: 'graph', label: 'Integration graph' },
+        { id: 'packets', label: 'Review packets (1)' },
+      ],
+      groups: [{ label: 'Domains', items: [{ id: 'marketing', label: 'Marketing' }, { id: 'sales', label: 'Sales' }, { id: 'hr', label: 'HR', current: true }, { id: 'finance', label: 'Finance' }] }],
+    },
+  },
   'key-figures': { props: { figures: HEALTH_FIGURES } },
   // Charts: the Anchor CX account-health story, the same numbers the Monitor performance page pattern will show.
   'trend-over-time': { props: { ...TREND, asOf: AS_OF } },

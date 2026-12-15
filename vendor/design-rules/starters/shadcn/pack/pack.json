@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Tailwind and shadcn/ui starter",
-  "version": "dev-5f55d15",
-  "id": "ae3b6de927e9faa10037b119c142d77e994850284acfc74a1f552ffd74cf5561",
+  "version": "dev-371e531",
+  "id": "e00ca4f45ad3e5a007c8610af0aa840a548062f0dad24e4d926617b9e1bca642",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "5f55d15136a7d90af58d5786e84a76f3ccdb01da"
+    "commit": "371e5311cd8d79493b4c6cae40de8807ae751e33"
   },
   "files": {
     "components.json": {
@@ -88,9 +88,17 @@
       "sha256": "84d2463249408bf215e94c2c5ca5bfe126ed47f8f101f68114431e675f0c7525",
       "bytes": 1127
     },
+    "mappings/side-nav.json": {
+      "sha256": "89f18bf03c09f002fe44abf9993dc16b14bf67a73982b3cf9a9e17f33ff03aca",
+      "bytes": 823
+    },
     "mappings/status-card-grid.json": {
       "sha256": "2ee99236ad2e129197fc745621ff988a4e8793ff2815d8668cea3accd0bf7c08",
       "bytes": 1313
+    },
+    "mappings/step-card.json": {
+      "sha256": "e662679d83d32dc80afa650c9bd307d8ed356d22d03711cc8d2e643eab044dc6",
+      "bytes": 1232
     },
     "mappings/trend-over-time.json": {
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36",

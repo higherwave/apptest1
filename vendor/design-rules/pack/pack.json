@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Clean Carbon (Signal Flow)",
-  "version": "dev-5f55d15",
-  "id": "d4e3db2a7fabda45f4bc38fb0e9817b1425873dd134f65bf820964eca50d86e0",
+  "version": "dev-371e531",
+  "id": "350ed0bab5586dd65116171a809c773c3f392087ad577bdfb5887ad8bcad6855",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "5f55d15136a7d90af58d5786e84a76f3ccdb01da"
+    "commit": "371e5311cd8d79493b4c6cae40de8807ae751e33"
   },
   "files": {
     "components.json": {
@@ -88,9 +88,17 @@
       "sha256": "481650ee0bf0811bb4f98ad112c7117b9bb6ecc3a48f597a1af80f3b66d865eb",
       "bytes": 1006
     },
+    "mappings/side-nav.json": {
+      "sha256": "ad029e0b5ed5fbc2474fbaf376af1cc92a5a71c9de3e7e640eb6b880f3f00518",
+      "bytes": 934
+    },
     "mappings/status-card-grid.json": {
       "sha256": "c8d2b47bd9a11200c831d1b1e295a361d1fceaac856c46cf584ae9901391b3f5",
       "bytes": 982
+    },
+    "mappings/step-card.json": {
+      "sha256": "5fb31a7a18d2bbf995d8472a34039ea50c1a8887d26730e3904e50c523a62b74",
+      "bytes": 1316
     },
     "mappings/trend-over-time.json": {
       "sha256": "3eb9b675ffe72f7227aba8548947973e054c55b06bd8a31061cd9347e9062be0",
@@ -149,8 +157,8 @@
       "bytes": 581
     },
     "tokens.json": {
-      "sha256": "3304f93cc0aa585c18735a4a9eafd5d3a9c7c2628e93e024fa390250801278bd",
-      "bytes": 31725
+      "sha256": "90530726af964357d296f67c268049dff0102ef9c36f1d386f37be73ee5953ff",
+      "bytes": 31788
     }
   }
 }

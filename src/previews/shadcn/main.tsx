@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import type { PatternNode, SlotState } from '@higherwave/design-rules'
 import { pageAreas, serveFrame, stateInPage } from '../protocol'
 import { CompareCategories, PartOfWhole, TrendOverTime } from './charts'
-import { BulkActionTable, ChoiceCards, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterRail, FormSection, InlineNotice, KeyFigures, LoadingSkeleton, PageBanner, PageTitleRegion, PeopleAndRoles, SetupWizard, StatusCardGrid, type SlotProps } from './slots'
+import { BulkActionTable, ChoiceCards, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterRail, FormSection, InlineNotice, KeyFigures, LoadingSkeleton, PageBanner, PageTitleRegion, PeopleAndRoles, SetupWizard, SideNavSlot, StatusCardGrid, StepCard, type SlotProps } from './slots'
 
 function render(node: PatternNode, state: SlotState, inPage = false): ReactNode {
   const Slot = SHADCN_SLOTS[node.slot]
@@ -35,6 +35,8 @@ const SHADCN_SLOTS: Record<string, (p: SlotProps) => ReactNode> = {
   'expandable-table': ExpandableTable,
   'bulk-action-table': BulkActionTable,
   'status-card-grid': StatusCardGrid,
+  'step-card': StepCard,
+  'side-nav': SideNavSlot,
   'key-figures': KeyFigures,
   'trend-over-time': TrendOverTime,
   'compare-categories': CompareCategories,

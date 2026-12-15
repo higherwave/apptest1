@@ -3,7 +3,7 @@ import {
   ActionableNotification, Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading,
   InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Tab, Table, TableBatchAction,
   TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll,
-  TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tabs, TabList, Tag, TextArea, TextInput, Tile, TileGroup,
+  SideNav, SideNavItems, SideNavLink, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tabs, TabList, Tag, TextArea, TextInput, Tile, TileGroup,
 } from '@carbon/react'
 import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
 import { RightPanel } from '../../components/RightPanel'
@@ -288,6 +288,57 @@ export function StatusCardGrid({ props, state, render }: SlotProps) {
         </li>
       ))}
     </ul>
+  )
+}
+
+export function StepCard({ props }: SlotProps) {
+  const ask = flag(props.needsAnswer)
+  const actions = list(props.actions)
+  return (
+    <ol className={styles.stepList}>
+      <li>
+        <Tile className={ask ? styles.stepAsk : styles.stepCard}>
+          <div className={styles.stepRow}>
+            <div className={styles.stepMain}>
+              {props.number !== undefined && <span className={styles.stepNum} aria-hidden="true">{num(props.number)}</span>}
+              <div className={styles.stepCopy}>
+                <p className={styles.body}>{text(props.text)}</p>
+                {props.source && <p className={styles.muted}>{text(props.source)}</p>}
+              </div>
+            </div>
+            {props.status && <Tag type={TONE[(text(props.statusKind, 'neutral') as keyof typeof TONE)] ?? 'gray'} size="md">{text(props.status)}</Tag>}
+          </div>
+          {ask && actions.length > 0 && (
+            <div className={styles.stepActions}>
+              {actions.map((a, i) => <Button key={text(a.id)} kind={i === 0 ? 'primary' : 'secondary'} size="sm">{text(a.label)}</Button>)}
+            </div>
+          )}
+        </Tile>
+      </li>
+    </ol>
+  )
+}
+
+export function SideNavSlot({ props }: SlotProps) {
+  return (
+    <nav className={styles.sideNav} aria-label={text(props.label, 'Sections')}>
+      {props.title && <p className={styles.navTitle}>{text(props.title)}</p>}
+      <SideNav aria-label={text(props.label, 'Sections')} expanded isFixedNav isChildOfHeader={false}>
+        <SideNavItems>
+          {list(props.items).map((i) => <SideNavLink key={text(i.id)} href="#" isActive={flag(i.current)} onClick={(e) => e.preventDefault()}>{text(i.label)}</SideNavLink>)}
+        </SideNavItems>
+      </SideNav>
+      {list(props.groups).map((g) => (
+        <div key={text(g.label)} className={styles.navGroup}>
+          <p className={styles.navLabel}>{text(g.label)}</p>
+          <SideNav aria-label={text(g.label)} expanded isFixedNav isChildOfHeader={false}>
+            <SideNavItems>
+              {list(g.items).map((i) => <SideNavLink key={text(i.id)} href="#" isActive={flag(i.current)} onClick={(e) => e.preventDefault()}>{text(i.label)}</SideNavLink>)}
+            </SideNavItems>
+          </SideNav>
+        </div>
+      ))}
+    </nav>
   )
 }
 
