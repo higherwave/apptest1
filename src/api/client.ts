@@ -270,6 +270,10 @@ export const dryRunTimbreRule = (body: TimbreRuleInput) => request<TimbreDryRun>
 export const createTimbreException = (body: TimbreExceptionInput) => request<TimbreException>('/timbre/exceptions', { method: 'POST', body })
 export const deleteTimbreException = (id: string) => request<void>(`/timbre/exceptions/${id}`, { method: 'DELETE' })
 export type MonitorPage = components['schemas']['MonitorPage']
+export type MonitorPageDetail = components['schemas']['MonitorPageDetail']
+export const getMonitorPage = (id: string) => request<MonitorPageDetail>(`/timbre/monitor/pages/${id}`)
+export const setMonitorException = (id: string, body: { rule: string; reason: string; expiresOn: string }) => request<MonitorPageDetail>(`/timbre/monitor/pages/${id}/exceptions`, { method: 'POST', body })
+export const removeMonitorException = (id: string, rule: string) => request<void>(`/timbre/monitor/pages/${id}/exceptions/${encodeURIComponent(rule)}`, { method: 'DELETE' })
 export const listMonitorPages = () => request<{ pages: MonitorPage[] }>('/timbre/monitor/pages')
 export const addMonitorPage = (body: { name: string; url: string; width: 1280 | 1024 }) => request<MonitorPage>('/timbre/monitor/pages', { method: 'POST', body })
 export const removeMonitorPage = (id: string) => request<void>(`/timbre/monitor/pages/${id}`, { method: 'DELETE' })

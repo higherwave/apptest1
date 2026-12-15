@@ -213,3 +213,35 @@
   align-items: center;
   gap: var(--at-space-sm);
 }
+
+// Monitoring: the table of watched pages, and beside it (on a wide window) the chosen page's findings, which stay in view and scroll on their own.
+.monitorFilters {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) repeat(2, minmax(11rem, 14rem));
+  align-items: center;
+  gap: var(--at-space-md);
+
+  @media (max-width: 48rem) { grid-template-columns: minmax(0, 1fr); }
+}
+.monitorSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--at-space-lg);
+  align-items: start;
+
+  &[data-wide='true'] { grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem); }
+}
+.monitorTable { min-inline-size: 0; }
+.monitorName { text-align: start; }
+.monitorAside {
+  position: sticky;
+  inset-block-start: 5rem;
+  max-block-size: calc(100vh - 6rem);
+  overflow-y: auto;
+  padding: var(--at-space-lg);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-canvas);
+}
+.monitorDetail { display: flex; flex-direction: column; gap: var(--at-space-sm); min-inline-size: 0; overflow-wrap: anywhere; }
+.monitorGroup { display: flex; flex-direction: column; gap: var(--at-space-xs); }

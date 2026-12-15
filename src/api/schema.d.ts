@@ -2304,7 +2304,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** One watched page with everything its newest check found. Read by the workspace while the preview is on. */
+        get: operations["getMonitorPage"];
         put?: never;
         post?: never;
         /** Stops watching a page and removes its results. Owners and editors. Audited. */
@@ -2326,6 +2327,40 @@ export interface paths {
         /** Opens the page in Harmonic's browser and checks it against the core rules, the owner's rules and the latest released design system. Keeps the findings and adds the check's totals to the history. A page that cannot be opened answers 422 check_failed, is marked not checked, and keeps its earlier results. Owners and editors. */
         post: operations["checkMonitorPage"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/monitor/pages/{id}/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sets one rule (core or an owner's) aside for one watched page, with a reason and an end date at most a year away. Owners only; a second for the same rule replaces the first. Audited. */
+        post: operations["setMonitorException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/monitor/pages/{id}/exceptions/{rule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ends an exception now, so the rule counts again. Owners only. Audited. */
+        delete: operations["removeMonitorException"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4498,6 +4533,12 @@ export interface components {
             checkedByName: string | null;
             lastError: string | null;
             lastErrorAt: string | null;
+        };
+        MonitorPageDetail: components["schemas"]["MonitorPage"] & {
+            findings: components["schemas"]["TimbreFinding"][];
+            truncated: boolean;
+            dsVersion: number | null;
+            canSetAside: boolean;
         };
         TimbreChecks: {
             checks: components["schemas"]["TimbreCheck"][];
@@ -11428,6 +11469,30 @@ export interface operations {
             422: components["responses"]["Error"];
         };
     };
+    getMonitorPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page and its findings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorPageDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     removeMonitorPage: {
         parameters: {
             query?: never;
@@ -11477,6 +11542,64 @@ export interface operations {
             422: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    setMonitorException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rule: string;
+                    reason: string;
+                    expiresOn: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The page with its findings worked out again. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorPageDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    removeMonitorException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listTimbreRuns: {

@@ -1720,8 +1720,9 @@ try {
   await openDemo()
   await waitText('Read-only demo')
   ok('locking returns to read-only and clears the token', await page.evaluate(() => sessionStorage.getItem('signalflow.editToken') === null))
-  await page.goto(`${BASE}/projects/${projectId}/plan`, { waitUntil: 'networkidle0' })
-  await page.waitForSelector('#project-name')
+  // Waits for what the check reads rather than for a quiet network, which timed out here on CI.
+  await page.goto(`${BASE}/projects/${projectId}/plan`, { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => !!document.querySelector('#project-name') && document.body.innerText.includes('Editing is locked'), { timeout: 30000 })
   ok('locked, the Test Plan is read-only and says how to unlock', await page.evaluate(() => document.querySelector('#project-name').readOnly === true && document.body.innerText.includes('Editing is locked')))
   
 } catch (e) {

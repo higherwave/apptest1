@@ -53,7 +53,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -86,7 +86,7 @@ import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
 import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
-import { addMonitorPage, checkMonitorPage, listMonitorPages, removeMonitorPage } from './timbre-monitor.js'
+import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
@@ -1663,7 +1663,25 @@ export function createApp(options: AppOptions = {}) {
   app.get('/timbre/monitor/pages', withReadContext, async (c) => {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
+    await refreshExpired(getDb(), c.get('ctx'))
     return c.json({ pages: await listMonitorPages(getDb(), c.get('ctx')) })
+  })
+  app.get('/timbre/monitor/pages/:id', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    await refreshExpired(getDb(), c.get('ctx'))
+    return c.json(await timbreErrors(() => monitorPageDetail(getDb(), c.get('ctx'), monitorId(c))))
+  })
+  // Setting a rule aside is an owner's decision, as on a prototype.
+  app.post('/timbre/monitor/pages/:id/exceptions', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const input = parseBody(timbreMonitorExceptionSchema, await readJson(c))
+    return c.json(await timbreErrors(() => setMonitorException(getDb(), c.get('ctx'), monitorId(c), input)), 201)
+  })
+  app.delete('/timbre/monitor/pages/:id/exceptions/:rule', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    await timbreErrors(() => removeMonitorException(getDb(), c.get('ctx'), monitorId(c), c.req.param('rule') ?? ''))
+    return c.body(null, 204)
   })
   app.post('/timbre/monitor/pages', withContext, async (c) => {
     await timbreOnly(c, 'edit')

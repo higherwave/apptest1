@@ -1,9 +1,12 @@
-import { useState } from 'react'
-import { Button, InlineLoading, InlineNotification, Modal, Select, SelectItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextInput } from '@carbon/react'
+import { useState, useSyncExternalStore } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Button, Dropdown, InlineLoading, InlineNotification, Modal, Search, Select, SelectItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, TextInput } from '@carbon/react'
 import { friendlyMessage, type MonitorPage } from '../../api/client'
 import { useAddMonitorPage, useCheckMonitorPage, useMe, useMonitorPages, useRemoveMonitorPage, useTimbrePrototypes } from '../../api/hooks'
+import { RightPanel } from '../../components/RightPanel'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { MonitoringHeader } from './DesignSystemHeader'
+import { MonitorDetail } from './MonitorDetail'
 import { scoreTag } from './scoreTag'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
@@ -12,6 +15,31 @@ import styles from './Timbre.module.scss'
 // its earlier result, so it is never read as clean.
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const TABLET = 1024
+
+// Beside the table on a wide window; in the right panel on a narrower one (a tablet), where there is no room for two columns.
+const WIDE = '(min-width: 80rem)'
+const subscribeWide = (cb: () => void) => {
+  const q = window.matchMedia(WIDE)
+  q.addEventListener('change', cb)
+  return () => q.removeEventListener('change', cb)
+}
+const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false)
+
+type Option = { key: string; label: string }
+const SHOW: (Option & { keep: (p: MonitorPage) => boolean })[] = [
+  { key: 'all', label: 'All pages', keep: () => true },
+  { key: 'errors', label: 'With errors', keep: (p) => !!p.errors },
+  { key: 'warnings', label: 'With warnings', keep: (p) => !!p.warnings },
+  { key: 'clean', label: 'Nothing found', keep: (p) => p.score !== null && !p.errors && !p.warnings },
+  { key: 'unchecked', label: 'Not checked', keep: (p) => p.score === null || !!p.lastError },
+]
+const daysAgo = (iso: string) => (Date.now() - new Date(iso).getTime()) / 86_400_000
+const CHECKED: (Option & { keep: (p: MonitorPage) => boolean })[] = [
+  { key: 'any', label: 'Any time', keep: () => true },
+  { key: 'week', label: 'In the last 7 days', keep: (p) => !!p.checkedAt && daysAgo(p.checkedAt) <= 7 },
+  { key: 'month', label: 'In the last 30 days', keep: (p) => !!p.checkedAt && daysAgo(p.checkedAt) <= 30 },
+  { key: 'older', label: 'Not in the last 30 days', keep: (p) => !p.checkedAt || daysAgo(p.checkedAt) > 30 },
+]
 
 function AddDialog({ onClose }: { onClose: () => void }) {
   const add = useAddMonitorPage()
@@ -65,6 +93,11 @@ export function MonitoringPage() {
   const [removing, setRemoving] = useState<MonitorPage | null>(null)
   const [running, setRunning] = useState<{ done: number; total: number; name: string; id: string } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [show, setShow] = useState(SHOW[0])
+  const [checked, setChecked] = useState(CHECKED[0])
+  const [params, setParams] = useSearchParams()
+  const wide = useWide()
   if (!me.data) return null
   if (!access) return <TimbreNotFound />
   const canEdit = access === 'owner' || access === 'edit'
@@ -99,6 +132,21 @@ export function MonitoringPage() {
     }
   }
   const busy = !!running || add.isPending
+  const words = search.trim().toLowerCase()
+  const shown = list.filter((p) => show.keep(p) && checked.keep(p) && (!words || `${p.name} ${p.url}`.toLowerCase().includes(words)))
+  // The chosen page is in the address, so a link leads to it. Beside the table the first row shows until one is chosen; the right panel opens only when asked.
+  const chosen = params.get('page')
+  const selected = shown.find((p) => p.id === chosen) ?? (wide ? (shown[0] ?? null) : (list.find((p) => p.id === chosen) ?? null))
+  const choose = (id: string | null) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      if (id) next.set('page', id)
+      else next.delete('page')
+      return next
+    }, { replace: true })
+  const detail = selected && (
+    <MonitorDetail key={selected.id} page={selected} access={access} busy={busy} titled={wide} onCheck={() => run([selected])} onRemove={() => { if (!wide) choose(null); setRemoving(selected) }} />
+  )
   return (
     <div className={styles.page}>
       <MonitoringHeader />
@@ -119,44 +167,53 @@ export function MonitoringPage() {
         <p className={styles.empty} data-testid="monitor-none">{canEdit ? 'No page is watched yet. Add a page by its address, then run a check.' : 'No page is watched yet. An owner or editor adds them.'}</p>
       )}
       {list.length > 0 && (
-        <TableContainer>
-          <Table aria-label="Watched pages, worst first" size="md">
-            <TableHead>
-              <TableRow>
-                <TableHeader>Page</TableHeader>
-                <TableHeader className={styles.end}>Score</TableHeader>
-                <TableHeader className={styles.end}>Errors</TableHeader>
-                <TableHeader className={styles.end}>Warnings</TableHeader>
-                <TableHeader>Last checked</TableHeader>
-                {canEdit && <TableHeader aria-label="Actions" />}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {list.map((p) => (
-                <TableRow key={p.id} data-testid={`monitor-row-${p.name}`}>
-                  <TableCell>
-                    <div className={styles.itemHead}>
-                      <a href={p.url} target="_blank" rel="noreferrer">{p.name}</a>
-                      {p.width === TABLET && <Tag type="gray" size="sm">Tablet</Tag>}
-                      {p.lastError && <Tag type="red" size="sm">Not checked</Tag>}
-                    </div>
-                    {p.lastError && <p className={styles.itemText}>{p.lastError}</p>}
-                  </TableCell>
-                  <TableCell className={styles.end}>{p.score === null ? '—' : <Tag type={scoreTag(p.score)} size="sm">{p.score}</Tag>}</TableCell>
-                  <TableCell className={styles.end}>{p.errors ?? '—'}</TableCell>
-                  <TableCell className={styles.end}>{p.warnings ?? '—'}</TableCell>
-                  <TableCell>{p.checkedAt ? when(p.checkedAt) : 'Never'}</TableCell>
-                  {canEdit && (
-                    <TableCell className={styles.end}>
-                      <Button kind="ghost" size="sm" disabled={busy} data-testid={`monitor-check-${p.name}`} onClick={() => run([p])}>Check</Button>
-                      <Button kind="ghost" size="sm" disabled={busy} data-testid={`monitor-remove-${p.name}`} onClick={() => setRemoving(p)}>Remove</Button>
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <>
+          <div className={styles.monitorFilters}>
+            <Search size="md" labelText="Search the pages" placeholder="Search by name or address" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="monitor-search" />
+            <Dropdown id="monitor-show" titleText="Show" hideLabel label="All pages" size="md" items={SHOW} itemToString={(o) => o?.label ?? ''} selectedItem={show} onChange={({ selectedItem }) => setShow(selectedItem ?? SHOW[0])} />
+            <Dropdown id="monitor-checked" titleText="Checked" hideLabel label="Any time" size="md" items={CHECKED} itemToString={(o) => o?.label ?? ''} selectedItem={checked} onChange={({ selectedItem }) => setChecked(selectedItem ?? CHECKED[0])} />
+          </div>
+          <p className={styles.itemText} role="status" data-testid="monitor-count">{shown.length === list.length ? `${list.length} ${list.length === 1 ? 'page' : 'pages'}, worst first` : `${shown.length} of ${list.length} pages`}</p>
+          <div className={styles.monitorSplit} data-wide={wide}>
+            <TableContainer className={styles.monitorTable}>
+              <Table aria-label="Watched pages, worst first" size="md">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Page</TableHeader>
+                    <TableHeader className={styles.end}>Score</TableHeader>
+                    <TableHeader className={styles.end}>Errors</TableHeader>
+                    <TableHeader className={styles.end}>Warnings</TableHeader>
+                    <TableHeader>Last checked</TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {shown.map((p) => (
+                    <TableRow key={p.id} data-testid={`monitor-row-${p.name}`} isSelected={p.id === selected?.id}>
+                      <TableCell>
+                        <div className={styles.itemHead}>
+                          <Button kind="ghost" size="sm" className={styles.monitorName} aria-pressed={p.id === selected?.id} data-testid={`monitor-open-${p.name}`} onClick={() => choose(p.id)}>{p.name}</Button>
+                          {p.width === TABLET && <Tag type="gray" size="sm">Tablet</Tag>}
+                          {p.lastError && <Tag type="red" size="sm">Not checked</Tag>}
+                        </div>
+                      </TableCell>
+                      <TableCell className={styles.end}>{p.score === null ? '—' : <Tag type={scoreTag(p.score)} size="sm">{p.score}</Tag>}</TableCell>
+                      <TableCell className={styles.end}>{p.errors ?? '—'}</TableCell>
+                      <TableCell className={styles.end}>{p.warnings ?? '—'}</TableCell>
+                      <TableCell>{p.checkedAt ? when(p.checkedAt) : 'Never'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {!shown.length && <p className={styles.empty} data-testid="monitor-no-match">No page matches.</p>}
+            </TableContainer>
+            {wide && detail && <aside className={styles.monitorAside} aria-label={selected.name} data-testid="monitor-detail">{detail}</aside>}
+          </div>
+          {!wide && selected && (
+            <RightPanel open heading={selected.name} label="Watched page" onClose={() => choose(null)}>
+              <div data-testid="monitor-detail">{detail}</div>
+            </RightPanel>
+          )}
+        </>
       )}
       {adding && <AddDialog onClose={() => setAdding(false)} />}
       {removing && (

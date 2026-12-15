@@ -5,8 +5,8 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { CaptureError } from './capture.js'
 import { insertMany } from './sql.js'
-import { evaluate, RULE_PACK } from './timbre-rules.js'
-import { palette, rulesFor, TimbreNotFound, TimbreRefused, type CheckService } from './timbre.js'
+import { evaluate, RULE_PACK, type Finding } from './timbre-rules.js'
+import { assertRule, checkedException, monitorRules, palette, reevaluatePages, TimbreNotFound, TimbreRefused, type CheckService } from './timbre.js'
 
 export const MONITOR_WIDTHS = [1280, 1024] as const
 export const MAX_MONITORED = 200
@@ -16,6 +16,12 @@ export type MonitorPage = {
   checkedAt: string | null; checkedByName: string | null
   /** Why the last attempt could not open the page; null once a check has got through since. */
   lastError: string | null; lastErrorAt: string | null
+}
+
+export type MonitorPageDetail = MonitorPage & {
+  findings: Finding[]; truncated: boolean; dsVersion: number | null
+  /** Whether a rule can be set aside now: the newest check kept what it read, so the findings can be worked out again. */
+  canSetAside: boolean
 }
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
@@ -37,6 +43,40 @@ export async function getMonitorPage(db: Queryable, ctx: RequestContext, id: str
   const r = (await db.query(`${SELECT} where p.workspace_id = $1 and p.id = $2`, [ctx.workspaceId, id])).rows[0]
   if (!r) throw new TimbreNotFound()
   return shape(r)
+}
+
+/** One page with everything its newest check found. */
+export async function monitorPageDetail(db: Queryable, ctx: RequestContext, id: string): Promise<MonitorPageDetail> {
+  const r = (await db.query(`${SELECT} where p.workspace_id = $1 and p.id = $2`, [ctx.workspaceId, id])).rows[0]
+  if (!r) throw new TimbreNotFound()
+  return { ...shape(r), findings: r.findings as Finding[], truncated: r.truncated, dsVersion: r.ds_version ?? null, canSetAside: r.snapshot !== null }
+}
+
+/** Sets one rule aside for one watched page until a date, with the reason. A second for the same rule replaces the first. */
+export async function setMonitorException(db: Db, ctx: RequestContext, id: string, input: { rule: string; reason: string; expiresOn: string }): Promise<MonitorPageDetail> {
+  const { reason, until } = checkedException(input)
+  await db.transaction(async (tx) => {
+    await assertRule(tx, ctx, input.rule)
+    await getMonitorPage(tx, ctx, id)
+    await tx.query(
+      `insert into core.timbre_monitor_exceptions (workspace_id, page_id, rule_ref, reason, expires_at, created_by) values ($1, $2, $3, $4, $5, $6)
+       on conflict (page_id, rule_ref) do update set reason = excluded.reason, expires_at = excluded.expires_at, created_by = excluded.created_by, created_at = now()`,
+      [ctx.workspaceId, id, input.rule, reason, until.toISOString(), ctx.userId],
+    )
+    await audit(tx, ctx, id, 'set_aside', { rule: input.rule, until: until.toISOString() })
+    await reevaluatePages(tx, ctx, id)
+  })
+  return monitorPageDetail(db, ctx, id)
+}
+
+/** Ends an exception now: the rule counts again. */
+export async function removeMonitorException(db: Db, ctx: RequestContext, id: string, rule: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const r = await tx.query('delete from core.timbre_monitor_exceptions where workspace_id = $1 and page_id = $2 and rule_ref = $3 returning id', [ctx.workspaceId, id, rule])
+    if (!r.rows[0]) throw new TimbreNotFound()
+    await audit(tx, ctx, id, 'counted_again', { rule })
+    await reevaluatePages(tx, ctx, id)
+  })
 }
 
 export async function addMonitorPage(db: Db, ctx: RequestContext, input: { name: string; url: string; width: number }): Promise<MonitorPage> {
@@ -77,13 +117,13 @@ export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, 
     }
     throw err
   }
-  const result = evaluate(snapshot, pal.colors, pal.fontFamily, await rulesFor(db, ctx, id, null))
+  const result = evaluate(snapshot, pal.colors, pal.fontFamily, await monitorRules(db, ctx, id))
   const counts = Object.fromEntries(result.findings.filter((f) => !f.excepted).map((f) => [f.rule, f.count]))
   await db.transaction(async (tx) => {
     const updated = await tx.query(
       `update core.timbre_monitor_pages set score = $3, errors = $4, warnings = $5, findings = $6::jsonb, truncated = $7, rule_pack = $8, ds_version = $9, checked_at = now(), checked_by = $10,
-          last_error = null, last_error_at = null where workspace_id = $1 and id = $2 returning id`,
-      [ctx.workspaceId, id, result.score, result.errors, result.warnings, JSON.stringify(result.findings), snapshot.truncated, RULE_PACK, pal.version, ctx.userId],
+          last_error = null, last_error_at = null, snapshot = $11::jsonb, evaluated_at = now() where workspace_id = $1 and id = $2 returning id`,
+      [ctx.workspaceId, id, result.score, result.errors, result.warnings, JSON.stringify(result.findings), snapshot.truncated, RULE_PACK, pal.version, ctx.userId, JSON.stringify(snapshot)],
     )
     if (!updated.rows[0]) throw new TimbreNotFound() // removed while it was being checked
     await insertMany(tx, 'core.timbre_monitor_checks', [{

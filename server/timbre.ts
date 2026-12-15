@@ -442,6 +442,25 @@ function checkedRule(input: RuleInput): { params: Record<string, number | string
   return { params: p.params }
 }
 
+/** The rules one watched page (drift monitoring) is held to: the same as a prototype's, with the page's own exceptions. */
+export async function monitorRules(db: Queryable, ctx: RequestContext, pageId: string): Promise<Extra> {
+  const rules = await rulesFor(db, ctx, pageId, null)
+  const ex = (await db.query('select rule_ref, reason, expires_at from core.timbre_monitor_exceptions where workspace_id = $1 and page_id = $2 and expires_at > now()', [ctx.workspaceId, pageId])).rows
+  return { ...rules, exceptions: Object.fromEntries(ex.map((e) => [e.rule_ref, { reason: e.reason, until: new Date(e.expires_at).toISOString() }])) }
+}
+
+/** The same for watched pages: each one's newest findings, worked out again from what that check read. The totals kept for the history stay as they were. */
+export async function reevaluatePages(db: Queryable, ctx: RequestContext, pageId?: string): Promise<void> {
+  const rows = (
+    await db.query(`select id, ds_version, snapshot from core.timbre_monitor_pages where workspace_id = $1 and snapshot is not null ${pageId ? 'and id = $2' : ''}`, pageId ? [ctx.workspaceId, pageId] : [ctx.workspaceId])
+  ).rows
+  for (const r of rows) {
+    const pal = await palette(db, ctx, r.ds_version ?? null)
+    const result = evaluate(r.snapshot as Snapshot, pal.colors, pal.fontFamily, await monitorRules(db, ctx, r.id))
+    await db.query('update core.timbre_monitor_pages set findings = $2::jsonb, score = $3, errors = $4, warnings = $5, evaluated_at = now() where id = $1', [r.id, JSON.stringify(result.findings), result.score, result.errors, result.warnings])
+  }
+}
+
 /** Works every prototype's newest check out again from the snapshot it kept, with today's rules and exceptions. Older checks are history and stay as they were. */
 export async function reevaluate(db: Queryable, ctx: RequestContext, prototypeId?: string): Promise<void> {
   const rows = (
@@ -458,6 +477,7 @@ export async function reevaluate(db: Queryable, ctx: RequestContext, prototypeId
     const result = evaluate(r.snapshot as Snapshot, pal.colors, pal.fontFamily, await rulesFor(db, ctx, r.prototype_id, r.product ?? null))
     await db.query('update core.timbre_checks set findings = $2::jsonb, score = $3, errors = $4, warnings = $5, evaluated_at = now() where id = $1', [r.id, JSON.stringify(result.findings), result.score, result.errors, result.warnings])
   }
+  if (!prototypeId) await reevaluatePages(db, ctx)
 }
 
 /** An exception that has run out stops counting: before reading, any newest check worked out before an expiry that has since passed is worked out again. */
@@ -471,6 +491,14 @@ export async function refreshExpired(db: Db, ctx: RequestContext): Promise<void>
     )
   ).rows.length
   if (stale) await db.transaction((tx) => reevaluate(tx, ctx))
+  const pages = (
+    await db.query(
+      `select distinct p.id from core.timbre_monitor_exceptions e join core.timbre_monitor_pages p on p.id = e.page_id
+        where e.workspace_id = $1 and e.expires_at <= now() and p.snapshot is not null and p.evaluated_at < e.expires_at`,
+      [ctx.workspaceId],
+    )
+  ).rows
+  if (pages.length) await db.transaction(async (tx) => { for (const p of pages) await reevaluatePages(tx, ctx, p.id) })
 }
 
 const audit = (tx: Queryable, ctx: RequestContext, entity: string, id: string | null, verb: string, after: Record<string, unknown>) =>
@@ -512,6 +540,7 @@ export async function deleteRule(db: Db, ctx: RequestContext, id: string): Promi
     const r = await tx.query('delete from core.timbre_rules where workspace_id = $1 and id = $2 returning name', [ctx.workspaceId, id])
     if (!r.rows[0]) throw new TimbreNotFound()
     await tx.query('delete from core.timbre_exceptions where workspace_id = $1 and rule_ref = $2', [ctx.workspaceId, `custom:${id}`])
+    await tx.query('delete from core.timbre_monitor_exceptions where workspace_id = $1 and rule_ref = $2', [ctx.workspaceId, `custom:${id}`])
     await audit(tx, ctx, 'core.timbre_rules', id, 'removed', { name: r.rows[0].name })
     await reevaluate(tx, ctx)
   })
@@ -520,8 +549,8 @@ export async function deleteRule(db: Db, ctx: RequestContext, id: string): Promi
 const DAY_MS = 86_400_000
 export const MAX_EXCEPTION_DAYS = 365
 
-/** Sets one rule aside for one prototype until a date, with the reason. The date is required and at most a year away: an exception is a promise to come back, not a way to switch a rule off. */
-export async function setException(db: Db, ctx: RequestContext, input: { rule: string; prototypeId: string; reason: string; expiresOn: string }): Promise<ExceptionRow> {
+/** The reason and end date of an exception, checked: a reason, and a date in the future at most a year away. */
+export function checkedException(input: { reason: string; expiresOn: string }): { reason: string; until: Date } {
   const reason = input.reason.trim()
   if (reason.length < 3) throw new TimbreRefused('Say why the rule is set aside.', 'invalid_value', 'reason')
   const until = /^\d{4}-\d{2}-\d{2}$/.test(input.expiresOn) ? new Date(`${input.expiresOn}T23:59:59Z`) : null
@@ -529,9 +558,20 @@ export async function setException(db: Db, ctx: RequestContext, input: { rule: s
   const days = (until.getTime() - Date.now()) / DAY_MS
   if (days <= 0) throw new TimbreRefused('The date must be in the future.', 'invalid_value', 'expiresOn')
   if (days > MAX_EXCEPTION_DAYS) throw new TimbreRefused(`An exception can last at most ${MAX_EXCEPTION_DAYS} days. Choose an earlier date and renew it if you still need it.`, 'invalid_value', 'expiresOn')
+  return { reason, until }
+}
+
+/** A core rule, or one of this workspace's own. */
+export async function assertRule(db: Queryable, ctx: RequestContext, rule: string): Promise<void> {
+  const known = CORE_RULES.some((r) => r.id === rule) || (rule.startsWith('custom:') && (await db.query('select 1 from core.timbre_rules where workspace_id = $1 and id::text = $2', [ctx.workspaceId, rule.slice(7)])).rows.length > 0)
+  if (!known) throw new TimbreRefused('That is not a rule.', 'invalid_value', 'rule')
+}
+
+/** Sets one rule aside for one prototype until a date, with the reason. The date is required and at most a year away: an exception is a promise to come back, not a way to switch a rule off. */
+export async function setException(db: Db, ctx: RequestContext, input: { rule: string; prototypeId: string; reason: string; expiresOn: string }): Promise<ExceptionRow> {
+  const { reason, until } = checkedException(input)
   return db.transaction(async (tx) => {
-    const known = CORE_RULES.some((r) => r.id === input.rule) || (input.rule.startsWith('custom:') && (await tx.query('select 1 from core.timbre_rules where workspace_id = $1 and id::text = $2', [ctx.workspaceId, input.rule.slice(7)])).rows.length > 0)
-    if (!known) throw new TimbreRefused('That is not a rule.', 'invalid_value', 'rule')
+    await assertRule(tx, ctx, input.rule)
     await getPrototype(tx, ctx, input.prototypeId)
     const r = (
       await tx.query(

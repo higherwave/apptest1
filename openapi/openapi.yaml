@@ -3098,6 +3098,19 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /timbre/monitor/pages/{id}:
+    get:
+      operationId: getMonitorPage
+      summary: One watched page with everything its newest check found. Read by the workspace while the preview is on.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The page and its findings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonitorPageDetail' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
     delete:
       operationId: removeMonitorPage
       summary: Stops watching a page and removes its results. Owners and editors. Audited.
@@ -3128,6 +3141,45 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /timbre/monitor/pages/{id}/exceptions:
+    post:
+      operationId: setMonitorException
+      summary: Sets one rule (core or an owner's) aside for one watched page, with a reason and an end date at most a year away. Owners only; a second for the same rule replaces the first. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule, reason, expiresOn]
+              properties:
+                rule: { type: string }
+                reason: { type: string }
+                expiresOn: { type: string }
+      responses:
+        '201':
+          description: The page with its findings worked out again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonitorPageDetail' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /timbre/monitor/pages/{id}/exceptions/{rule}:
+    delete:
+      operationId: removeMonitorException
+      summary: Ends an exception now, so the rule counts again. Owners only. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: rule, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /timbre/runs:
     get:
       operationId: listTimbreRuns
@@ -5934,6 +5986,16 @@ components:
         checkedByName: { type: [string, 'null'] }
         lastError: { type: [string, 'null'] }
         lastErrorAt: { type: [string, 'null'] }
+    MonitorPageDetail:
+      allOf:
+        - { $ref: '#/components/schemas/MonitorPage' }
+        - type: object
+          required: [findings, truncated, dsVersion, canSetAside]
+          properties:
+            findings: { type: array, items: { $ref: '#/components/schemas/TimbreFinding' } }
+            truncated: { type: boolean }
+            dsVersion: { type: [integer, 'null'] }
+            canSetAside: { type: boolean }
     TimbreChecks:
       type: object
       required: [checks]
