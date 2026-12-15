@@ -36,7 +36,10 @@ const lightCss = compile('src/theme.scss')
 const darkCss = compile('src/theme-dark.scss')
 
 const banner = (what) => `/* ${what}\n   Written by a script from the Clean Carbon sources. Do not edit by hand: change the token in Harmonic or in the app, then run the sync. */\n`
-add('tokens/clean-carbon.css', `${banner('Clean Carbon tokens: light (the default) and dark. Use var(--at-*) and var(--cds-*) only, never a literal color.')}\n${lightCss}\n${darkCss}`)
+// One class per type role (from src/tokens.scss), so a static page can use the same names a React page gets from role().
+const ROLES = [...readFileSync(join(root, 'src/tokens.scss'), 'utf8').matchAll(/\$name == '([a-z0-9-]+)'/g)].map((m) => m[1])
+const roleCss = sass.compileString(`@use 'tokens' as t;\n${ROLES.map((r) => `.${r} { @include t.role('${r}'); }`).join('\n')}`, { loadPaths: [join(root, 'src')], style: 'expanded', quietDeps: true, logger: sass.Logger.silent }).css
+add('tokens/clean-carbon.css', `${banner('Clean Carbon tokens: light (the default) and dark, then one class per type role. Use var(--at-*) and var(--cds-*) only, never a literal color.')}\n${lightCss}\n${darkCss}\n${roleCss}`)
 
 // A plain list of the custom properties, light and dark, so a tool can read names and values without parsing CSS.
 const properties = (css, selector) => {
@@ -105,7 +108,9 @@ Read this before drawing anything. Everything you make is checked against these 
 5. **Semantic structure.** One \`h1\` per page, headings in order, landmarks (\`header\`, \`nav\`, \`main\`), a \`lang\` on the page, and a visible label on every control.
 6. **Both themes.** Light is the default; dark is \`data-theme="dark"\` on the page. A page must read correctly in both, and at tablet width (744 to 1024 px).
 7. **Sentence case** for every label and heading.
-8. **Start from slots and page patterns.** \`slots/\` holds the larger building blocks (tables, filter rail, detail panel, empty state and more) and \`page-patterns/\` whole pages built from them, each with sample content. Pick the nearest one before composing anything yourself, and say which you used.
+8. **No raw pixel sizes.** Only \`0\` and \`1px\` (a hairline) may be written in pixels. Spacing and radius come from the \`--at-space-*\` and \`--at-radius-*\` tokens. Sizes that are not spacing (a sidebar width, a column width, an icon box) are written in \`rem\` or set with flex, grid or a percentage. No numeric \`z-index\`: use the \`--at-z-*\` layers. Never set \`font-size\`, \`line-height\`, \`letter-spacing\` or \`font-family\` by hand.
+9. **Type comes from named roles.** Every piece of text uses one role from \`scss/tokens.scss\` (\`heading-1\`, \`heading-section\`, \`label-md\`, \`reading-md\`, \`body-md\`, \`eyebrow-sm\`, \`caption\`, \`meta\` and the others listed there). In a static page use the class of the same name; in React use \`@include role('name')\` in the component's stylesheet. If no role fits, say so rather than inventing a size.
+10. **Start from slots and page patterns.** \`slots/\` holds the larger building blocks (tables, filter rail, detail panel, empty state and more) and \`page-patterns/\` whole pages built from them, each with sample content. Pick the nearest one before composing anything yourself, and say which you used.
 
 ## Where things are
 
