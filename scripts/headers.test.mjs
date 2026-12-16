@@ -26,7 +26,9 @@ test('the content security policy refuses everything it does not need', () => {
   assert.deepEqual(policy['object-src'], ["'none'"])
   assert.deepEqual(policy['frame-ancestors'], ["'none'"])
   assert.deepEqual(policy['connect-src'], ["'self'"], 'the app talks only to itself')
-  assert.deepEqual(policy['frame-src'], ["'self'", 'https://www.youtube-nocookie.com'], 'only this site (Harmonic\'s slot previews) and the privacy-enhanced YouTube player (the landing page video) may be embedded')
+  // Harmonic Current work: uploaded versions are framed only from the preview host, its own Vercel project on its own registrable domain
+  // (preview-host/README.md); a deployment with a different preview host changes this line and the address here.
+  assert.deepEqual(policy['frame-src'], ["'self'", 'https://www.youtube-nocookie.com', 'https://apptest1-previews.vercel.app'], 'only this site (Harmonic\'s slot previews), the privacy-enhanced YouTube player (the landing page video) and the Current work preview host may be embedded')
   assert.deepEqual(policy['base-uri'], ["'self'"])
 })
 
