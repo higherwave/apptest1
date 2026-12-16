@@ -7,13 +7,15 @@ import { useMe, useWorkDesign, useWorkLink } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { TimbreNotFound } from './TimbreNotFound'
 import { pinNotice } from './workPin'
+import { WorkDetailsForm } from './WorkDetailsForm'
+import { WORK_STATUS_LABEL, WORK_STATUS_TAG } from './workStatus'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
 // Current work, slice 2: one design and its versions. A version switcher, a side-by-side compare of two versions, each version's pinned design
 // system version with a warning when a newer one is released, in review or in the draft, the version history, and (owners and editors) a zip
 // download. A version is drawn from the preview host through its own expiring link, in a frame sandboxed without same-origin: the files are
-// other people's code and never run as the app. The list of designs, search and tags come with slice 3.
+// other people's code and never run as the app. Slice 3 added the status, owner and tags, Change details, and the list it returns to.
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 const label = (v: WorkVersion) => `Version ${v.number}`
@@ -48,8 +50,9 @@ export function WorkDesignPage() {
   const [params, setParams] = useSearchParams()
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [editing, setEditing] = useState(false)
   if (!me.data) return null
-  if (!access || design.isError) return <TimbreNotFound />
+  if (!access || !me.data.currentWork || design.isError) return <TimbreNotFound />
   const d = design.data
   const canEdit = access === 'owner' || access === 'edit'
   // The version shown (?v=), the newest by default; and the one beside it while comparing (?compare=).
@@ -93,7 +96,7 @@ export function WorkDesignPage() {
   }
   return (
     <div className={base.page}>
-      <div><Link to="/timbre" className={base.protoBack} data-testid="work-back"><ChevronLeft size={20} aria-hidden />Harmonic</Link></div>
+      <div><Link to="/timbre/work" className={base.protoBack} data-testid="work-back"><ChevronLeft size={20} aria-hidden />Current work</Link></div>
       {!d && <SkeletonRegion label="Loading the design"><SkeletonCard lines={4} /></SkeletonRegion>}
       {d && shown && (
         <>
@@ -105,11 +108,15 @@ export function WorkDesignPage() {
             </div>
             <div className={base.protoBar}>
               <div className={base.protoMeta} data-testid="work-meta">
+                <Tag type={WORK_STATUS_TAG[d.status]} size="sm" data-testid="work-status-tag">{WORK_STATUS_LABEL[d.status]}</Tag>
+                <span>Owner: {d.owner?.name ?? 'nobody'}</span>
+                {d.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}
                 <Tag type={shown.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{shown.harmonicVersion === null ? 'Not pinned' : `Design system version ${shown.harmonicVersion}`}</Tag>
                 <span>{label(shown)} of {d.versions.length}</span>
                 <span>Uploaded {when(shown.createdAt)}{shown.uploadedBy ? ` by ${shown.uploadedBy}` : ''}</span>
               </div>
               <div className={base.actions}>
+                {canEdit && <Button kind="ghost" size="md" data-testid="work-edit" onClick={() => setEditing(true)}>Change details</Button>}
                 {!comparing && <div className={styles.switcher}>{switcher('work-version', 'Version', shown, (v) => set({ v: String(v.number) }))}</div>}
                 {d.versions.length > 1 && (comparing
                   ? <Button kind="tertiary" size="md" data-testid="work-compare-stop" onClick={() => set({ compare: null })}>Stop comparing</Button>
@@ -170,6 +177,7 @@ export function WorkDesignPage() {
           </section>
         </>
       )}
+      {d && editing && <WorkDetailsForm design={d} meId={me.data.userId} onClose={() => setEditing(false)} />}
     </div>
   )
 }

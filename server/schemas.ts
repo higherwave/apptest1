@@ -124,6 +124,13 @@ export const timbreMonitorPageSchema = z.object({
   url: text(2000).regex(/^https?:\/\/\S+$/i, 'Enter a link that starts with http:// or https://.'),
   width: z.union([z.literal(1280), z.literal(1024)]).default(1280),
 })
+// Current work, slice 3: a change names only what it changes. takeOwnership makes the caller the design's owner.
+export const currentWorkDesignPatchSchema = z.object({
+  name: text(160).min(1, 'Give the design a name.'),
+  status: z.enum(['exploring', 'in_review', 'set_aside']),
+  tags: z.array(text(40).min(1)).max(12, 'Up to twelve tags.'),
+  takeOwnership: z.literal(true),
+}).partial()
 export const currentWorkLinkSchema = z.object({ kind: z.enum(['permanent', 'expiring']) })
 export const timbreMonitorExceptionSchema = z.object({ rule: text(80).min(1), reason: text(500).min(1, 'Say why the rule is set aside.'), expiresOn: text(10).min(1, 'Choose the date the exception ends.') })
 export const timbrePrototypeSchema = z.object({

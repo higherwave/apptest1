@@ -322,7 +322,7 @@ Harmonic drift monitoring, slice 4: the weekly run. An owner switches on "Every 
 
 **The launch record as a PDF (slice 8, `server/launch-export.ts`, `server/pdf.ts`).** **Download PDF** in the launch summary (`GET /launches/{id}/export.pdf`) gives a snapshot a stakeholder outside Signal Flow can read: where the launch stands (and what holds it back or is awaited), each step's answer with its reason, who gave it and when, its links and earlier answers, the final decision's open items, then the brief, the launch notes and the requirements, with the time it was made. `launchRecordHtml` is a pure function that builds a complete page (inline styles, nothing fetched, every piece of user text escaped, a link that is not http(s) shown as text); `makePdf` draws it with the same headless Chromium as the thumbnails (`@sparticuz/chromium` on Vercel, `CHROME_PATH` elsewhere), with JavaScript off and every request refused, one render at a time. Available to anyone who can see the launch except an external reviewer (403); `PDF_EXPORT=false` switches it off (503); a browser that will not start is a 502 `pdf_failed`. Tests stand in for the browser with a `pdf` option on `createApp`; the e2e draws a real one. Not yet: the PPTX of the storyboard and brief, and Confluence.
 
-## Harmonic Current work (slices 1 and 2, off on the live site)
+## Harmonic Current work (slices 1 to 3, off on the live site)
 
 Designers upload a built static page (the folder Claude Code makes), get numbered versions, and open a version through a link on a separate
 preview host. Server only so far: `server/current-work.ts` (uploads, versions, links), `current-work-store.ts` (the file-store interface: memory
@@ -346,12 +346,17 @@ permanent links and revoke them (audited).
   `exported`; `server/current-work-zip.ts`, stored entries, no dependency).
 - **The page:** `/timbre/work/{id}` (`src/pages/timbre/WorkDesignPage.tsx`): the version switcher (`?v=`), side by side compare (`?compare=`),
   the pin warning, download, open in a new tab, and the version history. Each version is drawn in a frame sandboxed with `allow-scripts` only,
-  from its own expiring link. There is no list of designs yet (slice 3), so a design is reached by its address.
+  from its own expiring link.
+- **The list (slice 3):** the Current work tab of Patterns and prototypes (`/timbre/work`, `WorkListPage.tsx`), shown only where the deployment
+  has Current work (`currentWork` in `/me`). Each design has an owner (the uploader, until someone takes it over), a status (exploring, in review,
+  set aside; final is a separate flag in slice 6) and up to 12 tags (migration 0110). Search covers names, owners, tags and version notes;
+  status, owner and tag filter it; set-aside designs stay out unless asked for. Owners and editors change these with Change details
+  (`PATCH /current-work/designs/{id}`, audited as `changed`).
 - **Locally:** `CURRENT_WORK=true npm run dev:api:memory` turns it on with files in memory and starts the preview host on `http://127.0.0.1:8788`
   (a different site from `localhost`).
 - **Before it can be switched on live (deferred on purpose):** a private Vercel Blob store and its `FileStore`, a Vercel project and domain for the
   preview host, the preview host's origin added to `frame-src` in `vercel.json` (the app's policy blocks the frames until then), and the list
-  of designs (slice 3).
+  publish command (slice 4).
 
 ## Shared approvals (slice A1)
 

@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useMe } from '../../api/hooks'
 import { PageHero } from '../../shell/PageHero'
 
 // Harmonic's header has Home (2026-12-11), Design system, and Patterns and prototypes (2026-12-12). Each of the last two has its sections as tabs along the bottom of
@@ -14,11 +15,14 @@ export const DESIGN_SYSTEM_TABS = [
 export const PATTERN_TABS = [
   { key: 'patterns', label: 'Page-level patterns', to: '/timbre/patterns', match: (p: string) => p.startsWith('/timbre/patterns') },
   { key: 'prototypes', label: 'Prototypes', to: '/timbre/gallery', match: (p: string) => p.startsWith('/timbre/gallery') },
+  // Designs in progress (Current work, 2026-12-15): shown only where the deployment has Current work.
+  { key: 'work', label: 'Current work', to: '/timbre/work', match: (p: string) => p.startsWith('/timbre/work') },
 ] as const
 
 export function PatternsHeader() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const work = !!useMe().data?.currentWork
   return (
     <PageHero
       title="Patterns and prototypes"
@@ -26,7 +30,7 @@ export function PatternsHeader() {
       variant="wave"
       graphic="harmonic"
       tabsLabel="Patterns and prototypes sections"
-      tabs={PATTERN_TABS.map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
+      tabs={PATTERN_TABS.filter((t) => t.key !== 'work' || work).map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
       onTab={(to) => navigate(to)}
     />
   )

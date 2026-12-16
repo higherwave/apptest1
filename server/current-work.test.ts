@@ -234,3 +234,54 @@ test('slice 2: owners and editors download a version as a zip of its files; view
   const audited = (await db.query(`select verb, after from core.audit_log where entity = 'core.work_designs' and verb = 'exported'`)).rows
   assert.deepEqual(audited.map((r: any) => r.after), [{ version: 1, files: 2 }])
 })
+
+test('slice 3: designs have an owner, a status and tags; the list filters and searches them and leaves set-aside designs out unless asked', async () => {
+  const { db, owner, alex, sam, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const up = async (name: string, note?: string) => {
+    const form = folder({ 'index.html': name }, name)
+    if (note) form.append('note', note)
+    return (await (await call(alex, 'POST', '/current-work/designs', form)).json()).design
+  }
+  const a = await up('Approval chain', 'First pass from Claude Design')
+  const b = await up('Onboarding checklist')
+  const c = await (await call(owner, 'POST', '/current-work/designs', folder({ 'index.html': 'x' }, 'Pricing page'))).json()
+  assert.equal(a.status, 'exploring')
+  assert.equal(a.owner.name.length > 0, true, 'the uploader owns it')
+  assert.deepEqual(a.tags, [])
+
+  assert.equal((await call(sam, 'PATCH', `/current-work/designs/${a.id}`, { status: 'in_review' })).status, 403, 'a viewer cannot change it')
+  const changed = await (await call(alex, 'PATCH', `/current-work/designs/${a.id}`, { status: 'in_review', tags: ['approvals', 'launch', 'approvals'] })).json()
+  assert.equal(changed.status, 'in_review')
+  assert.deepEqual(changed.tags, ['approvals', 'launch'], 'a tag repeated is kept once')
+  assert.equal((await call(alex, 'PATCH', `/current-work/designs/${a.id}`, { status: 'final' })).status, 422)
+  assert.equal((await call(alex, 'PATCH', `/current-work/designs/${a.id}`, { name: '' })).status, 422)
+  await call(alex, 'PATCH', `/current-work/designs/${b.id}`, { status: 'set_aside' })
+  // The owner takes over a design that someone else uploaded.
+  const taken = await (await call(owner, 'PATCH', `/current-work/designs/${b.id}`, { takeOwnership: true })).json()
+  assert.notEqual(taken.owner.id, a.owner.id)
+
+  const list = async (q = '') => (await (await call(sam, 'GET', `/current-work/designs${q}`)).json())
+  const names = async (q = '') => (await list(q)).designs.map((d: any) => d.name)
+  assert.deepEqual(await names(), ['Pricing page', 'Approval chain'], 'set aside is left out of the working list')
+  const all = await list('?status=all')
+  assert.deepEqual(all.designs.map((d: any) => d.name).sort(), ['Approval chain', 'Onboarding checklist', 'Pricing page'])
+  assert.equal(all.setAside, 1)
+  assert.deepEqual(all.facets.statuses, ['exploring', 'in_review', 'set_aside'])
+  assert.deepEqual(all.facets.tags, ['approvals', 'launch'])
+  assert.equal(all.facets.owners.length, 2)
+  assert.deepEqual(await names('?status=set_aside'), ['Onboarding checklist'])
+  assert.deepEqual(await names('?status=in_review'), ['Approval chain'])
+  assert.deepEqual(await names('?tag=launch'), ['Approval chain'])
+  assert.deepEqual(await names('?q=claude%20design'), ['Approval chain'], 'a version note is searched')
+  assert.deepEqual(await names('?q=LAUNCH'), ['Approval chain'], 'tags are searched')
+  assert.deepEqual(await names('?q=pricing'), ['Pricing page'])
+  assert.deepEqual(await names(`?owner=${a.owner.id}&status=all`), ['Approval chain'])
+  assert.deepEqual(await names('?q=100%25'), [], 'a percent sign is a letter, not a wildcard')
+  const row = (await list()).designs.find((d: any) => d.name === 'Approval chain')
+  assert.deepEqual([row.versions, row.latestVersion, row.latestNote], [1, 1, 'First pass from Claude Design'])
+  assert.ok(c.design.id)
+
+  const audited = (await db.query(`select after from core.audit_log where entity = 'core.work_designs' and verb = 'changed' order by created_at`)).rows
+  assert.deepEqual(audited.map((r: any) => r.after.fields), [['status', 'tags'], ['status'], ['takeOwnership']])
+})

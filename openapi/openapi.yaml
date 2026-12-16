@@ -3109,7 +3109,12 @@ paths:
   /current-work/designs:
     get:
       operationId: listWorkDesigns
-      summary: The designs in Current work, newest upload first. Everyone with Harmonic access may read. Not found while Current work is off on the deployment.
+      summary: The designs in Current work, newest upload first, with the filters' choices. Without a status, set-aside designs are left out. Everyone with Harmonic access may read. Not found while Current work is off on the deployment.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string }, description: Words in the name, the owner, a tag or a version's note. }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [exploring, in_review, set_aside, all] } }
+        - { name: owner, in: query, required: false, schema: { type: string }, description: The owner's user id. }
+        - { name: tag, in: query, required: false, schema: { type: string } }
       responses:
         '200':
           description: The designs.
@@ -3117,9 +3122,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [designs]
+                required: [designs, facets, setAside]
                 properties:
                   designs: { type: array, items: { $ref: '#/components/schemas/WorkDesignSummary' } }
+                  facets:
+                    type: object
+                    required: [statuses, owners, tags]
+                    properties:
+                      statuses: { type: array, items: { $ref: '#/components/schemas/WorkDesignStatus' } }
+                      owners: { type: array, items: { $ref: '#/components/schemas/WorkPerson' } }
+                      tags: { type: array, items: { type: string } }
+                  setAside: { type: integer, description: How many designs are set aside, shown or not. }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
     post:
@@ -3162,6 +3175,32 @@ paths:
               schema: { $ref: '#/components/schemas/WorkDesign' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateWorkDesign
+      summary: Changes a design's name, status or tags, or makes the caller its owner. Names only what changes. Owners and editors. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 160 }
+                status: { $ref: '#/components/schemas/WorkDesignStatus' }
+                tags: { type: array, maxItems: 12, items: { type: string, maxLength: 40 } }
+                takeOwnership: { type: boolean, enum: [true] }
+      responses:
+        '200':
+          description: The design.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDesign' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /current-work/designs/{id}/versions:
     post:
       operationId: addWorkVersion
@@ -6194,21 +6233,39 @@ components:
             truncated: { type: boolean }
             hasImage: { type: boolean }
             checkedByName: { type: [string, 'null'] }
+    WorkDesignStatus:
+      type: string
+      enum: [exploring, in_review, set_aside]
+    WorkPerson:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
     WorkDesignSummary:
       type: object
-      required: [id, name, versions, latestAt, createdBy]
+      required: [id, name, status, tags, owner, createdBy, versions, latestVersion, latestAt, latestNote, harmonicVersion]
       properties:
         id: { type: string }
         name: { type: string }
-        versions: { type: integer }
-        latestAt: { type: string }
+        status: { $ref: '#/components/schemas/WorkDesignStatus' }
+        tags: { type: array, items: { type: string } }
+        owner: { oneOf: [{ $ref: '#/components/schemas/WorkPerson' }, { type: 'null' }] }
         createdBy: { type: [string, 'null'] }
+        versions: { type: integer }
+        latestVersion: { type: [integer, 'null'] }
+        latestAt: { type: [string, 'null'] }
+        latestNote: { type: [string, 'null'] }
+        harmonicVersion: { type: [integer, 'null'], description: The latest version's pinned design system version. }
     WorkDesign:
       type: object
-      required: [id, name, createdBy, createdAt, designSystem, versions]
+      required: [id, name, status, tags, owner, createdBy, createdAt, designSystem, versions]
       properties:
         id: { type: string }
         name: { type: string }
+        status: { $ref: '#/components/schemas/WorkDesignStatus' }
+        tags: { type: array, items: { type: string } }
+        owner: { oneOf: [{ $ref: '#/components/schemas/WorkPerson' }, { type: 'null' }] }
         createdBy: { type: [string, 'null'] }
         createdAt: { type: string }
         designSystem:
@@ -7985,7 +8042,7 @@ components:
         mailConfigured: { type: boolean, description: 'False when this deployment has no email sender set up.' }
     Me:
       type: object
-      required: [userId, email, displayName, avatarUrl, workspaceId, workspaceName, role, via, external, signInAvailable, rolesManagedBySso, teamsManagedBySso, teams, features, timbre]
+      required: [userId, email, displayName, avatarUrl, workspaceId, workspaceName, role, via, external, signInAvailable, rolesManagedBySso, teamsManagedBySso, teams, features, timbre, currentWork]
       properties:
         userId: { type: string }
         email: { type: string }
@@ -8006,6 +8063,7 @@ components:
           properties:
             pulse: { type: boolean }
             pulseEdit: { type: boolean }
+        currentWork: { type: boolean, description: "Whether this deployment has Harmonic's Current work (a file store and a preview host). Who may use it is Harmonic's access." }
         timbre:
           type: [string, 'null']
           enum: [owner, edit, view, null]

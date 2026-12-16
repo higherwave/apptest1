@@ -2320,7 +2320,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The designs in Current work, newest upload first. Everyone with Harmonic access may read. Not found while Current work is off on the deployment. */
+        /** The designs in Current work, newest upload first, with the filters' choices. Without a status, set-aside designs are left out. Everyone with Harmonic access may read. Not found while Current work is off on the deployment. */
         get: operations["listWorkDesigns"];
         put?: never;
         /** Uploads a built static page as a new design (version 1). A multipart form with a name and one field per file named file:<path>. Owners and editors. Audited. */
@@ -2345,7 +2345,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Changes a design's name, status or tags, or makes the caller its owner. Names only what changes. Owners and editors. Audited. */
+        patch: operations["updateWorkDesign"];
         trace?: never;
     };
     "/current-work/designs/{id}/versions": {
@@ -4657,16 +4658,32 @@ export interface components {
             hasImage: boolean;
             checkedByName: string | null;
         };
+        /** @enum {string} */
+        WorkDesignStatus: "exploring" | "in_review" | "set_aside";
+        WorkPerson: {
+            id: string;
+            name: string;
+        };
         WorkDesignSummary: {
             id: string;
             name: string;
-            versions: number;
-            latestAt: string;
+            status: components["schemas"]["WorkDesignStatus"];
+            tags: string[];
+            owner: components["schemas"]["WorkPerson"] | null;
             createdBy: string | null;
+            versions: number;
+            latestVersion: number | null;
+            latestAt: string | null;
+            latestNote: string | null;
+            /** @description The latest version's pinned design system version. */
+            harmonicVersion: number | null;
         };
         WorkDesign: {
             id: string;
             name: string;
+            status: components["schemas"]["WorkDesignStatus"];
+            tags: string[];
+            owner: components["schemas"]["WorkPerson"] | null;
             createdBy: string | null;
             createdAt: string;
             /** @description Where the workspace's design system stands, to warn a version pinned to an older one. */
@@ -6347,6 +6364,8 @@ export interface components {
                 pulse: boolean;
                 pulseEdit: boolean;
             };
+            /** @description Whether this deployment has Harmonic's Current work (a file store and a preview host). Who may use it is Harmonic's access. */
+            currentWork: boolean;
             /**
              * @description What this caller may do in Harmonic, or null when they cannot see it: Harmonic is off until an owner switches the preview on, and is never shown to the read-only demo visitor or an external member. Everyone else with access reads; owners and editors change the draft and the gallery; only an owner releases.
              * @enum {string|null}
@@ -11676,7 +11695,14 @@ export interface operations {
     };
     listWorkDesigns: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Words in the name */
+                q?: string;
+                status?: "exploring" | "in_review" | "set_aside" | "all";
+                /** @description The owner's user id. */
+                owner?: string;
+                tag?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11691,6 +11717,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         designs: components["schemas"]["WorkDesignSummary"][];
+                        facets: {
+                            statuses: components["schemas"]["WorkDesignStatus"][];
+                            owners: components["schemas"]["WorkPerson"][];
+                            tags: string[];
+                        };
+                        /** @description How many designs are set aside */
+                        setAside: number;
                     };
                 };
             };
@@ -11757,6 +11790,42 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    updateWorkDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    status?: components["schemas"]["WorkDesignStatus"];
+                    tags?: string[];
+                    /** @enum {boolean} */
+                    takeOwnership?: true;
+                };
+            };
+        };
+        responses: {
+            /** @description The design. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDesign"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     addWorkVersion: {

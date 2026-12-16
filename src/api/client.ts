@@ -1,6 +1,6 @@
 // Typed client for the API. Types come from openapi/openapi.yaml (npm run gen:api); every function here
 // is one operation in that spec, and the MCP data-binding check will match hooks to these names.
-import type { components } from './schema'
+import type { components, operations } from './schema'
 import { getToken } from './token'
 import { reportProblem } from '../shell/problems'
 
@@ -288,6 +288,15 @@ export type WorkDesign = components['schemas']['WorkDesign']
 export type WorkVersion = WorkDesign['versions'][number]
 export type WorkLink = { id: string; kind: 'permanent' | 'expiring'; url: string; expiresAt: string | null }
 export const getWorkDesign = (id: string) => request<WorkDesign>(`/current-work/designs/${id}`)
+export type WorkDesignList = operations['listWorkDesigns']['responses']['200']['content']['application/json']
+export type WorkStatus = components['schemas']['WorkDesignStatus']
+export type WorkFilter = { q?: string; status?: string; owner?: string; tag?: string }
+export const listWorkDesigns = (f: WorkFilter) => {
+  const q = new URLSearchParams(Object.entries(f).filter(([, v]) => !!v) as [string, string][]).toString()
+  return request<WorkDesignList>(`/current-work/designs${q ? `?${q}` : ''}`)
+}
+export type WorkDesignChange = { name?: string; status?: WorkStatus; tags?: string[]; takeOwnership?: true }
+export const updateWorkDesign = (id: string, body: WorkDesignChange) => request<WorkDesign>(`/current-work/designs/${id}`, { method: 'PATCH', body })
 export const createWorkLink = (versionId: string, kind: 'permanent' | 'expiring') => request<WorkLink>(`/current-work/versions/${versionId}/links`, { method: 'POST', body: { kind } })
 export const downloadWorkVersion = (versionId: string) => download(`/current-work/versions/${versionId}/download`)
 export const checkTimbrePrototype = (id: string) => request<TimbreCheck>(`/timbre/prototypes/${id}/check`, { method: 'POST' })
