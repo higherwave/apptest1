@@ -87,7 +87,7 @@ import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
 import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
-import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink } from './current-work.js'
+import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, versionZip } from './current-work.js'
 import { storeFor, type FileStore } from './current-work-store.js'
 import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
@@ -1773,6 +1773,20 @@ export function createApp(options: AppOptions = {}) {
     await workOnly(c, input.kind === 'permanent' ? 'edit' : 'view')
     c.header('Cache-Control', 'private, no-store')
     return c.json(await workErrors(() => createLink(getDb(), c.get('ctx'), workId(c), input.kind, env.CURRENT_WORK_PREVIEW_URL!)), 201)
+  })
+  // A version's files as a zip, for owners and editors. A download, never a page: sandboxed and sent as an attachment, so nothing in it runs here.
+  app.get('/current-work/versions/:id/download', withReadContext, limited('current-work-download', 30), async (c) => {
+    const store = await workOnly(c, 'edit')
+    const file = await workErrors(() => versionZip(getDb(), store, c.get('ctx'), workId(c)))
+    return new Response(file.body as BlobPart, {
+      headers: {
+        'content-type': 'application/zip',
+        'content-disposition': `attachment; filename="${file.name}"`,
+        'content-security-policy': "sandbox; default-src 'none'",
+        'cache-control': 'private, no-store',
+        'x-content-type-options': 'nosniff',
+      },
+    })
   })
   app.delete('/current-work/links/:id', withContext, async (c) => {
     await workOnly(c, 'edit')

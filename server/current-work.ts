@@ -10,6 +10,9 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { storeKey, typeOf, type FileStore } from './current-work-store.js'
+import { zip } from './current-work-zip.js'
+import { draftOverrides, latestVersion, same } from './timbre.js'
+import { openProposalId } from './timbre-approval.js'
 
 // A Vercel function takes at most 4.5 MB in one request; a design's own files are far smaller when it points at its design system's bundle
 // (the plan's sizing). Larger uploads go straight to the store from the browser once the Blob store exists.
@@ -25,7 +28,8 @@ export class CurrentWorkRefused extends Error {
 export class CurrentWorkNotFound extends Error {}
 
 export type UploadFile = { path: string; body: Uint8Array; type: string }
-export type Upload = { files: UploadFile[]; skipped: string[] }
+/** pin: the released Harmonic version the design was built on, as the uploader says (undefined: the latest released one). note: what this version changes. */
+export type Upload = { files: UploadFile[]; skipped: string[]; pin?: number; note: string | null }
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
@@ -67,7 +71,25 @@ export async function readUpload(form: FormData): Promise<Upload> {
   if (new Set(files.map((f) => f.path)).size !== files.length) throw new CurrentWorkRefused('The same file is in the upload twice.', 'invalid_upload', 'files')
   if (!files.some((f) => f.path === 'index.html')) throw new CurrentWorkRefused('The folder needs an index.html at its top.', 'invalid_upload', 'files')
   files.sort((a, b) => (a.path < b.path ? -1 : 1))
-  return { files, skipped }
+  const pinRaw = form.get('harmonic_version')
+  let pin: number | undefined
+  if (typeof pinRaw === 'string' && pinRaw.trim()) {
+    pin = Number(pinRaw.trim())
+    if (!Number.isInteger(pin) || pin < 1) throw new CurrentWorkRefused('harmonic_version is the number of a released design system version.', 'invalid_upload', 'harmonic_version')
+  }
+  const noteRaw = form.get('note')
+  const note = typeof noteRaw === 'string' && noteRaw.trim() ? noteRaw.trim() : null
+  if (note && note.length > 500) throw new CurrentWorkRefused('Keep the note to 500 characters.', 'invalid_upload', 'note')
+  return { files, skipped, pin, note }
+}
+
+/** The version a new upload is pinned to: the one it names, which must have been released, else the latest released one (null when there is none). */
+async function pinFor(tx: Queryable, ctx: RequestContext, pin: number | undefined): Promise<number | null> {
+  if (pin === undefined) return (await latestVersion(tx, ctx.workspaceId))?.number ?? null
+  if (!(await tx.query('select 1 from core.timbre_versions where workspace_id = $1 and number = $2', [ctx.workspaceId, pin])).rows[0]) {
+    throw new CurrentWorkRefused(`Design system version ${pin} has not been released.`, 'invalid_upload', 'harmonic_version')
+  }
+  return pin
 }
 
 const audit = (tx: Queryable, ctx: RequestContext, entity: string, id: string, verb: string, after: Record<string, unknown>) =>
@@ -91,12 +113,13 @@ async function storeVersion(db: Db, store: FileStore, ctx: RequestContext, uploa
 export async function createDesign(db: Db, store: FileStore, ctx: RequestContext, name: string, upload: Upload): Promise<DesignDetail> {
   const designId = randomUUID()
   await storeVersion(db, store, ctx, upload, async (tx, versionId, files, bytes) => {
+    const pin = await pinFor(tx, ctx, upload.pin)
     await tx.query('insert into core.work_designs (id, workspace_id, name, created_by) values ($1, $2, $3, $4)', [designId, ctx.workspaceId, name, ctx.userId])
     await tx.query(
-      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by) values ($1, $2, $3, 1, $4, $5, $6, $7)',
-      [versionId, ctx.workspaceId, designId, JSON.stringify(files), files.length, bytes, ctx.userId],
+      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by, harmonic_version, note) values ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9)',
+      [versionId, ctx.workspaceId, designId, JSON.stringify(files), files.length, bytes, ctx.userId, pin, upload.note],
     )
-    await audit(tx, ctx, 'core.work_designs', designId, 'uploaded', { name, version: 1, files: files.length, bytes })
+    await audit(tx, ctx, 'core.work_designs', designId, 'uploaded', { name, version: 1, files: files.length, bytes, harmonicVersion: pin })
   })
   return getDesign(db, ctx, designId)
 }
@@ -107,19 +130,34 @@ export async function addVersion(db: Db, store: FileStore, ctx: RequestContext, 
     // The design row is locked so two uploads at once cannot take the same number.
     await tx.query('select id from core.work_designs where workspace_id = $1 and id = $2 for update', [ctx.workspaceId, designId])
     const n = (await tx.query('select coalesce(max(number), 0)::int + 1 as n from core.work_versions where design_id = $1', [designId])).rows[0].n as number
+    const pin = await pinFor(tx, ctx, upload.pin)
     await tx.query(
-      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by) values ($1, $2, $3, $4, $5, $6, $7, $8)',
-      [versionId, ctx.workspaceId, designId, n, JSON.stringify(files), files.length, bytes, ctx.userId],
+      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by, harmonic_version, note) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+      [versionId, ctx.workspaceId, designId, n, JSON.stringify(files), files.length, bytes, ctx.userId, pin, upload.note],
     )
-    await audit(tx, ctx, 'core.work_designs', designId, 'uploaded', { version: n, files: files.length, bytes })
+    await audit(tx, ctx, 'core.work_designs', designId, 'uploaded', { version: n, files: files.length, bytes, harmonicVersion: pin })
   })
   return getDesign(db, ctx, designId)
 }
 
 export type LinkSummary = { id: string; kind: 'permanent' | 'expiring'; expiresAt: string | null; revokedAt: string | null; createdAt: string }
-export type VersionSummary = { id: string; number: number; fileCount: number; totalBytes: number; files: { path: string; bytes: number; type: string }[]; uploadedBy: string | null; createdAt: string; links: LinkSummary[] }
+export type VersionSummary = { id: string; number: number; fileCount: number; totalBytes: number; files: { path: string; bytes: number; type: string }[]; uploadedBy: string | null; createdAt: string; harmonicVersion: number | null; note: string | null; links: LinkSummary[] }
 export type DesignSummary = { id: string; name: string; versions: number; latestAt: string; createdBy: string | null }
-export type DesignDetail = { id: string; name: string; createdBy: string | null; createdAt: string; versions: VersionSummary[] }
+/**
+ * Where the workspace's design system stands, so a screen can warn a version pinned to an older one: the latest released version, the number
+ * an open approval would release (null when none is open), and whether the draft has changes not yet asked for.
+ */
+export type DesignSystemState = { released: number | null; inReview: number | null; draftChanged: boolean }
+export type DesignDetail = { id: string; name: string; createdBy: string | null; createdAt: string; designSystem: DesignSystemState; versions: VersionSummary[] }
+
+export async function designSystemState(db: Queryable, workspaceId: string): Promise<DesignSystemState> {
+  const latest = await latestVersion(db, workspaceId)
+  const released = latest?.number ?? null
+  const inReview = (await openProposalId(db, workspaceId)) ? (released ?? 0) + 1 : null
+  const draft = await draftOverrides(db, workspaceId)
+  const draftChanged = latest ? !same(draft, latest.overrides) : Object.keys(draft).length > 0
+  return { released, inReview, draftChanged }
+}
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
 
@@ -141,9 +179,10 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
   const versions = (await db.query('select v.*, u.display_name from core.work_versions v left join core.users u on u.id = v.uploaded_by where v.design_id = $1 order by v.number desc', [id])).rows
   const links = (await db.query('select id, version_id, kind, expires_at, revoked_at, created_at from core.work_links where workspace_id = $1 and version_id = any($2::uuid[]) order by created_at desc', [ctx.workspaceId, versions.map((v) => v.id)])).rows
   return {
-    id: d.id, name: d.name, createdBy: d.display_name ?? null, createdAt: iso(d.created_at)!,
+    id: d.id, name: d.name, createdBy: d.display_name ?? null, createdAt: iso(d.created_at)!, designSystem: await designSystemState(db, ctx.workspaceId),
     versions: versions.map((v) => ({
       id: v.id, number: v.number, fileCount: v.file_count, totalBytes: Number(v.total_bytes), files: typeof v.files === 'string' ? JSON.parse(v.files) : v.files, uploadedBy: v.display_name ?? null, createdAt: iso(v.created_at)!,
+      harmonicVersion: v.harmonic_version ?? null, note: v.note ?? null,
       // Expiring links are short-lived and made on every open; only the permanent ones are worth listing.
       links: links.filter((l) => l.version_id === v.id && l.kind === 'permanent').map((l) => ({ id: l.id, kind: l.kind, expiresAt: iso(l.expires_at), revokedAt: iso(l.revoked_at), createdAt: iso(l.created_at)! })),
     })),
@@ -168,6 +207,27 @@ export async function createLink(db: Db, ctx: RequestContext, versionId: string,
     return { id: r.id as string, expiresAt: iso(r.expires_at) }
   })
   return { id: id.id, kind, url: `${previewUrl.replace(/\/+$/, '')}/p/${token}/`, expiresAt: id.expiresAt }
+}
+
+/**
+ * A version as a zip of its files, for owners and editors (no lock-in: every version can leave as a plain folder). Taking files out is audited.
+ * The zip is a download (an attachment), never a page: the files inside are only ever opened by the preview host.
+ */
+export async function versionZip(db: Db, store: FileStore, ctx: RequestContext, versionId: string): Promise<{ name: string; body: Uint8Array }> {
+  const v = (
+    await db.query('select v.number, v.files, d.name, d.id as design_id from core.work_versions v join core.work_designs d on d.id = v.design_id where v.workspace_id = $1 and v.id = $2', [ctx.workspaceId, versionId])
+  ).rows[0]
+  if (!v) throw new CurrentWorkNotFound()
+  const listed = (typeof v.files === 'string' ? JSON.parse(v.files) : v.files) as { path: string }[]
+  const entries = []
+  for (const f of listed) {
+    const got = await store.get(storeKey(ctx.workspaceId, versionId, f.path))
+    if (!got) throw new Error('current work: a listed file is missing from the store')
+    entries.push({ path: f.path, body: got.body })
+  }
+  await db.transaction((tx) => audit(tx, ctx, 'core.work_designs', v.design_id, 'exported', { version: v.number, files: entries.length }))
+  const slug = String(v.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'design'
+  return { name: `${slug}-v${v.number}.zip`, body: zip(entries) }
 }
 
 export async function revokeLink(db: Db, ctx: RequestContext, linkId: string): Promise<void> {

@@ -167,3 +167,70 @@ test('a served path never leaves its version', () => {
   assert.equal(servedPath('/a/./b/'), 'a/b/index.html')
   for (const bad of ['/../x', '/%2e%2e/x', '/a%5cb', '/%00', '/.env', '/%E0%A4%A']) assert.equal(servedPath(bad), null, bad)
 })
+
+test('slice 2: a version is pinned to the design system version it was built on, carries a note, and the design says where the system stands', async () => {
+  const { db, owner, alex, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const first = await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()
+  assert.equal(first.design.versions[0].harmonicVersion, null, 'nothing released yet')
+  assert.deepEqual(first.design.designSystem, { released: null, inReview: null, draftChanged: false })
+  const ws = (await db.query('select workspace_id from core.work_designs where id = $1', [first.design.id])).rows[0].workspace_id
+  await db.query(`insert into core.timbre_versions (workspace_id, number, base_core) values ($1, 1, 'core-1'), ($1, 2, 'core-1')`, [ws])
+
+  const pinned = (form: FormData, extra: Record<string, string>) => {
+    for (const [k, v] of Object.entries(extra)) form.append(k, v)
+    return form
+  }
+  const latest = await (await call(alex, 'POST', `/current-work/designs/${first.design.id}/versions`, pinned(folder({ 'index.html': 'v2' }), { note: '  Tighter step cards  ' }))).json()
+  assert.equal(latest.design.versions[0].harmonicVersion, 2, 'defaults to the latest release')
+  assert.equal(latest.design.versions[0].note, 'Tighter step cards')
+  const older = await (await call(alex, 'POST', `/current-work/designs/${first.design.id}/versions`, pinned(folder({ 'index.html': 'v3' }), { harmonic_version: '1' }))).json()
+  assert.equal(older.design.versions[0].harmonicVersion, 1)
+  assert.equal(older.design.versions[0].note, null)
+  for (const bad of ['3', 'two', '0']) {
+    const r = await call(alex, 'POST', `/current-work/designs/${first.design.id}/versions`, pinned(folder({ 'index.html': 'x' }), { harmonic_version: bad }))
+    assert.equal(r.status, 422, bad)
+    assert.equal((await r.json()).error.field, 'harmonic_version')
+  }
+  const tooLong = await call(alex, 'POST', `/current-work/designs/${first.design.id}/versions`, pinned(folder({ 'index.html': 'x' }), { note: 'x'.repeat(501) }))
+  assert.equal(tooLong.status, 422)
+
+  await db.query(`insert into core.timbre_overrides (workspace_id, item, value) values ($1, 'color.primary', '#0f62fe')`, [ws])
+  const now = await (await call(alex, 'GET', `/current-work/designs/${first.design.id}`)).json()
+  assert.deepEqual(now.designSystem, { released: 2, inReview: null, draftChanged: true })
+})
+
+test('slice 2: owners and editors download a version as a zip of its files; viewers cannot; it is audited', async () => {
+  const { db, owner, alex, sam, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const { design } = await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain!'))).json()
+  const v1 = design.versions[0].id
+  assert.equal((await call(sam, 'GET', `/current-work/versions/${v1}/download`)).status, 403)
+  assert.equal((await call(alex, 'GET', '/current-work/versions/00000000-0000-4000-8000-000000000000/download')).status, 404)
+  const r = await call(alex, 'GET', `/current-work/versions/${v1}/download`)
+  assert.equal(r.status, 200)
+  assert.equal(r.headers.get('content-type'), 'application/zip')
+  assert.equal(r.headers.get('content-disposition'), 'attachment; filename="approval-chain-v1.zip"')
+  assert.match(r.headers.get('content-security-policy')!, /^sandbox/)
+  const bytes = new Uint8Array(await r.arrayBuffer())
+  const view = new DataView(bytes.buffer)
+  // Read the zip back through its central directory: names, sizes and contents match the upload.
+  const endAt = bytes.length - 22
+  assert.equal(view.getUint32(endAt, true), 0x06054b50)
+  const count = view.getUint16(endAt + 10, true)
+  let at = view.getUint32(endAt + 16, true)
+  const got: Record<string, string> = {}
+  for (let i = 0; i < count; i++) {
+    assert.equal(view.getUint32(at, true), 0x02014b50)
+    const size = view.getUint32(at + 20, true)
+    const nameLen = view.getUint16(at + 28, true)
+    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLen))
+    const local = view.getUint32(at + 42, true)
+    const localName = view.getUint16(local + 26, true)
+    got[name] = new TextDecoder().decode(bytes.subarray(local + 30 + localName, local + 30 + localName + size))
+    at += 46 + nameLen
+  }
+  assert.deepEqual(got, { 'css/app.css': PAGE['css/app.css'], 'index.html': PAGE['index.html'] })
+  const audited = (await db.query(`select verb, after from core.audit_log where entity = 'core.work_designs' and verb = 'exported'`)).rows
+  assert.deepEqual(audited.map((r: any) => r.after), [{ version: 1, files: 2 }])
+})

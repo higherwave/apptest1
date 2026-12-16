@@ -3134,6 +3134,8 @@ paths:
               required: [name]
               properties:
                 name: { type: string, maxLength: 160 }
+                harmonic_version: { type: integer, minimum: 1, description: The released design system version the design was built on. Defaults to the latest released version. }
+                note: { type: string, maxLength: 500, description: What this version changes. }
               additionalProperties: { type: string, format: binary }
       responses:
         '201':
@@ -3172,6 +3174,9 @@ paths:
           multipart/form-data:
             schema:
               type: object
+              properties:
+                harmonic_version: { type: integer, minimum: 1, description: The released design system version the design was built on. Defaults to the latest released version. }
+                note: { type: string, maxLength: 500, description: What this version changes. }
               additionalProperties: { type: string, format: binary }
       responses:
         '201':
@@ -3216,6 +3221,22 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/download:
+    get:
+      operationId: downloadWorkVersion
+      summary: A version's files as a zip, a plain folder with no lock-in. Owners and editors. Audited as exported.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The zip, as an attachment.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /current-work/links/{id}:
     delete:
@@ -6184,17 +6205,25 @@ components:
         createdBy: { type: [string, 'null'] }
     WorkDesign:
       type: object
-      required: [id, name, createdBy, createdAt, versions]
+      required: [id, name, createdBy, createdAt, designSystem, versions]
       properties:
         id: { type: string }
         name: { type: string }
         createdBy: { type: [string, 'null'] }
         createdAt: { type: string }
+        designSystem:
+          type: object
+          description: Where the workspace's design system stands, to warn a version pinned to an older one.
+          required: [released, inReview, draftChanged]
+          properties:
+            released: { type: [integer, 'null'], description: The latest released version. }
+            inReview: { type: [integer, 'null'], description: The version an open approval would release. }
+            draftChanged: { type: boolean, description: Whether the draft has changes not yet released or asked for. }
         versions:
           type: array
           items:
             type: object
-            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, links]
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links]
             properties:
               id: { type: string }
               number: { type: integer }
@@ -6211,6 +6240,8 @@ components:
                     type: { type: string }
               uploadedBy: { type: [string, 'null'] }
               createdAt: { type: string }
+              harmonicVersion: { type: [integer, 'null'], description: The released design system version this version was built on (its pin). }
+              note: { type: [string, 'null'] }
               links:
                 type: array
                 items:

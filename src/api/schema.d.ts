@@ -2382,6 +2382,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-work/versions/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A version's files as a zip, a plain folder with no lock-in. Owners and editors. Audited as exported. */
+        get: operations["downloadWorkVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-work/links/{id}": {
         parameters: {
             query?: never;
@@ -4652,6 +4669,15 @@ export interface components {
             name: string;
             createdBy: string | null;
             createdAt: string;
+            /** @description Where the workspace's design system stands, to warn a version pinned to an older one. */
+            designSystem: {
+                /** @description The latest released version. */
+                released: number | null;
+                /** @description The version an open approval would release. */
+                inReview: number | null;
+                /** @description Whether the draft has changes not yet released or asked for. */
+                draftChanged: boolean;
+            };
             versions: {
                 id: string;
                 number: number;
@@ -4664,6 +4690,9 @@ export interface components {
                 }[];
                 uploadedBy: string | null;
                 createdAt: string;
+                /** @description The released design system version this version was built on (its pin). */
+                harmonicVersion: number | null;
+                note: string | null;
                 links: {
                     id: string;
                     /** @enum {string} */
@@ -11680,6 +11709,10 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     name: string;
+                    /** @description The released design system version the design was built on. Defaults to the latest released version. */
+                    harmonic_version?: number;
+                    /** @description What this version changes. */
+                    note?: string;
                 } & {
                     [key: string]: string;
                 };
@@ -11738,6 +11771,11 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
+                    /** @description The released design system version the design was built on. Defaults to the latest released version. */
+                    harmonic_version?: number;
+                    /** @description What this version changes. */
+                    note?: string;
+                } & {
                     [key: string]: string;
                 };
             };
@@ -11796,6 +11834,32 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    downloadWorkVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The zip, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             429: components["responses"]["Error"];
         };
     };

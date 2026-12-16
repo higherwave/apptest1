@@ -1,0 +1,185 @@
+import { useState } from 'react'
+import { Button, Dropdown, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import { ChevronLeft, Download, Launch } from '@carbon/icons-react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { downloadWorkVersion, friendlyMessage, type WorkDesign, type WorkVersion } from '../../api/client'
+import { useMe, useWorkDesign, useWorkLink } from '../../api/hooks'
+import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
+import { TimbreNotFound } from './TimbreNotFound'
+import { pinNotice } from './workPin'
+import base from './Timbre.module.scss'
+import styles from './CurrentWork.module.scss'
+
+// Current work, slice 2: one design and its versions. A version switcher, a side-by-side compare of two versions, each version's pinned design
+// system version with a warning when a newer one is released, in review or in the draft, the version history, and (owners and editors) a zip
+// download. A version is drawn from the preview host through its own expiring link, in a frame sandboxed without same-origin: the files are
+// other people's code and never run as the app. The list of designs, search and tags come with slice 3.
+
+const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const label = (v: WorkVersion) => `Version ${v.number}`
+
+function VersionFrame({ design, version }: { design: WorkDesign; version: WorkVersion }) {
+  const link = useWorkLink(version.id)
+  if (link.isError) return <InlineNotification hideCloseButton lowContrast kind="error" title="Not opened" subtitle={friendlyMessage(link.error)} />
+  if (!link.data) return <SkeletonRegion label={`Opening ${label(version)}`}><SkeletonCard lines={6} /></SkeletonRegion>
+  return (
+    <iframe
+      className={styles.frame}
+      src={link.data.url}
+      title={`${design.name}, ${label(version)}`}
+      sandbox="allow-scripts"
+      referrerPolicy="no-referrer"
+      data-testid={`work-frame-${version.number}`}
+    />
+  )
+}
+
+function PinLine({ design, version }: { design: WorkDesign; version: WorkVersion }) {
+  const notice = pinNotice(version.harmonicVersion, design.designSystem)
+  if (!notice) return null
+  return <InlineNotification hideCloseButton lowContrast kind={notice.kind} title={notice.title} subtitle={notice.text} data-testid={`work-pin-${version.number}`} />
+}
+
+export function WorkDesignPage() {
+  const { id } = useParams()
+  const me = useMe()
+  const access = me.data?.timbre ?? null
+  const design = useWorkDesign(id, !!access)
+  const [params, setParams] = useSearchParams()
+  const [downloadError, setDownloadError] = useState<string | null>(null)
+  const [downloading, setDownloading] = useState(false)
+  if (!me.data) return null
+  if (!access || design.isError) return <TimbreNotFound />
+  const d = design.data
+  const canEdit = access === 'owner' || access === 'edit'
+  // The version shown (?v=), the newest by default; and the one beside it while comparing (?compare=).
+  const pick = (n: string | null) => (n && d ? d.versions.find((v) => String(v.number) === n) : undefined)
+  const shown = pick(params.get('v')) ?? d?.versions[0]
+  const other = pick(params.get('compare'))
+  const comparing = !!other && !!shown && other.id !== shown.id
+  const set = (next: Record<string, string | null>) => {
+    const p = new URLSearchParams(params)
+    for (const [k, v] of Object.entries(next)) if (v === null) p.delete(k); else p.set(k, v)
+    setParams(p, { replace: true })
+  }
+  const startCompare = () => {
+    if (!d || !shown) return
+    const previous = d.versions.find((v) => v.number < shown.number) ?? d.versions.find((v) => v.id !== shown.id)
+    if (previous) set({ compare: String(previous.number) })
+  }
+  const switcher = (id: string, title: string, value: WorkVersion, onPick: (v: WorkVersion) => void) => (
+    <Dropdown
+      id={id}
+      titleText={title}
+      hideLabel
+      label={label(value)}
+      size="md"
+      items={d!.versions}
+      itemToString={(v) => (v ? `${label(v)}, ${when(v.createdAt)}` : '')}
+      selectedItem={value}
+      onChange={({ selectedItem }) => selectedItem && onPick(selectedItem)}
+    />
+  )
+  const download = async (v: WorkVersion) => {
+    setDownloadError(null)
+    setDownloading(true)
+    try {
+      await downloadWorkVersion(v.id)
+    } catch (err) {
+      setDownloadError(friendlyMessage(err))
+    } finally {
+      setDownloading(false)
+    }
+  }
+  return (
+    <div className={base.page}>
+      <div><Link to="/timbre" className={base.protoBack} data-testid="work-back"><ChevronLeft size={20} aria-hidden />Harmonic</Link></div>
+      {!d && <SkeletonRegion label="Loading the design"><SkeletonCard lines={4} /></SkeletonRegion>}
+      {d && shown && (
+        <>
+          <header className={base.protoHead}>
+            <div className={base.protoHeadText}>
+              <p className={base.protoEyebrow}>Current work</p>
+              <h1 className={base.protoTitle}>{d.name}</h1>
+              <p className={base.protoSummary} data-testid="work-note">{shown.note ?? `${label(shown)} has no note.`}</p>
+            </div>
+            <div className={base.protoBar}>
+              <div className={base.protoMeta} data-testid="work-meta">
+                <Tag type={shown.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{shown.harmonicVersion === null ? 'Not pinned' : `Design system version ${shown.harmonicVersion}`}</Tag>
+                <span>{label(shown)} of {d.versions.length}</span>
+                <span>Uploaded {when(shown.createdAt)}{shown.uploadedBy ? ` by ${shown.uploadedBy}` : ''}</span>
+              </div>
+              <div className={base.actions}>
+                {!comparing && <div className={styles.switcher}>{switcher('work-version', 'Version', shown, (v) => set({ v: String(v.number) }))}</div>}
+                {d.versions.length > 1 && (comparing
+                  ? <Button kind="tertiary" size="md" data-testid="work-compare-stop" onClick={() => set({ compare: null })}>Stop comparing</Button>
+                  : <Button kind="tertiary" size="md" data-testid="work-compare" onClick={startCompare}>Compare versions</Button>)}
+                {canEdit && <Button kind="tertiary" size="md" renderIcon={Download} disabled={downloading} data-testid="work-download" onClick={() => download(shown)}>{downloading ? 'Preparing…' : 'Download'}</Button>}
+                <OpenButton version={shown} />
+              </div>
+            </div>
+          </header>
+          {downloadError && <InlineNotification lowContrast kind="error" title="Not downloaded" subtitle={downloadError} onCloseButtonClick={() => setDownloadError(null)} />}
+          {comparing && other ? (
+            <div className={styles.compare} data-testid="work-compare-view">
+              {[{ v: other, key: 'compare', id: 'work-left' }, { v: shown, key: 'v', id: 'work-right' }].map((side) => (
+                <section key={side.key} className={styles.side} aria-label={label(side.v)}>
+                  <div className={styles.sideHead}>
+                    {switcher(side.id, side.key === 'v' ? 'Version on the right' : 'Version on the left', side.v, (v) => set({ [side.key]: String(v.number) }))}
+                    <Tag type={side.v.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{side.v.harmonicVersion === null ? 'Not pinned' : `Design system version ${side.v.harmonicVersion}`}</Tag>
+                  </div>
+                  <PinLine design={d} version={side.v} />
+                  <VersionFrame design={d} version={side.v} />
+                </section>
+              ))}
+            </div>
+          ) : (
+            <>
+              <PinLine design={d} version={shown} />
+              <VersionFrame design={d} version={shown} />
+            </>
+          )}
+          <section className={styles.history} aria-labelledby="work-history">
+            <h2 id="work-history" className={base.groupTitle}>Version history</h2>
+            <TableContainer>
+              <Table size="md" aria-labelledby="work-history" data-testid="work-history-table">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Version</TableHeader>
+                    <TableHeader>Uploaded</TableHeader>
+                    <TableHeader>Design system</TableHeader>
+                    <TableHeader>Note</TableHeader>
+                    <TableHeader><span className="cds--visually-hidden">Actions</span></TableHeader>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {d.versions.map((v) => (
+                    <TableRow key={v.id} data-testid={`work-row-${v.number}`}>
+                      <TableCell>{label(v)}{v.id === shown.id ? ' (shown)' : ''}</TableCell>
+                      <TableCell>{when(v.createdAt)}{v.uploadedBy ? `, ${v.uploadedBy}` : ''}</TableCell>
+                      <TableCell>{v.harmonicVersion === null ? 'Not pinned' : `Version ${v.harmonicVersion}`}</TableCell>
+                      <TableCell>{v.note ?? ''}</TableCell>
+                      <TableCell>
+                        {v.id !== shown.id && <Button kind="ghost" size="sm" onClick={() => set({ v: String(v.number), compare: null })}>View<span className="cds--visually-hidden"> {label(v)}</span></Button>}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </section>
+        </>
+      )}
+    </div>
+  )
+}
+
+// Opens the shown version on its own, full size, in a new tab (on the preview host, through the same expiring link).
+function OpenButton({ version }: { version: WorkVersion }) {
+  const link = useWorkLink(version.id)
+  return (
+    <Button kind="primary" size="md" renderIcon={Launch} href={link.data?.url} disabled={!link.data} target="_blank" rel="noopener noreferrer" data-testid="work-open">
+      Open in a new tab<span className="cds--visually-hidden"> ({label(version)})</span>
+    </Button>
+  )
+}

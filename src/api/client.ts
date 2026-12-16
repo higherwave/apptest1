@@ -283,6 +283,13 @@ export const listMonitorPages = () => request<{ pages: MonitorPage[]; trend: Mon
 export const addMonitorPage = (body: { name: string; url: string; width: 1280 | 1024 }) => request<MonitorPage>('/timbre/monitor/pages', { method: 'POST', body })
 export const removeMonitorPage = (id: string) => request<void>(`/timbre/monitor/pages/${id}`, { method: 'DELETE' })
 export const checkMonitorPage = (id: string) => request<MonitorPage>(`/timbre/monitor/pages/${id}/check`, { method: 'POST' })
+// Harmonic Current work: designs uploaded as static folders, their versions, and expiring links that open a version on the preview host.
+export type WorkDesign = components['schemas']['WorkDesign']
+export type WorkVersion = WorkDesign['versions'][number]
+export type WorkLink = { id: string; kind: 'permanent' | 'expiring'; url: string; expiresAt: string | null }
+export const getWorkDesign = (id: string) => request<WorkDesign>(`/current-work/designs/${id}`)
+export const createWorkLink = (versionId: string, kind: 'permanent' | 'expiring') => request<WorkLink>(`/current-work/versions/${versionId}/links`, { method: 'POST', body: { kind } })
+export const downloadWorkVersion = (versionId: string) => download(`/current-work/versions/${versionId}/download`)
 export const checkTimbrePrototype = (id: string) => request<TimbreCheck>(`/timbre/prototypes/${id}/check`, { method: 'POST' })
 export const listTimbreChecks = (id: string) => request<{ checks: TimbreCheck[] }>(`/timbre/prototypes/${id}/checks`)
 /** A check's picture, fetched with the same sign-in as every other request (an img tag would send none in a tab that signs in with a token) and handed back as an address the page can show. */

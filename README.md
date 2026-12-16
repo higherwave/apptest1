@@ -322,7 +322,7 @@ Harmonic drift monitoring, slice 4: the weekly run. An owner switches on "Every 
 
 **The launch record as a PDF (slice 8, `server/launch-export.ts`, `server/pdf.ts`).** **Download PDF** in the launch summary (`GET /launches/{id}/export.pdf`) gives a snapshot a stakeholder outside Signal Flow can read: where the launch stands (and what holds it back or is awaited), each step's answer with its reason, who gave it and when, its links and earlier answers, the final decision's open items, then the brief, the launch notes and the requirements, with the time it was made. `launchRecordHtml` is a pure function that builds a complete page (inline styles, nothing fetched, every piece of user text escaped, a link that is not http(s) shown as text); `makePdf` draws it with the same headless Chromium as the thumbnails (`@sparticuz/chromium` on Vercel, `CHROME_PATH` elsewhere), with JavaScript off and every request refused, one render at a time. Available to anyone who can see the launch except an external reviewer (403); `PDF_EXPORT=false` switches it off (503); a browser that will not start is a 502 `pdf_failed`. Tests stand in for the browser with a `pdf` option on `createApp`; the e2e draws a real one. Not yet: the PPTX of the storyboard and brief, and Confluence.
 
-## Harmonic Current work (slice 1, off on the live site)
+## Harmonic Current work (slices 1 and 2, off on the live site)
 
 Designers upload a built static page (the folder Claude Code makes), get numbered versions, and open a version through a link on a separate
 preview host. Server only so far: `server/current-work.ts` (uploads, versions, links), `current-work-store.ts` (the file-store interface: memory
@@ -339,10 +339,19 @@ permanent links and revoke them (audited).
   Every page is `sandbox allow-scripts` without same-origin (an opaque origin: no cookies, no storage), `connect-src 'none'`, and carries
   `Access-Control-Allow-Origin: *` (an opaque-origin page's own fonts fail without it). It is its own small app, deployed apart from the main one,
   because `vercel.json`'s headers (the app's content security policy and `X-Frame-Options: DENY`) would otherwise apply to the pages.
+- **Versions (slice 2):** each version is pinned to the released Harmonic version it was built on (form field `harmonic_version`, else the latest
+  released; null when none was released) and may carry a `note` (500 characters). A design's answer says where the design system stands
+  (`designSystem`: released, in review, draft changed), and the page warns a version pinned to an older one (`src/pages/timbre/workPin.ts`).
+  Migration 0109 adds both columns. Owners and editors download a version as a zip (`GET /current-work/versions/{id}/download`, audited as
+  `exported`; `server/current-work-zip.ts`, stored entries, no dependency).
+- **The page:** `/timbre/work/{id}` (`src/pages/timbre/WorkDesignPage.tsx`): the version switcher (`?v=`), side by side compare (`?compare=`),
+  the pin warning, download, open in a new tab, and the version history. Each version is drawn in a frame sandboxed with `allow-scripts` only,
+  from its own expiring link. There is no list of designs yet (slice 3), so a design is reached by its address.
 - **Locally:** `CURRENT_WORK=true npm run dev:api:memory` turns it on with files in memory and starts the preview host on `http://127.0.0.1:8788`
   (a different site from `localhost`).
 - **Before it can be switched on live (deferred on purpose):** a private Vercel Blob store and its `FileStore`, a Vercel project and domain for the
-  preview host, and the screens (slice 2 and 3).
+  preview host, the preview host's origin added to `frame-src` in `vercel.json` (the app's policy blocks the frames until then), and the list
+  of designs (slice 3).
 
 ## Shared approvals (slice A1)
 
