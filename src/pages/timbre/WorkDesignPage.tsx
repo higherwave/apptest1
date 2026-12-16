@@ -11,6 +11,7 @@ import { WorkDetailsForm } from './WorkDetailsForm'
 import { CheckTag, DataFlagsNotice, VersionChecks } from './WorkChecks'
 import { ApprovalError, WorkApprovals } from './WorkApprovals'
 import { FinalButton, FinalError, FinalTag, frameClass, frameWidth, RequirementsLine, ViewModes, type ViewMode } from './WorkFinal'
+import { DeleteDesign } from './WorkManage'
 import { checkLine } from './workCheckText'
 import { WORK_STATUS_LABEL, WORK_STATUS_TAG } from './workStatus'
 import base from './Timbre.module.scss'
@@ -132,6 +133,7 @@ export function WorkDesignPage() {
               </div>
               <div className={base.actions}>
                 {canEdit && <Button kind="ghost" size="md" data-testid="work-edit" onClick={() => setEditing(true)}>Change details</Button>}
+                {access === 'owner' && !comparing && <DeleteDesign design={d} />}
                 {canEdit && !comparing && <FinalButton key={shown.id} version={shown} onError={setFinalError} />}
                 {!comparing && <div className={styles.switcher}>{switcher('work-version', 'Version', shown, (v) => set({ v: String(v.number) }))}</div>}
                 {d.versions.length > 1 && (comparing

@@ -304,6 +304,12 @@ export type WorkDataFlag = components['schemas']['WorkDataFlag']
 // Slice 6: final versions, and a requirement's design chosen from them in the Design step.
 export const markWorkFinal = (versionId: string) => request<WorkDesign>(`/current-work/versions/${versionId}/final`, { method: 'POST' })
 export const unmarkWorkFinal = (versionId: string) => request<WorkDesign>(`/current-work/versions/${versionId}/final`, { method: 'DELETE' })
+// Slice 8: the workspace's design storage, deleting a design (owners; to the Trash), and the log (owners).
+export type WorkStorage = { usedBytes: number; limitBytes: number }
+export const getWorkStorage = () => request<WorkStorage>('/current-work/storage')
+export type WorkLogEntry = operations['getWorkLog']['responses']['200']['content']['application/json']['entries'][number]
+export const getWorkLog = () => request<{ entries: WorkLogEntry[] }>('/current-work/audit')
+export const deleteWorkDesign = (id: string) => request<void>(`/current-work/designs/${id}`, { method: 'DELETE' })
 // Slice 7: production and gallery approval of a final version, on the design's page.
 export type WorkApprovalKind = 'production' | 'gallery'
 export type WorkApproval = components['schemas']['WorkApproval']

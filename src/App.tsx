@@ -33,6 +33,7 @@ import { SourcesPage } from './pages/timbre/SourcesPage'
 import { ImportPage } from './pages/timbre/ImportPage'
 import { PrototypeDetailPage } from './pages/timbre/PrototypeDetailPage'
 import { WorkDesignPage } from './pages/timbre/WorkDesignPage'
+import { WorkLogPage } from './pages/timbre/WorkManage'
 import { WorkVersionRedirect } from './pages/timbre/WorkVersionRedirect'
 import { WorkListPage } from './pages/timbre/WorkListPage'
 import { AppsPage } from './pages/settings/AppsPage'
@@ -119,6 +120,7 @@ export function App() {
         <Route path="timbre/gallery" element={<GalleryPage />} />
         <Route path="timbre/gallery/:id" element={<PrototypeDetailPage />} />
         <Route path="timbre/work" element={<WorkListPage />} />
+        <Route path="timbre/work/log" element={<WorkLogPage />} />
         <Route path="timbre/work/:id" element={<WorkDesignPage />} />
         <Route path="timbre/work/versions/:versionId" element={<WorkVersionRedirect />} />
         <Route path="projects/:projectId/:section" element={<Placeholder />} />

@@ -9,15 +9,21 @@ import type { Db, Queryable } from './db.js'
 import { ApiError } from './errors.js'
 import { assertNotHeld, trashProjectId } from './retention.js'
 import { keepLaunchRequests } from './launch-approvals.js'
+import { trashedVersionIds } from './current-work-manage.js'
 
-export type TrashKind = 'project' | 'document' | 'journey'
+export type TrashKind = 'project' | 'document' | 'journey' | 'design'
 export const RETENTION_DAYS = 90
-const ROOT: Record<TrashKind, string> = { project: 'core.projects', document: 'delivery.specs', journey: 'insights.workflows' }
+const ROOT: Record<TrashKind, string> = { project: 'core.projects', document: 'delivery.specs', journey: 'insights.workflows', design: 'core.work_designs' }
 const KEPT_ALIVE = new Set(['core.users', 'core.workspaces'])
 
 // Rows that belong to an item without a foreign key to it: the shared approvals name their item by type and id (core.approval_requests.subject_id is
 // text, so any app's item can be approved). A launch's request, with its answers (which cascade from it), goes to the Trash with the launch.
-const BY_SUBJECT: { parent: string; type: string }[] = [{ parent: 'delivery.launches', type: 'launch' }]
+// A Current work version's production and gallery requests go with its design (slice 8).
+const BY_SUBJECT: { parent: string; type: string }[] = [
+  { parent: 'delivery.launches', type: 'launch' },
+  { parent: 'core.work_versions', type: 'work_production' },
+  { parent: 'core.work_versions', type: 'work_gallery' },
+]
 
 type Row = Record<string, unknown>
 type Edge = { child: string; parent: string; cols: string[]; refs: string[]; rule: string; nullable: boolean }
@@ -92,7 +98,7 @@ async function collect(db: Queryable, root: string, rootId: string): Promise<Map
   return tables
 }
 
-const SUMMARY: [string, string][] = [['research.participants', 'participants'], ['research.transcripts', 'transcripts'], ['research.themes', 'themes'], ['delivery.requirements', 'requirements'], ['delivery.stories', 'stories'], ['delivery.launches', 'launches']]
+const SUMMARY: [string, string][] = [['research.participants', 'participants'], ['research.transcripts', 'transcripts'], ['research.themes', 'themes'], ['delivery.requirements', 'requirements'], ['delivery.stories', 'stories'], ['delivery.launches', 'launches'], ['core.work_versions', 'versions']]
 
 /**
  * Snapshots the item and what hangs off it into the Trash and deletes it from the live tables, in the caller's transaction (so a failure leaves
@@ -243,11 +249,13 @@ export async function restoreFromTrash(db: Db, who: Who, id: string): Promise<Re
 }
 
 /** Removes one entry for good (the person asked, or its 90 days are up). */
-export async function purgeFromTrash(db: Db, who: Who, id: string): Promise<void> {
-  await db.transaction(async (tx) => {
+/** Removes one entry for good (the person asked, or its 90 days are up). Answers which Current work versions' files can now go from the store. */
+export async function purgeFromTrash(db: Db, who: Who, id: string): Promise<{ versionIds: string[] }> {
+  return db.transaction(async (tx) => {
     const e = await entryFor(tx, who, id)
     await assertNotHeld(tx, who.workspaceId, trashProjectId(e as { root_table: string; root_id: string; payload: unknown }))
     await tx.query(`delete from core.trash where id = $1`, [id])
     await audit(tx, who, 'deleted permanently', e, { kind: e.kind })
+    return { versionIds: trashedVersionIds(e as { root_table: string; payload: unknown }) }
   })
 }

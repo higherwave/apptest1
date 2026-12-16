@@ -2359,7 +2359,8 @@ export interface paths {
         get: operations["getWorkDesign"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Moves a whole design to the Trash (restorable for 90 days; its files stay until it is removed for good). Workspace owners only. Refused (409 design_protected) while any version is final, waiting for or holding an approval, shown in the gallery or used by a requirement; the body lists the versions and why. */
+        delete: operations["deleteWorkDesign"];
         options?: never;
         head?: never;
         /** Changes a design's name, status, tags or Slack channel, or makes the caller its owner. Names only what changes. Owners and editors. Audited. Setting a channel posts the latest version there; moving to review replies in its thread. */
@@ -2497,6 +2498,40 @@ export interface paths {
         put?: never;
         /** Withdraws an open request. The person who asked, or an owner. */
         post: operations["withdrawWorkApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the workspace's live design versions use, and its allowance (its own, else the deployment's default). The Trash is not counted. */
+        get: operations["getWorkStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest 200 things Current work recorded (uploads, links, final flags, approvals, gallery changes, exports, deletions and restores, allowance changes). Owners only. */
+        get: operations["getWorkLog"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6988,7 +7023,7 @@ export interface components {
         TrashItem: {
             id: string;
             /** @enum {string} */
-            kind: "project" | "document" | "journey";
+            kind: "project" | "document" | "journey" | "design";
             name: string;
             /** Format: date-time */
             deletedAt: string;
@@ -7011,7 +7046,7 @@ export interface components {
         Restored: {
             name: string;
             /** @enum {string} */
-            kind: "project" | "document" | "journey";
+            kind: "project" | "document" | "journey" | "design";
             leftOut: number;
         };
         AuditPage: {
@@ -12110,6 +12145,30 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    deleteWorkDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     updateWorkDesign: {
         parameters: {
             query?: never;
@@ -12429,6 +12488,63 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getWorkStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bytes used and the limit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        usedBytes: number;
+                        limitBytes: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getWorkLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entries: {
+                            id: string;
+                            at: string;
+                            by: string | null;
+                            what: string;
+                            subject: string | null;
+                            designId: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listWorkFinals: {

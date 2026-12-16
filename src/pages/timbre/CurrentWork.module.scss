@@ -57,3 +57,6 @@
 .approvalTitle { @include tokens.role('heading-3'); margin: 0; }
 .approvalActions { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); }
 .approvalAnswers { margin: 0; padding-inline-start: var(--at-space-md); @include tokens.role('body-md'); }
+
+// Slice 8: storage line.
+.storageFull { color: var(--at-ink); @include tokens.role('body-md'); }

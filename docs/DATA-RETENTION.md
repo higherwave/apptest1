@@ -9,7 +9,7 @@ Assumption behind the periods: a release cycle is quarterly to every six months,
 | What | How long | What happens after |
 |---|---|---|
 | Projects, transcripts, quotes, themes, requirements, stories, launch answers, journeys, categories | For the life of the workspace. They are how the system learns from one release to the next, and every quote must stay traceable to the words behind it. | Removed only when the customer deletes them or the agreement ends |
-| Anything a person deletes (a project, a requirements document, a journey) | 90 days in **My deleted items** (the Trash) | Removed for good. Owners can also **Delete now**. |
+| Anything a person deletes (a project, a requirements document, a journey, a Harmonic Current work design) | 90 days in **My deleted items** (the Trash) | Removed for good. Owners can also **Delete now**. |
 | Audit log, AI usage records | 12 months | Removed. Downloadable at any time before that (Settings, Data). |
 | Records of messages sent (email, Slack) | Content removed after 12 months | The row stays as a marker that the message was sent, so a long-running launch never repeats a message |
 | Documents and PDFs | Not stored | Made from the saved data whenever someone opens or exports one |

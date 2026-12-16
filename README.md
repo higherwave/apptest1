@@ -322,7 +322,7 @@ Harmonic drift monitoring, slice 4: the weekly run. An owner switches on "Every 
 
 **The launch record as a PDF (slice 8, `server/launch-export.ts`, `server/pdf.ts`).** **Download PDF** in the launch summary (`GET /launches/{id}/export.pdf`) gives a snapshot a stakeholder outside Signal Flow can read: where the launch stands (and what holds it back or is awaited), each step's answer with its reason, who gave it and when, its links and earlier answers, the final decision's open items, then the brief, the launch notes and the requirements, with the time it was made. `launchRecordHtml` is a pure function that builds a complete page (inline styles, nothing fetched, every piece of user text escaped, a link that is not http(s) shown as text); `makePdf` draws it with the same headless Chromium as the thumbnails (`@sparticuz/chromium` on Vercel, `CHROME_PATH` elsewhere), with JavaScript off and every request refused, one render at a time. Available to anyone who can see the launch except an external reviewer (403); `PDF_EXPORT=false` switches it off (503); a browser that will not start is a 502 `pdf_failed`. Tests stand in for the browser with a `pdf` option on `createApp`; the e2e draws a real one. Not yet: the PPTX of the storyboard and brief, and Confluence.
 
-## Harmonic Current work (slices 1 to 7)
+## Harmonic Current work (slices 1 to 8)
 
 Designers upload a built static page (the folder Claude Code makes), get numbered versions, and open a version through a link on a separate
 preview host. Server only so far: `server/current-work.ts` (uploads, versions, links), `current-work-store.ts` (the file-store interface: memory
@@ -411,6 +411,11 @@ permanent links and revoke them (audited).
     address are unchanged.
   - *Not built yet:* a workspace setting that makes production approval required (optional now; slice 9 is the first thing it would gate) and an
     in-Slack answer card for production approval.
+- **Storage, delete and the log (slice 8):** `server/current-work-manage.ts`, migration 0116 (David's decisions 2026-12-16).
+  - *Storage:* one allowance per workspace (designs have no team yet): `core.workspaces.work_storage_mb`, set with `node db/set-work-storage.mjs --workspace <slug> --mb <n>|default [--yes]` (audited `quota_changed`), else `CURRENT_WORK_STORAGE_MB`, else 1024. Used = files of live versions (the Trash is not counted). An upload that would pass it answers 409 `storage_full` before anything is stored. `GET /current-work/storage`; shown on the list.
+  - *Delete:* a workspace owner deletes a whole design (`DELETE /current-work/designs/{id}`); it goes to the Trash (kind `design`, 90 days) with its versions, links, approvals and monitor page, and restores whole. Files stay in the store until the entry is removed for good (owner's "delete now", or the daily cleanup), then `purgeWorkFiles` removes them. Refused (409 `design_protected`, with the versions and reasons) while any version is final, waiting for or holding an approval, shown in the gallery or used by a requirement. Deleting a single version is not built (its number would be reused).
+  - *Log:* `GET /current-work/audit` (owners): the newest 200 audit rows for Current work, at `/timbre/work/log`.
+  - *Not built:* cold-storage archive (saves cents at this size), team limits.
 
 ## Shared approvals (slice A1)
 

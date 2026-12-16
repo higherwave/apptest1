@@ -93,6 +93,7 @@ import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, pu
 import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
 import { storeFor, type FileStore } from './current-work-store.js'
 import { answerApproval as answerWorkApproval, askApproval as askWorkApproval, isWorkKind, versionPlace as workVersionPlace, withdrawApproval as withdrawWorkApproval } from './current-work-approvals.js'
+import { assertRoom, deleteDesign as deleteWorkDesign, purgeWorkFiles, storageState, trashedVersionIds, workLog } from './current-work-manage.js'
 import { linkRequirement, listFinals, markFinal, NotFinal, unmarkFinal } from './current-work-final.js'
 import { latestVersionId as latestWorkVersion, postApproval as postWorkApproval, postFinal as postWorkFinal, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
 import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
@@ -923,7 +924,8 @@ export function createApp(options: AppOptions = {}) {
     requireOwner(c)
     const id = c.req.param('id')
     if (!UUID.test(id)) throw new ApiError(404, 'not_found', 'That is not in the Trash.')
-    await purgeFromTrash(getDb(), c.get('ctx'), id)
+    const purged = await purgeFromTrash(getDb(), c.get('ctx'), id)
+    if (workStore && purged.versionIds.length) await purgeWorkFiles(workStore, c.get('ctx').workspaceId, purged.versionIds)
     c.header('Cache-Control', 'no-store')
     return c.body(null, 204)
   })
@@ -1725,7 +1727,7 @@ export function createApp(options: AppOptions = {}) {
   // Current work (current-work.ts): uploaded design versions, opened through links on the preview host (current-work-serve.ts). Off unless the
   // deployment has a file store (CURRENT_WORK_STORE) and a preview address (CURRENT_WORK_PREVIEW_URL); then the same access as the rest of Harmonic.
   const workStore = options.currentWorkStore ?? storeFor(env)
-  const workOnly = async (c: Context, need: 'view' | 'edit' = 'view') => {
+  const workOnly = async (c: Context, need: 'view' | 'edit' | 'owner' = 'view') => {
     if (!workStore || !env.CURRENT_WORK_PREVIEW_URL) throw new ApiError(404, 'not_found', 'Not found.')
     await timbreOnly(c, need)
     return workStore
@@ -1818,6 +1820,24 @@ export function createApp(options: AppOptions = {}) {
     const done = await workErrors(() => unmarkFinal(getDb(), c.get('ctx'), workId(c)))
     return c.json(await workDesign(c, done.designId))
   })
+  // Slice 8: the workspace's design storage, deleting a design (owners; it goes to the Trash), and the log (owners).
+  const storageMb = env.CURRENT_WORK_STORAGE_MB ? Number(env.CURRENT_WORK_STORAGE_MB) : undefined
+  const uploadBytes = (u: { files: { body: Uint8Array }[] }) => u.files.reduce((n, f) => n + f.body.byteLength, 0)
+  app.get('/current-work/storage', withReadContext, async (c) => {
+    await workOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await storageState(getDb(), c.get('ctx').workspaceId, storageMb))
+  })
+  app.get('/current-work/audit', withReadContext, async (c) => {
+    await workOnly(c, 'owner')
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ entries: await workErrors(() => workLog(getDb(), c.get('ctx'))) })
+  })
+  app.delete('/current-work/designs/:id', withContext, async (c) => {
+    await workOnly(c, 'owner')
+    await workErrors(() => deleteWorkDesign(getDb(), c.get('ctx'), workId(c)))
+    return c.body(null, 204)
+  })
   // The final versions to choose from in Signal Flow's Design step.
   app.get('/current-work/finals', withReadContext, async (c) => {
     await workOnly(c)
@@ -1909,6 +1929,7 @@ export function createApp(options: AppOptions = {}) {
     const name = String(form.get('name') ?? '').trim()
     if (!name || name.length > 160) throw new ApiError(422, 'validation_failed', 'Give the design a name of up to 160 characters.', 'name')
     const upload = await workErrors(() => readUpload(form))
+    await workErrors(() => assertRoom(getDb(), c.get('ctx').workspaceId, uploadBytes(upload), storageMb))
     const made = await workErrors(() => createDesign(getDb(), store, c.get('ctx'), name, upload))
     return c.json({ design: await workDesign(c, made.id), skipped: upload.skipped }, 201)
   })
@@ -1948,6 +1969,7 @@ export function createApp(options: AppOptions = {}) {
     const store = await workOnly(c, 'edit')
     const id = workId(c)
     const upload = await workErrors(async () => readUpload(await workForm(c)))
+    await workErrors(() => assertRoom(getDb(), c.get('ctx').workspaceId, uploadBytes(upload), storageMb))
     const design = await workErrors(() => addVersion(getDb(), store, c.get('ctx'), id, upload))
     await postWorkVersion(await workSlack(c), c.get('ctx').workspaceId, design.versions[0].id)
     return c.json({ design: await workDesign(c, id), skipped: upload.skipped }, 201)
@@ -3274,7 +3296,7 @@ export function createApp(options: AppOptions = {}) {
     // The same hourly run also sends the launch messages that are due: reopened answers, requests that have waited, a step nobody covers.
     const launches = await sweepLaunches({ db: platformDb(), env, mailer, slack, slackFor: async (workspaceId) => (await integrations(workspaceId)).slack })
     // The same run applies the retention rules (the Trash after 90 days, the audit log and AI usage after 12 months). It never fails the reminders.
-    const retention = await runRetention(platformDb()).catch((err) => {
+    const retention = await runRetention(platformDb(), new Date(), async (workspaceId, versionIds) => { if (workStore) await purgeWorkFiles(workStore, workspaceId, versionIds) }).catch((err) => {
       console.error('retention run failed', err instanceof Error ? err.message : err)
       return null
     })

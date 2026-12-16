@@ -6,7 +6,7 @@ import { PageHero } from '../../shell/PageHero'
 import styles from './TrashPage.module.scss'
 import { plural, summaryText } from './trashText'
 
-const KIND: Record<TrashItem['kind'], string> = { project: 'Project', document: 'Document', journey: 'Journey' }
+const KIND: Record<TrashItem['kind'], string> = { project: 'Project', document: 'Document', journey: 'Journey', design: 'Design' }
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 // My deleted items: what was deleted in the last 90 days, to put back or remove for good. Owners see everything in the workspace; an editor sees what they deleted.
 export function TrashPage() {

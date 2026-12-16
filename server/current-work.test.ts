@@ -13,6 +13,10 @@ import type { CheckService } from './timbre.js'
 import { SlackError, type SlackClient } from './slack.js'
 import { describe as describeNotice } from './inbox.js'
 import { checkWords } from './current-work-slack.js'
+import { runRetention } from './retention.js'
+// @ts-expect-error plain ESM script
+import { setWorkStorage } from '../db/set-work-storage.mjs'
+import { purgeWorkFiles } from './current-work-manage.js'
 
 declare global {
   interface Response {
@@ -847,4 +851,87 @@ test('slice 7: a gallery approval adds the design to the gallery at that version
   assert.deepEqual(latest.map((v: any) => [v.number, v.approvals.gallery?.status ?? null]), [[4, 'open'], [3, 'withdrawn'], [2, 'approved'], [1, 'approved']])
   const place = await (await call(alex, 'GET', `/current-work/versions/${v4.id}`)).json()
   assert.deepEqual(place, { designId: design.id, number: 4 })
+})
+
+// ---- Slice 8: storage allowance, deleting a design (owners, through the Trash) and the log ----
+
+test('slice 8: uploads stop at the workspace allowance; an owner can raise it; usage is shown', async () => {
+  const { db, owner, alex, call } = await setup({ CURRENT_WORK_PREVIEW_URL: `https://${PREVIEW}`, CURRENT_WORK_STORAGE_MB: '0' })
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const full = await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))
+  assert.equal(full.status, 409)
+  const body = await full.json()
+  assert.equal(body.error.code, 'storage_full')
+  assert.match(body.error.message, /storage is full/)
+  assert.deepEqual(await (await call(alex, 'GET', '/current-work/storage')).json(), { usedBytes: 0, limitBytes: 0 })
+
+  // The workspace's own allowance beats the deployment's default.
+  const slug = (await db.query('select slug from core.workspaces limit 1')).rows[0].slug
+  await setWorkStorage(db, { slug, mb: '5' })
+  assert.equal((await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).status, 201)
+  const now = await (await call(alex, 'GET', '/current-work/storage')).json()
+  assert.equal(now.limitBytes, 5 * 1024 * 1024)
+  assert.ok(now.usedBytes > 0)
+  const verbs = (await db.query(`select verb from core.audit_log where verb = 'quota_changed'`)).rows
+  assert.equal(verbs.length, 1)
+  await setWorkStorage(db, { slug, mb: 'default' })
+  assert.equal((await (await call(alex, 'GET', '/current-work/storage')).json()).limitBytes, 0)
+})
+
+test('slice 8: only an owner deletes a design, never while a version is protected; it waits in the Trash with its files, comes back whole, and its files go when it is removed for good', async () => {
+  const { store, owner, alex, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()).design
+  const v1 = design.versions[0]
+  assert.equal((await call(alex, 'DELETE', `/current-work/designs/${design.id}`)).status, 403, 'an editor cannot delete')
+
+  // Protected while final; then free.
+  await call(alex, 'POST', `/current-work/versions/${v1.id}/final`)
+  const refused = await call(owner, 'DELETE', `/current-work/designs/${design.id}`)
+  assert.equal(refused.status, 409)
+  const why = (await refused.json()).error
+  assert.equal(why.code, 'design_protected')
+  assert.match(why.message, /version 1 is protected \(it is final\)/)
+  await call(alex, 'DELETE', `/current-work/versions/${v1.id}/final`)
+
+  const files = store.size
+  assert.ok(files > 0)
+  assert.equal((await call(owner, 'DELETE', `/current-work/designs/${design.id}`)).status, 204)
+  assert.equal((await call(owner, 'GET', `/current-work/designs/${design.id}`)).status, 404)
+  assert.equal(store.size, files, 'the files wait with the Trash entry')
+  assert.equal((await (await call(owner, 'GET', '/current-work/storage')).json()).usedBytes, 0, 'the Trash is not counted')
+  const trash = (await (await call(owner, 'GET', '/trash')).json()).data.find((t: any) => t.kind === 'design')
+  assert.deepEqual([trash.name, trash.summary.versions], ['Approval chain', 1])
+
+  // Restore puts the design back with its version and files.
+  assert.equal((await call(owner, 'POST', `/trash/${trash.id}/restore`)).status, 200)
+  const back = await (await call(owner, 'GET', `/current-work/designs/${design.id}`)).json()
+  assert.deepEqual(back.versions.map((v: any) => v.number), [1])
+
+  // Deleted again and removed for good: the files go.
+  await call(owner, 'DELETE', `/current-work/designs/${design.id}`)
+  const again = (await (await call(owner, 'GET', '/trash')).json()).data.find((t: any) => t.kind === 'design')
+  assert.equal((await call(owner, 'DELETE', `/trash/${again.id}`)).status, 204)
+  assert.equal(store.size, 0)
+
+  // The log tells it, to owners only.
+  assert.equal((await call(alex, 'GET', '/current-work/audit')).status, 403)
+  const log = (await (await call(owner, 'GET', '/current-work/audit')).json()).entries
+  const lines = log.map((e: any) => `${e.what} ${e.subject ?? ''}`.trim())
+  for (const want of ['deleted the design Approval chain', 'restored the design Approval chain', 'removed for good the design Approval chain']) assert.ok(lines.includes(want), want)
+  assert.ok(lines.some((l: string) => l.startsWith('uploaded a version')))
+  assert.ok(lines.some((l: string) => l.startsWith('marked a version final')))
+})
+
+test('slice 8: the daily cleanup removes a design\'s files after its 90 days in the Trash', async () => {
+  const { db, store, owner, alex, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()).design
+  await call(owner, 'DELETE', `/current-work/designs/${design.id}`)
+  await db.query(`update core.trash set purge_at = now() - interval '1 day'`)
+  const gone: string[] = []
+  const result = await runRetention(db, new Date(), async (workspaceId, ids) => { gone.push(...ids); await purgeWorkFiles(store, workspaceId, ids) })
+  assert.equal(result.trashRemoved, 1)
+  assert.deepEqual(gone, [design.versions[0].id])
+  assert.equal(store.size, 0)
 })

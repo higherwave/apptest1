@@ -99,7 +99,7 @@ export type RetentionResult = { trashRemoved: number; auditRemoved: number; usag
  * The cleanup, for every workspace at once (set-based, so it is a handful of statements): run by the hourly job, safe to run again. A workspace with a
  * legal hold is skipped for what the hold covers. `db` is the platform's own handle (the owner role), because it acts for no one workspace.
  */
-export async function runRetention(db: Queryable, now: Date = new Date()): Promise<RetentionResult> {
+export async function runRetention(db: Queryable, now: Date = new Date(), onWorkVersionsGone?: (workspaceId: string, versionIds: string[]) => Promise<void>): Promise<RetentionResult> {
   const cutoff = new Date(now)
   cutoff.setUTCMonth(cutoff.getUTCMonth() - AGE_MONTHS)
   const noHold = `not exists (select 1 from core.legal_holds h where h.workspace_id = X.workspace_id and h.released_at is null)`
@@ -110,11 +110,22 @@ export async function runRetention(db: Queryable, now: Date = new Date()): Promi
         where t.purge_at < $1
           and not exists (select 1 from core.legal_holds h where h.workspace_id = t.workspace_id and h.released_at is null
                            and (h.project_id is null or h.project_id = t.root_id or h.project_id::text = t.payload->'tables'->t.root_table->0->>'project_id'))
-        returning t.workspace_id, t.root_table, t.root_id, t.name, t.kind)
-     insert into core.audit_log (workspace_id, entity, entity_id, verb, before, after)
-     select workspace_id, root_table, root_id, 'removed after 90 days', jsonb_build_object('name', name), jsonb_build_object('kind', kind) from gone returning 1`,
+        returning t.workspace_id, t.root_table, t.root_id, t.name, t.kind, t.payload),
+     logged as (
+       insert into core.audit_log (workspace_id, entity, entity_id, verb, before, after)
+       select workspace_id, root_table, root_id, 'removed after 90 days', jsonb_build_object('name', name), jsonb_build_object('kind', kind) from gone returning 1)
+     select workspace_id, root_table,
+            case when root_table = 'core.work_designs' then (select coalesce(jsonb_agg(v->>'id'), '[]'::jsonb) from jsonb_array_elements(coalesce(payload->'tables'->'core.work_versions', '[]'::jsonb)) v) else '[]'::jsonb end as versions
+       from gone`,
     [now],
   )
+  // A design removed for good takes its files out of the store (Current work): after the rows are gone, and never failing the cleanup.
+  if (onWorkVersionsGone) {
+    for (const r of trash.rows) {
+      const ids = (typeof r.versions === 'string' ? JSON.parse(r.versions) : r.versions) as string[]
+      if (ids.length) await onWorkVersionsGone(r.workspace_id as string, ids).catch((err) => console.error('work files not removed', err instanceof Error ? err.name : 'error'))
+    }
+  }
   const audit = await db.query(`with gone as (delete from core.audit_log X where X.created_at < $1 and ${noHold} returning 1) select count(*)::int as n from gone`, [cutoff])
   const usage = await db.query(`with gone as (delete from core.ai_usage X where X.created_at < $1 and ${noHold} returning 1) select count(*)::int as n from gone`, [cutoff])
   // Records of messages keep no content after a year; the row stays as the marker that it was sent, so nothing is ever sent twice.
