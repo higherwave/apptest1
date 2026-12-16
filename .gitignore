@@ -33,3 +33,5 @@ design-handoff/
 
 # Current work files kept on disk in local development (CURRENT_WORK_STORE=disk)
 .current-work/
+preview-host/node_modules/
+preview-host/.vercel/

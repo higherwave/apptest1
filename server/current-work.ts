@@ -5,7 +5,8 @@
 // Two kinds of link, one mechanism (a 256-bit random token as the first path segment, so a page's relative links keep working):
 //   permanent  until revoked; made by owners and editors, for sharing
 //   expiring   one hour; made for anyone in the workspace who opens the version in Harmonic (the "signed-in" link)
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { tokenHash } from './current-work-links.js'
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
@@ -31,8 +32,7 @@ export type UploadFile = { path: string; body: Uint8Array; type: string }
 /** pin: the released Harmonic version the design was built on, as the uploader says (undefined: the latest released one). note: what this version changes. */
 export type Upload = { files: UploadFile[]; skipped: string[]; pin?: number; note: string | null }
 
-const hash = (token: string) => createHash('sha256').update(token).digest('hex')
-const TOKEN = /^[A-Za-z0-9_-]{43}$/
+const hash = tokenHash
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._@+~-]*$/
 
 /** A file's path inside the folder, or null when it is not a plain relative path. Hidden files (.DS_Store, .git/...) come back as 'hidden'. */
@@ -319,17 +319,5 @@ export async function revokeLink(db: Db, ctx: RequestContext, linkId: string): P
   })
 }
 
-/**
- * The version a token opens, for the preview host. Runs on the platform handle, the owner role that row-level security does not restrict: a
- * visitor with a link is in no workspace, and the token (matched by its hash) is what names the workspace. Nothing else is read.
- */
-export async function versionForToken(platform: Queryable, token: string): Promise<{ workspaceId: string; versionId: string; expiring: boolean } | null> {
-  if (!TOKEN.test(token)) return null
-  const r = (
-    await platform.query(
-      `select workspace_id::text, version_id::text, kind from core.work_links where token_hash = $1 and revoked_at is null and (expires_at is null or expires_at > now())`,
-      [hash(token)],
-    )
-  ).rows[0]
-  return r ? { workspaceId: r.workspace_id, versionId: r.version_id, expiring: r.kind === 'expiring' } : null
-}
+// The lookup the preview host makes lives in current-work-links.ts, so the preview host's deployment bundles only that.
+export { versionForToken } from './current-work-links.js'

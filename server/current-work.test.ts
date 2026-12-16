@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createApp } from './app.js'
 import { createDemoDatabase } from './test-utils.js'
-import { MemoryStore } from './current-work-store.js'
+import { BlobStore, MemoryStore, storeFor, type BlobClient } from './current-work-store.js'
 import { createPreviewApp, servedPath } from './current-work-serve.js'
 import { filePath, MAX_UPLOAD_BYTES } from './current-work.js'
 
@@ -284,4 +284,68 @@ test('slice 3: designs have an owner, a status and tags; the list filters and se
 
   const audited = (await db.query(`select after from core.audit_log where entity = 'core.work_designs' and verb = 'changed' order by created_at`)).rows
   assert.deepEqual(audited.map((r: any) => r.after.fields), [['status', 'tags'], ['status'], ['takeOwnership']])
+})
+
+test('the Blob store keeps files private, reads them back with their type, and removes a whole version page by page', async () => {
+  const files = new Map<string, { body: Buffer; contentType: string }>()
+  const calls: string[] = []
+  const fake: BlobClient = {
+    async put(pathname, body, o) { assert.equal(o.access, 'private'); assert.equal(o.addRandomSuffix, false); assert.equal(o.token, 'tok'); calls.push(`put ${pathname}`); files.set(pathname, { body, contentType: o.contentType }) },
+    async get(pathname, o) {
+      assert.equal(o.access, 'private')
+      const f = files.get(pathname)
+      return f ? { statusCode: 200, stream: new Blob([new Uint8Array(f.body)]).stream(), blob: { contentType: f.contentType } } : null
+    },
+    async list({ prefix, cursor, limit }) {
+      const all = [...files.keys()].filter((k) => k.startsWith(prefix)).sort()
+      const start = cursor ? Number(cursor) : 0
+      const take = Math.min(limit, 2)
+      return { blobs: all.slice(start, start + take).map((k) => ({ url: `https://blob.test/${k}`, pathname: k })), cursor: String(start + take), hasMore: start + take < all.length }
+    },
+    async del(urls) { calls.push(`del ${urls.length}`); for (const u of urls) files.delete(u.replace('https://blob.test/', '')) },
+  }
+  const store = new BlobStore('tok', fake)
+  await store.put('ws/v1/index.html', new TextEncoder().encode('<h1>Hi</h1>'), 'text/html; charset=utf-8')
+  for (const n of [1, 2, 3, 4]) await store.put(`ws/v1/css/${n}.css`, new Uint8Array([n]), 'text/css; charset=utf-8')
+  await store.put('ws/v10/index.html', new Uint8Array([9]), 'text/html; charset=utf-8')
+  const got = await store.get('ws/v1/index.html')
+  assert.equal(new TextDecoder().decode(got!.body), '<h1>Hi</h1>')
+  assert.equal(got!.contentType, 'text/html; charset=utf-8')
+  assert.equal(await store.get('ws/v1/missing.css'), null)
+  // The listing is paged two at a time here: all five files are found across three pages before any is deleted (deleting between pages
+  // would shift the listing and skip some); the version whose id starts the same is left alone.
+  await store.deletePrefix('ws/v1')
+  assert.deepEqual([...files.keys()], ['ws/v10/index.html'])
+  assert.deepEqual(calls.filter((c) => c.startsWith('del')), ['del 5'])
+  // Without the store's token Current work stays off instead of failing on the first upload.
+  assert.equal(storeFor({ CURRENT_WORK_STORE: 'blob' }), null)
+  assert.ok(storeFor({ CURRENT_WORK_STORE: 'blob', BLOB_READ_WRITE_TOKEN: 'x' }) instanceof BlobStore)
+})
+
+test('the preview host role sf_preview can look up a link and read nothing else', async () => {
+  const { db, owner, alex, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const { design } = await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()
+  const link = await (await call(alex, 'POST', `/current-work/versions/${design.versions[0].id}/links`, { kind: 'permanent' })).json()
+  const token = link.url.split('/')[4]
+  const asPreview = async <T,>(run: () => Promise<T>): Promise<T> => {
+    await db.query('begin')
+    await db.query('set local role sf_preview')
+    try {
+      return await run()
+    } finally {
+      await db.query('rollback')
+    }
+  }
+  const { versionForToken } = await import('./current-work-links.js')
+  const found = await asPreview(() => versionForToken(db, token))
+  assert.equal(found?.versionId, design.versions[0].id, 'it finds the version across workspaces, with no workspace set')
+  const refused = async (sql: string) => {
+    await assert.rejects(asPreview(() => db.query(sql)), /permission denied/, sql)
+  }
+  await refused('select created_by from core.work_links')
+  await refused('select files from core.work_versions')
+  await refused('select name from core.work_designs')
+  await refused('select email from core.users')
+  await refused(`update core.work_links set revoked_at = null`)
 })

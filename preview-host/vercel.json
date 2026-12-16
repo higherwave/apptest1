@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../server/current-work-serve.ts ../server/current-work-store.ts ../server/current-work-links.ts"
+}

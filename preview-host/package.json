@@ -1,0 +1,24 @@
+{
+  "name": "current-work-preview-host",
+  "private": true,
+  "type": "module",
+  "description": "Harmonic Current work's preview host: serves uploaded design versions on their own domain. Deployed as its own Vercel project (Root Directory: preview-host). See README.md.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "@vercel/blob": "2.9.0",
+    "hono": "4.13.23",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "$zod"
+    }
+  }
+}

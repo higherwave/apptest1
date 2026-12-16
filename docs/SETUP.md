@@ -89,6 +89,13 @@ A **production build applies pending migrations** as its last step (`db/deploy-m
 On a host other than Vercel, set `MIGRATE_ON_DEPLOY=true` where the production build runs, and run `npm run build` there.
 Add your domain and its DNS record in the host.
 
+**Keep the functions, the database and any Blob store in one region**, the region the customer expects its data to live in. Each Blob read
+from another region adds about 60 to 80 ms (the demo's Current work store is in iad1 while its functions and database are in Oregon, which is
+fine for a demo, not for a pilot). Choose it when the store is created, while it is empty.
+
+Harmonic's Current work (optional) needs a second Vercel project from the same repository for its preview host, on a domain of its own, and a
+private Blob store connected to both projects: `preview-host/README.md` has the steps.
+
 ## 7. Sign-in
 
 Use your company's identity provider, over OpenID Connect (Okta, Entra ID, Keycloak, Auth0, Google Workspace). Ask the identity team

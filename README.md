@@ -82,7 +82,7 @@ The Neon integration adds the database variables (with a custom prefix; the code
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Optional. Other addresses the app is served from, comma-separated, for example the old `vercel.app` address while moving to your own domain. `BETTER_AUTH_URL` is always trusted |
 | `BETTER_AUTH_SECRET` | A random string of 32 or more characters that signs sign-in cookies (for example `openssl rand -base64 32`). Changing it signs everyone out. Sign-in is on only when these two and one provider's settings (`GOOGLE_*` or `OIDC_*`) are set |
 | `DESIGN_CAPTURE` | Default on. Set `false` to switch off thumbnails taken from prototype links (the Design table then offers upload only). The server opens the link in headless Chromium on its own side (`server/capture.ts`); nothing goes to a third party. Only public web pages are captured: private, loopback and link-local addresses, odd ports and credentials in a link are refused, including on every redirect and page resource |
-| `CURRENT_WORK_STORE` | Unset by default, which keeps Harmonic's Current work off. `memory` (tests, `dev:api:memory`) or `disk` (a folder, `CURRENT_WORK_DISK_DIR`, default `.current-work/`). `blob` (private Vercel Blob) is not built yet: it waits on a Blob store in the project |
+| `CURRENT_WORK_STORE` | Unset by default, which keeps Harmonic's Current work off. `memory` (tests, `dev:api:memory`) or `disk` (a folder, `CURRENT_WORK_DISK_DIR`, default `.current-work/`). `blob`: the private Vercel Blob store connected to the project (`BLOB_READ_WRITE_TOKEN`) |
 | `CURRENT_WORK_PREVIEW_URL` | The address of the preview host that serves uploaded design versions, such as `https://previews.example`. It must be a different registrable domain from the app (the app's sign-in cookies cover its whole parent domain). Current work stays off without it |
 | `CHROME_PATH` | Where to find a Chrome or Chromium for thumbnails when not on Vercel (Vercel uses the Chromium inside `@sparticuz/chromium`; `vercel.json` gives that function 60 seconds and includes its files). A developer's own Chrome is fine |
 | `DESIGN_CAPTURE_ALLOW_PRIVATE` | Tests only. `true` lets thumbnails visit this machine's own pages. Never set it on a deployment: `npm run doctor` warns |
@@ -354,9 +354,14 @@ permanent links and revoke them (audited).
   (`PATCH /current-work/designs/{id}`, audited as `changed`).
 - **Locally:** `CURRENT_WORK=true npm run dev:api:memory` turns it on with files in memory and starts the preview host on `http://127.0.0.1:8788`
   (a different site from `localhost`).
-- **Before it can be switched on live (deferred on purpose):** a private Vercel Blob store and its `FileStore`, a Vercel project and domain for the
-  preview host, the preview host's origin added to `frame-src` in `vercel.json` (the app's policy blocks the frames until then), and the list
-  publish command (slice 4).
+- **Blob and the preview host's deployment (2026-12-16):** `BlobStore` in `current-work-store.ts` (private access only, `@vercel/blob`,
+  loaded on first use). The preview host is its own Vercel project from this repository (Root Directory `preview-host/`): `build.mjs` bundles
+  `current-work-serve.ts`, `-store.ts` and `-links.ts` (the link lookup, kept apart so nothing else of the app is bundled) into one function.
+  It reads the database as the role `sf_preview` (migration 0111: only the link columns of `core.work_links`), whose login
+  `node db/preview-role.mjs --yes` makes, run by a person. Steps: `preview-host/README.md`.
+- **Before it can be switched on live:** the preview host project and its settings, then `CURRENT_WORK_STORE=blob` and
+  `CURRENT_WORK_PREVIEW_URL` on the app, and the preview host's origin added to `frame-src` in `vercel.json` (the app's policy blocks the
+  frames until then).
 
 ## Shared approvals (slice A1)
 

@@ -2,7 +2,8 @@
 // Keys are `<workspaceId>/<versionId>/<path>`. Chosen by CURRENT_WORK_STORE:
 //   memory  in this process only (tests, dev:api:memory)
 //   disk    a folder, CURRENT_WORK_DISK_DIR (default .current-work/): local development
-//   blob    private Vercel Blob: NOT BUILT YET. It needs a Blob store in the Vercel project (the deferred setup step in the plan).
+//   blob    a private Vercel Blob store (BLOB_READ_WRITE_TOKEN, set when the store is connected to the Vercel project). Private: every read
+//           needs the token, so files are only ever read by our code and served by the preview host, never from a Blob address.
 // Unset: Current work has nowhere to keep files, so its routes say it is switched off.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve, sep } from 'node:path'
@@ -49,12 +50,58 @@ export class DiskStore implements FileStore {
   async deletePrefix(prefix: string) { await rm(this.path(prefix), { recursive: true, force: true }) }
 }
 
+/** The few calls of @vercel/blob the store uses, so a test can stand in for the service. */
+export type BlobClient = {
+  put(pathname: string, body: Buffer, options: { access: 'private'; contentType: string; addRandomSuffix: false; allowOverwrite: boolean; token: string }): Promise<unknown>
+  get(pathname: string, options: { access: 'private'; token: string }): Promise<{ statusCode: number; stream: ReadableStream<Uint8Array> | null; blob: { contentType: string | null } } | null>
+  list(options: { prefix: string; cursor?: string; limit: number; token: string }): Promise<{ blobs: { url: string; pathname: string }[]; cursor?: string; hasMore: boolean }>
+  del(urls: string[], options: { token: string }): Promise<void>
+}
+
+/**
+ * Private Vercel Blob. A version's files never change (a new upload is a new version with a new id), so a key is written once; the same key
+ * written again replaces it (a retried upload). The package is loaded on first use, so tests and local runs never load it.
+ */
+export class BlobStore implements FileStore {
+  private client: Promise<BlobClient>
+  constructor(private token: string, client?: BlobClient) {
+    // Assigned without a cast, so the build fails if the package's calls stop matching the shape above.
+    this.client = client ? Promise.resolve(client) : import('@vercel/blob').then((real): BlobClient => real)
+  }
+  async put(key: string, body: Uint8Array, contentType: string) {
+    await (await this.client).put(key, Buffer.from(body.buffer, body.byteOffset, body.byteLength), { access: 'private', contentType, addRandomSuffix: false, allowOverwrite: true, token: this.token })
+  }
+  async get(key: string) {
+    const got = await (await this.client).get(key, { access: 'private', token: this.token })
+    if (!got || got.statusCode !== 200 || !got.stream) return null
+    return { body: new Uint8Array(await new Response(got.stream).arrayBuffer()), contentType: got.blob.contentType ?? 'application/octet-stream' }
+  }
+  async deletePrefix(prefix: string) {
+    // List everything first, then delete: deleting between pages would shift the listing and skip files.
+    const client = await this.client
+    const urls: string[] = []
+    let cursor: string | undefined
+    do {
+      const page = await client.list({ prefix: `${prefix}/`, cursor, limit: 1000, token: this.token })
+      urls.push(...page.blobs.map((b) => b.url))
+      cursor = page.hasMore ? page.cursor : undefined
+    } while (cursor)
+    for (let i = 0; i < urls.length; i += 500) await client.del(urls.slice(i, i + 500), { token: this.token })
+  }
+}
+
 export const storeKey = (workspaceId: string, versionId: string, path: string) => `${workspaceId}/${versionId}/${path}`
 
 const cache = new Map<string, FileStore>()
 /** The store this deployment uses, or null when none is set (Current work is then off). One per setting per process, so the API and the preview host share it. */
 export function storeFor(env: Record<string, string | undefined>): FileStore | null {
   const kind = env.CURRENT_WORK_STORE
+  if (kind === 'blob') {
+    // Without the store's token there is nowhere to keep files: Current work stays off rather than failing on the first upload.
+    if (!env.BLOB_READ_WRITE_TOKEN) return null
+    if (!cache.has('blob')) cache.set('blob', new BlobStore(env.BLOB_READ_WRITE_TOKEN))
+    return cache.get('blob')!
+  }
   if (kind !== 'memory' && kind !== 'disk') return null
   const key = kind === 'disk' ? `disk:${env.CURRENT_WORK_DISK_DIR ?? '.current-work'}` : 'memory'
   if (!cache.has(key)) cache.set(key, kind === 'disk' ? new DiskStore(env.CURRENT_WORK_DISK_DIR ?? '.current-work') : new MemoryStore())

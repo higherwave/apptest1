@@ -9,11 +9,10 @@
 //   - `Access-Control-Allow-Origin: *`: in an opaque origin a page's own fonts are cross-origin requests and fail without it (seen in the spike).
 //     The token is the capability, so it gives away nothing.
 import { Hono } from 'hono'
-import type { Queryable } from './db.js'
 import { storeKey, typeOf, type FileStore } from './current-work-store.js'
-import { versionForToken } from './current-work.js'
+import { versionForToken, type LinkQueryable } from './current-work-links.js'
 
-export type PreviewOptions = { previewHost: string; appOrigin: string; store: FileStore; platformDb: () => Queryable }
+export type PreviewOptions = { previewHost: string; appOrigin: string; store: FileStore; platformDb: () => LinkQueryable }
 
 /** A request path inside a version, or null when it tries to leave it. A folder means its index.html. */
 export function servedPath(raw: string): string | null {

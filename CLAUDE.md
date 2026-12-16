@@ -110,7 +110,10 @@ Uploaded design versions are other people's code. They are only ever served by t
 on a registrable domain of its own (the app's cookies cover its parent domain), sandboxed without `allow-same-origin`, `connect-src 'none'`.
 Do not serve an uploaded file from the API or from any address under the app's domain, and do not loosen those headers. The one exception is the
 version download (`versionZip`): a zip sent as an attachment with a `sandbox` policy, never a page. Link tokens are stored only
-as a hash. `versionForToken` is the one place that reads links without a workspace (on `platformDb()`, because a link holder is in no workspace).
+as a hash. `versionForToken` (`server/current-work-links.ts`) is the one place that reads links without a workspace, because a link holder is in no
+workspace: live it runs as the role `sf_preview` (migration 0111), which may read only those columns of `core.work_links`. Grant that role nothing
+more. The preview host's deployment (`preview-host/`) bundles only `current-work-serve.ts`, `-store.ts` and `-links.ts`: keep their imports
+to those three and their packages, or the bundle pulls in the app.
 
 ## Vocabulary
 
