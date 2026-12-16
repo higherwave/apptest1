@@ -301,6 +301,12 @@ export const createWorkLink = (versionId: string, kind: 'permanent' | 'expiring'
 export const downloadWorkVersion = (versionId: string) => download(`/current-work/versions/${versionId}/download`)
 export type WorkCheckResult = components['schemas']['WorkVersionCheckResult']
 export type WorkDataFlag = components['schemas']['WorkDataFlag']
+// Slice 6: final versions, and a requirement's design chosen from them in the Design step.
+export const markWorkFinal = (versionId: string) => request<WorkDesign>(`/current-work/versions/${versionId}/final`, { method: 'POST' })
+export const unmarkWorkFinal = (versionId: string) => request<WorkDesign>(`/current-work/versions/${versionId}/final`, { method: 'DELETE' })
+export type WorkFinalDesign = operations['listWorkFinals']['responses']['200']['content']['application/json']['designs'][number]
+export const listWorkFinals = () => request<{ designs: WorkFinalDesign[] }>('/current-work/finals')
+export const chooseDesignWork = (storyId: string, versionId: string | null) => request<DesignItem>(`/stories/${storyId}/design/work`, { method: 'PUT', body: { versionId } })
 export const checkWorkVersion = (versionId: string) => request<WorkCheckResult>(`/current-work/versions/${versionId}/check`, { method: 'POST' })
 export type WorkPublishToken = components['schemas']['WorkPublishToken']
 export const listWorkPublishTokens = () => request<{ tokens: WorkPublishToken[] }>('/current-work/publish-tokens')

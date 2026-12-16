@@ -134,6 +134,7 @@ export const currentWorkDesignPatchSchema = z.object({
   slackChannel: z.union([text(81), z.null()]),
 }).partial()
 export const currentWorkPublishTokenSchema = z.object({ label: optionalText(80) })
+export const designWorkSchema = z.object({ versionId: z.union([z.string().uuid('Choose a version.'), z.null()]) })
 export const currentWorkLinkSchema = z.object({ kind: z.enum(['permanent', 'expiring']) })
 export const timbreMonitorExceptionSchema = z.object({ rule: text(80).min(1), reason: text(500).min(1, 'Say why the rule is set aside.'), expiresOn: text(10).min(1, 'Choose the date the exception ends.') })
 export const timbrePrototypeSchema = z.object({

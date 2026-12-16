@@ -92,7 +92,7 @@ export const PULSE_DIGEST = 'pulse.digest'
  * emailed one by one. Asks stay immediate (an answer requested or reopened, ready for sign-off, escalations, cover for someone away, changes requested), and
  * so does the final launch decision.
  */
-export const WEEKLY_KINDS = new Set(['launch.answered', 'launch.storyboard', 'launch.requirements_reopened', 'launch.requirements_locked', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'approval.decided', 'pulse.alert', 'timbre.monitor_report', 'work.version_added', 'work.status_changed'])
+export const WEEKLY_KINDS = new Set(['launch.answered', 'launch.storyboard', 'launch.requirements_reopened', 'launch.requirements_locked', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'approval.decided', 'pulse.alert', 'timbre.monitor_report', 'work.version_added', 'work.status_changed', 'work.marked_final'])
 /** The kinds a one-click link can switch off. The daily reminder's links carry no kind, so every link already sent keeps working. */
 /** What customers say about a launch moved (the closed loop's verdict). Everyone a launch tells gets it unless they switch it off; the bell still lists it. */
 export const LAUNCH_VERDICT = 'launch.verdict'

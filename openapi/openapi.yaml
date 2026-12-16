@@ -2222,6 +2222,32 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '428': { $ref: '#/components/responses/Error' }
+  /stories/{id}/design/work:
+    put:
+      operationId: chooseDesignWork
+      summary: Chooses a requirement's design from the final versions in Harmonic Current work, or clears it (versionId null). Owners and editors of the project's team; Current work must be on. Audited.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [versionId]
+              properties:
+                versionId: { type: [string, 'null'] }
+      responses:
+        '200':
+          description: The row as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignItem' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error', description: 'not_final when the version is not flagged final.' }
   /stories/{id}/design/capture:
     post:
       operationId: captureDesignImage
@@ -3281,6 +3307,72 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/final:
+    post:
+      operationId: markWorkVersionFinal
+      summary: Flags a version final. The design's first final adds it to Monitoring; the version's Slack thread gets a reply. Owners and editors. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The design.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDesign' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: unmarkWorkVersionFinal
+      summary: Clears a version's final flag, unless a Signal Flow requirement uses it. Owners and editors. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The design.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDesign' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error', description: 'final_in_use: a requirement uses this version; the body also carries requirements (how many).' }
+  /current-work/finals:
+    get:
+      operationId: listWorkFinals
+      summary: Designs with at least one final version, and those versions, newest first. For choosing a requirement's design in the Design step.
+      responses:
+        '200':
+          description: The designs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [designs]
+                properties:
+                  designs:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, status, owner, versions]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        status: { type: string }
+                        owner: { type: [string, 'null'] }
+                        versions:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, number, finalAt, harmonicVersion, note]
+                            properties:
+                              id: { type: string }
+                              number: { type: integer }
+                              finalAt: { type: string }
+                              harmonicVersion: { type: [integer, 'null'] }
+                              note: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /current-work/versions/{id}/check:
     post:
       operationId: checkWorkVersion
@@ -6322,8 +6414,9 @@ components:
         name: { type: string }
     WorkDesignSummary:
       type: object
-      required: [id, name, status, tags, owner, createdBy, versions, latestVersion, latestAt, latestNote, harmonicVersion]
+      required: [id, name, status, tags, owner, createdBy, versions, latestVersion, latestAt, latestNote, harmonicVersion, finalVersion]
       properties:
+        finalVersion: { type: [integer, 'null'], description: The newest version flagged final. }
         id: { type: string }
         name: { type: string }
         status: { $ref: '#/components/schemas/WorkDesignStatus' }
@@ -6365,7 +6458,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread]
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, final, requirements, hiddenRequirements]
             properties:
               id: { type: string }
               number: { type: integer }
@@ -6390,6 +6483,26 @@ components:
                 description: What the personal-data scan found at upload (kind, file, count; never the text). Null for versions uploaded before the scan.
                 items: { $ref: '#/components/schemas/WorkDataFlag' }
               slackThread: { type: [string, 'null'], description: "The link to this version's post in the design's Slack channel, where people comment on it; null when it was not posted." }
+              final:
+                type: [object, 'null']
+                description: When the version was flagged final and by whom; null when it is not final.
+                required: [at, by]
+                properties:
+                  at: { type: string }
+                  by: { type: [string, 'null'] }
+              requirements:
+                type: array
+                description: The Signal Flow requirements whose design this version is, in teams the caller can see.
+                items:
+                  type: object
+                  required: [storyId, key, title, projectId, projectName]
+                  properties:
+                    storyId: { type: string }
+                    key: { type: string }
+                    title: { type: string }
+                    projectId: { type: string }
+                    projectName: { type: string }
+              hiddenRequirements: { type: integer, description: Requirements in teams the caller cannot see that use this version (counted, never named). }
               links:
                 type: array
                 items:
@@ -6448,11 +6561,12 @@ components:
         name: { type: string }
     MonitorPage:
       type: object
-      required: [id, name, url, width, score, errors, warnings, checkedAt, checkedByName, lastError, lastErrorAt, change, previousScore]
+      required: [id, name, url, width, workDesignId, score, errors, warnings, checkedAt, checkedByName, lastError, lastErrorAt, change, previousScore]
       properties:
         id: { type: string }
         name: { type: string }
-        url: { type: string }
+        url: { type: string, description: 'The address checked; for a Current work design, its page in the app (its newest final version is what is checked).' }
+        workDesignId: { type: [string, 'null'], description: 'The Current work design this page follows, added when it got its first final version; null for a live page.' }
         width: { type: integer, enum: [1280, 1024] }
         score: { type: [integer, 'null'] }
         errors: { type: [integer, 'null'] }
@@ -7888,7 +8002,7 @@ components:
         teamName: { type: [string, 'null'] }
     DesignItem:
       type: object
-      required: [storyId, key, title, priority, summary, whyItMatters, theme, prototypeUrl, notes, hasImage, imageSource, version]
+      required: [storyId, key, title, priority, summary, whyItMatters, theme, prototypeUrl, notes, hasImage, imageSource, version, work]
       properties:
         storyId: { type: string }
         key: { type: string, description: 'R1, R2 ...' }
@@ -7908,6 +8022,24 @@ components:
         hasImage: { type: boolean }
         imageSource: { type: [string, 'null'], enum: [upload, capture, null], description: 'Who made the picture: a person (upload) or the server from the link (capture). Null without a picture.' }
         version: { type: integer, description: '0 when nothing has been saved for this requirement yet.' }
+        work:
+          type: [object, 'null']
+          description: The Harmonic Current work version chosen as this requirement's design. It stays until someone chooses another.
+          required: [designId, name, status, versionId, number, harmonicVersion, newerFinal]
+          properties:
+            designId: { type: string }
+            name: { type: string }
+            status: { type: string }
+            versionId: { type: string }
+            number: { type: integer }
+            harmonicVersion: { type: [integer, 'null'] }
+            newerFinal:
+              type: [object, 'null']
+              description: A newer version of the same design flagged final, when there is one.
+              required: [versionId, number]
+              properties:
+                versionId: { type: string }
+                number: { type: integer }
     Design:
       type: object
       required: [specId, specName, projectId, captureEnabled, decisions, items]

@@ -3,9 +3,21 @@
 // Current work (slice 2): a design's version, drawn in a frame from the preview host, alone or two side by side.
 
 // A version is a whole page: the frame gives it a desktop-like height and scrolls inside it.
-.frame { display: block; inline-size: 100%; block-size: 48rem; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
+.frame { display: block; block-size: 48rem; border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); background: var(--at-canvas); }
 
 .switcher { min-inline-size: 14rem; }
+
+// Slice 6: view modes. Tablet is the 1024 px width Monitoring checks at: the frame's own width attribute (set in WorkFinal.tsx, frameWidth), which
+// applies because only desktop (frameFull) sets a width in the stylesheet; centred, and never wider than the page. Dark sets the frame's color scheme, which the page
+// inside reads as prefers-color-scheme: dark.
+.frameBox { min-inline-size: 0; }
+.frameFull { inline-size: 100%; }
+.frameTablet { max-inline-size: 100%; margin-inline: auto; }
+.frameDark { color-scheme: dark; }
+.viewModes { display: flex; flex-wrap: wrap; gap: var(--at-space-md); }
+.viewModes > * { inline-size: auto; min-inline-size: 12rem; }
+.requirements { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); @include tokens.role('body-md'); color: var(--at-ink); }
+.muted { color: var(--at-muted); }
 
 // Two versions side by side; one above the other on a narrow screen.
 .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--at-space-lg); }

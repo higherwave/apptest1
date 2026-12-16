@@ -7,12 +7,15 @@ import type { Db, Queryable } from './db.js'
 import { CaptureError } from './capture.js'
 import { insertMany } from './sql.js'
 import { evaluate, RULE_PACK, type Finding } from './timbre-rules.js'
+import { createLink } from './current-work.js'
 import { assertRule, checkedException, monitorRules, palette, reevaluatePages, TimbreNotFound, TimbreRefused, type CheckService } from './timbre.js'
 
 export const MONITOR_WIDTHS = [1280, 1024] as const
 export const MAX_MONITORED = 200
 export type MonitorPage = {
   id: string; name: string; url: string; width: number
+  /** A Current work design this page follows (slice 6): its newest final version is checked; the url is the design's page in the app. Null for a live page. */
+  workDesignId: string | null
   score: number | null; errors: number | null; warnings: number | null
   checkedAt: string | null; checkedByName: string | null
   /** Why the last attempt could not open the page; null once a check has got through since. */
@@ -45,7 +48,7 @@ const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
 const shape = (r: Record<string, any>): MonitorPage => {
   const lower = r.score !== null && r.prev_score !== null && r.prev_score !== undefined && r.score < r.prev_score
   return {
-    id: r.id, name: r.name, url: r.url, width: r.width, score: r.score ?? null, errors: r.errors ?? null, warnings: r.warnings ?? null,
+    id: r.id, name: r.name, url: r.url, width: r.width, workDesignId: r.work_design_id ?? null, score: r.score ?? null, errors: r.errors ?? null, warnings: r.warnings ?? null,
     checkedAt: iso(r.checked_at), checkedByName: r.display_name ?? r.email ?? null, lastError: r.last_error ?? null, lastErrorAt: iso(r.last_error_at),
     change: !lower ? null : sameRules({ rule_pack: r.now_pack, ds_version: r.now_ds, basis: r.now_basis }, { rule_pack: r.prev_pack, ds_version: r.prev_ds, basis: r.prev_basis }) ? 'slipped' : 'rules',
     previousScore: r.prev_score ?? null,
@@ -156,13 +159,23 @@ export async function removeMonitorPage(db: Db, ctx: RequestContext, id: string)
   })
 }
 
+async function finalAddress(db: Db, ctx: RequestContext, designId: string, previewUrl: string | undefined): Promise<string> {
+  if (!previewUrl) throw new CaptureError('Current work is not set up on this deployment, so this design cannot be opened.')
+  const v = (await db.query('select id from core.work_versions where workspace_id = $1 and design_id = $2 and final_at is not null order by number desc limit 1', [ctx.workspaceId, designId])).rows[0]
+  if (!v) throw new CaptureError('This design has no final version now, so there is nothing to check.')
+  return (await createLink(db, ctx, v.id, 'expiring', previewUrl)).url
+}
+
 /** Checks one watched page. The browser is called before any transaction opens. A page that cannot be opened is recorded as such and keeps its earlier results: it is never shown as clean. */
-export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, service: CheckService, run: { week?: string } = {}): Promise<MonitorPage> {
+export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, service: CheckService, run: { week?: string; previewUrl?: string } = {}): Promise<MonitorPage> {
   const page = await getMonitorPage(db, ctx, id)
   const pal = await palette(db, ctx)
-  const open = async () => (await service(page.url, { width: page.width })).snapshot
+  let address = page.url
+  const open = async () => (await service(address, { width: page.width })).snapshot
   let snapshot
   try {
+    // A Current work design is checked at its newest final version, through a link made for this check (an hour, never stored here).
+    if (page.workDesignId) address = await finalAddress(db, ctx, page.workDesignId, run.previewUrl)
     snapshot = await open()
   } catch (err) {
     if (err instanceof CaptureError) {

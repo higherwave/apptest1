@@ -6,6 +6,7 @@ import { designImageUrl, type Design, type DesignItem, type DesignRequest } from
 import { ProjectHeader } from '../project/ProjectHeader'
 import { ClampedBlock } from '../requirements/ClampedBlock'
 import { makeThumbnail } from './image'
+import { DesignWork } from './DesignWork'
 import styles from './DesignView.module.scss'
 
 export type DesignViewProps = {
@@ -26,6 +27,9 @@ export type DesignViewProps = {
   onGoRequirements: () => void
   /** Opens the Stories board with this requirement's card selected. */
   onViewStory: (key: string) => void
+  /** Harmonic Current work is on and the person can see it: a requirement's design can be chosen from final versions (slice 6). */
+  workAvailable?: boolean
+  onChooseWork?: (storyId: string, versionId: string | null) => Promise<unknown>
 }
 
 const PRIORITY_LABEL = { high: 'High', medium: 'Medium', low: 'Low' } as const
@@ -34,8 +38,9 @@ const PRIORITY_LABEL = { high: 'High', medium: 'Medium', low: 'Low' } as const
 // the research behind it, then the prototype (link and thumbnail) on the left and the design notes on the right. The link and the
 // notes save when the field is left, if they changed; a picture saves as soon as it is chosen.
 type Capture = Pick<DesignViewProps, 'capturing' | 'captureErrors' | 'onCapture'> & { enabled: boolean }
+type Work = { available: boolean; onChoose?: DesignViewProps['onChooseWork'] }
 
-function Row({ item, projectId, canEdit, open, onToggle, onSave, onViewStory, capture }: { item: DesignItem; projectId: string; canEdit: boolean; open: boolean; onToggle: () => void; onSave: DesignViewProps['onSave']; onViewStory: DesignViewProps['onViewStory']; capture: Capture }) {
+function Row({ item, projectId, canEdit, open, onToggle, onSave, onViewStory, capture, work }: { item: DesignItem; projectId: string; canEdit: boolean; open: boolean; onToggle: () => void; onSave: DesignViewProps['onSave']; onViewStory: DesignViewProps['onViewStory']; capture: Capture; work: Work }) {
   return (
     <li className={styles.item} data-testid={`design-${item.key}`} data-open={open}>
       <h3 className={styles.itemHead}>
@@ -53,9 +58,14 @@ function Row({ item, projectId, canEdit, open, onToggle, onSave, onViewStory, ca
               {item.key} — {item.title}
             </span>
             <span className={styles.status}>
-              <Tag size="sm" type={item.prototypeUrl || item.hasImage ? 'green' : 'gray'}>
-                {item.prototypeUrl || item.hasImage ? 'Prototype' : 'No prototype'}
-              </Tag>
+              {item.work ? (
+                <Tag size="sm" type="green">Harmonic design</Tag>
+              ) : (
+                <Tag size="sm" type={item.prototypeUrl || item.hasImage ? 'green' : 'gray'}>
+                  {item.prototypeUrl || item.hasImage ? 'Prototype' : 'No prototype'}
+                </Tag>
+              )}
+              {item.work?.newerFinal && <Tag size="sm" type="blue">Newer final: version {item.work.newerFinal.number}</Tag>}
               {capture.capturing.has(item.storyId) && (
                 <Tag size="sm" type="blue">
                   Capturing thumbnail…
@@ -68,7 +78,7 @@ function Row({ item, projectId, canEdit, open, onToggle, onSave, onViewStory, ca
           </span>
         </Button>
       </h3>
-      {open && <RowBody item={item} projectId={projectId} canEdit={canEdit} onSave={onSave} onViewStory={onViewStory} capture={capture} />}
+      {open && <RowBody item={item} projectId={projectId} canEdit={canEdit} onSave={onSave} onViewStory={onViewStory} capture={capture} work={work} />}
     </li>
   )
 }
@@ -82,7 +92,7 @@ const hostOf = (url: string) => {
   }
 }
 
-function RowBody({ item, projectId, canEdit, onSave, onViewStory, capture }: { item: DesignItem; projectId: string; canEdit: boolean; onSave: DesignViewProps['onSave']; onViewStory: DesignViewProps['onViewStory']; capture: Capture }) {
+function RowBody({ item, projectId, canEdit, onSave, onViewStory, capture, work }: { item: DesignItem; projectId: string; canEdit: boolean; onSave: DesignViewProps['onSave']; onViewStory: DesignViewProps['onViewStory']; capture: Capture; work: Work }) {
   const [notes, setNotes] = useState(item.notes ?? '')
   const [pictureError, setPictureError] = useState<string | undefined>()
   const [linkOpen, setLinkOpen] = useState(false)
@@ -159,8 +169,8 @@ function RowBody({ item, projectId, canEdit, onSave, onViewStory, capture }: { i
             )}
             {!item.hasImage && !hasLink && (
               <div className={styles.empty}>
-                <p className={styles.emptyText}>{canEdit ? 'Add the prototype' : 'No prototype yet'}</p>
-                {canEdit && <p className={styles.emptyHint}>Link the live prototype and a thumbnail is taken from it, upload a screenshot, or both. You can also drop an image here. Then note the design decisions on the right.</p>}
+                <p className={styles.emptyText}>{item.work ? 'The design is chosen from Harmonic below' : canEdit ? 'Add the prototype' : 'No prototype yet'}</p>
+                {canEdit && !item.work && <p className={styles.emptyHint}>Link the live prototype and a thumbnail is taken from it, upload a screenshot, or both. You can also drop an image here. Then note the design decisions on the right.</p>}
               </div>
             )}
             {busy && (
@@ -214,6 +224,7 @@ function RowBody({ item, projectId, canEdit, onSave, onViewStory, capture }: { i
             </p>
           )}
           {pictureError && <p className={styles.error}>{pictureError}</p>}
+          {(item.work || (work.available && work.onChoose)) && <DesignWork item={item} canEdit={canEdit && work.available && !!work.onChoose} onChoose={work.onChoose ?? (async () => undefined)} />}
           {canEdit && (
             <div className={styles.hiddenPicker}>
               <FileUploaderDropContainer
@@ -315,7 +326,7 @@ export function DesignView(props: DesignViewProps) {
   const toggle = (id: string) => setOpened((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const decisions = design?.decisions
   const hasDecisions = !!decisions && (!!decisions.reasoning || decisions.alternatives.length > 0)
-  const withPrototype = design?.items.filter((i) => i.prototypeUrl).length ?? 0
+  const withPrototype = design?.items.filter((i) => i.prototypeUrl || i.work).length ?? 0
 
   return (
     <div className={styles.page}>
@@ -391,7 +402,7 @@ export function DesignView(props: DesignViewProps) {
               </div>
               <ul className={styles.list} aria-label="Requirements and their prototypes">
                 {design.items.map((item) => (
-                  <Row key={item.storyId} item={item} projectId={design.projectId} canEdit={canEdit} open={opened.has(item.storyId)} onToggle={() => toggle(item.storyId)} onSave={props.onSave} onViewStory={props.onViewStory} capture={{ enabled: design.captureEnabled, capturing: props.capturing, captureErrors: props.captureErrors, onCapture: props.onCapture }} />
+                  <Row key={item.storyId} item={item} projectId={design.projectId} canEdit={canEdit} open={opened.has(item.storyId)} onToggle={() => toggle(item.storyId)} onSave={props.onSave} onViewStory={props.onViewStory} capture={{ enabled: design.captureEnabled, capturing: props.capturing, captureErrors: props.captureErrors, onCapture: props.onCapture }} work={{ available: !!props.workAvailable, onChoose: props.onChooseWork }} />
                 ))}
               </ul>
             </>

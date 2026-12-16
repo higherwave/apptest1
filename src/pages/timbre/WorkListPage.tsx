@@ -95,7 +95,10 @@ export function WorkListPage() {
                   </TableCell>
                   <TableCell><Tag type={WORK_STATUS_TAG[d.status]} size="sm">{WORK_STATUS_LABEL[d.status]}</Tag></TableCell>
                   <TableCell>{d.owner?.name ?? 'Nobody'}</TableCell>
-                  <TableCell>{d.latestVersion ? `Version ${d.latestVersion}, ${when(d.latestAt)}` : ''}</TableCell>
+                  <TableCell>
+                    {d.latestVersion ? `Version ${d.latestVersion}, ${when(d.latestAt)}` : ''}
+                    {d.finalVersion !== null && <span className={styles.rowNote}>{d.finalVersion === d.latestVersion ? 'Final' : `Version ${d.finalVersion} is final`}</span>}
+                  </TableCell>
                   <TableCell>{d.harmonicVersion === null ? 'Not pinned' : `Version ${d.harmonicVersion}`}</TableCell>
                   <TableCell><span className={styles.rowTags}>{d.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}</span></TableCell>
                 </TableRow>

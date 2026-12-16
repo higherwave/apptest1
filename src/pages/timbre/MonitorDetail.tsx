@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, InlineNotification, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import { Link } from 'react-router-dom'
 import { friendlyMessage, type MonitorPage, type MonitorPageDetail, type TimbreRule } from '../../api/client'
 import { useMonitorPage, useRemoveMonitorException, useSetMonitorException, useTimbreRules } from '../../api/hooks'
 import { CardAccordion } from '../../components/CardAccordion'
@@ -95,7 +96,10 @@ export function MonitorDetail({ page, access, busy, titled, onCheck, onRemove }:
         {page.score !== null && <Tag type={scoreTag(page.score)} size="sm">{page.score}</Tag>}
       </div>
       <p className={styles.itemText}>
-        <a href={page.url} target="_blank" rel="noreferrer">Open the page</a>
+        {page.workDesignId
+          ? <Link to={page.url}>Open the design in Current work</Link>
+          : <a href={page.url} target="_blank" rel="noreferrer">Open the page</a>}
+        {page.workDesignId ? ' · Follows its newest final version' : ''}
         {page.checkedAt ? ` · Checked ${day(page.checkedAt)}${page.checkedByName ? ` by ${page.checkedByName}` : ''}` : ' · Never checked'}
         {d?.dsVersion ? ` against design system version ${d.dsVersion}` : ''}
       </p>

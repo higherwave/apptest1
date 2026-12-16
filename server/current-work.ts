@@ -17,6 +17,7 @@ import { openProposalId } from './timbre-approval.js'
 import { scanForData, type DataFlag } from './current-work-scan.js'
 import type { Finding } from './timbre-rules.js'
 import { tellOwner, WORK_STATUS_CHANGED, WORK_VERSION_ADDED } from './current-work-slack.js'
+import { requirementsOf, type LinkedRequirement } from './current-work-final.js'
 
 // A Vercel function takes at most 4.5 MB in one request; a design's own files are far smaller when it points at its design system's bundle
 // (the plan's sizing). Larger uploads go straight to the store from the browser once the Blob store exists.
@@ -156,6 +157,11 @@ export type VersionSummary = {
   dataFlags: DataFlag[] | null
   /** The version's post in its design's Slack channel (slice 5), where people comment on it; null when it was not posted. */
   slackThread: string | null
+  /** Slice 6: when the version was flagged final, and by whom; null when it is not final. */
+  final: { at: string; by: string | null } | null
+  /** The Signal Flow requirements whose design this version is, in teams the caller can see; hiddenRequirements counts the others. */
+  requirements: LinkedRequirement[]
+  hiddenRequirements: number
 }
 // Slice 3: a design's status (David, 2026-12-15). Set aside keeps it out of the default list; nothing is deleted (only the workspace owner deletes, slice 8).
 export const DESIGN_STATUSES = ['exploring', 'in_review', 'set_aside'] as const
@@ -164,6 +170,8 @@ export type Person = { id: string; name: string }
 export type DesignSummary = {
   id: string; name: string; status: DesignStatus; tags: string[]; owner: Person | null; createdBy: string | null
   versions: number; latestVersion: number | null; latestAt: string | null; latestNote: string | null; harmonicVersion: number | null
+  /** The newest version flagged final (slice 6), or null. */
+  finalVersion: number | null
 }
 /** status: one status, 'all', or nothing for the working list (everything but set aside). q: words in the name, the owner, a tag or a version's note. */
 export type DesignFilter = { q?: string; status?: string; owner?: string; tag?: string }
@@ -193,7 +201,8 @@ const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
 const LIST = `
   select d.id, d.name, d.status, d.tags, d.owner_id, coalesce(o.display_name, o.email) as owner_name, c.display_name as created_by_name, d.updated_at,
          (select count(*)::int from core.work_versions v where v.design_id = d.id) as versions,
-         l.number as latest_number, l.created_at as latest_at, l.note as latest_note, l.harmonic_version
+         l.number as latest_number, l.created_at as latest_at, l.note as latest_note, l.harmonic_version,
+         (select max(number) from core.work_versions f where f.design_id = d.id and f.final_at is not null) as final_number
     from core.work_designs d
     left join core.users o on o.id = d.owner_id
     left join core.users c on c.id = d.created_by
@@ -241,6 +250,7 @@ function summary(r: Record<string, any>): DesignSummary {
   return {
     id: r.id, name: r.name, status: r.status, tags: r.tags ?? [], owner: person(r.owner_id, r.owner_name), createdBy: r.created_by_name ?? null,
     versions: r.versions, latestVersion: r.latest_number ?? null, latestAt: iso(r.latest_at), latestNote: r.latest_note ?? null, harmonicVersion: r.harmonic_version ?? null,
+    finalVersion: r.final_number ?? null,
   }
 }
 
@@ -300,11 +310,13 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
   if (!d) throw new CurrentWorkNotFound()
   const versions = (
     await db.query(
-      'select v.*, u.display_name, c.display_name as checker_name from core.work_versions v left join core.users u on u.id = v.uploaded_by left join core.users c on c.id = v.checked_by where v.design_id = $1 order by v.number desc',
+      `select v.*, u.display_name, c.display_name as checker_name, f.display_name as final_name from core.work_versions v left join core.users u on u.id = v.uploaded_by
+         left join core.users c on c.id = v.checked_by left join core.users f on f.id = v.final_by where v.design_id = $1 order by v.number desc`,
       [id],
     )
   ).rows
   const links = (await db.query('select id, version_id, kind, expires_at, revoked_at, created_at from core.work_links where workspace_id = $1 and version_id = any($2::uuid[]) order by created_at desc', [ctx.workspaceId, versions.map((v) => v.id)])).rows
+  const linked = await requirementsOf(db, ctx, id)
   const threads = new Map<string, string>()
   for (const p of (await db.query(`select version_id, permalink from core.work_slack_posts where workspace_id = $1 and design_id = $2 and kind = 'version' and status = 'sent' and permalink is not null`, [ctx.workspaceId, id])).rows) threads.set(p.version_id, p.permalink)
   return {
@@ -318,6 +330,9 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
         : null,
       dataFlags: v.data_flags == null ? null : typeof v.data_flags === 'string' ? JSON.parse(v.data_flags) : v.data_flags,
       slackThread: threads.get(v.id) ?? null,
+      final: v.final_at ? { at: iso(v.final_at)!, by: v.final_name ?? null } : null,
+      requirements: linked.byVersion.get(v.id) ?? [],
+      hiddenRequirements: linked.hidden.get(v.id) ?? 0,
       // Expiring links are short-lived and made on every open; only the permanent ones are worth listing.
       links: links.filter((l) => l.version_id === v.id && l.kind === 'permanent').map((l) => ({ id: l.id, kind: l.kind, expiresAt: iso(l.expires_at), revokedAt: iso(l.revoked_at), createdAt: iso(l.created_at)! })),
     })),

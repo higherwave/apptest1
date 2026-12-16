@@ -9,6 +9,7 @@ import { TimbreNotFound } from './TimbreNotFound'
 import { pinNotice } from './workPin'
 import { WorkDetailsForm } from './WorkDetailsForm'
 import { CheckTag, DataFlagsNotice, VersionChecks } from './WorkChecks'
+import { FinalButton, FinalError, FinalTag, frameClass, frameWidth, RequirementsLine, ViewModes, type ViewMode } from './WorkFinal'
 import { checkLine } from './workCheckText'
 import { WORK_STATUS_LABEL, WORK_STATUS_TAG } from './workStatus'
 import base from './Timbre.module.scss'
@@ -18,24 +19,29 @@ import styles from './CurrentWork.module.scss'
 // system version with a warning when a newer one is released, in review or in the draft, the version history, and (owners and editors) a zip
 // download. A version is drawn from the preview host through its own expiring link, in a frame sandboxed without same-origin: the files are
 // other people's code and never run as the app. Slice 3 added the status, owner and tags, Change details, and the list it returns to. Slice 4
-// added the checks: the personal-data warning above the version, its score in the header, and the Checks section with its findings.
+// added the checks: the personal-data warning above the version, its score in the header, and the Checks section with its findings. Slice 6
+// added final (WorkFinal.tsx), the requirements a version is the design of, and the view modes (desktop or tablet, light or dark).
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 const label = (v: WorkVersion) => `Version ${v.number}`
 
-function VersionFrame({ design, version }: { design: WorkDesign; version: WorkVersion }) {
+function VersionFrame({ design, version, mode }: { design: WorkDesign; version: WorkVersion; mode: ViewMode }) {
   const link = useWorkLink(version.id)
   if (link.isError) return <InlineNotification hideCloseButton lowContrast kind="error" title="Not opened" subtitle={friendlyMessage(link.error)} />
   if (!link.data) return <SkeletonRegion label={`Opening ${label(version)}`}><SkeletonCard lines={6} /></SkeletonRegion>
+  // In a box of its own: the page stretches its direct children to full width, which would undo the tablet width.
   return (
+    <div className={styles.frameBox}>
     <iframe
-      className={styles.frame}
+      className={frameClass(mode)}
+      width={frameWidth(mode)}
       src={link.data.url}
       title={`${design.name}, ${label(version)}`}
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
       data-testid={`work-frame-${version.number}`}
     />
+    </div>
   )
 }
 
@@ -54,6 +60,8 @@ export function WorkDesignPage() {
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [mode, setMode] = useState<ViewMode>({ width: 'desktop', theme: 'light' })
+  const [finalError, setFinalError] = useState<string | null>(null)
   if (!me.data) return null
   if (!access || !me.data.currentWork || design.isError) return <TimbreNotFound />
   const d = design.data
@@ -112,6 +120,7 @@ export function WorkDesignPage() {
             <div className={base.protoBar}>
               <div className={base.protoMeta} data-testid="work-meta">
                 <Tag type={WORK_STATUS_TAG[d.status]} size="sm" data-testid="work-status-tag">{WORK_STATUS_LABEL[d.status]}</Tag>
+                <FinalTag version={shown} />
                 <span>Owner: {d.owner?.name ?? 'nobody'}</span>
                 {d.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}
                 <Tag type={shown.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{shown.harmonicVersion === null ? 'Not pinned' : `Design system version ${shown.harmonicVersion}`}</Tag>
@@ -121,6 +130,7 @@ export function WorkDesignPage() {
               </div>
               <div className={base.actions}>
                 {canEdit && <Button kind="ghost" size="md" data-testid="work-edit" onClick={() => setEditing(true)}>Change details</Button>}
+                {canEdit && !comparing && <FinalButton key={shown.id} version={shown} onError={setFinalError} />}
                 {!comparing && <div className={styles.switcher}>{switcher('work-version', 'Version', shown, (v) => set({ v: String(v.number) }))}</div>}
                 {d.versions.length > 1 && (comparing
                   ? <Button kind="tertiary" size="md" data-testid="work-compare-stop" onClick={() => set({ compare: null })}>Stop comparing</Button>
@@ -132,6 +142,9 @@ export function WorkDesignPage() {
             </div>
           </header>
           {downloadError && <InlineNotification lowContrast kind="error" title="Not downloaded" subtitle={downloadError} onCloseButtonClick={() => setDownloadError(null)} />}
+          <FinalError message={finalError} onClose={() => setFinalError(null)} />
+          {!comparing && <RequirementsLine version={shown} />}
+          <ViewModes mode={mode} onChange={setMode} />
           {comparing && other ? (
             <div className={styles.compare} data-testid="work-compare-view">
               {[{ v: other, key: 'compare', id: 'work-left' }, { v: shown, key: 'v', id: 'work-right' }].map((side) => (
@@ -142,7 +155,7 @@ export function WorkDesignPage() {
                   </div>
                   <PinLine design={d} version={side.v} />
                   <DataFlagsNotice version={side.v} />
-                  <VersionFrame design={d} version={side.v} />
+                  <VersionFrame design={d} version={side.v} mode={mode} />
                 </section>
               ))}
             </div>
@@ -150,7 +163,7 @@ export function WorkDesignPage() {
             <>
               <PinLine design={d} version={shown} />
               <DataFlagsNotice version={shown} />
-              <VersionFrame design={d} version={shown} />
+              <VersionFrame design={d} version={shown} mode={mode} />
               <VersionChecks version={shown} canEdit={canEdit} />
             </>
           )}
@@ -171,7 +184,7 @@ export function WorkDesignPage() {
                 <TableBody>
                   {d.versions.map((v) => (
                     <TableRow key={v.id} data-testid={`work-row-${v.number}`}>
-                      <TableCell>{label(v)}{v.id === shown.id ? ' (shown)' : ''}</TableCell>
+                      <TableCell>{label(v)}{v.final ? ', final' : ''}{v.id === shown.id ? ' (shown)' : ''}</TableCell>
                       <TableCell>{when(v.createdAt)}{v.uploadedBy ? `, ${v.uploadedBy}` : ''}</TableCell>
                       <TableCell>{v.harmonicVersion === null ? 'Not pinned' : `Version ${v.harmonicVersion}`}</TableCell>
                       <TableCell>{checkLine(v.check)}{v.dataFlags?.length ? '. May hold real data' : ''}</TableCell>

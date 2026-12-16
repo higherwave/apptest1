@@ -1654,6 +1654,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stories/{id}/design/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Chooses a requirement's design from the final versions in Harmonic Current work, or clears it (versionId null). Owners and editors of the project's team; Current work must be on. Audited. */
+        put: operations["chooseDesignWork"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stories/{id}/design/capture": {
         parameters: {
             query?: never;
@@ -2392,6 +2409,41 @@ export interface paths {
         };
         /** A version's files as a zip, a plain folder with no lock-in. Owners and editors. Audited as exported. */
         get: operations["downloadWorkVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/versions/{id}/final": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Flags a version final. The design's first final adds it to Monitoring; the version's Slack thread gets a reply. Owners and editors. Audited. */
+        post: operations["markWorkVersionFinal"];
+        /** Clears a version's final flag, unless a Signal Flow requirement uses it. Owners and editors. Audited. */
+        delete: operations["unmarkWorkVersionFinal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/finals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Designs with at least one final version, and those versions, newest first. For choosing a requirement's design in the Design step. */
+        get: operations["listWorkFinals"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4717,6 +4769,8 @@ export interface components {
             name: string;
         };
         WorkDesignSummary: {
+            /** @description The newest version flagged final. */
+            finalVersion: number | null;
             id: string;
             name: string;
             status: components["schemas"]["WorkDesignStatus"];
@@ -4774,6 +4828,21 @@ export interface components {
                 dataFlags: components["schemas"]["WorkDataFlag"][] | null;
                 /** @description The link to this version's post in the design's Slack channel, where people comment on it; null when it was not posted. */
                 slackThread: string | null;
+                /** @description When the version was flagged final and by whom; null when it is not final. */
+                final: {
+                    at: string;
+                    by: string | null;
+                } | null;
+                /** @description The Signal Flow requirements whose design this version is, in teams the caller can see. */
+                requirements: {
+                    storyId: string;
+                    key: string;
+                    title: string;
+                    projectId: string;
+                    projectName: string;
+                }[];
+                /** @description Requirements in teams the caller cannot see that use this version (counted */
+                hiddenRequirements: number;
                 links: {
                     id: string;
                     /** @enum {string} */
@@ -4822,7 +4891,10 @@ export interface components {
         MonitorPage: {
             id: string;
             name: string;
+            /** @description The address checked; for a Current work design, its page in the app (its newest final version is what is checked). */
             url: string;
+            /** @description The Current work design this page follows, added when it got its first final version; null for a live page. */
+            workDesignId: string | null;
             /** @enum {integer} */
             width: 1280 | 1024;
             score: number | null;
@@ -6186,6 +6258,20 @@ export interface components {
             imageSource: "upload" | "capture" | null;
             /** @description 0 when nothing has been saved for this requirement yet. */
             version: number;
+            /** @description The Harmonic Current work version chosen as this requirement's design. It stays until someone chooses another. */
+            work: {
+                designId: string;
+                name: string;
+                status: string;
+                versionId: string;
+                number: number;
+                harmonicVersion: number | null;
+                /** @description A newer version of the same design flagged final, when there is one. */
+                newerFinal: {
+                    versionId: string;
+                    number: number;
+                } | null;
+            } | null;
         };
         Design: {
             specId: string;
@@ -10438,6 +10524,40 @@ export interface operations {
             428: components["responses"]["Error"];
         };
     };
+    chooseDesignWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    versionId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The row as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignItem"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description not_final when the version is not flagged final. */
+            422: components["responses"]["Error"];
+        };
+    };
     captureDesignImage: {
         parameters: {
             query?: never;
@@ -12032,6 +12152,94 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    markWorkVersionFinal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDesign"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    unmarkWorkVersionFinal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDesign"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description final_in_use: a requirement uses this version; the body also carries requirements (how many). */
+            409: components["responses"]["Error"];
+        };
+    };
+    listWorkFinals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        designs: {
+                            id: string;
+                            name: string;
+                            status: string;
+                            owner: string | null;
+                            versions: {
+                                id: string;
+                                number: number;
+                                finalAt: string;
+                                harmonicVersion: number | null;
+                                note: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     checkWorkVersion: {

@@ -117,7 +117,8 @@ to those three and their packages, or the bundle pulls in the app. A publish tok
 accepted only by the routes wrapped in `orPublish` (upload, read designs, check a version): never widen that list to anything that changes
 access, makes links or tokens, or reads outside Current work. The personal-data scan keeps kinds, files and counts only, never the matched text. A design's Slack posts (slice 5, `server/current-work-slack.ts`) follow Launch's
 rules: each once by dedupe key, a failed post never fails the action, user text through `slackText`, nothing read back; the button opens the app, and
-a preview link (a token) is never posted to Slack.
+a preview link (a token) is never posted to Slack. Monitoring opens a Current work design (slice 6) through a fresh expiring link at each check: never
+store a link or token in `timbre_monitor_pages`.
 
 ## Vocabulary
 

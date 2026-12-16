@@ -1,0 +1,9 @@
+@use '../../tokens' as tokens;
+
+// The Design step's "Design from Harmonic" block (Current work slice 6): under a requirement's prototype.
+.work { display: flex; flex-direction: column; gap: var(--at-space-xs); padding-block-start: var(--at-space-sm); border-block-start: 1px solid var(--at-hairline); }
+.head { @include tokens.role('eyebrow'); margin: 0; color: var(--at-muted); }
+.line { @include tokens.role('body-md'); display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs); margin: 0; color: var(--at-ink); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); }
+.muted { @include tokens.role('body-md'); margin: 0; color: var(--at-muted); }
+.form { display: flex; flex-direction: column; gap: var(--at-space-md); }

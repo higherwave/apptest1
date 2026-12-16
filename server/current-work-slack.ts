@@ -62,7 +62,7 @@ export function versionCard(f: VersionFacts, url: string): { text: string; block
 }
 
 /** Reserves a post so it goes once; null when it already went (or is going now). A failed one, or one stuck for five minutes, may be tried again. */
-async function claim(db: Queryable, workspaceId: string, designId: string, versionId: string, kind: 'version' | 'review', key: string): Promise<string | null> {
+async function claim(db: Queryable, workspaceId: string, designId: string, versionId: string, kind: 'version' | 'review' | 'final', key: string): Promise<string | null> {
   const row = (
     await db.query(
       `insert into core.work_slack_posts (workspace_id, design_id, version_id, kind, dedupe_key) values ($1, $2, $3, $4, $5)
@@ -151,6 +151,41 @@ export async function postReview(deps: WorkSlackDeps, workspaceId: string, desig
     if (!id) return false
     try {
       const posted = await slack.post(card.channel_id, `:eyes: Version ${latest.number} is in review${by ? `, sent by ${slackText(by)}` : ''}. Comments here, please.`, card.ts)
+      await db.query(`update core.work_slack_posts set status = 'sent', channel_id = $2, ts = $3 where id = $1`, [id, posted.channel, posted.ts])
+      return true
+    } catch (err) {
+      console.error('work slack reply failed', err instanceof Error ? err.name : 'error', failure(err))
+      await fail(db, id, err)
+      return false
+    }
+  } catch (err) {
+    console.error('work slack failed', failure(err))
+    return false
+  }
+}
+
+/**
+ * A version was flagged final (slice 6): one reply in that version's thread (its card is posted first if it is not there yet), once per version.
+ * Nothing when the design has no channel. Never throws.
+ */
+export async function postFinal(deps: WorkSlackDeps, workspaceId: string, versionId: string, by: string | null): Promise<boolean> {
+  const { db, slack } = deps
+  try {
+    if (!slack?.live) return false
+    const v = (
+      await db.query(
+        `select v.design_id, v.number from core.work_versions v join core.work_designs d on d.id = v.design_id where v.workspace_id = $1 and v.id = $2 and d.slack_channel is not null`,
+        [workspaceId, versionId],
+      )
+    ).rows[0]
+    if (!v) return false
+    await postVersion(deps, workspaceId, versionId)
+    const card = (await db.query(`select channel_id, ts from core.work_slack_posts where design_id = $1 and dedupe_key = $2 and status = 'sent'`, [v.design_id, `version:${versionId}`])).rows[0]
+    if (!card?.ts || !card.channel_id) return false
+    const id = await claim(db, workspaceId, v.design_id, versionId, 'final', `final:${versionId}`)
+    if (!id) return false
+    try {
+      const posted = await slack.post(card.channel_id, `:white_check_mark: Version ${v.number} was marked final${by ? ` by ${slackText(by)}` : ''}.`, card.ts)
       await db.query(`update core.work_slack_posts set status = 'sent', channel_id = $2, ts = $3 where id = $1`, [id, posted.channel, posted.ts])
       return true
     } catch (err) {

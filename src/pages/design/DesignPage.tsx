@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiRequestError, friendlyMessage, type DesignRequest } from '../../api/client'
-import { useCaptureDesign, useDesign, useMe, useSaveDesign } from '../../api/hooks'
+import { useCaptureDesign, useChooseDesignWork, useDesign, useMe, useSaveDesign } from '../../api/hooks'
 import { DesignView } from './DesignView'
 
 // Container: binds the design table to the view and saves one row at a time. Saves for the same requirement run one after the other,
@@ -18,6 +18,7 @@ export function DesignPage() {
   const me = useMe()
   const save = useSaveDesign(projectId)
   const capture = useCaptureDesign(projectId)
+  const chooseWork = useChooseDesignWork(projectId)
   const [capturing, setCapturing] = useState<ReadonlySet<string>>(new Set())
   const [captureErrors, setCaptureErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | undefined>()
@@ -95,6 +96,8 @@ export function DesignPage() {
       onCapture={onCapture}
       onGoRequirements={() => navigate(`/projects/${projectId}/requirements`)}
       onViewStory={(key) => navigate(`/projects/${projectId}/stories?open=${encodeURIComponent(key)}`)}
+      workAvailable={!!me.data?.currentWork && !!me.data?.timbre}
+      onChooseWork={(storyId, versionId) => chooseWork.mutateAsync({ storyId, versionId })}
     />
   )
 }

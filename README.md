@@ -322,7 +322,7 @@ Harmonic drift monitoring, slice 4: the weekly run. An owner switches on "Every 
 
 **The launch record as a PDF (slice 8, `server/launch-export.ts`, `server/pdf.ts`).** **Download PDF** in the launch summary (`GET /launches/{id}/export.pdf`) gives a snapshot a stakeholder outside Signal Flow can read: where the launch stands (and what holds it back or is awaited), each step's answer with its reason, who gave it and when, its links and earlier answers, the final decision's open items, then the brief, the launch notes and the requirements, with the time it was made. `launchRecordHtml` is a pure function that builds a complete page (inline styles, nothing fetched, every piece of user text escaped, a link that is not http(s) shown as text); `makePdf` draws it with the same headless Chromium as the thumbnails (`@sparticuz/chromium` on Vercel, `CHROME_PATH` elsewhere), with JavaScript off and every request refused, one render at a time. Available to anyone who can see the launch except an external reviewer (403); `PDF_EXPORT=false` switches it off (503); a browser that will not start is a 502 `pdf_failed`. Tests stand in for the browser with a `pdf` option on `createApp`; the e2e draws a real one. Not yet: the PPTX of the storyboard and brief, and Confluence.
 
-## Harmonic Current work (slices 1 to 5)
+## Harmonic Current work (slices 1 to 6)
 
 Designers upload a built static page (the folder Claude Code makes), get numbered versions, and open a version through a link on a separate
 preview host. Server only so far: `server/current-work.ts` (uploads, versions, links), `current-work-store.ts` (the file-store interface: memory
@@ -388,6 +388,17 @@ permanent links and revoke them (audited).
     never fails the upload, the check or the change; the next re-check tries it again.
   - *Notices:* the design's owner gets `work.version_added` and `work.status_changed` (awareness: bell at once, "Your designs" in the Monday
     email) when someone else publishes a version or changes the status; never for their own changes.
+- **Final, requirements and Monitoring (slice 6):** `server/current-work-final.ts`, migration 0114 (David's decisions 2026-12-16).
+  - *Final:* a flag per version (`POST`/`DELETE /current-work/versions/{id}/final`, owners and editors, audited `marked_final`/`unmarked_final`); a
+    design can have several finals, its newest is its current final. Clearing is refused (409 `final_in_use`) while a requirement uses the version.
+    The owner hears (`work.marked_final`); the version's Slack thread gets one reply.
+  - *Requirements:* chosen in Signal Flow's Design step (`PUT /stories/{id}/design/work`, final versions only, 422 `not_final`; the chooser reads
+    `GET /current-work/finals`). A requirement keeps its version until someone chooses another; the row shows a newer final and offers it. The
+    design page names the requirements each version serves (in teams the caller can see; others are counted only).
+  - *Monitoring:* a design's first final adds one watched page (`timbre_monitor_pages.work_design_id`, 1280 wide) that follows its newest final,
+    opened through a fresh expiring link on each check (no link is stored); with no final left, the check says so.
+  - *View modes:* Desktop or Tablet (the frame's own 1024 width attribute) and Light or Dark (the frame's `color-scheme`, which the page reads as
+    `prefers-color-scheme`). The Clean Carbon starter's `main.tsx` follows that preference, so starter pages switch; other pages may stay light.
 
 ## Shared approvals (slice A1)
 

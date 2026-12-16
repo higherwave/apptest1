@@ -106,7 +106,7 @@ export type WeeklyRun = { week: string; checked: number; failed: number; remaini
  * unrestricted one, used only to find those workspaces (this acts for no person); everything else runs as the workspace. A page is taken before it is checked, so it is tried
  * once a week even if the call is cut off. `remaining` tells the caller to ask again.
  */
-export async function runWeeklyChecks(db: Db, service: CheckService, opts: { now?: Date; budgetMs?: number } = {}): Promise<WeeklyRun> {
+export async function runWeeklyChecks(db: Db, service: CheckService, opts: { now?: Date; budgetMs?: number; previewUrl?: string } = {}): Promise<WeeklyRun> {
   const started = Date.now()
   const week = weekOf(opts.now ?? new Date())
   const budget = opts.budgetMs ?? BUDGET_MS
@@ -129,7 +129,7 @@ export async function runWeeklyChecks(db: Db, service: CheckService, opts: { now
         )).rows[0]
         if (!taken) break
         try {
-          await checkMonitorPage(own, ctx, taken.id, service, { week })
+          await checkMonitorPage(own, ctx, taken.id, service, { week, previewUrl: opts.previewUrl })
           out.checked++
         } catch (err) {
           out.failed++

@@ -20,6 +20,11 @@ export type DesignItem = {
   imageSource: 'upload' | 'capture' | null
   /** 0 when nothing has been saved for this requirement yet. */
   version: number
+  /**
+   * The Harmonic Current work version chosen as this requirement's design (slice 6), or null. It stays until someone chooses another; newerFinal is
+   * the number of a newer final version of the same design, when there is one.
+   */
+  work: { designId: string; name: string; status: string; versionId: string; number: number; harmonicVersion: number | null; newerFinal: { versionId: string; number: number } | null } | null
 }
 export type Design = {
   specId: string
@@ -42,18 +47,26 @@ const keyNumber = (key: string) => Number(key.replace(/\D/g, '')) || 0
 const ITEM_SQL = `
   select s.id as story_id, s.key, s.title, s.priority, s.summary, s.why_it_matters,
          coalesce(o.title, t.title) as theme_title, st.participant_count::int as ppl, st.total_participants::int as total,
-         d.prototype_url, d.notes, (d.image is not null) as has_image, d.image_source, coalesce(d.version, 0) as version
+         d.prototype_url, d.notes, (d.image is not null) as has_image, d.image_source, coalesce(d.version, 0) as version,
+         wv.id as work_version_id, wv.number as work_number, wv.harmonic_version as work_pin, wd.id as work_design_id, wd.name as work_name, wd.status as work_status,
+         nf.id as newer_id, nf.number as newer_number
   from delivery.stories s
   left join research.themes t on t.id = s.theme_id
   left join research.theme_overrides o on o.theme_id = t.id
   left join research.theme_stats st on st.theme_id = t.id
-  left join delivery.design_items d on d.story_id = s.id`
+  left join delivery.design_items d on d.story_id = s.id
+  left join core.work_versions wv on wv.id = d.work_version_id
+  left join core.work_designs wd on wd.id = wv.design_id
+  left join lateral (select f.id, f.number from core.work_versions f where f.design_id = wv.design_id and f.final_at is not null and f.number > wv.number order by f.number desc limit 1) nf on true`
 
 function toItem(r: Record<string, any>): DesignItem {
   return {
     storyId: r.story_id, key: r.key, title: r.title, priority: r.priority, summary: r.summary ?? null, whyItMatters: r.why_it_matters ?? null,
     theme: r.theme_title ? { title: r.theme_title, participantCount: r.ppl ?? 0, totalParticipants: r.total ?? 0 } : null,
     prototypeUrl: r.prototype_url ?? null, notes: r.notes ?? null, hasImage: !!r.has_image, imageSource: r.has_image ? (r.image_source ?? 'upload') : null, version: r.version,
+    work: r.work_version_id
+      ? { designId: r.work_design_id, name: r.work_name, status: r.work_status, versionId: r.work_version_id, number: r.work_number, harmonicVersion: r.work_pin ?? null, newerFinal: r.newer_id ? { versionId: r.newer_id, number: r.newer_number } : null }
+      : null,
   }
 }
 

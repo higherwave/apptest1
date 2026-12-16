@@ -633,3 +633,113 @@ test('slice 5: the check in words', () => {
   assert.equal(checkWords({ checked: true, score: 100, errors: 0, warnings: 0 }), 'Check score 100, no errors')
   assert.equal(checkWords({ checked: true, score: 79, errors: 1, warnings: 2 }), 'Check score 79, 1 error and 2 warnings')
 })
+
+// ---- Slice 6: final versions, a requirement's design chosen in the Design step, and Monitoring that follows the newest final ----
+
+const requirementOf = async (db: any, key = 'R3') =>
+  (await db.query(
+    `select s.id, sp.project_id from delivery.stories s join delivery.specs sp on sp.id = s.spec_id
+      where s.kind = 'requirement' and sp.status = 'published' and s.key = $1 order by sp.published_at desc limit 1`,
+    [key],
+  )).rows[0] as { id: string; project_id: string }
+
+test('slice 6: owners and editors flag a version final and clear it; the owner is told; the design joins Monitoring once; the Slack thread gets a reply', async () => {
+  const rec = recordingSlack()
+  const { db, owner, alex, sam, call } = await setup({ CURRENT_WORK_PREVIEW_URL: `https://${PREVIEW}`, BETTER_AUTH_URL: 'https://app.example.test' }, undefined, rec.slack)
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()).design
+  await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { slackChannel: 'design-reviews' })
+  const v1 = design.versions[0]
+  assert.equal((await call(sam, 'POST', `/current-work/versions/${v1.id}/final`)).status, 403, 'a viewer cannot')
+  const marked = await call(owner, 'POST', `/current-work/versions/${v1.id}/final`)
+  assert.equal(marked.status, 200)
+  const after = await marked.json()
+  assert.ok(after.versions[0].final.at)
+  assert.equal(typeof after.versions[0].final.by, 'string')
+  assert.equal((await call(owner, 'POST', `/current-work/versions/${v1.id}/final`)).status, 200, 'flagging again changes nothing')
+
+  // Slack: one reply in the version's thread, however often it is flagged.
+  const replies = rec.posts.filter((p) => p.threadTs === rec.posts[0].ts)
+  assert.equal(replies.length, 1)
+  assert.match(replies[0].text, /Version 1 was marked final by /)
+
+  // The owner (alex) is told; the list shows the final version.
+  const told = (await db.query(`select kind, payload from core.notifications where kind = 'work.marked_final'`)).rows
+  assert.equal(told.length, 1)
+  assert.equal(describeNotice('work.marked_final', told[0].payload, null).title, 'Approval chain: version 1 marked final')
+  const list = await (await call(alex, 'GET', '/current-work/designs')).json()
+  assert.equal(list.designs.find((d: any) => d.id === design.id).finalVersion, 1)
+
+  // Monitoring: one page that follows the design, added once.
+  const v2 = (await (await call(alex, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))).json()).design.versions[0]
+  await call(alex, 'POST', `/current-work/versions/${v2.id}/final`)
+  const pages = (await (await call(alex, 'GET', '/timbre/monitor/pages')).json()).pages.filter((p: any) => p.workDesignId === design.id)
+  assert.equal(pages.length, 1)
+  assert.deepEqual([pages[0].name, pages[0].url, pages[0].width], ['Approval chain', `/timbre/work/${design.id}`, 1280])
+
+  // Clearing works while no requirement uses it; audited both ways.
+  assert.equal((await call(alex, 'DELETE', `/current-work/versions/${v2.id}/final`)).status, 200)
+  const verbs = (await db.query(`select verb from core.audit_log where entity = 'core.work_designs' and verb like '%final' order by created_at`)).rows.map((r: any) => r.verb)
+  assert.deepEqual(verbs, ['marked_final', 'marked_final', 'unmarked_final'])
+})
+
+test('slice 6: the Design step chooses a requirement’s design from final versions; it stays until someone chooses the newer one; a version in use cannot be unflagged', async () => {
+  const { db, owner, alex, sam, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const req = await requirementOf(db)
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()).design
+  const v1 = design.versions[0]
+
+  const notFinal = await call(alex, 'PUT', `/stories/${req.id}/design/work`, { versionId: v1.id })
+  assert.equal(notFinal.status, 422)
+  assert.equal((await notFinal.json()).error.code, 'not_final')
+  await call(alex, 'POST', `/current-work/versions/${v1.id}/final`)
+  const finals = await (await call(sam, 'GET', '/current-work/finals')).json()
+  assert.deepEqual(finals.designs.map((d: any) => [d.name, d.versions.map((v: any) => v.number)]), [['Approval chain', [1]]])
+
+  assert.equal((await call(sam, 'PUT', `/stories/${req.id}/design/work`, { versionId: v1.id })).status, 403, 'a viewer cannot choose')
+  const chosen = await call(alex, 'PUT', `/stories/${req.id}/design/work`, { versionId: v1.id })
+  assert.equal(chosen.status, 200)
+  const item = await chosen.json()
+  assert.deepEqual([item.work.name, item.work.number, item.work.newerFinal], ['Approval chain', 1, null])
+
+  // The design's page names the requirement; the version cannot be unflagged while it is used.
+  const page = await (await call(alex, 'GET', `/current-work/designs/${design.id}`)).json()
+  assert.deepEqual(page.versions[0].requirements.map((r: any) => [r.key, r.projectId]), [['R3', req.project_id]])
+  const refused = await call(alex, 'DELETE', `/current-work/versions/${v1.id}/final`)
+  assert.equal(refused.status, 409)
+  assert.equal((await refused.json()).error.code, 'final_in_use')
+
+  // A newer final is offered, never applied on its own.
+  const v2 = (await (await call(alex, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))).json()).design.versions[0]
+  await call(alex, 'POST', `/current-work/versions/${v2.id}/final`)
+  const table = await (await call(alex, 'GET', `/projects/${req.project_id}/design`)).json()
+  const row = table.items.find((i: any) => i.storyId === req.id)
+  assert.deepEqual([row.work.number, row.work.newerFinal.number], [1, 2])
+  const moved = await (await call(alex, 'PUT', `/stories/${req.id}/design/work`, { versionId: v2.id })).json()
+  assert.deepEqual([moved.work.number, moved.work.newerFinal], [2, null])
+  assert.equal((await call(alex, 'DELETE', `/current-work/versions/${v1.id}/final`)).status, 200, 'free once nothing uses it')
+
+  // Cleared; audited on the row.
+  assert.equal((await (await call(alex, 'PUT', `/stories/${req.id}/design/work`, { versionId: null })).json()).work, null)
+  const verbs = (await db.query(`select verb from core.audit_log where entity = 'delivery.design_items' and entity_id = $1 order by created_at`, [req.id])).rows.map((r: any) => r.verb)
+  assert.deepEqual(verbs, ['design_chosen', 'design_chosen', 'design_cleared'])
+})
+
+test('slice 6: Monitoring checks a design at its newest final version through a fresh link, and says so when there is none', async () => {
+  const seen: string[] = []
+  const service: CheckService = async (url) => (seen.push(url), { snapshot: snapshot([]), image: { type: 'image/jpeg', data: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) } })
+  const { owner, alex, call } = await setup(undefined, service)
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()).design
+  await call(alex, 'POST', `/current-work/versions/${design.versions[0].id}/final`)
+  const page = (await (await call(alex, 'GET', '/timbre/monitor/pages')).json()).pages.find((p: any) => p.workDesignId === design.id)
+  const checked = await call(alex, 'POST', `/timbre/monitor/pages/${page.id}/check`)
+  assert.equal(checked.status, 201)
+  assert.equal((await checked.json()).score, 100)
+  assert.match(seen[0], new RegExp(`^https://${PREVIEW.replace(/\./g, '\\.')}/p/[A-Za-z0-9_-]{43}/$`), 'opened on the preview host through a link')
+  await call(alex, 'DELETE', `/current-work/versions/${design.versions[0].id}/final`)
+  const none = await call(alex, 'POST', `/timbre/monitor/pages/${page.id}/check`)
+  assert.equal(none.status, 422)
+  assert.match((await none.json()).error.message, /no final version/)
+})

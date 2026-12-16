@@ -54,6 +54,7 @@ export const SECTION_OF: Record<string, SectionKey> = {
   'timbre.monitor_report': 'pages',
   'work.version_added': 'work',
   'work.status_changed': 'work',
+  'work.marked_final': 'work',
 }
 
 const DAY = 86_400_000

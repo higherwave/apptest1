@@ -53,7 +53,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, currentWorkDesignPatchSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -90,7 +90,8 @@ import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-wee
 import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, publishHolder, revokePublishToken, touchPublishToken } from './current-work-publish.js'
 import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
 import { storeFor, type FileStore } from './current-work-store.js'
-import { latestVersionId as latestWorkVersion, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
+import { linkRequirement, listFinals, markFinal, NotFinal, unmarkFinal } from './current-work-final.js'
+import { latestVersionId as latestWorkVersion, postFinal as postWorkFinal, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
 import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
@@ -1711,7 +1712,7 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c, 'edit')
     if (!timbreCheck || env.DESIGN_CAPTURE === 'false') throw new ApiError(503, 'capture_unavailable', 'Checking a page is switched off on this deployment.')
     try {
-      return c.json(await timbreErrors(() => checkMonitorPage(getDb(), c.get('ctx'), monitorId(c), timbreCheck)), 201)
+      return c.json(await timbreErrors(() => checkMonitorPage(getDb(), c.get('ctx'), monitorId(c), timbreCheck, { previewUrl: workStore ? env.CURRENT_WORK_PREVIEW_URL : undefined })), 201)
     } catch (err) {
       if (err instanceof CaptureError) throw new ApiError(422, 'check_failed', err.message)
       throw err
@@ -1799,6 +1800,26 @@ export function createApp(options: AppOptions = {}) {
       if (err instanceof CaptureError) throw new ApiError(422, 'check_failed', err.message)
       throw err
     }
+  })
+  // Slice 6: a version flagged final (or not). Flagging adds the design to Monitoring the first time and replies in the version's Slack thread.
+  app.post('/current-work/versions/:id/final', withContext, async (c) => {
+    await workOnly(c, 'edit')
+    const id = workId(c)
+    const ctx = c.get('ctx')
+    const done = await workErrors(() => markFinal(getDb(), ctx, id))
+    if (done.changed) await postWorkFinal(await workSlack(c), ctx.workspaceId, id, ctx.displayName ?? null)
+    return c.json(await workDesign(c, done.designId))
+  })
+  app.delete('/current-work/versions/:id/final', withContext, async (c) => {
+    await workOnly(c, 'edit')
+    const done = await workErrors(() => unmarkFinal(getDb(), c.get('ctx'), workId(c)))
+    return c.json(await workDesign(c, done.designId))
+  })
+  // The final versions to choose from in Signal Flow's Design step.
+  app.get('/current-work/finals', withReadContext, async (c) => {
+    await workOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ designs: await listFinals(getDb(), c.get('ctx')) })
   })
   app.get('/current-work/designs', workRead, async (c) => {
     await workOnly(c)
@@ -2663,6 +2684,23 @@ export function createApp(options: AppOptions = {}) {
     return c.json((await getDesignItem(getDb(), c.get('ctx').workspaceId, id))!)
   })
 
+  // Slice 6 of Harmonic Current work: a requirement's design chosen from final versions (null clears it). Needs Current work to be on.
+  app.put('/stories/:id/design/work', withContext, async (c) => {
+    requireEditor(c)
+    await workOnly(c)
+    const id = storyId(c)
+    const input = parseBody(designWorkSchema, await readJson(c))
+    try {
+      await linkRequirement(getDb(), c.get('ctx'), id, input.versionId)
+    } catch (err) {
+      if (err instanceof NotFinal) throw new ApiError(422, 'not_final', 'Only a version flagged final can be a requirement’s design. Flag it final in Current work first.', 'versionId')
+      if (err instanceof CurrentWorkNotFound) throw new ApiError(404, 'not_found', 'Not found.')
+      throw err
+    }
+    c.header('Cache-Control', 'no-store')
+    return c.json((await getDesignItem(getDb(), c.get('ctx').workspaceId, id))!)
+  })
+
   // Takes a thumbnail from the saved prototype link, on our side. The model-free work runs before any database transaction: the page
   // is loaded first, then the picture is kept only if the row still has that link.
   app.post('/stories/:id/design/capture', withContext, limited('capture', 10), async (c) => {
@@ -3150,7 +3188,7 @@ export function createApp(options: AppOptions = {}) {
   app.get('/cron/monitor', async (c) => {
     fromScheduler(c)
     if (!timbreCheck || env.DESIGN_CAPTURE === 'false') return c.json({ paused: true, remaining: 0 })
-    return c.json(await runWeeklyChecks(platformDb(), timbreCheck))
+    return c.json(await runWeeklyChecks(platformDb(), timbreCheck, { previewUrl: workStore ? env.CURRENT_WORK_PREVIEW_URL : undefined }))
   })
 
   // The hourly job (vercel.json "crons"). Vercel sends CRON_SECRET as a Bearer token. Without that variable the route is closed.
