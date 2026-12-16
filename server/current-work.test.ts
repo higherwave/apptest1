@@ -7,6 +7,9 @@ import { createDemoDatabase } from './test-utils.js'
 import { BlobStore, MemoryStore, storeFor, type BlobClient } from './current-work-store.js'
 import { createPreviewApp, servedPath } from './current-work-serve.js'
 import { filePath, MAX_UPLOAD_BYTES } from './current-work.js'
+import { scanForData } from './current-work-scan.js'
+import type { Snapshot } from './timbre-rules.js'
+import type { CheckService } from './timbre.js'
 
 declare global {
   interface Response {
@@ -24,10 +27,10 @@ function folder(files: Record<string, string | Uint8Array>, name?: string) {
 }
 const PAGE = { 'index.html': '<link rel="stylesheet" href="./css/app.css"><h1>Approval chain</h1>', 'css/app.css': 'h1{color:var(--at-ink)}', '.DS_Store': 'x' }
 
-async function setup(env: Record<string, string> = { CURRENT_WORK_PREVIEW_URL: `https://${PREVIEW}` }) {
+async function setup(env: Record<string, string> = { CURRENT_WORK_PREVIEW_URL: `https://${PREVIEW}` }, timbreCheck?: CheckService) {
   const { db } = await createDemoDatabase()
   const store = new MemoryStore()
-  const as = (who?: string) => createApp({ env: { DEV_TOKEN: 's3cret', ...env, ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => db, currentWorkStore: store })
+  const as = (who?: string) => createApp({ env: { DEV_TOKEN: 's3cret', ...env, ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => db, currentWorkStore: store, timbreCheck: timbreCheck ?? null })
   const owner = as()
   const call = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) =>
     app.request(`/api/v1${path}`, {
@@ -251,7 +254,7 @@ test('slice 3: designs have an owner, a status and tags; the list filters and se
   assert.deepEqual(a.tags, [])
 
   assert.equal((await call(sam, 'PATCH', `/current-work/designs/${a.id}`, { status: 'in_review' })).status, 403, 'a viewer cannot change it')
-  const changed = await (await call(alex, 'PATCH', `/current-work/designs/${a.id}`, { status: 'in_review', tags: ['approvals', 'launch', 'approvals'] })).json()
+  const changed = await (await call(alex, 'PATCH', `/current-work/designs/${a.id}`, { status: 'in_review', tags: ['approvals', 'launch', 'approvals'], confirmChecks: true })).json()
   assert.equal(changed.status, 'in_review')
   assert.deepEqual(changed.tags, ['approvals', 'launch'], 'a tag repeated is kept once')
   assert.equal((await call(alex, 'PATCH', `/current-work/designs/${a.id}`, { status: 'final' })).status, 422)
@@ -348,4 +351,142 @@ test('the preview host role sf_preview can look up a link and read nothing else'
   await refused('select name from core.work_designs')
   await refused('select email from core.users')
   await refused(`update core.work_links set revoked_at = null`)
+})
+
+// ---- Slice 4: publish tokens, the data scan, the rendered check, and the confirmation before review ----
+
+const snapshot = (missingAlt: string[]): Snapshot => ({
+  page: { lang: true, title: true, main: true, h1: 1 }, texts: [], colors: [{ value: '#0f172a', uses: 5 }], fonts: [{ family: 'inter', uses: 6 }], inlineStyles: 0,
+  images: { total: 1, missingAlt }, controls: [], headings: [1, 2], fakeControls: [], truncated: false,
+})
+const bearer = (token: string) => ({ authorization: `Bearer ${token}` })
+
+test('slice 4: a person makes their own publish token; it uploads as them, can do nothing else, and stops working when revoked or when they may no longer edit', async () => {
+  const { db, owner, alex, sam, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  assert.equal((await call(sam, 'POST', '/current-work/publish-tokens', {})).status, 403, 'a viewer cannot publish')
+  const made = await call(alex, 'POST', '/current-work/publish-tokens', { label: 'Laptop' })
+  assert.equal(made.status, 201)
+  const { token, id, hint } = await made.json()
+  assert.match(token, /^hcw_[A-Za-z0-9_-]{43}$/)
+  assert.equal(hint, token.slice(-4))
+  const listed = (await (await call(alex, 'GET', '/current-work/publish-tokens')).json()).tokens
+  assert.deepEqual(listed.map((t: any) => [t.id, t.label, t.hint, 'token' in t]), [[id, 'Laptop', hint, false]], 'the token itself is never listed')
+  assert.deepEqual((await (await call(owner, 'GET', '/current-work/publish-tokens')).json()).tokens, [], 'each person sees only their own')
+
+  const up = await alex.request('/api/v1/current-work/designs', { method: 'POST', headers: bearer(token), body: folder(PAGE, 'From Claude Code') })
+  assert.equal(up.status, 201)
+  const design = (await up.json()).design
+  const alexName = (await db.query(`select display_name from core.users where email = 'alex@demo.signalflow.example'`)).rows[0].display_name
+  assert.equal(design.versions[0].uploadedBy, alexName, 'the version carries the person, not a robot')
+  assert.equal((await alex.request(`/api/v1/current-work/designs/${design.id}`, { headers: bearer(token) })).status, 200)
+  // Anything but uploading, reading designs and checking is refused: the ordinary sign-in does not know the token.
+  for (const [method, path] of [['PATCH', `/current-work/designs/${design.id}`], ['POST', '/current-work/publish-tokens'], ['GET', '/projects'], ['POST', `/current-work/versions/${design.versions[0].id}/links`]]) {
+    const r = await alex.request(`/api/v1${path}`, { method, headers: { ...bearer(token), 'content-type': 'application/json' }, body: method === 'GET' ? undefined : '{}' })
+    assert.equal(r.status, 401, `${method} ${path}`)
+  }
+  const last = (await db.query('select last_used_at from core.work_publish_tokens where id = $1', [id])).rows[0]
+  assert.ok(last.last_used_at, 'use is recorded')
+
+  // A token whose person may only view is refused by the edit check, like their own session would be.
+  const samId = (await db.query(`select id from core.users where email = 'sam@demo.signalflow.example'`)).rows[0].id
+  const ws = (await db.query('select workspace_id from core.work_designs where id = $1', [design.id])).rows[0].workspace_id
+  const { createHash } = await import('node:crypto')
+  const samToken = 'hcw_' + 'x'.repeat(43)
+  await db.query('insert into core.work_publish_tokens (workspace_id, user_id, token_hash, hint) values ($1, $2, $3, $4)', [ws, samId, createHash('sha256').update(samToken).digest('hex'), 'xxxx'])
+  assert.equal((await sam.request('/api/v1/current-work/designs', { method: 'POST', headers: bearer(samToken), body: folder(PAGE, 'Nope') })).status, 403)
+
+  assert.equal((await call(owner, 'DELETE', `/current-work/publish-tokens/${id}`)).status, 404, 'only its person revokes it')
+  assert.equal((await call(alex, 'DELETE', `/current-work/publish-tokens/${id}`)).status, 204)
+  assert.equal((await alex.request('/api/v1/current-work/designs', { method: 'POST', headers: bearer(token), body: folder(PAGE, 'After') })).status, 401)
+  assert.equal((await alex.request('/api/v1/current-work/designs', { method: 'POST', headers: bearer('hcw_unknown'), body: folder(PAGE, 'After') })).status, 401)
+
+  for (let i = 0; i < 5; i++) assert.equal((await call(alex, 'POST', '/current-work/publish-tokens', {})).status, 201)
+  const sixth = await call(alex, 'POST', '/current-work/publish-tokens', {})
+  assert.equal(sixth.status, 422)
+  assert.equal((await sixth.json()).error.code, 'token_limit')
+
+  const audited = (await db.query(`select verb, after from core.audit_log where entity = 'core.work_publish_tokens' order by created_at`)).rows
+  assert.deepEqual(audited.slice(0, 2).map((r: any) => r.verb), ['token_created', 'token_revoked'])
+  assert.ok(!JSON.stringify(audited).includes(token), 'the token is never in the audit log')
+  const stored = JSON.stringify((await db.query('select * from core.work_publish_tokens')).rows)
+  assert.ok(!stored.includes(token), 'only its hash is kept')
+})
+
+test('slice 4: every upload is scanned for personal data and secrets; it warns, never blocks, and keeps only the kind, file and count', async () => {
+  const { db, owner, alex, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const page = {
+    'index.html': '<p>Contact jordan.lee@acme-health.com or sample@example.com. Call (415) 867-5309 or 415-555-0123.</p>',
+    'js/app.js': 'const max = 9007199254740991; const card = "4111111111111111"; const key = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345";',
+    'css/app.css': '.a{color:red}',
+  }
+  const r = await call(alex, 'POST', '/current-work/designs', folder(page, 'Flags'))
+  assert.equal(r.status, 201, 'never blocks')
+  const v = (await r.json()).design.versions[0]
+  assert.deepEqual(v.dataFlags, [
+    { kind: 'email', path: 'index.html', count: 1 },
+    { kind: 'phone', path: 'index.html', count: 1 },
+    { kind: 'card-number', path: 'js/app.js', count: 1 },
+    { kind: 'secret', path: 'js/app.js', count: 1 },
+  ])
+  const rows = JSON.stringify((await db.query('select * from core.work_versions')).rows) + JSON.stringify((await db.query('select * from core.audit_log')).rows)
+  for (const found of ['jordan.lee', '867-5309', '4111111111111111', 'sk-ant-api03']) assert.ok(!rows.includes(found), `${found} is not kept`)
+  const clean = await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Clean'))).json()
+  assert.deepEqual(clean.design.versions[0].dataFlags, [])
+  assert.deepEqual(scanForData([{ path: 'a.png', body: new TextEncoder().encode('x@acme.com'), type: 'image/png' }]), [], 'pictures are not read as text')
+})
+
+test('slice 4: a version is checked in the browser through a fresh expiring link and keeps the result; review asks for a confirmation while it has errors or was never checked', async () => {
+  const seen: string[] = []
+  let missing = ['img.hero']
+  const service: CheckService = async (url) => (seen.push(url), { snapshot: snapshot(missing), image: { type: 'image/jpeg', data: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) } })
+  const { db, owner, alex, sam, call } = await setup(undefined, service)
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Checked'))).json()).design
+  const versionId = design.versions[0].id
+  assert.equal(design.versions[0].check, null)
+
+  // Never checked: review needs a confirmation.
+  const unchecked = await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { status: 'in_review' })
+  assert.equal(unchecked.status, 409)
+  const body = await unchecked.json()
+  assert.equal(body.error.code, 'check_concern')
+  assert.match(body.error.message, /not been checked/)
+
+  assert.equal((await call(sam, 'POST', `/current-work/versions/${versionId}/check`)).status, 403, 'a viewer cannot run a check')
+  const checked = await call(alex, 'POST', `/current-work/versions/${versionId}/check`)
+  assert.equal(checked.status, 201)
+  const result = await checked.json()
+  assert.ok(result.errors > 0)
+  assert.ok(result.findings.some((f: any) => f.severity === 'error'))
+  assert.equal(seen.length, 1)
+  assert.match(seen[0], new RegExp(`^https://${PREVIEW.replace(/\./g, '\\.')}/p/[A-Za-z0-9_-]{43}/$`), 'opened on the preview host through a link')
+  const kept = (await (await call(sam, 'GET', `/current-work/designs/${design.id}`)).json()).versions[0].check
+  assert.deepEqual([kept.score, kept.errors, kept.warnings], [result.score, result.errors, result.warnings])
+
+  const withErrors = await (await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { status: 'in_review' })).json()
+  assert.equal(withErrors.error.code, 'check_concern')
+  assert.match(withErrors.error.message, /error/)
+  const sent = await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { status: 'in_review', confirmChecks: true })
+  assert.equal(sent.status, 200)
+  assert.equal((await sent.json()).status, 'in_review')
+  const changed = (await db.query(`select after from core.audit_log where entity = 'core.work_designs' and verb = 'changed'`)).rows
+  assert.deepEqual(changed.map((r: any) => r.after.reviewedDespite.errors), [result.errors], 'the audit records that it went to review with errors')
+
+  // A clean version goes to review without a question.
+  missing = []
+  const v2 = (await (await call(alex, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))).json()).design.versions[0]
+  const clean = await (await call(alex, 'POST', `/current-work/versions/${v2.id}/check`)).json()
+  assert.equal(clean.errors, 0)
+  await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { status: 'exploring' })
+  assert.equal((await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { status: 'in_review' })).status, 200)
+  const checkedAudit = (await db.query(`select after from core.audit_log where entity = 'core.work_designs' and verb = 'checked' order by created_at`)).rows
+  assert.deepEqual(checkedAudit.map((r: any) => r.after.version), [1, 2])
+
+  // Without the browser, checking says so.
+  const off = await setup()
+  await off.call(off.owner, 'PUT', '/timbre/preview', { enabled: true })
+  const d = (await (await off.call(off.owner, 'POST', '/current-work/designs', folder(PAGE, 'No browser'))).json()).design
+  assert.equal((await off.call(off.owner, 'POST', `/current-work/versions/${d.versions[0].id}/check`)).status, 503)
 })

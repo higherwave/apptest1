@@ -295,10 +295,17 @@ export const listWorkDesigns = (f: WorkFilter) => {
   const q = new URLSearchParams(Object.entries(f).filter(([, v]) => !!v) as [string, string][]).toString()
   return request<WorkDesignList>(`/current-work/designs${q ? `?${q}` : ''}`)
 }
-export type WorkDesignChange = { name?: string; status?: WorkStatus; tags?: string[]; takeOwnership?: true }
+export type WorkDesignChange = { name?: string; status?: WorkStatus; tags?: string[]; takeOwnership?: true; confirmChecks?: true }
 export const updateWorkDesign = (id: string, body: WorkDesignChange) => request<WorkDesign>(`/current-work/designs/${id}`, { method: 'PATCH', body })
 export const createWorkLink = (versionId: string, kind: 'permanent' | 'expiring') => request<WorkLink>(`/current-work/versions/${versionId}/links`, { method: 'POST', body: { kind } })
 export const downloadWorkVersion = (versionId: string) => download(`/current-work/versions/${versionId}/download`)
+export type WorkCheckResult = components['schemas']['WorkVersionCheckResult']
+export type WorkDataFlag = components['schemas']['WorkDataFlag']
+export const checkWorkVersion = (versionId: string) => request<WorkCheckResult>(`/current-work/versions/${versionId}/check`, { method: 'POST' })
+export type WorkPublishToken = components['schemas']['WorkPublishToken']
+export const listWorkPublishTokens = () => request<{ tokens: WorkPublishToken[] }>('/current-work/publish-tokens')
+export const createWorkPublishToken = (label: string | null) => request<WorkPublishToken & { token: string }>('/current-work/publish-tokens', { method: 'POST', body: { label } })
+export const revokeWorkPublishToken = (id: string) => request<void>(`/current-work/publish-tokens/${id}`, { method: 'DELETE' })
 export const checkTimbrePrototype = (id: string) => request<TimbreCheck>(`/timbre/prototypes/${id}/check`, { method: 'POST' })
 export const listTimbreChecks = (id: string) => request<{ checks: TimbreCheck[] }>(`/timbre/prototypes/${id}/checks`)
 /** A check's picture, fetched with the same sign-in as every other request (an img tag would send none in a tab that signs in with a token) and handed back as an address the page can show. */

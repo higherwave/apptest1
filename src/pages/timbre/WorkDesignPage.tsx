@@ -8,6 +8,8 @@ import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { TimbreNotFound } from './TimbreNotFound'
 import { pinNotice } from './workPin'
 import { WorkDetailsForm } from './WorkDetailsForm'
+import { CheckTag, DataFlagsNotice, VersionChecks } from './WorkChecks'
+import { checkLine } from './workCheckText'
 import { WORK_STATUS_LABEL, WORK_STATUS_TAG } from './workStatus'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
@@ -15,7 +17,8 @@ import styles from './CurrentWork.module.scss'
 // Current work, slice 2: one design and its versions. A version switcher, a side-by-side compare of two versions, each version's pinned design
 // system version with a warning when a newer one is released, in review or in the draft, the version history, and (owners and editors) a zip
 // download. A version is drawn from the preview host through its own expiring link, in a frame sandboxed without same-origin: the files are
-// other people's code and never run as the app. Slice 3 added the status, owner and tags, Change details, and the list it returns to.
+// other people's code and never run as the app. Slice 3 added the status, owner and tags, Change details, and the list it returns to. Slice 4
+// added the checks: the personal-data warning above the version, its score in the header, and the Checks section with its findings.
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 const label = (v: WorkVersion) => `Version ${v.number}`
@@ -112,6 +115,7 @@ export function WorkDesignPage() {
                 <span>Owner: {d.owner?.name ?? 'nobody'}</span>
                 {d.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}
                 <Tag type={shown.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{shown.harmonicVersion === null ? 'Not pinned' : `Design system version ${shown.harmonicVersion}`}</Tag>
+                <CheckTag version={shown} />
                 <span>{label(shown)} of {d.versions.length}</span>
                 <span>Uploaded {when(shown.createdAt)}{shown.uploadedBy ? ` by ${shown.uploadedBy}` : ''}</span>
               </div>
@@ -136,6 +140,7 @@ export function WorkDesignPage() {
                     <Tag type={side.v.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{side.v.harmonicVersion === null ? 'Not pinned' : `Design system version ${side.v.harmonicVersion}`}</Tag>
                   </div>
                   <PinLine design={d} version={side.v} />
+                  <DataFlagsNotice version={side.v} />
                   <VersionFrame design={d} version={side.v} />
                 </section>
               ))}
@@ -143,7 +148,9 @@ export function WorkDesignPage() {
           ) : (
             <>
               <PinLine design={d} version={shown} />
+              <DataFlagsNotice version={shown} />
               <VersionFrame design={d} version={shown} />
+              <VersionChecks version={shown} canEdit={canEdit} />
             </>
           )}
           <section className={styles.history} aria-labelledby="work-history">
@@ -155,6 +162,7 @@ export function WorkDesignPage() {
                     <TableHeader>Version</TableHeader>
                     <TableHeader>Uploaded</TableHeader>
                     <TableHeader>Design system</TableHeader>
+                    <TableHeader>Check</TableHeader>
                     <TableHeader>Note</TableHeader>
                     <TableHeader><span className="cds--visually-hidden">Actions</span></TableHeader>
                   </TableRow>
@@ -165,6 +173,7 @@ export function WorkDesignPage() {
                       <TableCell>{label(v)}{v.id === shown.id ? ' (shown)' : ''}</TableCell>
                       <TableCell>{when(v.createdAt)}{v.uploadedBy ? `, ${v.uploadedBy}` : ''}</TableCell>
                       <TableCell>{v.harmonicVersion === null ? 'Not pinned' : `Version ${v.harmonicVersion}`}</TableCell>
+                      <TableCell>{checkLine(v.check)}{v.dataFlags?.length ? '. May hold real data' : ''}</TableCell>
                       <TableCell>{v.note ?? ''}</TableCell>
                       <TableCell>
                         {v.id !== shown.id && <Button kind="ghost" size="sm" onClick={() => set({ v: String(v.number), compare: null })}>View<span className="cds--visually-hidden"> {label(v)}</span></Button>}

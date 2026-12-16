@@ -416,7 +416,7 @@ export type RuleRow = { id: string; name: string; template: string; params: Reco
 export type ExceptionRow = { id: string; rule: string; prototypeId: string; prototypeTitle: string; reason: string; expiresAt: string; active: boolean; createdByName: string | null }
 export type RuleInput = { name: string; template: string; params: unknown; severity: Severity; product: string | null; enabled?: boolean }
 
-const ruleShape = (r: Record<string, any>): RuleRow => ({ id: r.id, name: r.name, template: r.template, params: r.params ?? {}, severity: r.severity, product: r.product ?? null, enabled: !!r.enabled, createdAt: new Date(r.created_at).toISOString() })
+export const ruleShape = (r: Record<string, any>): RuleRow => ({ id: r.id, name: r.name, template: r.template, params: r.params ?? {}, severity: r.severity, product: r.product ?? null, enabled: !!r.enabled, createdAt: new Date(r.created_at).toISOString() })
 
 export async function listRules(db: Queryable, ctx: RequestContext): Promise<{ pack: string; rules: typeof CORE_RULES; templates: typeof TEMPLATES; custom: RuleRow[]; exceptions: ExceptionRow[] }> {
   const custom = (await db.query('select * from core.timbre_rules where workspace_id = $1 order by created_at, id', [ctx.workspaceId])).rows.map(ruleShape)

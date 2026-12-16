@@ -130,7 +130,9 @@ export const currentWorkDesignPatchSchema = z.object({
   status: z.enum(['exploring', 'in_review', 'set_aside']),
   tags: z.array(text(40).min(1)).max(12, 'Up to twelve tags.'),
   takeOwnership: z.literal(true),
+  confirmChecks: z.literal(true),
 }).partial()
+export const currentWorkPublishTokenSchema = z.object({ label: optionalText(80) })
 export const currentWorkLinkSchema = z.object({ kind: z.enum(['permanent', 'expiring']) })
 export const timbreMonitorExceptionSchema = z.object({ rule: text(80).min(1), reason: text(500).min(1, 'Say why the rule is set aside.'), expiresOn: text(10).min(1, 'Choose the date the exception ends.') })
 export const timbrePrototypeSchema = z.object({

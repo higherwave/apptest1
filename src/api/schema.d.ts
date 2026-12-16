@@ -2400,6 +2400,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-work/versions/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The rendered check of one version. Our browser opens it through a fresh expiring link and the core rules (and the owner's rules) score it against the design system version it is pinned to. Kept on the version; no picture is kept. Owners and editors, or a publish token. Audited. */
+        post: operations["checkWorkVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/publish-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own publish tokens that still work (never the token itself). Owners and editors. */
+        get: operations["listWorkPublishTokens"];
+        put?: never;
+        /** Makes a publish token for the caller, for the design-rules publish command. It can only upload and check versions, as the caller, while they may edit. The token is in this answer only. Up to five each. Audited. */
+        post: operations["createWorkPublishToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/publish-tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revokes one of the caller's own publish tokens. Audited. */
+        delete: operations["revokeWorkPublishToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-work/links/{id}": {
         parameters: {
             query?: never;
@@ -4710,6 +4762,10 @@ export interface components {
                 /** @description The released design system version this version was built on (its pin). */
                 harmonicVersion: number | null;
                 note: string | null;
+                /** @description The rendered check's result; null until checked. */
+                check: components["schemas"]["WorkVersionCheck"] | null;
+                /** @description What the personal-data scan found at upload (kind, file, count; never the text). Null for versions uploaded before the scan. */
+                dataFlags: components["schemas"]["WorkDataFlag"][] | null;
                 links: {
                     id: string;
                     /** @enum {string} */
@@ -4719,6 +4775,32 @@ export interface components {
                     createdAt: string;
                 }[];
             }[];
+        };
+        WorkVersionCheck: {
+            score: number;
+            errors: number;
+            warnings: number;
+            findings: components["schemas"]["TimbreFinding"][];
+            checkedAt: string;
+            checkedBy: string | null;
+        };
+        WorkVersionCheckResult: components["schemas"]["WorkVersionCheck"] & {
+            /** @description The design system version whose colors and type the page was held to. */
+            designSystemVersion: number | null;
+        };
+        WorkDataFlag: {
+            /** @enum {string} */
+            kind: "email" | "phone" | "card-number" | "secret";
+            path: string;
+            count: number;
+        };
+        WorkPublishToken: {
+            id: string;
+            /** @description The token's last four characters. */
+            hint: string;
+            label: string | null;
+            createdAt: string;
+            lastUsedAt: string | null;
         };
         WorkUploadResult: {
             design: components["schemas"]["WorkDesign"];
@@ -11809,6 +11891,11 @@ export interface operations {
                     tags?: string[];
                     /** @enum {boolean} */
                     takeOwnership?: true;
+                    /**
+                     * @description Send to review although the latest version has errors from its check or was never checked.
+                     * @enum {boolean}
+                     */
+                    confirmChecks?: true;
                 };
             };
         };
@@ -11825,6 +11912,8 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            /** @description check_concern: moving to review needs confirmChecks; the body also carries version and errors (null when never checked). */
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
@@ -11930,6 +12019,115 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    checkWorkVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkVersionCheckResult"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkPublishTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tokens. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tokens: components["schemas"]["WorkPublishToken"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createWorkPublishToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The token. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPublishToken"] & {
+                        token: string;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    revokeWorkPublishToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     revokeWorkLink: {

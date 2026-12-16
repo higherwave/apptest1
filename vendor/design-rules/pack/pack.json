@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Clean Carbon (Signal Flow)",
-  "version": "dev-371e531",
+  "version": "dev-ec51e6c",
   "id": "350ed0bab5586dd65116171a809c773c3f392087ad577bdfb5887ad8bcad6855",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "371e5311cd8d79493b4c6cae40de8807ae751e33"
+    "commit": "ec51e6c2cf0c2ef9a8cfa8b9540baefdbd921752"
   },
   "files": {
     "components.json": {

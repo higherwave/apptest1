@@ -4,7 +4,8 @@
 //   node scripts/clean-carbon-sync.mjs --out ../clean-carbon --check   exit 1 when the files there are not what the sources give
 //
 // Sources: the slot mappings and page patterns of the pinned pack (vendor/design-rules/pack) with their sample data (src/previews/fixtures.ts), the versions in package-lock.json, src/theme.scss, src/theme-dark.scss, src/_repoints.scss and src/tokens.scss (compiled here, and copied as written), the pinned Harmonic version
-// (harmonic/version.json and harmonic/theme-map.json) and the component list (vendor/design-rules/pack/components.json). The output holds no dates and no
+// (harmonic/version.json and harmonic/theme-map.json), the component list (vendor/design-rules/pack/components.json) and, for starter/, the pinned design rules
+// (vendor/design-rules, without its shadcn starter). The output holds no dates and no
 // commit ids, so running it twice with the same sources gives the same files and a repeat changes nothing.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -149,6 +150,7 @@ The Clean Carbon design system: Carbon's components with a restyled token layer.
 | \`reference-patterns/\` | ${referenceCount.length} worked examples with code. |
 | \`versions.json\` | The exact package versions (Carbon ${carbon}). |
 | \`examples/\` | A small example page. |
+| \`starter/\` | A Vite + React project on Clean Carbon to build a design in, check it and publish it to Harmonic's Current work (see its README). |
 
 ## Use
 
@@ -239,6 +241,261 @@ th, td { text-align: left; padding: var(--at-space-sm) var(--at-space-md); borde
 .button:hover { background: var(--at-primary-active); text-decoration: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 `,
+)
+
+// -- Starter (Current work, slice 4) ------------------------------------------------
+// starter/ is a small Vite + React project on Clean Carbon that a designer's Claude Code builds in and publishes from: the brief, the tokens and type
+// roles, the pinned design rules (the same pack the validator and the MCP server read) and the design-rules command with its publish step. It is
+// written here like everything else, so its versions, tokens and rules never drift from the app's.
+const S = 'starter'
+const pin = (name) => {
+  const v = versionOf(name)
+  if (!v) throw new Error(`clean-carbon-sync: ${name} is not in package-lock.json`)
+  return v
+}
+add(
+  `${S}/package.json`,
+  JSON.stringify(
+    {
+      name: 'clean-carbon-starter',
+      private: true,
+      version: '0.0.0',
+      type: 'module',
+      description: 'A page on Clean Carbon, checked against the design rules and published to Harmonic Current work.',
+      scripts: {
+        dev: 'vite',
+        build: 'vite build',
+        check: 'design-rules check',
+        'publish:design': 'design-rules check && vite build && node --env-file-if-exists=.env.local node_modules/@higherwave/design-rules-cli/bin.js publish dist',
+      },
+      dependencies: {
+        '@carbon/icons-react': pin('@carbon/icons-react'),
+        '@carbon/react': pin('@carbon/react'),
+        '@fontsource-variable/inter': pin('@fontsource-variable/inter'),
+        react: pin('react'),
+        'react-dom': pin('react-dom'),
+      },
+      devDependencies: {
+        '@higherwave/design-rules': 'file:vendor/design-rules/packages/rules',
+        '@higherwave/design-rules-cli': 'file:vendor/design-rules/packages/cli',
+        '@higherwave/design-rules-mcp': 'file:vendor/design-rules/packages/mcp',
+        '@modelcontextprotocol/server': pin('@modelcontextprotocol/server'),
+        '@types/react': pin('@types/react'),
+        '@types/react-dom': pin('@types/react-dom'),
+        '@vitejs/plugin-react': pin('@vitejs/plugin-react'),
+        sass: pin('sass'),
+        typescript: pin('typescript'),
+        vite: pin('vite'),
+        zod: pin('zod'),
+      },
+    },
+    null,
+    2,
+  ),
+)
+// The pinned rules: the packages and the pack, as the app vendors them (not the shadcn starter, which is another system).
+const vendorFiles = (dir) =>
+  readdirSync(join(root, dir)).sort().flatMap((name) => {
+    const rel = `${dir}/${name}`
+    if (rel === 'vendor/design-rules/starters') return []
+    return statSync(join(root, rel)).isDirectory() ? vendorFiles(rel) : [rel]
+  })
+for (const f of vendorFiles('vendor/design-rules')) add(`${S}/${f}`, read(f))
+add(
+  `${S}/design-rules.config.json`,
+  JSON.stringify(
+    {
+      note: 'Settings for the design-rules command and the design-rules MCP server: the pinned Clean Carbon pack, and the page source it checks. The token sources in src/scss are left out: they are where the values are written once.',
+      pack: 'vendor/design-rules/pack',
+      include: ['src'],
+      exclude: ['src/scss/theme.scss', 'src/scss/theme-dark.scss', 'src/scss/_repoints.scss', 'src/scss/tokens.scss'],
+      restricted: [],
+    },
+    null,
+    2,
+  ),
+)
+add(`${S}/.mcp.json`, JSON.stringify({ mcpServers: { 'design-rules': { command: 'npx', args: ['--no', 'design-rules-mcp'] } } }, null, 2))
+add(`${S}/src/scss/theme.scss`, read('src/theme.scss'))
+add(`${S}/src/scss/theme-dark.scss`, read('src/theme-dark.scss'))
+add(`${S}/src/scss/_repoints.scss`, read('src/_repoints.scss'))
+add(`${S}/src/scss/tokens.scss`, read('src/tokens.scss'))
+add(`${S}/DESIGN-BRIEF.md`, files['DESIGN-BRIEF.md'])
+add(
+  `${S}/vite.config.ts`,
+  `import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+// base './': every file is found relative to the page, so the built folder works wherever Harmonic serves it (each version has its own address).
+export default defineConfig({
+  base: './',
+  plugins: [react()],
+  build: { outDir: 'dist', emptyOutDir: true },
+})`,
+)
+add(
+  `${S}/tsconfig.json`,
+  JSON.stringify({ compilerOptions: { target: 'ES2022', lib: ['ES2022', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'bundler', jsx: 'react-jsx', strict: true, noEmit: true, skipLibCheck: true, types: ['vite/client'] }, include: ['src'] }, null, 2),
+)
+add(`${S}/.gitignore`, 'node_modules/\ndist/\n.env\n.env.local\n')
+add(
+  `${S}/.env.example`,
+  `# Copy to .env.local (never committed) and fill in. The publish token is your own: make it in Harmonic, Patterns and prototypes, Current work,
+# Publish from Claude Code. HARMONIC_URL is the address you sign in at.
+HARMONIC_URL=
+HARMONIC_PUBLISH_TOKEN=`,
+)
+add(
+  `${S}/index.html`,
+  `<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Approval chain</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>`,
+)
+add(
+  `${S}/src/main.tsx`,
+  `import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/inter/opsz.css' // Inter, served with the page (a published page cannot load fonts from elsewhere)
+import './styles.scss'
+import { App } from './App'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)`,
+)
+add(
+  `${S}/src/styles.scss`,
+  `// Carbon's components, then the Clean Carbon tokens (light, and dark under data-theme="dark"). Carbon's own web fonts are off: the page uses Inter,
+// which main.tsx loads with the page.
+@use '@carbon/react' with ($css--font-face: false);
+@use './scss/theme';
+@use './scss/theme-dark';
+
+body {
+  margin: 0;
+  background: var(--cds-background);
+  color: var(--cds-text-primary);
+}`,
+)
+add(
+  `${S}/src/App.module.scss`,
+  `@use './scss/tokens' as tokens;
+
+// Every size, color and type style is a token or a role: the design rules check this file too.
+.page { display: flex; flex-direction: column; gap: var(--at-space-lg); max-inline-size: 64rem; margin: 0 auto; padding: var(--at-space-xl) var(--at-space-lg); }
+.head { display: flex; flex-direction: column; gap: var(--at-space-xs); }
+.eyebrow { @include tokens.role('eyebrow-sm'); margin: 0; color: var(--at-muted); }
+.title { @include tokens.role('heading-1'); margin: 0; color: var(--at-ink); }
+.lede { @include tokens.role('reading-md'); margin: 0; color: var(--at-body); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--at-space-sm); }`,
+)
+add(
+  `${S}/src/App.tsx`,
+  `import { Button, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import styles from './App.module.scss'
+
+// A sample page to start from: replace it with the design. Sample content only (the made-up Anchor CX story), never real names or customers.
+const STEPS = [
+  { step: 'Design review', approver: 'Priya Natarajan', status: 'Approved' },
+  { step: 'Accessibility', approver: 'Marcus Bell', status: 'Waiting' },
+  { step: 'Legal', approver: 'Dana Okafor', status: 'Not started' },
+] as const
+const TAG = { Approved: 'green', Waiting: 'warm-gray', 'Not started': 'gray' } as const
+
+export function App() {
+  return (
+    <main className={styles.page}>
+      <header className={styles.head}>
+        <p className={styles.eyebrow}>Anchor CX</p>
+        <h1 className={styles.title}>Approval chain</h1>
+        <p className={styles.lede}>Who signs off the health score launch, and where each step stands.</p>
+      </header>
+      <TableContainer>
+        <Table size="md" aria-label="Approval steps">
+          <TableHead>
+            <TableRow>
+              <TableHeader>Step</TableHeader>
+              <TableHeader>Approver</TableHeader>
+              <TableHeader>Status</TableHeader>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {STEPS.map((s) => (
+              <TableRow key={s.step}>
+                <TableCell>{s.step}</TableCell>
+                <TableCell>{s.approver}</TableCell>
+                <TableCell><Tag type={TAG[s.status]} size="sm">{s.status}</Tag></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <div className={styles.actions}>
+        <Button kind="primary">Send for approval</Button>
+        <Button kind="tertiary">Save as draft</Button>
+      </div>
+    </main>
+  )
+}`,
+)
+add(`${S}/src/vite-env.d.ts`, `/// <reference types="vite/client" />\ndeclare module '*.module.scss' {\n  const classes: Record<string, string>\n  export default classes\n}`)
+add(
+  `${S}/CLAUDE.md`,
+  `# Building a design on Clean Carbon
+
+This project turns a design (from Claude Design or a description) into a page on Clean Carbon, checks it, and publishes it to Harmonic's Current work,
+where the team reviews it. Read \`DESIGN-BRIEF.md\` first; every rule there is checked.
+
+## How to work
+
+1. \`npm install\` once.
+2. Before building a page, ask the \`design-rules\` MCP server (\`.mcp.json\`): \`list_page_patterns\` and \`get_page_pattern\` for a whole page,
+   \`list_slots\` and \`get_slot\` for the larger blocks, \`search_patterns\` for worked examples. Build from what they give: Carbon components only,
+   tokens (\`var(--at-*)\`) and type roles (\`@include tokens.role('name')\` from \`src/scss/tokens.scss\`) only. Say what has no slot.
+3. Replace \`src/App.tsx\` and \`src/App.module.scss\` with the design. Sample content only: made-up names, companies and numbers.
+4. \`validate_page\` on each file, then \`npm run check\`, until both pass. \`npm run dev\` to look at it.
+5. Publish: \`npm run publish:design -- --name "<design name>" --note "<what it is>"\`. For the next version of the same design:
+   \`npm run publish:design -- --design <id> --note "<what changed>"\` (the id is printed after the first publish, and is in the design's address).
+   It needs \`HARMONIC_URL\` and \`HARMONIC_PUBLISH_TOKEN\` in \`.env.local\` (see \`.env.example\`); the token is the designer's own.
+6. Report what the publish printed: the address, any personal-data warning (fix it with sample content and publish again), and the check's
+   findings. Fix the errors before anyone moves the design to review.
+
+## Never
+
+- Never write a hex value, an rgb value, a pixel size (other than 0 and 1px), a font name, an inline style or a raw HTML control.
+- Never put real customer data, names, emails, phone numbers or keys in a page.
+- Never edit \`vendor/design-rules\` or \`src/scss\`: they are written from the design system's sources.
+- Never commit \`.env.local\` or print the publish token.`,
+)
+add(
+  `${S}/README.md`,
+  `# Clean Carbon starter
+
+A page on Clean Carbon (Carbon ${carbon} with the Clean Carbon tokens), checked against the design rules and published to Harmonic's Current work.
+Written by a script from the design system's sources: do not edit it here; copy the folder and work in the copy.
+
+\`\`\`sh
+cp -r starter ~/my-design && cd ~/my-design
+npm install
+cp .env.example .env.local   # then fill in HARMONIC_URL and your own HARMONIC_PUBLISH_TOKEN
+npm run dev                  # look at it
+npm run check                # the design rules
+npm run publish:design -- --name "Approval chain" --note "First pass"
+\`\`\`
+
+\`publish:design\` checks the source, builds the page into \`dist\` and publishes it as you. Harmonic scans it for real data and checks the page in its
+browser; both warn and never block. The output prints the design's address in Harmonic. \`CLAUDE.md\` is the same workflow for Claude Code.`,
 )
 
 // -- Write or check ---------------------------------------------------------------

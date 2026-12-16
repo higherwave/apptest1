@@ -7,12 +7,14 @@ import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { PatternsHeader } from './DesignSystemHeader'
 import { TimbreNotFound } from './TimbreNotFound'
 import { WORK_STATUS_LABEL, WORK_STATUS_TAG, WORK_STATUSES } from './workStatus'
+import { PublishDialog } from './WorkPublish'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
 // Current work, slice 3 (the Current work tab of Patterns and prototypes): every design in progress, newest upload first. Search covers names,
 // owners, tags and version notes; status, owner and tag narrow the list. Set-aside designs stay out of the working list until asked for. The
-// filters live in the address, so a filtered view can be shared or reloaded. Designs arrive from Claude Code (the publish command is slice 4).
+// filters live in the address, so a filtered view can be shared or reloaded. Designs arrive from Claude Code through the design-rules publish
+// command; owners and editors make their own publish token here (slice 4).
 
 const KEYS = ['q', 'status', 'owner', 'tag'] as const
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
@@ -24,6 +26,7 @@ export function WorkListPage() {
   const [params, setParams] = useSearchParams()
   // The search box keeps its own text: the address follows each key, and a box driven only by the address can drop letters typed in between.
   const [text, setText] = useState(params.get('q') ?? '')
+  const [publishing, setPublishing] = useState(false)
   const filter: WorkFilter = Object.fromEntries(KEYS.map((k) => [k, params.get(k) ?? undefined]))
   const list = useWorkDesigns(filter, on)
   const set = (k: (typeof KEYS)[number], v: string) => {
@@ -37,11 +40,15 @@ export function WorkListPage() {
   const data = list.data
   const facets = data?.facets
   const filtered = KEYS.some((k) => params.get(k))
+  const canEdit = access === 'owner' || access === 'edit'
   const showingAside = params.get('status') === 'set_aside' || params.get('status') === 'all'
   return (
     <div className={base.page}>
       <PatternsHeader />
-      <p className={base.intro}>Designs in progress, from the first exploration to the version the team settles on. Open one to switch between its versions, compare two side by side, or download it.</p>
+      <div className={styles.listIntro}>
+        <p className={base.intro}>Designs in progress, from the first exploration to the version the team settles on. Open one to switch between its versions, compare two side by side, or download it.</p>
+        {canEdit && <Button kind="tertiary" size="md" data-testid="work-publish-open" onClick={() => setPublishing(true)}>Publish from Claude Code</Button>}
+      </div>
       <div className={styles.listFilters}>
         <Search id="work-q" labelText="Search Current work" placeholder="Search names, owners, tags and notes" size="md" value={text} onChange={(e) => { setText(e.target.value); set('q', e.target.value) }} data-testid="work-q" />
         <Select id="work-status" labelText="Status" size="md" value={params.get('status') ?? ''} onChange={(e) => set('status', e.target.value)} data-testid="work-status">
@@ -63,7 +70,7 @@ export function WorkListPage() {
       {!data && !list.isError && <SkeletonRegion label="Loading Current work"><SkeletonList cards={0} rows={4} /></SkeletonRegion>}
       {data && data.designs.length === 0 && (
         <p className={base.empty} data-testid="work-empty">
-          {filtered ? 'No design matches these filters.' : 'Nothing in progress yet. Designs appear here when they are uploaded from Claude Code.'}
+          {filtered ? 'No design matches these filters.' : 'Nothing in progress yet. Designs appear here when Claude Code publishes them with the design-rules publish command.'}
         </p>
       )}
       {data && data.designs.length > 0 && (
@@ -104,6 +111,7 @@ export function WorkListPage() {
           </Button>
         </div>
       )}
+      {publishing && <PublishDialog onClose={() => setPublishing(false)} />}
     </div>
   )
 }

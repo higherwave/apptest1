@@ -322,7 +322,7 @@ Harmonic drift monitoring, slice 4: the weekly run. An owner switches on "Every 
 
 **The launch record as a PDF (slice 8, `server/launch-export.ts`, `server/pdf.ts`).** **Download PDF** in the launch summary (`GET /launches/{id}/export.pdf`) gives a snapshot a stakeholder outside Signal Flow can read: where the launch stands (and what holds it back or is awaited), each step's answer with its reason, who gave it and when, its links and earlier answers, the final decision's open items, then the brief, the launch notes and the requirements, with the time it was made. `launchRecordHtml` is a pure function that builds a complete page (inline styles, nothing fetched, every piece of user text escaped, a link that is not http(s) shown as text); `makePdf` draws it with the same headless Chromium as the thumbnails (`@sparticuz/chromium` on Vercel, `CHROME_PATH` elsewhere), with JavaScript off and every request refused, one render at a time. Available to anyone who can see the launch except an external reviewer (403); `PDF_EXPORT=false` switches it off (503); a browser that will not start is a 502 `pdf_failed`. Tests stand in for the browser with a `pdf` option on `createApp`; the e2e draws a real one. Not yet: the PPTX of the storyboard and brief, and Confluence.
 
-## Harmonic Current work (slices 1 to 3, off on the live site)
+## Harmonic Current work (slices 1 to 4)
 
 Designers upload a built static page (the folder Claude Code makes), get numbered versions, and open a version through a link on a separate
 preview host. Server only so far: `server/current-work.ts` (uploads, versions, links), `current-work-store.ts` (the file-store interface: memory
@@ -359,9 +359,25 @@ permanent links and revoke them (audited).
   `current-work-serve.ts`, `-store.ts` and `-links.ts` (the link lookup, kept apart so nothing else of the app is bundled) into one function.
   It reads the database as the role `sf_preview` (migration 0111: only the link columns of `core.work_links`), whose login
   `node db/preview-role.mjs --yes` makes, run by a person. Steps: `preview-host/README.md`.
-- **Before it can be switched on live:** the preview host project and its settings, then `CURRENT_WORK_STORE=blob` and
-  `CURRENT_WORK_PREVIEW_URL` on the app, and the preview host's origin added to `frame-src` in `vercel.json` (the app's policy blocks the
-  frames until then).
+- **Live since 2026-12-16:** the preview host project `apptest1-previews` with its settings, `CURRENT_WORK_STORE=blob` and
+  `CURRENT_WORK_PREVIEW_URL` on the app, and the preview host's origin in `frame-src` in `vercel.json`. Sign in at the fixed sign-in address
+  (`BETTER_AUTH_URL`) to try it; the raw Vercel address cannot complete sign-in.
+- **Validation before review (slice 4):** `server/current-work-publish.ts`, `current-work-scan.ts`, migration 0112.
+  - *Publish tokens:* each owner or editor makes their own (`/current-work/publish-tokens`, up to five, hash only, audited), from the list page's
+    Publish from Claude Code dialog (`WorkPublish.tsx`). With `Bearer hcw_...` the upload, read and check routes run as that person through
+    `contextForUser` (`orPublish` in `app.ts`), so a person who can no longer edit is refused; every other route refuses the token (401).
+  - *The command:* `design-rules publish <folder> --name ... | --design <id>` in the design-rules CLI (upstream, `packages/cli/src/harmonic.ts`),
+    with `HARMONIC_URL` and `HARMONIC_PUBLISH_TOKEN`. It uploads, then asks for the check, and prints warnings and findings; it exits 0 once the
+    version is up (warn, never block).
+  - *Data scan:* every upload's text files, for email addresses (not RFC 2606 sample domains), phone numbers (not the 555 exchange), card numbers
+    (Luhn), and keys and secrets. Kind, file and count are kept on the version (`data_flags`); the matched text never is.
+  - *Rendered check:* `POST /current-work/versions/{id}/check` opens the version through a fresh expiring link in the same browser seam as
+    prototypes and scores it against the design system version it is pinned to. Kept on the version (no picture). The design page shows the
+    score, the findings and the scan's warning (`WorkChecks.tsx`).
+  - *Review:* moving a design to In review while its latest version has errors, or was never checked, answers 409 `check_concern` unless the
+    request carries `confirmChecks: true`; Change details asks once more, and the audit row records `reviewedDespite`.
+  - *Starter:* `starter/` in the Clean Carbon repository, written by `scripts/clean-carbon-sync.mjs`: a Vite + React project on Clean Carbon with
+    the pinned rules, `.mcp.json`, a CLAUDE.md for Claude Code, and `npm run publish:design` (check, build, publish).
 
 ## Shared approvals (slice A1)
 

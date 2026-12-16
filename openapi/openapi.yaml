@@ -3191,6 +3191,7 @@ paths:
                 status: { $ref: '#/components/schemas/WorkDesignStatus' }
                 tags: { type: array, maxItems: 12, items: { type: string, maxLength: 40 } }
                 takeOwnership: { type: boolean, enum: [true] }
+                confirmChecks: { type: boolean, enum: [true], description: Send to review although the latest version has errors from its check or was never checked. }
       responses:
         '200':
           description: The design.
@@ -3200,6 +3201,7 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error', description: 'check_concern: moving to review needs confirmChecks; the body also carries version and errors (null when never checked).' }
         '422': { $ref: '#/components/responses/Error' }
   /current-work/designs/{id}/versions:
     post:
@@ -3277,6 +3279,80 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/check:
+    post:
+      operationId: checkWorkVersion
+      summary: The rendered check of one version. Our browser opens it through a fresh expiring link and the core rules (and the owner's rules) score it against the design system version it is pinned to. Kept on the version; no picture is kept. Owners and editors, or a publish token. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '201':
+          description: The result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkVersionCheckResult' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /current-work/publish-tokens:
+    get:
+      operationId: listWorkPublishTokens
+      summary: The caller's own publish tokens that still work (never the token itself). Owners and editors.
+      responses:
+        '200':
+          description: The tokens.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tokens]
+                properties:
+                  tokens: { type: array, items: { $ref: '#/components/schemas/WorkPublishToken' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createWorkPublishToken
+      summary: Makes a publish token for the caller, for the design-rules publish command. It can only upload and check versions, as the caller, while they may edit. The token is in this answer only. Up to five each. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: { type: [string, 'null'], maxLength: 80 }
+      responses:
+        '201':
+          description: The token.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/WorkPublishToken' }
+                  - type: object
+                    required: [token]
+                    properties:
+                      token: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /current-work/publish-tokens/{id}:
+    delete:
+      operationId: revokeWorkPublishToken
+      summary: Revokes one of the caller's own publish tokens. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /current-work/links/{id}:
     delete:
       operationId: revokeWorkLink
@@ -6280,7 +6356,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links]
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags]
             properties:
               id: { type: string }
               number: { type: integer }
@@ -6299,6 +6375,11 @@ components:
               createdAt: { type: string }
               harmonicVersion: { type: [integer, 'null'], description: The released design system version this version was built on (its pin). }
               note: { type: [string, 'null'] }
+              check: { oneOf: [{ $ref: '#/components/schemas/WorkVersionCheck' }, { type: 'null' }], description: The rendered check's result; null until checked. }
+              dataFlags:
+                type: [array, 'null']
+                description: What the personal-data scan found at upload (kind, file, count; never the text). Null for versions uploaded before the scan.
+                items: { $ref: '#/components/schemas/WorkDataFlag' }
               links:
                 type: array
                 items:
@@ -6310,6 +6391,39 @@ components:
                     expiresAt: { type: [string, 'null'] }
                     revokedAt: { type: [string, 'null'] }
                     createdAt: { type: string }
+    WorkVersionCheck:
+      type: object
+      required: [score, errors, warnings, findings, checkedAt, checkedBy]
+      properties:
+        score: { type: integer }
+        errors: { type: integer }
+        warnings: { type: integer }
+        findings: { type: array, items: { $ref: '#/components/schemas/TimbreFinding' } }
+        checkedAt: { type: string }
+        checkedBy: { type: [string, 'null'] }
+    WorkVersionCheckResult:
+      allOf:
+        - { $ref: '#/components/schemas/WorkVersionCheck' }
+        - type: object
+          required: [designSystemVersion]
+          properties:
+            designSystemVersion: { type: [integer, 'null'], description: The design system version whose colors and type the page was held to. }
+    WorkDataFlag:
+      type: object
+      required: [kind, path, count]
+      properties:
+        kind: { type: string, enum: [email, phone, card-number, secret] }
+        path: { type: string }
+        count: { type: integer }
+    WorkPublishToken:
+      type: object
+      required: [id, hint, label, createdAt, lastUsedAt]
+      properties:
+        id: { type: string }
+        hint: { type: string, description: The token's last four characters. }
+        label: { type: [string, 'null'] }
+        createdAt: { type: string }
+        lastUsedAt: { type: [string, 'null'] }
     WorkUploadResult:
       type: object
       required: [design, skipped]

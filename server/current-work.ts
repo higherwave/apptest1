@@ -14,6 +14,8 @@ import { storeKey, typeOf, type FileStore } from './current-work-store.js'
 import { zip } from './current-work-zip.js'
 import { draftOverrides, latestVersion, same } from './timbre.js'
 import { openProposalId } from './timbre-approval.js'
+import { scanForData, type DataFlag } from './current-work-scan.js'
+import type { Finding } from './timbre-rules.js'
 
 // A Vercel function takes at most 4.5 MB in one request; a design's own files are far smaller when it points at its design system's bundle
 // (the plan's sizing). Larger uploads go straight to the store from the browser once the Blob store exists.
@@ -22,7 +24,7 @@ export const MAX_FILES = 500
 export const LINK_HOURS = 1
 
 export class CurrentWorkRefused extends Error {
-  constructor(message: string, public code: string, public field?: string) {
+  constructor(message: string, public code: string, public field?: string, public status: 409 | 422 = 422, public extra?: Record<string, unknown>) {
     super(message)
   }
 }
@@ -96,28 +98,29 @@ const audit = (tx: Queryable, ctx: RequestContext, entity: string, id: string, v
   insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity, entity_id: id, verb, after }])
 
 /** Writes the files first, then records the version; if recording fails, the files are removed again, so the store never keeps an unlisted version. */
-async function storeVersion(db: Db, store: FileStore, ctx: RequestContext, upload: Upload, record: (tx: Queryable, versionId: string, files: unknown[], bytes: number) => Promise<void>) {
+async function storeVersion(db: Db, store: FileStore, ctx: RequestContext, upload: Upload, record: (tx: Queryable, versionId: string, files: unknown[], bytes: number, flags: string) => Promise<void>) {
   const versionId = randomUUID()
+  const flags = JSON.stringify(scanForData(upload.files))
   const listed = upload.files.map((f) => ({ path: f.path, bytes: f.body.byteLength, type: f.type }))
   const bytes = listed.reduce((n, f) => n + f.bytes, 0)
   try {
     for (const f of upload.files) await store.put(storeKey(ctx.workspaceId, versionId, f.path), f.body, f.type)
-    await db.transaction((tx) => record(tx, versionId, listed, bytes))
+    await db.transaction((tx) => record(tx, versionId, listed, bytes, flags))
   } catch (err) {
     await store.deletePrefix(`${ctx.workspaceId}/${versionId}`).catch(() => undefined)
     throw err
   }
-  return versionId
+  return { versionId, flags: JSON.parse(flags) as DataFlag[] }
 }
 
 export async function createDesign(db: Db, store: FileStore, ctx: RequestContext, name: string, upload: Upload): Promise<DesignDetail> {
   const designId = randomUUID()
-  await storeVersion(db, store, ctx, upload, async (tx, versionId, files, bytes) => {
+  await storeVersion(db, store, ctx, upload, async (tx, versionId, files, bytes, flags) => {
     const pin = await pinFor(tx, ctx, upload.pin)
     await tx.query('insert into core.work_designs (id, workspace_id, name, created_by, owner_id) values ($1, $2, $3, $4, $4)', [designId, ctx.workspaceId, name, ctx.userId])
     await tx.query(
-      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by, harmonic_version, note) values ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9)',
-      [versionId, ctx.workspaceId, designId, JSON.stringify(files), files.length, bytes, ctx.userId, pin, upload.note],
+      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by, harmonic_version, note, data_flags) values ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9, $10::jsonb)',
+      [versionId, ctx.workspaceId, designId, JSON.stringify(files), files.length, bytes, ctx.userId, pin, upload.note, flags],
     )
     await audit(tx, ctx, 'core.work_designs', designId, 'uploaded', { name, version: 1, files: files.length, bytes, harmonicVersion: pin })
   })
@@ -126,14 +129,14 @@ export async function createDesign(db: Db, store: FileStore, ctx: RequestContext
 
 export async function addVersion(db: Db, store: FileStore, ctx: RequestContext, designId: string, upload: Upload): Promise<DesignDetail> {
   if (!(await db.query('select 1 from core.work_designs where workspace_id = $1 and id = $2', [ctx.workspaceId, designId])).rows[0]) throw new CurrentWorkNotFound()
-  await storeVersion(db, store, ctx, upload, async (tx, versionId, files, bytes) => {
+  await storeVersion(db, store, ctx, upload, async (tx, versionId, files, bytes, flags) => {
     // The design row is locked so two uploads at once cannot take the same number.
     await tx.query('select id from core.work_designs where workspace_id = $1 and id = $2 for update', [ctx.workspaceId, designId])
     const n = (await tx.query('select coalesce(max(number), 0)::int + 1 as n from core.work_versions where design_id = $1', [designId])).rows[0].n as number
     const pin = await pinFor(tx, ctx, upload.pin)
     await tx.query(
-      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by, harmonic_version, note) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
-      [versionId, ctx.workspaceId, designId, n, JSON.stringify(files), files.length, bytes, ctx.userId, pin, upload.note],
+      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by, harmonic_version, note, data_flags) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)',
+      [versionId, ctx.workspaceId, designId, n, JSON.stringify(files), files.length, bytes, ctx.userId, pin, upload.note, flags],
     )
     await tx.query('update core.work_designs set updated_at = now() where id = $1', [designId])
     await audit(tx, ctx, 'core.work_designs', designId, 'uploaded', { version: n, files: files.length, bytes, harmonicVersion: pin })
@@ -142,7 +145,14 @@ export async function addVersion(db: Db, store: FileStore, ctx: RequestContext, 
 }
 
 export type LinkSummary = { id: string; kind: 'permanent' | 'expiring'; expiresAt: string | null; revokedAt: string | null; createdAt: string }
-export type VersionSummary = { id: string; number: number; fileCount: number; totalBytes: number; files: { path: string; bytes: number; type: string }[]; uploadedBy: string | null; createdAt: string; harmonicVersion: number | null; note: string | null; links: LinkSummary[] }
+/** The rendered check's result on a version (current-work-publish.ts), or null before it is checked. */
+export type VersionCheckSummary = { score: number; errors: number; warnings: number; findings: Finding[]; checkedAt: string; checkedBy: string | null }
+export type VersionSummary = {
+  id: string; number: number; fileCount: number; totalBytes: number; files: { path: string; bytes: number; type: string }[]; uploadedBy: string | null; createdAt: string; harmonicVersion: number | null; note: string | null; links: LinkSummary[]
+  check: VersionCheckSummary | null
+  /** What the personal-data scan found (kind, file, count); null for a version uploaded before the scan existed. */
+  dataFlags: DataFlag[] | null
+}
 // Slice 3: a design's status (David, 2026-12-15). Set aside keeps it out of the default list; nothing is deleted (only the workspace owner deletes, slice 8).
 export const DESIGN_STATUSES = ['exploring', 'in_review', 'set_aside'] as const
 export type DesignStatus = (typeof DESIGN_STATUSES)[number]
@@ -226,7 +236,8 @@ function summary(r: Record<string, any>): DesignSummary {
   }
 }
 
-export type DesignChange = { name?: string; status?: DesignStatus; tags?: string[]; takeOwnership?: boolean }
+/** confirmChecks: the person has seen that the latest version has errors, or was never checked, and sends it to review anyway. */
+export type DesignChange = { name?: string; status?: DesignStatus; tags?: string[]; takeOwnership?: boolean; confirmChecks?: boolean }
 
 /** Owners and editors change a design's name, status and tags, or take it over (a design left by someone who has gone). Audited. */
 export async function updateDesign(db: Db, ctx: RequestContext, id: string, change: DesignChange): Promise<DesignDetail> {
@@ -239,13 +250,29 @@ export async function updateDesign(db: Db, ctx: RequestContext, id: string, chan
   if (change.takeOwnership) set('owner_id', ctx.userId)
   if (sets.length) {
     await db.transaction(async (tx) => {
+      // Into review: a version with errors, or one never checked, goes only once the person has confirmed it (David, 2026-12-16: warn, never block).
+      const prior = (await tx.query('select status from core.work_designs where workspace_id = $1 and id = $2 for update', [ctx.workspaceId, id])).rows[0]
+      if (!prior) throw new CurrentWorkNotFound()
+      const concern = change.status === 'in_review' && prior.status !== 'in_review' ? await reviewConcern(tx, ctx.workspaceId, id) : null
+      if (concern && !change.confirmChecks) {
+        const msg = concern.errors === null ? `Version ${concern.version} has not been checked yet.` : `Version ${concern.version} has ${concern.errors} ${concern.errors === 1 ? 'error' : 'errors'} from its check.`
+        throw new CurrentWorkRefused(`${msg} Confirm to send it to review anyway.`, 'check_concern', 'status', 409, concern)
+      }
       const r = await tx.query(`update core.work_designs set ${sets.join(', ')}, updated_at = now() where workspace_id = $1 and id = $2 returning id`, params)
       if (!r.rows[0]) throw new CurrentWorkNotFound()
-      const fields = Object.keys(change).filter((k) => change[k as keyof DesignChange] !== undefined && change[k as keyof DesignChange] !== false)
-      await audit(tx, ctx, 'core.work_designs', id, 'changed', { fields, ...(change.status ? { status: change.status } : {}) })
+      const fields = Object.keys(change).filter((k) => k !== 'confirmChecks' && change[k as keyof DesignChange] !== undefined && change[k as keyof DesignChange] !== false)
+      await audit(tx, ctx, 'core.work_designs', id, 'changed', { fields, ...(change.status ? { status: change.status } : {}), ...(concern ? { reviewedDespite: concern } : {}) })
     })
   }
   return getDesign(db, ctx, id)
+}
+
+/** Why moving a design to In review needs a confirmation, or null when it does not: its latest version has errors, or was never checked. */
+export async function reviewConcern(db: Queryable, workspaceId: string, designId: string): Promise<{ version: number; errors: number | null } | null> {
+  const v = (await db.query('select number, check_errors, checked_at from core.work_versions where workspace_id = $1 and design_id = $2 order by number desc limit 1', [workspaceId, designId])).rows[0]
+  if (!v) return null
+  if (!v.checked_at) return { version: v.number, errors: null }
+  return v.check_errors > 0 ? { version: v.number, errors: v.check_errors } : null
 }
 
 export async function getDesign(db: Queryable, ctx: RequestContext, id: string): Promise<DesignDetail> {
@@ -257,13 +284,22 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
     )
   ).rows[0]
   if (!d) throw new CurrentWorkNotFound()
-  const versions = (await db.query('select v.*, u.display_name from core.work_versions v left join core.users u on u.id = v.uploaded_by where v.design_id = $1 order by v.number desc', [id])).rows
+  const versions = (
+    await db.query(
+      'select v.*, u.display_name, c.display_name as checker_name from core.work_versions v left join core.users u on u.id = v.uploaded_by left join core.users c on c.id = v.checked_by where v.design_id = $1 order by v.number desc',
+      [id],
+    )
+  ).rows
   const links = (await db.query('select id, version_id, kind, expires_at, revoked_at, created_at from core.work_links where workspace_id = $1 and version_id = any($2::uuid[]) order by created_at desc', [ctx.workspaceId, versions.map((v) => v.id)])).rows
   return {
     id: d.id, name: d.name, status: d.status, tags: d.tags ?? [], owner: person(d.owner_id, d.owner_name), createdBy: d.display_name ?? null, createdAt: iso(d.created_at)!, designSystem: await designSystemState(db, ctx.workspaceId),
     versions: versions.map((v) => ({
       id: v.id, number: v.number, fileCount: v.file_count, totalBytes: Number(v.total_bytes), files: typeof v.files === 'string' ? JSON.parse(v.files) : v.files, uploadedBy: v.display_name ?? null, createdAt: iso(v.created_at)!,
       harmonicVersion: v.harmonic_version ?? null, note: v.note ?? null,
+      check: v.checked_at
+        ? { score: v.check_score, errors: v.check_errors, warnings: v.check_warnings, findings: (typeof v.check_findings === 'string' ? JSON.parse(v.check_findings) : v.check_findings) ?? [], checkedAt: iso(v.checked_at)!, checkedBy: v.checker_name ?? null }
+        : null,
+      dataFlags: v.data_flags == null ? null : typeof v.data_flags === 'string' ? JSON.parse(v.data_flags) : v.data_flags,
       // Expiring links are short-lived and made on every open; only the permanent ones are worth listing.
       links: links.filter((l) => l.version_id === v.id && l.kind === 'permanent').map((l) => ({ id: l.id, kind: l.kind, expiresAt: iso(l.expires_at), revokedAt: iso(l.revoked_at), createdAt: iso(l.created_at)! })),
     })),

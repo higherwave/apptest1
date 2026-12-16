@@ -36,7 +36,7 @@ import {
 } from './approvals.js'
 import { runApprovalMessages, sendApprovalMessages } from './approval-messages.js'
 import { askToRelease, askToRestore, currentApproval, followDraft, versionApprovals } from './timbre-approval.js'
-import { requestContext, type RequestContext } from './context.js'
+import { contextForUser, requestContext, type RequestContext } from './context.js'
 import { getMailer, type Mailer } from './mailer.js'
 import { startThread } from './launch-slack.js'
 import { handleCommand, handleInteraction } from './slack-interact.js'
@@ -53,7 +53,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, currentWorkDesignPatchSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, currentWorkDesignPatchSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -87,6 +87,7 @@ import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
 import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
+import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, publishHolder, revokePublishToken, touchPublishToken } from './current-work-publish.js'
 import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
 import { storeFor, type FileStore } from './current-work-store.js'
 import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
@@ -1729,7 +1730,7 @@ export function createApp(options: AppOptions = {}) {
       return await run()
     } catch (err) {
       if (err instanceof CurrentWorkNotFound) throw new ApiError(404, 'not_found', 'Not found.')
-      if (err instanceof CurrentWorkRefused) throw new ApiError(422, err.code, err.message, err.field)
+      if (err instanceof CurrentWorkRefused) throw new ApiError(err.status, err.code, err.message, err.field, err.extra)
       throw err
     }
   }
@@ -1745,13 +1746,57 @@ export function createApp(options: AppOptions = {}) {
       throw new ApiError(422, 'invalid_upload', 'Send the folder as a multipart form, one field per file named file:<path>.', 'files')
     }
   }
-  app.get('/current-work/designs', withReadContext, async (c) => {
+  // The design-rules publish command (slice 4) calls these with a person's own publish token instead of a session. The token stands for that
+  // person exactly (contextForUser: their role and teams now), so every rule below applies unchanged; a token whose person may no longer
+  // edit is refused by the routes' own edit check. Any other request goes through the ordinary sign-in.
+  const publishIdentity: MiddlewareHandler = async (c, next) => {
+    const holder = await publishHolder(platformDb(), c.req.header('authorization'))
+    const ctx = holder && (await contextForUser(platformDb(), holder.workspaceId, holder.userId))
+    if (!holder || !ctx) throw new ApiError(401, 'invalid_token', 'That publish token is not valid. Make a new one in Harmonic, under Current work.')
+    c.set('ctx', ctx)
+    await scope.run(ctx.workspaceId, () => touchPublishToken(getDb(), holder))
+    return next()
+  }
+  const orPublish = (session: MiddlewareHandler): MiddlewareHandler => {
+    const viaToken = inTeams(publishIdentity)
+    return (c, next) => (isPublishToken(c.req.header('authorization')) ? viaToken(c, next) : session(c, next))
+  }
+  const workEdit = orPublish(withContext)
+  const workRead = orPublish(withReadContext)
+  app.get('/current-work/publish-tokens', withContext, async (c) => {
+    await workOnly(c, 'edit')
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ tokens: await listPublishTokens(getDb(), c.get('ctx')) })
+  })
+  app.post('/current-work/publish-tokens', withContext, limited('current-work-token', 10), async (c) => {
+    await workOnly(c, 'edit')
+    const input = parseBody(currentWorkPublishTokenSchema, await readJson(c))
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await workErrors(() => createPublishToken(getDb(), c.get('ctx'), input.label ?? null)), 201)
+  })
+  app.delete('/current-work/publish-tokens/:id', withContext, async (c) => {
+    await workOnly(c, 'edit')
+    await workErrors(() => revokePublishToken(getDb(), c.get('ctx'), workId(c)))
+    return c.body(null, 204)
+  })
+  // The rendered check of one version: our browser opens it through a fresh expiring link and the core rules score it. Kept on the version.
+  app.post('/current-work/versions/:id/check', workEdit, limited('current-work-check', 10), async (c) => {
+    await workOnly(c, 'edit')
+    if (!timbreCheck || env.DESIGN_CAPTURE === 'false') throw new ApiError(503, 'capture_unavailable', 'Checking a page is switched off on this deployment.')
+    try {
+      return c.json(await workErrors(() => checkVersion(getDb(), c.get('ctx'), workId(c), timbreCheck, env.CURRENT_WORK_PREVIEW_URL!)), 201)
+    } catch (err) {
+      if (err instanceof CaptureError) throw new ApiError(422, 'check_failed', err.message)
+      throw err
+    }
+  })
+  app.get('/current-work/designs', workRead, async (c) => {
     await workOnly(c)
     c.header('Cache-Control', 'private, no-store')
     const q = (k: string) => c.req.query(k) || undefined
     return c.json(await listDesigns(getDb(), c.get('ctx'), { q: q('q'), status: q('status'), owner: q('owner'), tag: q('tag') }))
   })
-  app.post('/current-work/designs', withContext, limited('current-work-upload', 20), async (c) => {
+  app.post('/current-work/designs', workEdit, limited('current-work-upload', 20), async (c) => {
     const store = await workOnly(c, 'edit')
     const form = await workForm(c)
     const name = String(form.get('name') ?? '').trim()
@@ -1759,7 +1804,7 @@ export function createApp(options: AppOptions = {}) {
     const upload = await workErrors(() => readUpload(form))
     return c.json({ design: await workErrors(() => createDesign(getDb(), store, c.get('ctx'), name, upload)), skipped: upload.skipped }, 201)
   })
-  app.get('/current-work/designs/:id', withReadContext, async (c) => {
+  app.get('/current-work/designs/:id', workRead, async (c) => {
     await workOnly(c)
     c.header('Cache-Control', 'private, no-store')
     return c.json(await workErrors(() => getWorkDesign(getDb(), c.get('ctx'), workId(c))))
@@ -1769,7 +1814,7 @@ export function createApp(options: AppOptions = {}) {
     const input = parseBody(currentWorkDesignPatchSchema, await readJson(c))
     return c.json(await workErrors(() => updateWorkDesign(getDb(), c.get('ctx'), workId(c), input)))
   })
-  app.post('/current-work/designs/:id/versions', withContext, limited('current-work-upload', 20), async (c) => {
+  app.post('/current-work/designs/:id/versions', workEdit, limited('current-work-upload', 20), async (c) => {
     const store = await workOnly(c, 'edit')
     const id = workId(c)
     const upload = await workErrors(async () => readUpload(await workForm(c)))
