@@ -14,7 +14,8 @@ export const INBOX_LIMIT = 30
 export type InboxItem = { id: string; kind: string; title: string; detail: string | null; path: string; at: string; read: boolean }
 
 const LAUNCH_KINDS = ['launch.requested', 'launch.answered', 'launch.decided', 'launch.ready_for_signoff', 'launch.reopened', 'launch.escalated', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'launch.reviewer_away', 'launch.storyboard', 'launch.requirements_locked', 'launch.requirements_reopened']
-export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest', 'timbre.monitor_report', ...APPROVAL_MESSAGE_KINDS]
+export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest', 'timbre.monitor_report', 'work.version_added', 'work.status_changed', ...APPROVAL_MESSAGE_KINDS]
+const WORK_STATUS: Record<string, string> = { exploring: 'Exploring', in_review: 'In review', set_aside: 'Set aside' }
 
 type Row = { id: string; kind: string; payload: Record<string, any>; created_at: string | Date; read_at: string | Date | null; launch_name: string | null }
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -61,6 +62,18 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
       const n = (key: string) => Number(payload[key] ?? 0)
       const bits = [n('slipped') && `${n('slipped')} slipped`, n('improved') && `${n('improved')} improved`, n('rulesChanged') && `${n('rulesChanged')} lower after a change of rules`, n('unreachable') && `${n('unreachable')} could not be opened`, `${plural(n('findings'), 'finding', 'findings')} open`].filter(Boolean)
       return { title: `Weekly page check: ${plural(n('total'), 'page', 'pages')}`, detail: bits.join(', '), path: '/timbre/monitoring' }
+    }
+    // Current work (slice 5): someone else changed a design the person owns.
+    case 'work.version_added':
+    case 'work.status_changed': {
+      const design = typeof payload.name === 'string' ? payload.name : 'A design'
+      const by = typeof payload.by === 'string' ? payload.by : 'Someone'
+      const path = typeof payload.designId === 'string' && /^[0-9a-f-]{36}$/i.test(payload.designId) ? `/timbre/work/${payload.designId}` : '/timbre/work'
+      if (kind === 'work.version_added') {
+        const n = Number(payload.version)
+        return { title: `${design}: ${n ? `version ${n}` : 'a new version'} published`, detail: `By ${by}`, path: n ? `${path}?v=${n}` : path }
+      }
+      return { title: `${design}: moved to ${WORK_STATUS[payload.status as string] ?? 'a new status'}`, detail: `By ${by}`, path }
     }
     // Shared approvals (slice A3b): the payload carries the kind of item, its title and where to answer.
     case 'approval.requested':

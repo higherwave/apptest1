@@ -126,6 +126,7 @@ export function WorkDesignPage() {
                   ? <Button kind="tertiary" size="md" data-testid="work-compare-stop" onClick={() => set({ compare: null })}>Stop comparing</Button>
                   : <Button kind="tertiary" size="md" data-testid="work-compare" onClick={startCompare}>Compare versions</Button>)}
                 {canEdit && <Button kind="tertiary" size="md" renderIcon={Download} disabled={downloading} data-testid="work-download" onClick={() => download(shown)}>{downloading ? 'Preparing…' : 'Download'}</Button>}
+                {shown.slackThread && <Button kind="ghost" size="md" renderIcon={Launch} href={shown.slackThread} target="_blank" rel="noreferrer" data-testid="work-slack-thread">Comments in Slack</Button>}
                 <OpenButton version={shown} />
               </div>
             </div>

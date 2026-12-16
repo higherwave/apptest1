@@ -295,7 +295,7 @@ export const listWorkDesigns = (f: WorkFilter) => {
   const q = new URLSearchParams(Object.entries(f).filter(([, v]) => !!v) as [string, string][]).toString()
   return request<WorkDesignList>(`/current-work/designs${q ? `?${q}` : ''}`)
 }
-export type WorkDesignChange = { name?: string; status?: WorkStatus; tags?: string[]; takeOwnership?: true; confirmChecks?: true }
+export type WorkDesignChange = { name?: string; status?: WorkStatus; tags?: string[]; takeOwnership?: true; confirmChecks?: true; slackChannel?: string | null }
 export const updateWorkDesign = (id: string, body: WorkDesignChange) => request<WorkDesign>(`/current-work/designs/${id}`, { method: 'PATCH', body })
 export const createWorkLink = (versionId: string, kind: 'permanent' | 'expiring') => request<WorkLink>(`/current-work/versions/${versionId}/links`, { method: 'POST', body: { kind } })
 export const downloadWorkVersion = (versionId: string) => download(`/current-work/versions/${versionId}/download`)

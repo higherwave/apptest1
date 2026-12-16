@@ -20,7 +20,7 @@ import { esc, first, plural, receivesAlerts } from './pulse-alerts.js'
 import { listTopics, topPriorities } from './pulse.js'
 import { T } from '../shared/terms.mjs'
 
-export type SectionKey = 'waiting' | 'launches' | 'customers' | 'todo' | 'releases' | 'topics' | 'openWork' | 'design' | 'pages'
+export type SectionKey = 'waiting' | 'launches' | 'customers' | 'todo' | 'releases' | 'topics' | 'openWork' | 'design' | 'work' | 'pages'
 export type MyItem = { id: string; title: string; detail: string | null; path: string; at: string | null; state: string | null }
 export type MySection = { key: SectionKey; title: string; summary: string; items: MyItem[] }
 export type MyNotifications = { week: string | null; from: string; to: string; sections: MySection[] }
@@ -34,9 +34,10 @@ export const SECTION_TITLES: Record<SectionKey, string> = {
   topics: 'Customer topics',
   openWork: 'Your open work',
   design: 'Design system',
+  work: 'Your designs',
   pages: 'Live pages',
 }
-const ORDER: SectionKey[] = ['waiting', 'launches', 'customers', 'todo', 'releases', 'topics', 'openWork', 'design', 'pages']
+const ORDER: SectionKey[] = ['waiting', 'launches', 'customers', 'todo', 'releases', 'topics', 'openWork', 'design', 'work', 'pages']
 
 /** Which section a stored message belongs in. Kinds not listed are asks (shown through Waiting on you) or are not part of the week. */
 export const SECTION_OF: Record<string, SectionKey> = {
@@ -51,6 +52,8 @@ export const SECTION_OF: Record<string, SectionKey> = {
   'pulse.alert': 'topics',
   'approval.decided': 'design',
   'timbre.monitor_report': 'pages',
+  'work.version_added': 'work',
+  'work.status_changed': 'work',
 }
 
 const DAY = 86_400_000
@@ -208,6 +211,7 @@ export function summaryOf(s: Pick<MySection, 'key' | 'items'>): string {
     case 'releases': return plural(n, 'update', 'updates')
     case 'openWork': return `${plural(n, 'project has', 'projects have')} a step still to do`
     case 'design': return plural(n, 'version decided', 'versions decided')
+    case 'work': return plural(n, 'update', 'updates')
     case 'pages': return plural(n, 'weekly check', 'weekly checks')
     default: return plural(n, 'item', 'items')
   }

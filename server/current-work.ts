@@ -16,6 +16,7 @@ import { draftOverrides, latestVersion, same } from './timbre.js'
 import { openProposalId } from './timbre-approval.js'
 import { scanForData, type DataFlag } from './current-work-scan.js'
 import type { Finding } from './timbre-rules.js'
+import { tellOwner, WORK_STATUS_CHANGED, WORK_VERSION_ADDED } from './current-work-slack.js'
 
 // A Vercel function takes at most 4.5 MB in one request; a design's own files are far smaller when it points at its design system's bundle
 // (the plan's sizing). Larger uploads go straight to the store from the browser once the Blob store exists.
@@ -140,6 +141,7 @@ export async function addVersion(db: Db, store: FileStore, ctx: RequestContext, 
     )
     await tx.query('update core.work_designs set updated_at = now() where id = $1', [designId])
     await audit(tx, ctx, 'core.work_designs', designId, 'uploaded', { version: n, files: files.length, bytes, harmonicVersion: pin })
+    await tellOwner(tx, { workspaceId: ctx.workspaceId, actorId: ctx.userId, actorName: ctx.displayName ?? null, designId, kind: WORK_VERSION_ADDED, key: `work:version:${versionId}`, payload: { version: n } })
   })
   return getDesign(db, ctx, designId)
 }
@@ -152,6 +154,8 @@ export type VersionSummary = {
   check: VersionCheckSummary | null
   /** What the personal-data scan found (kind, file, count); null for a version uploaded before the scan existed. */
   dataFlags: DataFlag[] | null
+  /** The version's post in its design's Slack channel (slice 5), where people comment on it; null when it was not posted. */
+  slackThread: string | null
 }
 // Slice 3: a design's status (David, 2026-12-15). Set aside keeps it out of the default list; nothing is deleted (only the workspace owner deletes, slice 8).
 export const DESIGN_STATUSES = ['exploring', 'in_review', 'set_aside'] as const
@@ -169,7 +173,11 @@ export type DesignList = { designs: DesignSummary[]; facets: { statuses: DesignS
  * an open approval would release (null when none is open), and whether the draft has changes not yet asked for.
  */
 export type DesignSystemState = { released: number | null; inReview: number | null; draftChanged: boolean }
-export type DesignDetail = { id: string; name: string; status: DesignStatus; tags: string[]; owner: Person | null; createdBy: string | null; createdAt: string; designSystem: DesignSystemState; versions: VersionSummary[] }
+export type DesignDetail = {
+  id: string; name: string; status: DesignStatus; tags: string[]; owner: Person | null; createdBy: string | null; createdAt: string; designSystem: DesignSystemState; versions: VersionSummary[]
+  /** Where the design's conversation is (slice 5): the channel name, and whether the workspace has Slack connected (filled in by the API). */
+  slack: { channel: string | null; connected: boolean }
+}
 
 export async function designSystemState(db: Queryable, workspaceId: string): Promise<DesignSystemState> {
   const latest = await latestVersion(db, workspaceId)
@@ -237,7 +245,7 @@ function summary(r: Record<string, any>): DesignSummary {
 }
 
 /** confirmChecks: the person has seen that the latest version has errors, or was never checked, and sends it to review anyway. */
-export type DesignChange = { name?: string; status?: DesignStatus; tags?: string[]; takeOwnership?: boolean; confirmChecks?: boolean }
+export type DesignChange = { name?: string; status?: DesignStatus; tags?: string[]; takeOwnership?: boolean; confirmChecks?: boolean; slackChannel?: string | null }
 
 /** Owners and editors change a design's name, status and tags, or take it over (a design left by someone who has gone). Audited. */
 export async function updateDesign(db: Db, ctx: RequestContext, id: string, change: DesignChange): Promise<DesignDetail> {
@@ -248,6 +256,7 @@ export async function updateDesign(db: Db, ctx: RequestContext, id: string, chan
   if (change.status !== undefined) set('status', change.status)
   if (change.tags !== undefined) set('tags', [...new Set(change.tags)])
   if (change.takeOwnership) set('owner_id', ctx.userId)
+  if (change.slackChannel !== undefined) set('slack_channel', change.slackChannel)
   if (sets.length) {
     await db.transaction(async (tx) => {
       // Into review: a version with errors, or one never checked, goes only once the person has confirmed it (David, 2026-12-16: warn, never block).
@@ -261,7 +270,12 @@ export async function updateDesign(db: Db, ctx: RequestContext, id: string, chan
       const r = await tx.query(`update core.work_designs set ${sets.join(', ')}, updated_at = now() where workspace_id = $1 and id = $2 returning id`, params)
       if (!r.rows[0]) throw new CurrentWorkNotFound()
       const fields = Object.keys(change).filter((k) => k !== 'confirmChecks' && change[k as keyof DesignChange] !== undefined && change[k as keyof DesignChange] !== false)
-      await audit(tx, ctx, 'core.work_designs', id, 'changed', { fields, ...(change.status ? { status: change.status } : {}), ...(concern ? { reviewedDespite: concern } : {}) })
+      await audit(tx, ctx, 'core.work_designs', id, 'changed', {
+        fields, ...(change.status ? { status: change.status } : {}), ...(change.slackChannel !== undefined ? { slackChannel: change.slackChannel } : {}), ...(concern ? { reviewedDespite: concern } : {}),
+      })
+      if (change.status && change.status !== prior.status) {
+        await tellOwner(tx, { workspaceId: ctx.workspaceId, actorId: ctx.userId, actorName: ctx.displayName ?? null, designId: id, kind: WORK_STATUS_CHANGED, key: `work:status:${id}:${randomUUID()}`, payload: { status: change.status } })
+      }
     })
   }
   return getDesign(db, ctx, id)
@@ -278,7 +292,7 @@ export async function reviewConcern(db: Queryable, workspaceId: string, designId
 export async function getDesign(db: Queryable, ctx: RequestContext, id: string): Promise<DesignDetail> {
   const d = (
     await db.query(
-      `select d.id, d.name, d.status, d.tags, d.owner_id, coalesce(o.display_name, o.email) as owner_name, d.created_at, u.display_name
+      `select d.id, d.name, d.status, d.tags, d.owner_id, coalesce(o.display_name, o.email) as owner_name, d.created_at, u.display_name, d.slack_channel
          from core.work_designs d left join core.users u on u.id = d.created_by left join core.users o on o.id = d.owner_id where d.workspace_id = $1 and d.id = $2`,
       [ctx.workspaceId, id],
     )
@@ -291,8 +305,11 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
     )
   ).rows
   const links = (await db.query('select id, version_id, kind, expires_at, revoked_at, created_at from core.work_links where workspace_id = $1 and version_id = any($2::uuid[]) order by created_at desc', [ctx.workspaceId, versions.map((v) => v.id)])).rows
+  const threads = new Map<string, string>()
+  for (const p of (await db.query(`select version_id, permalink from core.work_slack_posts where workspace_id = $1 and design_id = $2 and kind = 'version' and status = 'sent' and permalink is not null`, [ctx.workspaceId, id])).rows) threads.set(p.version_id, p.permalink)
   return {
     id: d.id, name: d.name, status: d.status, tags: d.tags ?? [], owner: person(d.owner_id, d.owner_name), createdBy: d.display_name ?? null, createdAt: iso(d.created_at)!, designSystem: await designSystemState(db, ctx.workspaceId),
+    slack: { channel: d.slack_channel ?? null, connected: false },
     versions: versions.map((v) => ({
       id: v.id, number: v.number, fileCount: v.file_count, totalBytes: Number(v.total_bytes), files: typeof v.files === 'string' ? JSON.parse(v.files) : v.files, uploadedBy: v.display_name ?? null, createdAt: iso(v.created_at)!,
       harmonicVersion: v.harmonic_version ?? null, note: v.note ?? null,
@@ -300,6 +317,7 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
         ? { score: v.check_score, errors: v.check_errors, warnings: v.check_warnings, findings: (typeof v.check_findings === 'string' ? JSON.parse(v.check_findings) : v.check_findings) ?? [], checkedAt: iso(v.checked_at)!, checkedBy: v.checker_name ?? null }
         : null,
       dataFlags: v.data_flags == null ? null : typeof v.data_flags === 'string' ? JSON.parse(v.data_flags) : v.data_flags,
+      slackThread: threads.get(v.id) ?? null,
       // Expiring links are short-lived and made on every open; only the permanent ones are worth listing.
       links: links.filter((l) => l.version_id === v.id && l.kind === 'permanent').map((l) => ({ id: l.id, kind: l.kind, expiresAt: iso(l.expires_at), revokedAt: iso(l.revoked_at), createdAt: iso(l.created_at)! })),
     })),

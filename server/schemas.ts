@@ -131,6 +131,7 @@ export const currentWorkDesignPatchSchema = z.object({
   tags: z.array(text(40).min(1)).max(12, 'Up to twelve tags.'),
   takeOwnership: z.literal(true),
   confirmChecks: z.literal(true),
+  slackChannel: z.union([text(81), z.null()]),
 }).partial()
 export const currentWorkPublishTokenSchema = z.object({ label: optionalText(80) })
 export const currentWorkLinkSchema = z.object({ kind: z.enum(['permanent', 'expiring']) })

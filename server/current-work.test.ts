@@ -10,6 +10,9 @@ import { filePath, MAX_UPLOAD_BYTES } from './current-work.js'
 import { scanForData } from './current-work-scan.js'
 import type { Snapshot } from './timbre-rules.js'
 import type { CheckService } from './timbre.js'
+import { SlackError, type SlackClient } from './slack.js'
+import { describe as describeNotice } from './inbox.js'
+import { checkWords } from './current-work-slack.js'
 
 declare global {
   interface Response {
@@ -27,10 +30,10 @@ function folder(files: Record<string, string | Uint8Array>, name?: string) {
 }
 const PAGE = { 'index.html': '<link rel="stylesheet" href="./css/app.css"><h1>Approval chain</h1>', 'css/app.css': 'h1{color:var(--at-ink)}', '.DS_Store': 'x' }
 
-async function setup(env: Record<string, string> = { CURRENT_WORK_PREVIEW_URL: `https://${PREVIEW}` }, timbreCheck?: CheckService) {
+async function setup(env: Record<string, string> = { CURRENT_WORK_PREVIEW_URL: `https://${PREVIEW}` }, timbreCheck?: CheckService, slack?: SlackClient) {
   const { db } = await createDemoDatabase()
   const store = new MemoryStore()
-  const as = (who?: string) => createApp({ env: { DEV_TOKEN: 's3cret', ...env, ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => db, currentWorkStore: store, timbreCheck: timbreCheck ?? null })
+  const as = (who?: string) => createApp({ env: { DEV_TOKEN: 's3cret', ...env, ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => db, currentWorkStore: store, timbreCheck: timbreCheck ?? null, ...(slack ? { slack } : {}) })
   const owner = as()
   const call = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) =>
     app.request(`/api/v1${path}`, {
@@ -489,4 +492,144 @@ test('slice 4: a version is checked in the browser through a fresh expiring link
   await off.call(off.owner, 'PUT', '/timbre/preview', { enabled: true })
   const d = (await (await off.call(off.owner, 'POST', '/current-work/designs', folder(PAGE, 'No browser'))).json()).design
   assert.equal((await off.call(off.owner, 'POST', `/current-work/versions/${d.versions[0].id}/check`)).status, 503)
+})
+
+// ---- Slice 5: a design's Slack channel, a post per version, and notices for the design's owner ----
+
+type Posted = { channel: string; text: string; threadTs?: string; blocks?: any; ts: string }
+function recordingSlack(opts: { live?: boolean } = {}) {
+  const posts: Posted[] = []
+  const updates: { channel: string; ts: string; text: string }[] = []
+  const state = { failNext: 0, n: 0 }
+  const slack: SlackClient = {
+    live: opts.live ?? true,
+    async channelId(name) { return `C_${name}` },
+    async findChannel(name) {
+      if (name === 'no-such-channel') throw new SlackError('channel_not_found')
+      return `C_${name}`
+    },
+    async post(channel, text, threadTs, blocks) {
+      if (state.failNext > 0) { state.failNext--; throw new SlackError('ratelimited') }
+      const ts = `1700000000.${String(++state.n).padStart(6, '0')}`
+      posts.push({ channel, text, threadTs, blocks, ts })
+      return { channel, ts }
+    },
+    async updateMessage(channel, ts, text) { updates.push({ channel, ts, text }) },
+    async openView() {},
+    async respond() {},
+    async history() { return [] },
+    async permalink(channel, ts) { return `https://example-workspace.slack.test/archives/${channel}/p${ts.replace('.', '')}` },
+  }
+  return { slack, posts, updates, state }
+}
+
+test('slice 5: the design channel gets a card per version, a re-check edits it in place, review replies in its thread, and a failed post never fails the action', async () => {
+  const rec = recordingSlack()
+  const service: CheckService = async () => ({ snapshot: snapshot([]), image: { type: 'image/jpeg', data: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) } })
+  const { db, owner, alex, sam, call } = await setup({ CURRENT_WORK_PREVIEW_URL: `https://${PREVIEW}`, BETTER_AUTH_URL: 'https://app.example.test' }, service, rec.slack)
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const form = folder(PAGE, 'Approval chain <b>')
+  form.append('note', 'First pass <!channel>')
+  const design = (await (await call(alex, 'POST', '/current-work/designs', form)).json()).design
+  assert.deepEqual(design.slack, { channel: null, connected: true })
+  assert.equal(rec.posts.length, 0, 'no channel, no posts')
+
+  // Only owners and editors set it; a name Slack cannot see is refused; setting it posts the latest version.
+  assert.equal((await call(sam, 'PATCH', `/current-work/designs/${design.id}`, { slackChannel: 'design-reviews' })).status, 403)
+  const missing = await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { slackChannel: '#no-such-channel' })
+  assert.equal(missing.status, 422)
+  assert.equal((await missing.json()).error.code, 'channel_not_found')
+  assert.equal((await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { slackChannel: 'not a channel!' })).status, 422)
+  const set = await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { slackChannel: '#Design-Reviews' })
+  assert.equal(set.status, 200)
+  const withChannel = await set.json()
+  assert.deepEqual(withChannel.slack, { channel: 'design-reviews', connected: true })
+  assert.equal(rec.posts.length, 1)
+  const card = rec.posts[0]
+  assert.equal(card.channel, 'C_design-reviews')
+  assert.equal(card.threadTs, undefined)
+  assert.match(card.text, /Approval chain &lt;b&gt;, version 1: Not checked yet · published by /, 'user text is escaped')
+  assert.ok(!card.text.includes('<!channel>'))
+  assert.equal(card.blocks[1].elements[0].url, `https://app.example.test/timbre/work/${design.id}?v=1`, 'the button opens the app, never a preview link')
+  assert.ok(!JSON.stringify(card.blocks).includes(PREVIEW))
+  assert.equal(withChannel.versions[0].slackThread, `https://example-workspace.slack.test/archives/C_design-reviews/p1700000000000001`)
+  // Saving the same channel again posts nothing new.
+  await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { slackChannel: 'design-reviews' })
+  assert.equal(rec.posts.length, 1)
+
+  // A re-check edits the card in place.
+  await call(alex, 'POST', `/current-work/versions/${design.versions[0].id}/check`)
+  assert.equal(rec.posts.length, 1)
+  assert.equal(rec.updates.length, 1)
+  assert.equal(rec.updates[0].ts, card.ts)
+  assert.match(rec.updates[0].text, /Check score \d+/)
+
+  // A new version is a new card; a failed post does not fail the upload and is tried again by the next re-check.
+  rec.state.failNext = 1
+  const up = await call(owner, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))
+  assert.equal(up.status, 201)
+  const v2 = (await up.json()).design.versions[0]
+  assert.equal(v2.slackThread, null)
+  assert.equal((await db.query(`select status from core.work_slack_posts where version_id = $1`, [v2.id])).rows[0].status, 'failed')
+  await call(alex, 'POST', `/current-work/versions/${v2.id}/check`)
+  assert.equal(rec.posts.length, 2)
+  assert.match(rec.posts[1].text, /version 2: Check score/)
+
+  // To review: one reply in the latest version's thread, once per version.
+  assert.equal((await call(owner, 'PATCH', `/current-work/designs/${design.id}`, { status: 'in_review' })).status, 200)
+  assert.equal(rec.posts.length, 3)
+  assert.equal(rec.posts[2].threadTs, rec.posts[1].ts)
+  assert.match(rec.posts[2].text, /Version 2 is in review/)
+  await call(owner, 'PATCH', `/current-work/designs/${design.id}`, { status: 'exploring' })
+  await call(owner, 'PATCH', `/current-work/designs/${design.id}`, { status: 'in_review' })
+  assert.equal(rec.posts.length, 3, 'the same version goes to review once in Slack')
+
+  // Removing the channel stops new posts.
+  await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { slackChannel: null })
+  await call(alex, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))
+  await call(owner, 'PATCH', `/current-work/designs/${design.id}`, { status: 'exploring' })
+  await call(owner, 'PATCH', `/current-work/designs/${design.id}`, { status: 'in_review', confirmChecks: true })
+  assert.equal(rec.posts.length, 3, 'no channel: no card and no reply')
+  const audit = (await db.query(`select after from core.audit_log where entity = 'core.work_designs' and verb = 'changed' and after ? 'slackChannel' order by created_at`)).rows
+  assert.deepEqual(audit.map((r: any) => r.after.slackChannel), ['design-reviews', 'design-reviews', null])
+})
+
+test('slice 5: without a Slack connection a channel can still be set; nothing is posted and the page says Slack is not connected', async () => {
+  const rec = recordingSlack({ live: false })
+  const { owner, alex, call } = await setup(undefined, undefined, rec.slack)
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Offline'))).json()).design
+  const set = await (await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { slackChannel: 'design-reviews', status: 'in_review', confirmChecks: true })).json()
+  assert.deepEqual(set.slack, { channel: 'design-reviews', connected: false })
+  assert.equal(rec.posts.length, 0)
+})
+
+test('slice 5: the owner hears, in the bell and the weekly page, when someone else publishes a version or changes the status; not for their own changes', async () => {
+  const { db, owner, alex, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()).design
+  await call(alex, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))
+  await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { status: 'set_aside' })
+  const told = async () => (await db.query(`select n.kind, n.payload, n.status, u.email from core.notifications n join core.users u on u.id = n.recipient_id where n.kind like 'work.%' order by n.created_at`)).rows
+  assert.deepEqual(await told(), [], 'the owner is not told about their own changes')
+
+  await call(owner, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))
+  await call(owner, 'PATCH', `/current-work/designs/${design.id}`, { status: 'exploring' })
+  const rows = await told()
+  assert.deepEqual(rows.map((r: any) => [r.kind, r.status, r.email.split('@')[0]]), [['work.version_added', 'digest', 'alex'], ['work.status_changed', 'digest', 'alex']])
+  assert.deepEqual(describeNotice('work.version_added', rows[0].payload, null), { title: 'Approval chain: version 3 published', detail: `By ${rows[0].payload.by}`, path: `/timbre/work/${design.id}?v=3` })
+  assert.equal(describeNotice('work.status_changed', rows[1].payload, null).title, 'Approval chain: moved to Exploring')
+
+  const bell = await (await call(alex, 'GET', '/notifications')).json()
+  assert.ok(JSON.stringify(bell).includes('Approval chain: version 3 published'), 'in the bell')
+  const week = await (await call(alex, 'GET', '/notifications/weekly')).json()
+  const section = week.sections.find((s: any) => s.key === 'work')
+  assert.equal(section?.title, 'Your designs')
+  assert.equal(section?.items.length, 2)
+})
+
+test('slice 5: the check in words', () => {
+  assert.equal(checkWords({ checked: false, score: null, errors: null, warnings: null }), 'Not checked yet')
+  assert.equal(checkWords({ checked: true, score: 100, errors: 0, warnings: 0 }), 'Check score 100, no errors')
+  assert.equal(checkWords({ checked: true, score: 79, errors: 1, warnings: 2 }), 'Check score 79, 1 error and 2 warnings')
 })

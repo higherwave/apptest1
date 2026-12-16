@@ -322,7 +322,7 @@ Harmonic drift monitoring, slice 4: the weekly run. An owner switches on "Every 
 
 **The launch record as a PDF (slice 8, `server/launch-export.ts`, `server/pdf.ts`).** **Download PDF** in the launch summary (`GET /launches/{id}/export.pdf`) gives a snapshot a stakeholder outside Signal Flow can read: where the launch stands (and what holds it back or is awaited), each step's answer with its reason, who gave it and when, its links and earlier answers, the final decision's open items, then the brief, the launch notes and the requirements, with the time it was made. `launchRecordHtml` is a pure function that builds a complete page (inline styles, nothing fetched, every piece of user text escaped, a link that is not http(s) shown as text); `makePdf` draws it with the same headless Chromium as the thumbnails (`@sparticuz/chromium` on Vercel, `CHROME_PATH` elsewhere), with JavaScript off and every request refused, one render at a time. Available to anyone who can see the launch except an external reviewer (403); `PDF_EXPORT=false` switches it off (503); a browser that will not start is a 502 `pdf_failed`. Tests stand in for the browser with a `pdf` option on `createApp`; the e2e draws a real one. Not yet: the PPTX of the storyboard and brief, and Confluence.
 
-## Harmonic Current work (slices 1 to 4)
+## Harmonic Current work (slices 1 to 5)
 
 Designers upload a built static page (the folder Claude Code makes), get numbered versions, and open a version through a link on a separate
 preview host. Server only so far: `server/current-work.ts` (uploads, versions, links), `current-work-store.ts` (the file-store interface: memory
@@ -378,6 +378,16 @@ permanent links and revoke them (audited).
     request carries `confirmChecks: true`; Change details asks once more, and the audit row records `reviewedDespite`.
   - *Starter:* `starter/` in the Clean Carbon repository, written by `scripts/clean-carbon-sync.mjs`: a Vite + React project on Clean Carbon with
     the pinned rules, `.mcp.json`, a CLAUDE.md for Claude Code, and `npm run publish:design` (check, build, publish).
+- **Slack and notices (slice 5):** `server/current-work-slack.ts`, migration 0113 (David's decisions 2026-12-16).
+  - *Channel:* any Slack channel, set on the design in Change details (`slackChannel` on `PATCH /current-work/designs/{id}`), because
+    forward-looking designs have no release or launch yet. It is looked up before it is saved (422 `channel_not_found`; a private channel needs
+    the app invited). No channel, or no Slack connection for the workspace: nothing is posted, updates show in the app only.
+  - *Posts:* one card per published version (name, version, check score, who, the note, a button to the design page; never a preview link),
+    posted once (`core.work_slack_posts`). A re-check edits the card in place; moving to review is one reply in the latest version's thread,
+    once per version; setting a channel posts the latest version. The version page links to its thread ("Comments in Slack"). A failed post
+    never fails the upload, the check or the change; the next re-check tries it again.
+  - *Notices:* the design's owner gets `work.version_added` and `work.status_changed` (awareness: bell at once, "Your designs" in the Monday
+    email) when someone else publishes a version or changes the status; never for their own changes.
 
 ## Shared approvals (slice A1)
 

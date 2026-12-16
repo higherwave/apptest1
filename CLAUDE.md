@@ -115,7 +115,9 @@ workspace: live it runs as the role `sf_preview` (migration 0111), which may rea
 more. The preview host's deployment (`preview-host/`) bundles only `current-work-serve.ts`, `-store.ts` and `-links.ts`: keep their imports
 to those three and their packages, or the bundle pulls in the app. A publish token (`hcw_`, slice 4) stands for one person through `contextForUser` and is
 accepted only by the routes wrapped in `orPublish` (upload, read designs, check a version): never widen that list to anything that changes
-access, makes links or tokens, or reads outside Current work. The personal-data scan keeps kinds, files and counts only, never the matched text.
+access, makes links or tokens, or reads outside Current work. The personal-data scan keeps kinds, files and counts only, never the matched text. A design's Slack posts (slice 5, `server/current-work-slack.ts`) follow Launch's
+rules: each once by dedupe key, a failed post never fails the action, user text through `slackText`, nothing read back; the button opens the app, and
+a preview link (a token) is never posted to Slack.
 
 ## Vocabulary
 

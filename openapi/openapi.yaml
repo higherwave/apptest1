@@ -3177,7 +3177,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateWorkDesign
-      summary: Changes a design's name, status or tags, or makes the caller its owner. Names only what changes. Owners and editors. Audited.
+      summary: Changes a design's name, status, tags or Slack channel, or makes the caller its owner. Names only what changes. Owners and editors. Audited. Setting a channel posts the latest version there; moving to review replies in its thread.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -3192,6 +3192,7 @@ paths:
                 tags: { type: array, maxItems: 12, items: { type: string, maxLength: 40 } }
                 takeOwnership: { type: boolean, enum: [true] }
                 confirmChecks: { type: boolean, enum: [true], description: Send to review although the latest version has errors from its check or was never checked. }
+                slackChannel: { type: [string, 'null'], maxLength: 81, description: 'The channel for the design''s conversation (a leading # is dropped); null or empty for none.' }
       responses:
         '200':
           description: The design.
@@ -3202,7 +3203,8 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error', description: 'check_concern: moving to review needs confirmChecks; the body also carries version and errors (null when never checked).' }
-        '422': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error', description: 'channel_not_found when Slack has no channel by that name that the app can see.' }
+        '502': { $ref: '#/components/responses/Error', description: 'slack_failed: Slack did not answer while the channel was looked up.' }
   /current-work/designs/{id}/versions:
     post:
       operationId: addWorkVersion
@@ -6335,7 +6337,7 @@ components:
         harmonicVersion: { type: [integer, 'null'], description: The latest version's pinned design system version. }
     WorkDesign:
       type: object
-      required: [id, name, status, tags, owner, createdBy, createdAt, designSystem, versions]
+      required: [id, name, status, tags, owner, createdBy, createdAt, designSystem, versions, slack]
       properties:
         id: { type: string }
         name: { type: string }
@@ -6352,11 +6354,18 @@ components:
             released: { type: [integer, 'null'], description: The latest released version. }
             inReview: { type: [integer, 'null'], description: The version an open approval would release. }
             draftChanged: { type: boolean, description: Whether the draft has changes not yet released or asked for. }
+        slack:
+          type: object
+          description: Where the design's conversation is. No channel, or Slack not connected, means updates show in the app only.
+          required: [channel, connected]
+          properties:
+            channel: { type: [string, 'null'] }
+            connected: { type: boolean, description: Whether the workspace has Slack connected. }
         versions:
           type: array
           items:
             type: object
-            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags]
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread]
             properties:
               id: { type: string }
               number: { type: integer }
@@ -6380,6 +6389,7 @@ components:
                 type: [array, 'null']
                 description: What the personal-data scan found at upload (kind, file, count; never the text). Null for versions uploaded before the scan.
                 items: { $ref: '#/components/schemas/WorkDataFlag' }
+              slackThread: { type: [string, 'null'], description: "The link to this version's post in the design's Slack channel, where people comment on it; null when it was not posted." }
               links:
                 type: array
                 items:
@@ -8110,7 +8120,7 @@ components:
             type: object
             required: [key, title, summary, items]
             properties:
-              key: { type: string, enum: [waiting, launches, customers, todo, releases, topics, openWork, design, pages] }
+              key: { type: string, enum: [waiting, launches, customers, todo, releases, topics, openWork, design, work, pages] }
               title: { type: string }
               summary: { type: string }
               items:

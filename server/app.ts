@@ -41,7 +41,7 @@ import { getMailer, type Mailer } from './mailer.js'
 import { startThread } from './launch-slack.js'
 import { handleCommand, handleInteraction } from './slack-interact.js'
 import { createConnectCode, disconnectSlack, rememberRequest, slackStatus } from './slack-link.js'
-import { cleanChannel, makeSlack, verifySlackSignature, type SlackClient, type SlackFetch } from './slack.js'
+import { cleanChannel, makeSlack, slackProblem, SlackError, verifySlackSignature, type SlackClient, type SlackFetch } from './slack.js'
 import { DIGEST, LAUNCH_VERDICT, PULSE_ALERT, PULSE_DIGEST, runDigest, UNSUBSCRIBE_KINDS, unsubscribeValid, validTimeZone } from './notifications.js'
 import { timingSafeEqual } from 'node:crypto'
 import { getWatchRules, saveWatchRules } from './watch-rules.js'
@@ -90,6 +90,7 @@ import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-wee
 import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, publishHolder, revokePublishToken, touchPublishToken } from './current-work-publish.js'
 import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
 import { storeFor, type FileStore } from './current-work-store.js'
+import { latestVersionId as latestWorkVersion, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
 import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
@@ -1763,6 +1764,12 @@ export function createApp(options: AppOptions = {}) {
   }
   const workEdit = orPublish(withContext)
   const workRead = orPublish(withReadContext)
+  // Slice 5: a design's Slack channel (current-work-slack.ts). Posts go after the change is saved and never fail it.
+  const workSlack = async (c: Context) => ({ db: getDb(), env, slack: await slackOf(c) })
+  const workDesign = async (c: Context, id: string) => {
+    const d = await getWorkDesign(getDb(), c.get('ctx'), id)
+    return { ...d, slack: { ...d.slack, connected: !!(await slackOf(c)).live } }
+  }
   app.get('/current-work/publish-tokens', withContext, async (c) => {
     await workOnly(c, 'edit')
     c.header('Cache-Control', 'private, no-store')
@@ -1784,7 +1791,10 @@ export function createApp(options: AppOptions = {}) {
     await workOnly(c, 'edit')
     if (!timbreCheck || env.DESIGN_CAPTURE === 'false') throw new ApiError(503, 'capture_unavailable', 'Checking a page is switched off on this deployment.')
     try {
-      return c.json(await workErrors(() => checkVersion(getDb(), c.get('ctx'), workId(c), timbreCheck, env.CURRENT_WORK_PREVIEW_URL!)), 201)
+      const id = workId(c)
+      const result = await workErrors(() => checkVersion(getDb(), c.get('ctx'), id, timbreCheck, env.CURRENT_WORK_PREVIEW_URL!))
+      await postWorkVersion(await workSlack(c), c.get('ctx').workspaceId, id)
+      return c.json(result, 201)
     } catch (err) {
       if (err instanceof CaptureError) throw new ApiError(422, 'check_failed', err.message)
       throw err
@@ -1802,23 +1812,48 @@ export function createApp(options: AppOptions = {}) {
     const name = String(form.get('name') ?? '').trim()
     if (!name || name.length > 160) throw new ApiError(422, 'validation_failed', 'Give the design a name of up to 160 characters.', 'name')
     const upload = await workErrors(() => readUpload(form))
-    return c.json({ design: await workErrors(() => createDesign(getDb(), store, c.get('ctx'), name, upload)), skipped: upload.skipped }, 201)
+    const made = await workErrors(() => createDesign(getDb(), store, c.get('ctx'), name, upload))
+    return c.json({ design: await workDesign(c, made.id), skipped: upload.skipped }, 201)
   })
   app.get('/current-work/designs/:id', workRead, async (c) => {
     await workOnly(c)
     c.header('Cache-Control', 'private, no-store')
-    return c.json(await workErrors(() => getWorkDesign(getDb(), c.get('ctx'), workId(c))))
+    return c.json(await workErrors(() => workDesign(c, workId(c))))
   })
   app.patch('/current-work/designs/:id', withContext, async (c) => {
     await workOnly(c, 'edit')
+    const id = workId(c)
     const input = parseBody(currentWorkDesignPatchSchema, await readJson(c))
-    return c.json(await workErrors(() => updateWorkDesign(getDb(), c.get('ctx'), workId(c), input)))
+    const ctx = c.get('ctx')
+    const slackChannel = channelOf(input.slackChannel)
+    const deps = await workSlack(c)
+    // A channel is looked up before it is saved, so a name the app cannot see (a typo, or a private channel it was not invited to) is said now.
+    if (slackChannel && deps.slack.live) {
+      try {
+        await deps.slack.findChannel(slackChannel)
+      } catch (err) {
+        if (err instanceof SlackError && err.code === 'channel_not_found') {
+          throw new ApiError(422, 'channel_not_found', `Slack has no channel #${slackChannel} that Signal Flow can see. For a private channel, invite the Signal Flow app to it first.`, 'slackChannel')
+        }
+        throw new ApiError(502, 'slack_failed', `Slack did not answer: ${err instanceof SlackError ? slackProblem(err.code) : 'try again'}.`, 'slackChannel')
+      }
+    }
+    const before = await workErrors(() => getWorkDesign(getDb(), ctx, id))
+    await workErrors(() => updateWorkDesign(getDb(), ctx, id, { ...input, slackChannel }))
+    if (slackChannel && slackChannel !== before.slack.channel) {
+      const latest = await latestWorkVersion(getDb(), ctx.workspaceId, id)
+      if (latest) await postWorkVersion(deps, ctx.workspaceId, latest)
+    }
+    if (input.status === 'in_review' && before.status !== 'in_review') await postWorkReview(deps, ctx.workspaceId, id, ctx.displayName ?? null)
+    return c.json(await workDesign(c, id))
   })
   app.post('/current-work/designs/:id/versions', workEdit, limited('current-work-upload', 20), async (c) => {
     const store = await workOnly(c, 'edit')
     const id = workId(c)
     const upload = await workErrors(async () => readUpload(await workForm(c)))
-    return c.json({ design: await workErrors(() => addVersion(getDb(), store, c.get('ctx'), id, upload)), skipped: upload.skipped }, 201)
+    const design = await workErrors(() => addVersion(getDb(), store, c.get('ctx'), id, upload))
+    await postWorkVersion(await workSlack(c), c.get('ctx').workspaceId, design.versions[0].id)
+    return c.json({ design: await workDesign(c, id), skipped: upload.skipped }, 201)
   })
   // Anyone who can see Harmonic may open a version (an expiring link, their own way in); a permanent link, for sharing, needs an owner or editor.
   app.post('/current-work/versions/:id/links', withReadContext, limited('current-work-link', 60), async (c) => {

@@ -2345,7 +2345,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes a design's name, status or tags, or makes the caller its owner. Names only what changes. Owners and editors. Audited. */
+        /** Changes a design's name, status, tags or Slack channel, or makes the caller its owner. Names only what changes. Owners and editors. Audited. Setting a channel posts the latest version there; moving to review replies in its thread. */
         patch: operations["updateWorkDesign"];
         trace?: never;
     };
@@ -4747,6 +4747,12 @@ export interface components {
                 /** @description Whether the draft has changes not yet released or asked for. */
                 draftChanged: boolean;
             };
+            /** @description Where the design's conversation is. No channel, or Slack not connected, means updates show in the app only. */
+            slack: {
+                channel: string | null;
+                /** @description Whether the workspace has Slack connected. */
+                connected: boolean;
+            };
             versions: {
                 id: string;
                 number: number;
@@ -4766,6 +4772,8 @@ export interface components {
                 check: components["schemas"]["WorkVersionCheck"] | null;
                 /** @description What the personal-data scan found at upload (kind, file, count; never the text). Null for versions uploaded before the scan. */
                 dataFlags: components["schemas"]["WorkDataFlag"][] | null;
+                /** @description The link to this version's post in the design's Slack channel, where people comment on it; null when it was not posted. */
+                slackThread: string | null;
                 links: {
                     id: string;
                     /** @enum {string} */
@@ -6363,7 +6371,7 @@ export interface components {
             to: string;
             sections: {
                 /** @enum {string} */
-                key: "waiting" | "launches" | "customers" | "todo" | "releases" | "topics" | "openWork" | "design" | "pages";
+                key: "waiting" | "launches" | "customers" | "todo" | "releases" | "topics" | "openWork" | "design" | "work" | "pages";
                 title: string;
                 summary: string;
                 items: {
@@ -11896,6 +11904,8 @@ export interface operations {
                      * @enum {boolean}
                      */
                     confirmChecks?: true;
+                    /** @description The channel for the design's conversation (a leading # is dropped); null or empty for none. */
+                    slackChannel?: string | null;
                 };
             };
         };
@@ -11914,7 +11924,10 @@ export interface operations {
             404: components["responses"]["Error"];
             /** @description check_concern: moving to review needs confirmChecks; the body also carries version and errors (null when never checked). */
             409: components["responses"]["Error"];
+            /** @description channel_not_found when Slack has no channel by that name that the app can see. */
             422: components["responses"]["Error"];
+            /** @description slack_failed: Slack did not answer while the channel was looked up. */
+            502: components["responses"]["Error"];
         };
     };
     addWorkVersion: {
