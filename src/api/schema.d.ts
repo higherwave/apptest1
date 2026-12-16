@@ -2313,6 +2313,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-work/designs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The designs in Current work, newest upload first. Everyone with Harmonic access may read. Not found while Current work is off on the deployment. */
+        get: operations["listWorkDesigns"];
+        put?: never;
+        /** Uploads a built static page as a new design (version 1). A multipart form with a name and one field per file named file:<path>. Owners and editors. Audited. */
+        post: operations["createWorkDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/designs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One design with its versions, newest first, their files and their permanent links (never a token). Everyone with Harmonic access may read. */
+        get: operations["getWorkDesign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/designs/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Uploads a new version of a design, numbered after the last. The same form as a new design, without the name. Owners and editors. Audited. */
+        post: operations["addWorkVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/versions/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes a link that opens one version on the preview host. Expiring (one hour), for anyone with Harmonic access who opens it; permanent (until revoked), for sharing, by owners and editors and audited. The token is in this answer only. */
+        post: operations["createWorkLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revokes a link; it then opens nothing. Owners and editors. Audited. */
+        delete: operations["revokeWorkLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/monitor/pages": {
         parameters: {
             query?: never;
@@ -4553,6 +4639,45 @@ export interface components {
             truncated: boolean;
             hasImage: boolean;
             checkedByName: string | null;
+        };
+        WorkDesignSummary: {
+            id: string;
+            name: string;
+            versions: number;
+            latestAt: string;
+            createdBy: string | null;
+        };
+        WorkDesign: {
+            id: string;
+            name: string;
+            createdBy: string | null;
+            createdAt: string;
+            versions: {
+                id: string;
+                number: number;
+                fileCount: number;
+                totalBytes: number;
+                files: {
+                    path: string;
+                    bytes: number;
+                    type: string;
+                }[];
+                uploadedBy: string | null;
+                createdAt: string;
+                links: {
+                    id: string;
+                    /** @enum {string} */
+                    kind: "permanent" | "expiring";
+                    expiresAt: string | null;
+                    revokedAt: string | null;
+                    createdAt: string;
+                }[];
+            }[];
+        };
+        WorkUploadResult: {
+            design: components["schemas"]["WorkDesign"];
+            /** @description Hidden files (names starting with a dot) left out of the version. */
+            skipped: string[];
         };
         MonitorPageRef: {
             id: string;
@@ -11518,6 +11643,183 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    listWorkDesigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        designs: components["schemas"]["WorkDesignSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createWorkDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    name: string;
+                } & {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The design, and any hidden files that were left out. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkUploadResult"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    getWorkDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDesign"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    addWorkVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The design with its new version. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkUploadResult"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    createWorkLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "permanent" | "expiring";
+                };
+            };
+        };
+        responses: {
+            /** @description The link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "permanent" | "expiring";
+                        url: string;
+                        expiresAt: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    revokeWorkLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listMonitorPages: {

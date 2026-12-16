@@ -3,6 +3,8 @@
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { createApp } from './app.js'
+import { storeFor } from './current-work-store.js'
+import { createPreviewApp } from './current-work-serve.js'
 import { createDemoDatabase, fakeAuth } from './test-utils.js'
 import { makeSlack, type SlackClient } from './slack.js'
 // @ts-expect-error plain ESM helper
@@ -78,6 +80,13 @@ if (process.env.HUBSPOT_DEMO === 'true') {
 // CONNECT_DEMO=true stands in for Slack's and Jira's APIs, so the connect forms in Settings, Apps can be tried (see server/connect-demo.ts for the credentials they accept).
 const connectDemo = process.env.CONNECT_DEMO === 'true'
 if (connectDemo) env.SETTINGS_ENCRYPTION_KEY = env.SETTINGS_ENCRYPTION_KEY ?? Buffer.from('0123456789abcdef0123456789abcdef').toString('base64')
+// CURRENT_WORK=true switches on Harmonic's Current work with files kept in memory, and starts its preview host on PREVIEW_PORT (default 8788) at
+// 127.0.0.1: a different site from localhost, so the app's cookies never reach an uploaded page, as on a real deployment.
+const previewPort = Number(process.env.PREVIEW_PORT || 8788)
+if (process.env.CURRENT_WORK === 'true') {
+  env.CURRENT_WORK_STORE = env.CURRENT_WORK_STORE ?? 'memory'
+  env.CURRENT_WORK_PREVIEW_URL = env.CURRENT_WORK_PREVIEW_URL ?? `http://127.0.0.1:${previewPort}`
+}
 const app = createApp({ env, getDb: () => db, auth: testAuth ? fakeAuth() : undefined, slack: demoSlack, salesforceFetch, hubspotFetch, ...(connectDemo ? { slackFetch: demoSlackFetch, jiraFetch: demoJiraFetch } : {}) })
 const root = new Hono()
 if (testCapture) {
@@ -96,6 +105,11 @@ if (testAuth) {
   })
 }
 root.route('/', app)
+const workStore = storeFor(env)
+if (process.env.CURRENT_WORK === 'true' && workStore) {
+  const preview = createPreviewApp({ previewHost: '127.0.0.1', appOrigin: `http://localhost:${process.env.VITE_PORT || 5173}`, store: workStore, platformDb: () => db })
+  serve({ fetch: preview.fetch, port: previewPort, hostname: '127.0.0.1' }, () => console.log(`Current work previews on http://127.0.0.1:${previewPort}/p/<token>/`))
+}
 serve({ fetch: root.fetch, port }, () => {
   console.log(`In-memory API on http://localhost:${port}/api/v1/health`)
   if (process.env.PULSE_SAMPLES === 'true') void setUpPulseDemo()

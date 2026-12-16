@@ -53,7 +53,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -87,6 +87,8 @@ import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
 import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
+import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink } from './current-work.js'
+import { storeFor, type FileStore } from './current-work-store.js'
 import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
@@ -121,7 +123,7 @@ import { createTeam, deleteTeam, listTeams, MembersManagedBySso, moveProject, Pe
 import { getTheme, listThemes, patchTheme, setThemeArea, resetPriorityOverrides, ThemeConflict, ThemeNotFound, ThemeSuperseded } from './themes.js'
 import { T } from '../shared/terms.mjs'
 
-export type AppOptions = { env?: Env; getDb?: () => Db; provider?: AiProvider; auth?: AuthService; capture?: CaptureService | null; timbreCheck?: CheckService | null; mailer?: Mailer; jiraFetch?: JiraFetch; slack?: SlackClient; pdf?: PdfService; salesforceFetch?: SalesforceFetch; hubspotFetch?: HubspotFetch; slackFetch?: SlackFetch }
+export type AppOptions = { env?: Env; getDb?: () => Db; provider?: AiProvider; auth?: AuthService; capture?: CaptureService | null; timbreCheck?: CheckService | null; mailer?: Mailer; jiraFetch?: JiraFetch; slack?: SlackClient; pdf?: PdfService; salesforceFetch?: SalesforceFetch; hubspotFetch?: HubspotFetch; slackFetch?: SlackFetch; currentWorkStore?: FileStore }
 
 export function createApp(options: AppOptions = {}) {
   const env: Env = options.env ?? process.env
@@ -1710,6 +1712,72 @@ export function createApp(options: AppOptions = {}) {
       if (err instanceof CaptureError) throw new ApiError(422, 'check_failed', err.message)
       throw err
     }
+  })
+
+  // Current work (current-work.ts): uploaded design versions, opened through links on the preview host (current-work-serve.ts). Off unless the
+  // deployment has a file store (CURRENT_WORK_STORE) and a preview address (CURRENT_WORK_PREVIEW_URL); then the same access as the rest of Harmonic.
+  const workStore = options.currentWorkStore ?? storeFor(env)
+  const workOnly = async (c: Context, need: 'view' | 'edit' = 'view') => {
+    if (!workStore || !env.CURRENT_WORK_PREVIEW_URL) throw new ApiError(404, 'not_found', 'Not found.')
+    await timbreOnly(c, need)
+    return workStore
+  }
+  const workErrors = async <T,>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run()
+    } catch (err) {
+      if (err instanceof CurrentWorkNotFound) throw new ApiError(404, 'not_found', 'Not found.')
+      if (err instanceof CurrentWorkRefused) throw new ApiError(422, err.code, err.message, err.field)
+      throw err
+    }
+  }
+  const workId = (c: Context) => {
+    const id = c.req.param('id') ?? ''
+    if (!UUID.test(id)) throw new ApiError(404, 'not_found', 'Not found.')
+    return id
+  }
+  const workForm = async (c: Context) => {
+    try {
+      return await c.req.formData()
+    } catch {
+      throw new ApiError(422, 'invalid_upload', 'Send the folder as a multipart form, one field per file named file:<path>.', 'files')
+    }
+  }
+  app.get('/current-work/designs', withReadContext, async (c) => {
+    await workOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ designs: await listDesigns(getDb(), c.get('ctx')) })
+  })
+  app.post('/current-work/designs', withContext, limited('current-work-upload', 20), async (c) => {
+    const store = await workOnly(c, 'edit')
+    const form = await workForm(c)
+    const name = String(form.get('name') ?? '').trim()
+    if (!name || name.length > 160) throw new ApiError(422, 'validation_failed', 'Give the design a name of up to 160 characters.', 'name')
+    const upload = await workErrors(() => readUpload(form))
+    return c.json({ design: await workErrors(() => createDesign(getDb(), store, c.get('ctx'), name, upload)), skipped: upload.skipped }, 201)
+  })
+  app.get('/current-work/designs/:id', withReadContext, async (c) => {
+    await workOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await workErrors(() => getWorkDesign(getDb(), c.get('ctx'), workId(c))))
+  })
+  app.post('/current-work/designs/:id/versions', withContext, limited('current-work-upload', 20), async (c) => {
+    const store = await workOnly(c, 'edit')
+    const id = workId(c)
+    const upload = await workErrors(async () => readUpload(await workForm(c)))
+    return c.json({ design: await workErrors(() => addVersion(getDb(), store, c.get('ctx'), id, upload)), skipped: upload.skipped }, 201)
+  })
+  // Anyone who can see Harmonic may open a version (an expiring link, their own way in); a permanent link, for sharing, needs an owner or editor.
+  app.post('/current-work/versions/:id/links', withReadContext, limited('current-work-link', 60), async (c) => {
+    const input = parseBody(currentWorkLinkSchema, await readJson(c))
+    await workOnly(c, input.kind === 'permanent' ? 'edit' : 'view')
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await workErrors(() => createLink(getDb(), c.get('ctx'), workId(c), input.kind, env.CURRENT_WORK_PREVIEW_URL!)), 201)
+  })
+  app.delete('/current-work/links/:id', withContext, async (c) => {
+    await workOnly(c, 'edit')
+    await workErrors(() => revokeLink(getDb(), c.get('ctx'), workId(c)))
+    return c.body(null, 204)
   })
 
   app.post('/timbre/prototypes', withContext, async (c) => {

@@ -3106,6 +3106,128 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /current-work/designs:
+    get:
+      operationId: listWorkDesigns
+      summary: The designs in Current work, newest upload first. Everyone with Harmonic access may read. Not found while Current work is off on the deployment.
+      responses:
+        '200':
+          description: The designs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [designs]
+                properties:
+                  designs: { type: array, items: { $ref: '#/components/schemas/WorkDesignSummary' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createWorkDesign
+      summary: Uploads a built static page as a new design (version 1). A multipart form with a name and one field per file named file:<path>. Owners and editors. Audited.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 160 }
+              additionalProperties: { type: string, format: binary }
+      responses:
+        '201':
+          description: The design, and any hidden files that were left out.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkUploadResult' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /current-work/designs/{id}:
+    get:
+      operationId: getWorkDesign
+      summary: One design with its versions, newest first, their files and their permanent links (never a token). Everyone with Harmonic access may read.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The design.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDesign' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /current-work/designs/{id}/versions:
+    post:
+      operationId: addWorkVersion
+      summary: Uploads a new version of a design, numbered after the last. The same form as a new design, without the name. Owners and editors. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: { type: string, format: binary }
+      responses:
+        '201':
+          description: The design with its new version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkUploadResult' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/links:
+    post:
+      operationId: createWorkLink
+      summary: Makes a link that opens one version on the preview host. Expiring (one hour), for anyone with Harmonic access who opens it; permanent (until revoked), for sharing, by owners and editors and audited. The token is in this answer only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [permanent, expiring] }
+      responses:
+        '201':
+          description: The link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, kind, url, expiresAt]
+                properties:
+                  id: { type: string }
+                  kind: { type: string, enum: [permanent, expiring] }
+                  url: { type: string }
+                  expiresAt: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /current-work/links/{id}:
+    delete:
+      operationId: revokeWorkLink
+      summary: Revokes a link; it then opens nothing. Owners and editors. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /timbre/monitor/pages:
     get:
       operationId: listMonitorPages
@@ -6051,6 +6173,61 @@ components:
             truncated: { type: boolean }
             hasImage: { type: boolean }
             checkedByName: { type: [string, 'null'] }
+    WorkDesignSummary:
+      type: object
+      required: [id, name, versions, latestAt, createdBy]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        versions: { type: integer }
+        latestAt: { type: string }
+        createdBy: { type: [string, 'null'] }
+    WorkDesign:
+      type: object
+      required: [id, name, createdBy, createdAt, versions]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        createdBy: { type: [string, 'null'] }
+        createdAt: { type: string }
+        versions:
+          type: array
+          items:
+            type: object
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, links]
+            properties:
+              id: { type: string }
+              number: { type: integer }
+              fileCount: { type: integer }
+              totalBytes: { type: integer }
+              files:
+                type: array
+                items:
+                  type: object
+                  required: [path, bytes, type]
+                  properties:
+                    path: { type: string }
+                    bytes: { type: integer }
+                    type: { type: string }
+              uploadedBy: { type: [string, 'null'] }
+              createdAt: { type: string }
+              links:
+                type: array
+                items:
+                  type: object
+                  required: [id, kind, expiresAt, revokedAt, createdAt]
+                  properties:
+                    id: { type: string }
+                    kind: { type: string, enum: [permanent, expiring] }
+                    expiresAt: { type: [string, 'null'] }
+                    revokedAt: { type: [string, 'null'] }
+                    createdAt: { type: string }
+    WorkUploadResult:
+      type: object
+      required: [design, skipped]
+      properties:
+        design: { $ref: '#/components/schemas/WorkDesign' }
+        skipped: { type: array, items: { type: string }, description: Hidden files (names starting with a dot) left out of the version. }
     MonitorPageRef:
       type: object
       required: [id, name]

@@ -1,0 +1,194 @@
+// Harmonic Current work, slice 1: a team uploads a built static page (a folder), gets versions of it, and opens a version through a link on
+// the preview host (current-work-serve.ts). Files go to the file store (current-work-store.ts); the database keeps designs, versions with
+// their file lists, and links. Only a hash of a link's token is kept: the token is shown once, when the link is made.
+//
+// Two kinds of link, one mechanism (a 256-bit random token as the first path segment, so a page's relative links keep working):
+//   permanent  until revoked; made by owners and editors, for sharing
+//   expiring   one hour; made for anyone in the workspace who opens the version in Harmonic (the "signed-in" link)
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import type { RequestContext } from './context.js'
+import type { Db, Queryable } from './db.js'
+import { insertMany } from './sql.js'
+import { storeKey, typeOf, type FileStore } from './current-work-store.js'
+
+// A Vercel function takes at most 4.5 MB in one request; a design's own files are far smaller when it points at its design system's bundle
+// (the plan's sizing). Larger uploads go straight to the store from the browser once the Blob store exists.
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+export const MAX_FILES = 500
+export const LINK_HOURS = 1
+
+export class CurrentWorkRefused extends Error {
+  constructor(message: string, public code: string, public field?: string) {
+    super(message)
+  }
+}
+export class CurrentWorkNotFound extends Error {}
+
+export type UploadFile = { path: string; body: Uint8Array; type: string }
+export type Upload = { files: UploadFile[]; skipped: string[] }
+
+const hash = (token: string) => createHash('sha256').update(token).digest('hex')
+const TOKEN = /^[A-Za-z0-9_-]{43}$/
+const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._@+~-]*$/
+
+/** A file's path inside the folder, or null when it is not a plain relative path. Hidden files (.DS_Store, .git/...) come back as 'hidden'. */
+export function filePath(raw: string): string | 'hidden' | null {
+  const parts = raw.replace(/^\.\//, '').split('/')
+  if (!raw || raw.startsWith('/') || raw.includes('\\') || raw.includes('\0') || parts.some((p) => p === '' || p === '.' || p === '..')) return null
+  if (parts.some((p) => p.startsWith('.'))) return 'hidden'
+  return parts.every((p) => SEGMENT.test(p)) ? parts.join('/') : null
+}
+
+/**
+ * Reads an upload: a multipart form whose file fields are named `file:<path in the folder>` (curl -F "file:css/app.css=@css/app.css").
+ * Refuses anything that is not a web file, a path that tries to leave the folder, a folder with no index.html at its top, and more than the limits.
+ */
+export async function readUpload(form: FormData): Promise<Upload> {
+  const files: UploadFile[] = []
+  const skipped: string[] = []
+  const refusedTypes: string[] = []
+  let total = 0
+  for (const [field, value] of form.entries()) {
+    if (!field.startsWith('file:')) continue
+    if (typeof value === 'string') throw new CurrentWorkRefused(`${field.slice(5)} is not a file.`, 'invalid_upload', 'files')
+    const path = filePath(field.slice(5))
+    if (path === null) throw new CurrentWorkRefused(`"${field.slice(5).slice(0, 120)}" is not a path inside the folder.`, 'invalid_upload', 'files')
+    if (path === 'hidden') { skipped.push(field.slice(5)); continue }
+    const type = typeOf(path)
+    if (!type) { refusedTypes.push(path); continue }
+    const body = new Uint8Array(await value.arrayBuffer())
+    total += body.byteLength
+    files.push({ path, body, type })
+  }
+  if (refusedTypes.length) throw new CurrentWorkRefused(`Only the files of a built web page can be uploaded (HTML, CSS, JavaScript, JSON, images and fonts). Not: ${refusedTypes.slice(0, 5).join(', ')}${refusedTypes.length > 5 ? ` and ${refusedTypes.length - 5} more` : ''}.`, 'invalid_upload', 'files')
+  if (!files.length) throw new CurrentWorkRefused('The upload has no files.', 'invalid_upload', 'files')
+  if (files.length > MAX_FILES) throw new CurrentWorkRefused(`A version can hold up to ${MAX_FILES} files.`, 'too_large', 'files')
+  if (total > MAX_UPLOAD_BYTES) throw new CurrentWorkRefused(`A version can be up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB. Point the page at its design system's bundle instead of including it.`, 'too_large', 'files')
+  if (new Set(files.map((f) => f.path)).size !== files.length) throw new CurrentWorkRefused('The same file is in the upload twice.', 'invalid_upload', 'files')
+  if (!files.some((f) => f.path === 'index.html')) throw new CurrentWorkRefused('The folder needs an index.html at its top.', 'invalid_upload', 'files')
+  files.sort((a, b) => (a.path < b.path ? -1 : 1))
+  return { files, skipped }
+}
+
+const audit = (tx: Queryable, ctx: RequestContext, entity: string, id: string, verb: string, after: Record<string, unknown>) =>
+  insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity, entity_id: id, verb, after }])
+
+/** Writes the files first, then records the version; if recording fails, the files are removed again, so the store never keeps an unlisted version. */
+async function storeVersion(db: Db, store: FileStore, ctx: RequestContext, upload: Upload, record: (tx: Queryable, versionId: string, files: unknown[], bytes: number) => Promise<void>) {
+  const versionId = randomUUID()
+  const listed = upload.files.map((f) => ({ path: f.path, bytes: f.body.byteLength, type: f.type }))
+  const bytes = listed.reduce((n, f) => n + f.bytes, 0)
+  try {
+    for (const f of upload.files) await store.put(storeKey(ctx.workspaceId, versionId, f.path), f.body, f.type)
+    await db.transaction((tx) => record(tx, versionId, listed, bytes))
+  } catch (err) {
+    await store.deletePrefix(`${ctx.workspaceId}/${versionId}`).catch(() => undefined)
+    throw err
+  }
+  return versionId
+}
+
+export async function createDesign(db: Db, store: FileStore, ctx: RequestContext, name: string, upload: Upload): Promise<DesignDetail> {
+  const designId = randomUUID()
+  await storeVersion(db, store, ctx, upload, async (tx, versionId, files, bytes) => {
+    await tx.query('insert into core.work_designs (id, workspace_id, name, created_by) values ($1, $2, $3, $4)', [designId, ctx.workspaceId, name, ctx.userId])
+    await tx.query(
+      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by) values ($1, $2, $3, 1, $4, $5, $6, $7)',
+      [versionId, ctx.workspaceId, designId, JSON.stringify(files), files.length, bytes, ctx.userId],
+    )
+    await audit(tx, ctx, 'core.work_designs', designId, 'uploaded', { name, version: 1, files: files.length, bytes })
+  })
+  return getDesign(db, ctx, designId)
+}
+
+export async function addVersion(db: Db, store: FileStore, ctx: RequestContext, designId: string, upload: Upload): Promise<DesignDetail> {
+  if (!(await db.query('select 1 from core.work_designs where workspace_id = $1 and id = $2', [ctx.workspaceId, designId])).rows[0]) throw new CurrentWorkNotFound()
+  await storeVersion(db, store, ctx, upload, async (tx, versionId, files, bytes) => {
+    // The design row is locked so two uploads at once cannot take the same number.
+    await tx.query('select id from core.work_designs where workspace_id = $1 and id = $2 for update', [ctx.workspaceId, designId])
+    const n = (await tx.query('select coalesce(max(number), 0)::int + 1 as n from core.work_versions where design_id = $1', [designId])).rows[0].n as number
+    await tx.query(
+      'insert into core.work_versions (id, workspace_id, design_id, number, files, file_count, total_bytes, uploaded_by) values ($1, $2, $3, $4, $5, $6, $7, $8)',
+      [versionId, ctx.workspaceId, designId, n, JSON.stringify(files), files.length, bytes, ctx.userId],
+    )
+    await audit(tx, ctx, 'core.work_designs', designId, 'uploaded', { version: n, files: files.length, bytes })
+  })
+  return getDesign(db, ctx, designId)
+}
+
+export type LinkSummary = { id: string; kind: 'permanent' | 'expiring'; expiresAt: string | null; revokedAt: string | null; createdAt: string }
+export type VersionSummary = { id: string; number: number; fileCount: number; totalBytes: number; files: { path: string; bytes: number; type: string }[]; uploadedBy: string | null; createdAt: string; links: LinkSummary[] }
+export type DesignSummary = { id: string; name: string; versions: number; latestAt: string; createdBy: string | null }
+export type DesignDetail = { id: string; name: string; createdBy: string | null; createdAt: string; versions: VersionSummary[] }
+
+const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
+
+export async function listDesigns(db: Queryable, ctx: RequestContext): Promise<DesignSummary[]> {
+  const rows = (
+    await db.query(
+      `select d.id, d.name, u.display_name, count(v.id)::int as versions, max(v.created_at) as latest
+         from core.work_designs d left join core.work_versions v on v.design_id = d.id left join core.users u on u.id = d.created_by
+        where d.workspace_id = $1 group by d.id, d.name, u.display_name order by max(v.created_at) desc nulls last, d.id`,
+      [ctx.workspaceId],
+    )
+  ).rows
+  return rows.map((r) => ({ id: r.id, name: r.name, versions: r.versions, latestAt: iso(r.latest)!, createdBy: r.display_name ?? null }))
+}
+
+export async function getDesign(db: Queryable, ctx: RequestContext, id: string): Promise<DesignDetail> {
+  const d = (await db.query('select d.id, d.name, d.created_at, u.display_name from core.work_designs d left join core.users u on u.id = d.created_by where d.workspace_id = $1 and d.id = $2', [ctx.workspaceId, id])).rows[0]
+  if (!d) throw new CurrentWorkNotFound()
+  const versions = (await db.query('select v.*, u.display_name from core.work_versions v left join core.users u on u.id = v.uploaded_by where v.design_id = $1 order by v.number desc', [id])).rows
+  const links = (await db.query('select id, version_id, kind, expires_at, revoked_at, created_at from core.work_links where workspace_id = $1 and version_id = any($2::uuid[]) order by created_at desc', [ctx.workspaceId, versions.map((v) => v.id)])).rows
+  return {
+    id: d.id, name: d.name, createdBy: d.display_name ?? null, createdAt: iso(d.created_at)!,
+    versions: versions.map((v) => ({
+      id: v.id, number: v.number, fileCount: v.file_count, totalBytes: Number(v.total_bytes), files: typeof v.files === 'string' ? JSON.parse(v.files) : v.files, uploadedBy: v.display_name ?? null, createdAt: iso(v.created_at)!,
+      // Expiring links are short-lived and made on every open; only the permanent ones are worth listing.
+      links: links.filter((l) => l.version_id === v.id && l.kind === 'permanent').map((l) => ({ id: l.id, kind: l.kind, expiresAt: iso(l.expires_at), revokedAt: iso(l.revoked_at), createdAt: iso(l.created_at)! })),
+    })),
+  }
+}
+
+/** Makes a link to one version. The token is in the answer and nowhere else. */
+export async function createLink(db: Db, ctx: RequestContext, versionId: string, kind: 'permanent' | 'expiring', previewUrl: string): Promise<{ id: string; kind: string; url: string; expiresAt: string | null }> {
+  const token = randomBytes(32).toString('base64url')
+  const id = await db.transaction(async (tx) => {
+    const v = (await tx.query('select design_id from core.work_versions where workspace_id = $1 and id = $2', [ctx.workspaceId, versionId])).rows[0]
+    if (!v) throw new CurrentWorkNotFound()
+    const r = (
+      await tx.query(
+        `insert into core.work_links (workspace_id, version_id, token_hash, kind, expires_at, created_by)
+         values ($1, $2, $3, $4, case when $4 = 'expiring' then now() + make_interval(hours => $5) end, $6) returning id, expires_at`,
+        [ctx.workspaceId, versionId, hash(token), kind, LINK_HOURS, ctx.userId],
+      )
+    ).rows[0]
+    // Who may see a version changes when a permanent link is made: that is audited. An expiring link is the person's own way in, like opening a page.
+    if (kind === 'permanent') await audit(tx, ctx, 'core.work_links', r.id, 'link_created', { version: versionId, kind })
+    return { id: r.id as string, expiresAt: iso(r.expires_at) }
+  })
+  return { id: id.id, kind, url: `${previewUrl.replace(/\/+$/, '')}/p/${token}/`, expiresAt: id.expiresAt }
+}
+
+export async function revokeLink(db: Db, ctx: RequestContext, linkId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const r = await tx.query('update core.work_links set revoked_at = now() where workspace_id = $1 and id = $2 and revoked_at is null returning id', [ctx.workspaceId, linkId])
+    if (!r.rows[0]) throw new CurrentWorkNotFound()
+    await audit(tx, ctx, 'core.work_links', linkId, 'link_revoked', {})
+  })
+}
+
+/**
+ * The version a token opens, for the preview host. Runs on the platform handle, the owner role that row-level security does not restrict: a
+ * visitor with a link is in no workspace, and the token (matched by its hash) is what names the workspace. Nothing else is read.
+ */
+export async function versionForToken(platform: Queryable, token: string): Promise<{ workspaceId: string; versionId: string; expiring: boolean } | null> {
+  if (!TOKEN.test(token)) return null
+  const r = (
+    await platform.query(
+      `select workspace_id::text, version_id::text, kind from core.work_links where token_hash = $1 and revoked_at is null and (expires_at is null or expires_at > now())`,
+      [hash(token)],
+    )
+  ).rows[0]
+  return r ? { workspaceId: r.workspace_id, versionId: r.version_id, expiring: r.kind === 'expiring' } : null
+}

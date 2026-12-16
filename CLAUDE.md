@@ -104,6 +104,13 @@ Launch (release readiness) is built in slices; the plan is the "Launch: build pl
 - Launch reads its approvals from the shared approvals tables (views in migration 0087) and, since migration 0090, writes them there directly (`setLaunchReviewers`, `setLaunchStepUsed`, `recordLaunchAnswer`, `keepLaunchRequests` in `server/launch-approvals.ts`). Launch's old tables (`delivery.launch_answers`, `core.reviewer_assignments`, `core.team_launch_steps`) were dropped in migration 0091; their names live on only as audit-log entities. A launch's request names the launch by id (no foreign key): the Trash carries it (`BY_SUBJECT` in `server/trash.ts`), and anything else that deletes launches must delete their requests too.
 - Do not start a `data-testid` with `story-` for anything but a story card: the project tour points at `[data-testid^="story-"]`.
 
+## Harmonic Current work
+
+Uploaded design versions are other people's code. They are only ever served by the preview host (`server/current-work-serve.ts`), never by the app:
+on a registrable domain of its own (the app's cookies cover its parent domain), sandboxed without `allow-same-origin`, `connect-src 'none'`.
+Do not serve an uploaded file from the API or from any address under the app's domain, and do not loosen those headers. Link tokens are stored only
+as a hash. `versionForToken` is the one place that reads links without a workspace (on `platformDb()`, because a link holder is in no workspace).
+
 ## Vocabulary
 
 The words people read for the sign-off roles (approver, backup, approvals) live in ONE place, `shared/terms.mjs` (`T.approver`, `T.Approver`, `T.a('approver')`, ...). Terminology changes with customer feedback and the market, so no sentence, label, email, Slack post, PDF or error message hard-codes them: write `${T.approver}` (and `T.a(...)` for the article, so "an approver" becomes "a reviewer" correctly). `scripts/terms.test.mjs` fails on a hard-coded one; put `terms:ignore` on the line before it only when the word is stored data (an audit-log verb: history is not re-worded). What does NOT change with the wording, on purpose: tables, API paths and fields (`/approvals`, `approver`, `backup`), error codes, and the names inside the code. To rename: edit `DEFAULTS` in `shared/terms.mjs`, run `npm run check:all`, then update the browser tests (`e2e/` assert the shipped words) and the docs; the nouns are covered, the verbs around them ("approves", "Approved by") are plain English to edit in place. A per-customer vocabulary is `makeTerms({...})`; wiring it to `brand/brand.json` is the next step if a customer needs their own.

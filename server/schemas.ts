@@ -124,6 +124,7 @@ export const timbreMonitorPageSchema = z.object({
   url: text(2000).regex(/^https?:\/\/\S+$/i, 'Enter a link that starts with http:// or https://.'),
   width: z.union([z.literal(1280), z.literal(1024)]).default(1280),
 })
+export const currentWorkLinkSchema = z.object({ kind: z.enum(['permanent', 'expiring']) })
 export const timbreMonitorExceptionSchema = z.object({ rule: text(80).min(1), reason: text(500).min(1, 'Say why the rule is set aside.'), expiresOn: text(10).min(1, 'Choose the date the exception ends.') })
 export const timbrePrototypeSchema = z.object({
   title: text(160).min(1, 'Enter a title.'),
