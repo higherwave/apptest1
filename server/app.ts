@@ -17,6 +17,8 @@ import {
   approvalSettings,
   approvalsWaitingOn,
   CannotDecide,
+  MayNotRequest,
+  MayNotWithdraw,
   decideApproval,
   RequestClosed,
   RequestNotFound as ApprovalRequestNotFound,
@@ -41,7 +43,7 @@ import { getMailer, type Mailer } from './mailer.js'
 import { startThread } from './launch-slack.js'
 import { handleCommand, handleInteraction } from './slack-interact.js'
 import { createConnectCode, disconnectSlack, rememberRequest, slackStatus } from './slack-link.js'
-import { cleanChannel, makeSlack, slackProblem, SlackError, verifySlackSignature, type SlackClient, type SlackFetch } from './slack.js'
+import { cleanChannel, slackText, makeSlack, slackProblem, SlackError, verifySlackSignature, type SlackClient, type SlackFetch } from './slack.js'
 import { DIGEST, LAUNCH_VERDICT, PULSE_ALERT, PULSE_DIGEST, runDigest, UNSUBSCRIBE_KINDS, unsubscribeValid, validTimeZone } from './notifications.js'
 import { timingSafeEqual } from 'node:crypto'
 import { getWatchRules, saveWatchRules } from './watch-rules.js'
@@ -53,7 +55,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -90,8 +92,9 @@ import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-wee
 import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, publishHolder, revokePublishToken, touchPublishToken } from './current-work-publish.js'
 import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
 import { storeFor, type FileStore } from './current-work-store.js'
+import { answerApproval as answerWorkApproval, askApproval as askWorkApproval, isWorkKind, versionPlace as workVersionPlace, withdrawApproval as withdrawWorkApproval } from './current-work-approvals.js'
 import { linkRequirement, listFinals, markFinal, NotFinal, unmarkFinal } from './current-work-final.js'
-import { latestVersionId as latestWorkVersion, postFinal as postWorkFinal, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
+import { latestVersionId as latestWorkVersion, postApproval as postWorkApproval, postFinal as postWorkFinal, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
 import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
@@ -1821,6 +1824,79 @@ export function createApp(options: AppOptions = {}) {
     c.header('Cache-Control', 'private, no-store')
     return c.json({ designs: await listFinals(getDb(), c.get('ctx')) })
   })
+  // Slice 7: production and gallery approval of a final version, asked for and answered on the design's page (current-work-approvals.ts).
+  app.get('/current-work/versions/:id', withReadContext, async (c) => {
+    await workOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await workErrors(() => workVersionPlace(getDb(), c.get('ctx'), workId(c))))
+  })
+  const workKind = (c: Context) => {
+    const k = c.req.param('kind') ?? ''
+    if (!isWorkKind(k)) throw new ApiError(404, 'not_found', 'Not found.')
+    return k
+  }
+  const KIND_WORDS = { production: 'production approval', gallery: 'gallery approval' } as const
+  const approvalErrors2 = async <T,>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await workErrors(run)
+    } catch (err) {
+      if (err instanceof CannotDecide) {
+        const say: Record<string, [403 | 404 | 409 | 422, string]> = {
+          not_reviewer: [403, `Only ${T.a('approver')} or ${T.a('backup')} for this approval can answer it.`],
+          reason_needed: [422, 'Say why, so the person who asked knows what to change.'],
+          answer_not_allowed: [422, 'That answer is not one this stage takes.'],
+        }
+        const [status, message] = say[err.problem] ?? [409 as const, 'That answer cannot be given now.']
+        throw new ApiError(status, err.problem, message)
+      }
+      if (err instanceof RequestClosed) throw new ApiError(409, 'not_open', 'Nothing is waiting for approval.')
+      if (err instanceof ApprovalRequestNotFound) throw new ApiError(404, 'not_found', 'Not found.')
+      if (err instanceof MayNotRequest) throw new ApiError(403, 'forbidden', 'Only an owner or editor can ask for approval.')
+      if (err instanceof MayNotWithdraw) throw new ApiError(403, 'forbidden', 'Only an owner or the person who asked can withdraw it.')
+      throw err
+    }
+  }
+  const tellWorkApproval = async (c: Context, requestId: string) => {
+    await sendApprovalMessages({ db: getDb(), env, mailer, slackFor }, c.get('ctx').workspaceId, requestId).catch((err) => console.error('approval messages failed', err instanceof Error ? err.name : 'error'))
+  }
+  app.post('/current-work/versions/:id/approvals/:kind', withContext, async (c) => {
+    await workOnly(c, 'edit')
+    const id = workId(c)
+    const kind = workKind(c)
+    const ctx = c.get('ctx')
+    const done = await approvalErrors2(() => askWorkApproval(getDb(), ctx, id, kind))
+    await tellWorkApproval(c, done.requestId)
+    await postWorkApproval(await workSlack(c), ctx.workspaceId, id, `approval:${done.requestId}:asked`, (n) => `:hourglass_flowing_sand: Version ${n} was sent for ${KIND_WORDS[kind]}${ctx.displayName ? ` by ${slackText(ctx.displayName)}` : ''}.`)
+    return c.json(await workDesign(c, done.designId), 201)
+  })
+  app.post('/current-work/versions/:id/approvals/:kind/answers', withContext, async (c) => {
+    await workOnly(c, 'view')
+    const id = workId(c)
+    const kind = workKind(c)
+    const ctx = c.get('ctx')
+    const input = parseBody(workApprovalAnswerSchema, await readJson(c))
+    const done = await approvalErrors2(() => answerWorkApproval(getDb(), ctx, id, kind, input.outcome, input.reason ?? ''))
+    await tellWorkApproval(c, done.requestId)
+    const verdict = { approved: 'approved', rejected: 'rejected', open: 'sent back with changes requested' }[done.status as 'approved' | 'rejected' | 'open'] ?? done.status
+    if (done.status === 'approved' || done.status === 'rejected' || input.outcome === 'request_changes') {
+      await postWorkApproval(await workSlack(c), ctx.workspaceId, id, `approval:${done.requestId}:${input.outcome}`, (n) => `:${done.status === 'approved' ? 'white_check_mark' : 'x'}: Version ${n} was ${verdict} for ${KIND_WORDS[kind]}${ctx.displayName ? ` by ${slackText(ctx.displayName)}` : ''}.`)
+    }
+    // A gallery entry made by this approval is checked once, like any entry, so its card has a score. A failed check never fails the answer.
+    if (kind === 'gallery' && done.status === 'approved' && timbreCheck && env.DESIGN_CAPTURE !== 'false' && env.CURRENT_WORK_PREVIEW_URL) {
+      try {
+        const entry = (await getDb().query('select id from core.timbre_prototypes where workspace_id = $1 and work_version_id = $2', [ctx.workspaceId, id])).rows[0]
+        if (entry) await runCheck(getDb(), ctx, entry.id, timbreCheck, { workAddress: async (versionId) => (await createLink(getDb(), ctx, versionId, 'expiring', env.CURRENT_WORK_PREVIEW_URL!)).url })
+      } catch (err) {
+        console.error('gallery entry check failed', err instanceof Error ? err.name : 'error')
+      }
+    }
+    return c.json(await workDesign(c, done.designId))
+  })
+  app.post('/current-work/versions/:id/approvals/:kind/withdraw', withContext, async (c) => {
+    await workOnly(c, 'edit')
+    const done = await approvalErrors2(() => withdrawWorkApproval(getDb(), c.get('ctx'), workId(c), workKind(c)))
+    return c.json(await workDesign(c, done.designId))
+  })
   app.get('/current-work/designs', workRead, async (c) => {
     await workOnly(c)
     c.header('Cache-Control', 'private, no-store')
@@ -2079,7 +2155,7 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c, 'edit')
     if (!timbreCheck || env.DESIGN_CAPTURE === 'false') throw new ApiError(503, 'capture_unavailable', 'Checking a page is switched off on this deployment.')
     try {
-      return c.json(await timbreErrors(() => runCheck(getDb(), c.get('ctx'), prototypeId(c), timbreCheck)), 201)
+      return c.json(await timbreErrors(() => runCheck(getDb(), c.get('ctx'), prototypeId(c), timbreCheck, { workAddress: async (versionId) => (await createLink(getDb(), c.get('ctx'), versionId, 'expiring', env.CURRENT_WORK_PREVIEW_URL ?? '')).url })), 201)
     } catch (err) {
       if (err instanceof CaptureError) throw new ApiError(422, 'check_failed', err.message)
       throw err

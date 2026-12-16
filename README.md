@@ -322,7 +322,7 @@ Harmonic drift monitoring, slice 4: the weekly run. An owner switches on "Every 
 
 **The launch record as a PDF (slice 8, `server/launch-export.ts`, `server/pdf.ts`).** **Download PDF** in the launch summary (`GET /launches/{id}/export.pdf`) gives a snapshot a stakeholder outside Signal Flow can read: where the launch stands (and what holds it back or is awaited), each step's answer with its reason, who gave it and when, its links and earlier answers, the final decision's open items, then the brief, the launch notes and the requirements, with the time it was made. `launchRecordHtml` is a pure function that builds a complete page (inline styles, nothing fetched, every piece of user text escaped, a link that is not http(s) shown as text); `makePdf` draws it with the same headless Chromium as the thumbnails (`@sparticuz/chromium` on Vercel, `CHROME_PATH` elsewhere), with JavaScript off and every request refused, one render at a time. Available to anyone who can see the launch except an external reviewer (403); `PDF_EXPORT=false` switches it off (503); a browser that will not start is a 502 `pdf_failed`. Tests stand in for the browser with a `pdf` option on `createApp`; the e2e draws a real one. Not yet: the PPTX of the storyboard and brief, and Confluence.
 
-## Harmonic Current work (slices 1 to 6)
+## Harmonic Current work (slices 1 to 7)
 
 Designers upload a built static page (the folder Claude Code makes), get numbered versions, and open a version through a link on a separate
 preview host. Server only so far: `server/current-work.ts` (uploads, versions, links), `current-work-store.ts` (the file-store interface: memory
@@ -399,6 +399,18 @@ permanent links and revoke them (audited).
     opened through a fresh expiring link on each check (no link is stored); with no final left, the check says so.
   - *View modes:* Desktop or Tablet (the frame's own 1024 width attribute) and Light or Dark (the frame's `color-scheme`, which the page reads as
     `prefers-color-scheme`). The Clean Carbon starter's `main.tsx` follows that preference, so starter pages switch; other pages may stay light.
+- **Approvals and the gallery (slice 7):** `server/current-work-approvals.ts`, migration 0115 (David's decisions 2026-12-16; the answers stay in the app for now).
+  - *Two requests,* both from a final version and independent of each other: production approval ("approved for this release?", one Product stage)
+    and gallery approval ("a team-wide, reusable pattern?", one Design leadership stage). They run on the shared approvals service (kinds
+    `work_production` and `work_gallery`); an owner chooses who may answer each in Settings, User Access, Approvals. Asked, answered and withdrawn on the design's
+    page (`POST /current-work/versions/{id}/approvals/{kind}`, `/answers`, `/withdraw`); the people chosen are emailed, told in the bell and by Slack DM,
+    and the version's Slack thread gets a reply. Nobody chosen: 422 `reviewers_missing`. Whoever asked does not answer while someone else can (409 `own_request`).
+  - *One open request per design and kind:* asking for a newer version withdraws the older one. A version waiting for or holding an approval cannot be unflagged.
+  - *Gallery:* a gallery approval adds an entry to the Prototype gallery that points at that exact version (`timbre_prototypes.work_version_id`, no address
+    of its own, opened in Current work and checked through a fresh expiring link); a later one moves the same entry (audited `moved`). Entries with an
+    address are unchanged.
+  - *Not built yet:* a workspace setting that makes production approval required (optional now; slice 9 is the first thing it would gate) and an
+    in-Slack answer card for production approval.
 
 ## Shared approvals (slice A1)
 

@@ -49,3 +49,11 @@
 .checksHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--at-space-sm); }
 .listIntro { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--at-space-md); }
 .listIntro > :first-child { flex: 1 1 32rem; }
+
+// Slice 7: the two approvals of the shown version.
+.approvals { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--at-space-md); }
+.approvalCard { display: flex; flex-direction: column; gap: var(--at-space-sm); padding: var(--at-space-md); border: 1px solid var(--at-hairline); min-inline-size: 0; }
+.approvalHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-sm); }
+.approvalTitle { @include tokens.role('heading-3'); margin: 0; }
+.approvalActions { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); }
+.approvalAnswers { margin: 0; padding-inline-start: var(--at-space-md); @include tokens.role('body-md'); }

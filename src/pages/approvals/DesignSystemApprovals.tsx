@@ -22,6 +22,16 @@ const KINDS = {
     title: 'Rules moved to enforce',
     description: `Moving a code rule to enforce makes its findings fail a team's pull requests, so one Engineering ${T.approver} says yes first. Relaxing a rule needs no approval, only a reason.`,
   },
+  work_production: {
+    prefix: 'wp',
+    title: 'Designs for production',
+    description: `A final design in Current work can be sent for production approval: is it approved for this release? One Product stage; one answer from ${T.a('approver')} or ${T.a('backup')} decides. Optional for now.`,
+  },
+  work_gallery: {
+    prefix: 'wg',
+    title: 'Designs for the gallery',
+    description: `A final design can be sent for gallery approval: should it become a team-wide, reusable pattern? One Design leadership stage; approving adds the design to the Prototype gallery.`,
+  },
 } as const
 
 export function DesignSystemApprovals({ type = 'design_system_version' }: { type?: keyof typeof KINDS }) {

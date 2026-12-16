@@ -743,3 +743,108 @@ test('slice 6: Monitoring checks a design at its newest final version through a 
   assert.equal(none.status, 422)
   assert.match((await none.json()).error.message, /no final version/)
 })
+
+// ---- Slice 7: production and gallery approval of a final version, and a gallery entry that points at a version ----
+
+const idOf = async (db: any, who: string) => (await db.query(`select id from core.users where email = $1`, [`${who}@demo.signalflow.example`])).rows[0].id as string
+
+test('slice 7: only a final version is asked for; nobody-to-approve is refused; the asker does not answer while someone else can; a final version in review stays final', async () => {
+  const rec = recordingSlack()
+  const { db, owner, alex, sam, call } = await setup({ CURRENT_WORK_PREVIEW_URL: `https://${PREVIEW}`, BETTER_AUTH_URL: 'https://app.example.test' }, undefined, rec.slack)
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()).design
+  await call(alex, 'PATCH', `/current-work/designs/${design.id}`, { slackChannel: 'design-reviews' })
+  const v1 = design.versions[0]
+  const ask = (who: any, kind = 'production', id = v1.id) => call(who, 'POST', `/current-work/versions/${id}/approvals/${kind}`)
+
+  const early = await ask(alex)
+  assert.equal(early.status, 422)
+  assert.equal((await early.json()).error.code, 'not_final')
+  await call(alex, 'POST', `/current-work/versions/${v1.id}/final`)
+  const nobody = await ask(alex)
+  assert.equal(nobody.status, 422)
+  assert.equal((await nobody.json()).error.code, 'reviewers_missing')
+
+  // Alex and Sam approve production; Alex (an editor) asks, and may not answer their own request while Sam can.
+  const [alexId, samId] = [await idOf(db, 'alex'), await idOf(db, 'sam')]
+  const set = await call(owner, 'PUT', '/approval-workflows/work_production/stages/product/reviewers', { teamId: null, approvers: [alexId, samId], backups: [] })
+  assert.equal(set.status, 200)
+  assert.equal((await ask(sam)).status, 403, 'a viewer cannot ask, even when chosen to answer')
+  const asked = await ask(alex)
+  assert.equal(asked.status, 201)
+  assert.equal((await ask(alex)).status, 409, 'already waiting')
+  const page = await (await call(alex, 'GET', `/current-work/designs/${design.id}`)).json()
+  const prod = page.versions[0].approvals.production
+  assert.deepEqual([prod.status, prod.state, prod.approvers, prod.canAnswer], ['open', 'open', ['Sam Patel'], false])
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${v1.id}/approvals/production/answers`, { outcome: 'approve' })).status, 409, 'own request')
+  assert.equal(page.versions[0].approvals.gallery, null)
+
+  // It stays final while it waits; Slack hears it was sent.
+  const stay = await call(alex, 'DELETE', `/current-work/versions/${v1.id}/final`)
+  assert.equal(stay.status, 409)
+  assert.equal((await stay.json()).error.code, 'final_in_review')
+  assert.ok(rec.posts.some((p) => /sent for production approval/.test(p.text)))
+
+  // The approver must give a reason to ask for changes; approving closes it.
+  assert.equal((await call(owner, 'POST', `/current-work/versions/${v1.id}/approvals/production/answers`, { outcome: 'approve' })).status, 403, 'not chosen to answer')
+  const noReason = await call(sam, 'POST', `/current-work/versions/${v1.id}/approvals/production/answers`, { outcome: 'request_changes' })
+  assert.equal(noReason.status, 422)
+  const approved = await call(sam, 'POST', `/current-work/versions/${v1.id}/approvals/production/answers`, { outcome: 'approve' })
+  assert.equal(approved.status, 200)
+  const done = (await approved.json()).versions[0].approvals.production
+  assert.deepEqual([done.status, done.state], ['approved', 'approved'])
+  assert.equal((await ask(alex)).status, 409, 'already approved')
+  const hold = await call(alex, 'DELETE', `/current-work/versions/${v1.id}/final`)
+  assert.equal((await hold.json()).error.code, 'final_approved')
+  assert.ok(rec.posts.some((p) => /was approved for production approval/.test(p.text)))
+})
+
+test('slice 7: a gallery approval adds the design to the gallery at that version, a later one moves it, and a withdrawn request leaves nothing behind', async () => {
+  const { db, owner, alex, sam, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()).design
+  const v1 = design.versions[0]
+  await call(alex, 'POST', `/current-work/versions/${v1.id}/final`)
+  const samId = await idOf(db, 'sam')
+  assert.equal((await call(owner, 'PUT', '/approval-workflows/work_gallery/stages/design_leadership/reviewers', { teamId: null, approvers: [samId], backups: [] })).status, 200)
+  const entries = async () => (await db.query(`select id, title, url, work_version_id from core.timbre_prototypes where title = 'Approval chain'`)).rows
+
+  // Asked, then withdrawn: nothing in the gallery.
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${v1.id}/approvals/gallery`)).status, 201)
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${v1.id}/approvals/gallery/withdraw`)).status, 200)
+  assert.equal((await entries()).length, 0)
+
+  // Asked again and approved: one entry pointing at version 1, with no address of its own.
+  await call(alex, 'POST', `/current-work/versions/${v1.id}/approvals/gallery`)
+  const ok = await call(sam, 'POST', `/current-work/versions/${v1.id}/approvals/gallery/answers`, { outcome: 'approve' })
+  assert.equal(ok.status, 200)
+  const first = await entries()
+  assert.deepEqual([first.length, first[0].url, first[0].work_version_id], [1, null, v1.id])
+  const shown = await (await call(alex, 'GET', `/timbre/prototypes/${first[0].id}`)).json()
+  assert.deepEqual([shown.url, shown.work.designName, shown.work.number], [null, 'Approval chain', 1])
+  assert.equal((await call(alex, 'PATCH', `/timbre/prototypes/${first[0].id}`, { url: 'https://example.test/x' })).status, 409, 'no address to change')
+
+  // A newer final approved for the gallery moves the same entry; it is audited.
+  const v2 = (await (await call(alex, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))).json()).design.versions[0]
+  await call(alex, 'POST', `/current-work/versions/${v2.id}/final`)
+  await call(alex, 'POST', `/current-work/versions/${v2.id}/approvals/gallery`)
+  await call(sam, 'POST', `/current-work/versions/${v2.id}/approvals/gallery/answers`, { outcome: 'approve' })
+  const moved = await entries()
+  assert.deepEqual([moved.length, moved[0].id === first[0].id, moved[0].work_version_id], [1, true, v2.id])
+  const verbs = (await db.query(`select verb from core.audit_log where entity = 'core.timbre_prototypes' and entity_id = $1 order by created_at`, [first[0].id])).rows.map((r: any) => r.verb)
+  assert.deepEqual(verbs, ['added', 'moved'])
+  const page = await (await call(alex, 'GET', `/current-work/designs/${design.id}`)).json()
+  assert.deepEqual(page.versions.map((v: any) => [v.number, v.galleryEntry === first[0].id]), [[2, true], [1, false]])
+
+  // Asking for a newer version replaces an older open request of the same kind.
+  const v3 = (await (await call(alex, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))).json()).design.versions[0]
+  await call(alex, 'POST', `/current-work/versions/${v3.id}/final`)
+  const v4 = (await (await call(alex, 'POST', `/current-work/designs/${design.id}/versions`, folder(PAGE))).json()).design.versions[0]
+  await call(alex, 'POST', `/current-work/versions/${v4.id}/final`)
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${v3.id}/approvals/gallery`)).status, 201)
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${v4.id}/approvals/gallery`)).status, 201)
+  const latest = (await (await call(alex, 'GET', `/current-work/designs/${design.id}`)).json()).versions
+  assert.deepEqual(latest.map((v: any) => [v.number, v.approvals.gallery?.status ?? null]), [[4, 'open'], [3, 'withdrawn'], [2, 'approved'], [1, 'approved']])
+  const place = await (await call(alex, 'GET', `/current-work/versions/${v4.id}`)).json()
+  assert.deepEqual(place, { designId: design.id, number: 4 })
+})

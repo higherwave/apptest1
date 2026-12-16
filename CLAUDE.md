@@ -118,7 +118,8 @@ accepted only by the routes wrapped in `orPublish` (upload, read designs, check 
 access, makes links or tokens, or reads outside Current work. The personal-data scan keeps kinds, files and counts only, never the matched text. A design's Slack posts (slice 5, `server/current-work-slack.ts`) follow Launch's
 rules: each once by dedupe key, a failed post never fails the action, user text through `slackText`, nothing read back; the button opens the app, and
 a preview link (a token) is never posted to Slack. Monitoring opens a Current work design (slice 6) through a fresh expiring link at each check: never
-store a link or token in `timbre_monitor_pages`.
+store a link or token in `timbre_monitor_pages`. Production and gallery approval (slice 7) are shared-approvals kinds (`work_production`, `work_gallery`), asked for and
+answered on the design's page; a gallery entry that points at a version has no address (`work_version_id`) and is opened or checked through a fresh expiring link, never a stored one.
 
 ## Vocabulary
 

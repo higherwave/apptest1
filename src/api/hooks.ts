@@ -8,7 +8,7 @@ import {
   createProject, listAreaProposals, acceptAreaProposal, dismissAreaProposal, deleteProject, listHolds, placeHold, releaseHold, listTrash, restoreFromTrash, deleteFromTrash, listAreas, createArea, updateArea, mergeArea, retireArea, getMe, getSignInOptions, getProject, getSpec, listSpecs, getProjectStage, getTranscripts, listProjects, listTemplates, saveStudy, saveTasks, saveTranscripts, startAnalysis,
   type AuditGroup, type DismissReason, type LaunchAnswerInput, type LaunchDetail, type SetUpLaunchInput, type WorkflowRequest, type DesignRequest, type MemberRole, type CreateProjectRequest, type ProjectDetail, 
   getConfluence, sendToConfluence, listAccounts, setWatchRollout, getWatchRules, saveWatchRules, connectConfluence, getPulsePreview, setPulsePreview, getPulseDemo, setPulseDemo, listPulseSignals, addPulseSignal, importPulseNotes, updatePulseSignal, listPulseTopics, updatePulseTopics, renamePulseTopic, mergePulseTopic, dismissPulseTopic, getPulseWeights, setPulseWeights, getPulseSalesforce, syncPulseSalesforce, getConnections, type Connections, connectSlack, connectJira, connectSalesforce, disconnectConnection, getPulseHubspot, checkPulseHubspot, connectPulseHubspot, disconnectPulseHubspot, addPulseTicketSource, listPulseViewers, setPulseViewer, listPulseSources, addPulseSource, addPulseOpportunitySource, updatePulseSource, removePulseSource, checkPulseSource, getPulseTopic, suggestPulseQuestions, createPulseProject, getPulseOrigin, type PulseWeights, type SignalOrigin, type NewPulseSignal, type PulseSignal, type PulseStatus,
-  createTimbreRule, getTimbreHome, searchTimbre, setTimbreItems, updateTimbreRule, deleteTimbreRule, dryRunTimbreRule, createTimbreException, deleteTimbreException, timbreCheckImage, getTimbreRules, getTimbreCodeRules, setTimbreCodeRuleMode, answerTimbreCodeRule, withdrawTimbreCodeRule, listTimbreRepos, createTimbreRepoToken, revokeTimbreRepoToken, listTimbreRuns, getTimbreRun, checkTimbrePrototype, listMonitorPages, getMonitorPage, setMonitorException, setMonitorWeekly, removeMonitorException, addMonitorPage, removeMonitorPage, checkMonitorPage, listTimbreChecks, getTimbrePreview, setTimbrePreview, getTimbreDesignSystem, setTimbreItem, clearTimbreItem, discardTimbreDraft, releaseTimbre, getTimbreApproval, answerTimbreApproval, withdrawTimbreApproval, getApprovalsWaiting, getApprovalSettings, setStageReviewers, type TimbreAnswer, listTimbreVersions, compareTimbreVersions, listTimbreSources, addTimbreStorybook, removeTimbreSource, uploadTimbreImport, getTimbreImport, submitTimbreImport, restoreTimbreVersion, getWorkDesign, createWorkLink, listWorkDesigns, updateWorkDesign, checkWorkVersion, markWorkFinal, unmarkWorkFinal, listWorkFinals, chooseDesignWork, listWorkPublishTokens, createWorkPublishToken, revokeWorkPublishToken, listTimbrePrototypes, getTimbrePrototype, createTimbrePrototype, updateTimbrePrototype, deleteTimbrePrototype, type TimbreFilter,
+  createTimbreRule, getTimbreHome, searchTimbre, setTimbreItems, updateTimbreRule, deleteTimbreRule, dryRunTimbreRule, createTimbreException, deleteTimbreException, timbreCheckImage, getTimbreRules, getTimbreCodeRules, setTimbreCodeRuleMode, answerTimbreCodeRule, withdrawTimbreCodeRule, listTimbreRepos, createTimbreRepoToken, revokeTimbreRepoToken, listTimbreRuns, getTimbreRun, checkTimbrePrototype, listMonitorPages, getMonitorPage, setMonitorException, setMonitorWeekly, removeMonitorException, addMonitorPage, removeMonitorPage, checkMonitorPage, listTimbreChecks, getTimbrePreview, setTimbrePreview, getTimbreDesignSystem, setTimbreItem, clearTimbreItem, discardTimbreDraft, releaseTimbre, getTimbreApproval, answerTimbreApproval, withdrawTimbreApproval, getApprovalsWaiting, getApprovalSettings, setStageReviewers, type TimbreAnswer, listTimbreVersions, compareTimbreVersions, listTimbreSources, addTimbreStorybook, removeTimbreSource, uploadTimbreImport, getTimbreImport, submitTimbreImport, restoreTimbreVersion, getWorkDesign, createWorkLink, listWorkDesigns, updateWorkDesign, checkWorkVersion, markWorkFinal, unmarkWorkFinal, askWorkApproval, answerWorkApproval, withdrawWorkApproval, getWorkVersion, type WorkApprovalKind, listWorkFinals, chooseDesignWork, listWorkPublishTokens, createWorkPublishToken, revokeWorkPublishToken, listTimbrePrototypes, getTimbrePrototype, createTimbrePrototype, updateTimbrePrototype, deleteTimbrePrototype, type TimbreFilter,
 } from './client'
 import { getToken, subscribeToken } from './token'
 
@@ -652,6 +652,22 @@ export const useWorkFinal = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['current-work'] }),
   })
 }
+// Slice 7: approvals change the design, the Approvals list, the bell and (a gallery approval) the gallery.
+const workApprovalDone = (queryClient: ReturnType<typeof useQueryClient>) => {
+  void queryClient.invalidateQueries({ queryKey: ['current-work'] })
+  void queryClient.invalidateQueries({ queryKey: ['approvals-waiting'] })
+  void queryClient.invalidateQueries({ queryKey: ['timbre', 'prototypes'] })
+  void queryClient.invalidateQueries({ queryKey: ['timbre', 'home'] })
+}
+export const useWorkApproval = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { versionId: string; kind: WorkApprovalKind; action: 'ask' | 'withdraw' | { outcome: 'approve' | 'request_changes' | 'reject'; reason?: string } }) =>
+      v.action === 'ask' ? askWorkApproval(v.versionId, v.kind) : v.action === 'withdraw' ? withdrawWorkApproval(v.versionId, v.kind) : answerWorkApproval(v.versionId, v.kind, v.action),
+    onSuccess: () => workApprovalDone(queryClient),
+  })
+}
+export const useWorkVersion = (versionId: string | undefined) => useQuery({ queryKey: ['current-work', 'version', versionId], queryFn: () => getWorkVersion(versionId!), enabled: !!versionId, retry: false })
 export const useWorkFinals = (enabled = true) => useQuery({ queryKey: ['current-work', 'finals'], queryFn: listWorkFinals, enabled, retry: false, staleTime: 0 })
 export const useChooseDesignWork = (projectId: string) => {
   const queryClient = useQueryClient()

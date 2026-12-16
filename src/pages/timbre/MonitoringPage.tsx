@@ -105,7 +105,8 @@ export function MonitoringPage() {
   if (!access) return <TimbreNotFound />
   const canEdit = access === 'owner' || access === 'edit'
   const list = pages.data?.pages ?? []
-  const missing = (prototypes.data?.prototypes ?? []).filter((p) => !list.some((m) => m.url === p.url))
+  // Entries that point at a Current work version are watched through their design (its newest final), so only addresses are offered here.
+  const missing = (prototypes.data?.prototypes ?? []).filter((p): p is typeof p & { url: string } => !!p.url && !list.some((m) => m.url === p.url))
 
   // One page at a time: the browser behind a check takes a page in turn anyway. A page that cannot be opened does not stop the rest.
   const run = async (which: MonitorPage[]) => {

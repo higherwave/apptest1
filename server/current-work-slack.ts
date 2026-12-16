@@ -62,7 +62,7 @@ export function versionCard(f: VersionFacts, url: string): { text: string; block
 }
 
 /** Reserves a post so it goes once; null when it already went (or is going now). A failed one, or one stuck for five minutes, may be tried again. */
-async function claim(db: Queryable, workspaceId: string, designId: string, versionId: string, kind: 'version' | 'review' | 'final', key: string): Promise<string | null> {
+async function claim(db: Queryable, workspaceId: string, designId: string, versionId: string, kind: 'version' | 'review' | 'final' | 'approval', key: string): Promise<string | null> {
   const row = (
     await db.query(
       `insert into core.work_slack_posts (workspace_id, design_id, version_id, kind, dedupe_key) values ($1, $2, $3, $4, $5)
@@ -169,6 +169,19 @@ export async function postReview(deps: WorkSlackDeps, workspaceId: string, desig
  * Nothing when the design has no channel. Never throws.
  */
 export async function postFinal(deps: WorkSlackDeps, workspaceId: string, versionId: string, by: string | null): Promise<boolean> {
+  return replyInThread(deps, workspaceId, versionId, 'final', `final:${versionId}`, (n) => `:white_check_mark: Version ${n} was marked final${by ? ` by ${slackText(by)}` : ''}.`)
+}
+
+/**
+ * Slice 7: one reply in the version's thread about an approval (asked for, or decided), once per key. Says only what happened and who did it; a reason
+ * given with an answer stays in the app.
+ */
+export async function postApproval(deps: WorkSlackDeps, workspaceId: string, versionId: string, key: string, say: (number: number) => string): Promise<boolean> {
+  return replyInThread(deps, workspaceId, versionId, 'approval', key, say)
+}
+
+/** A reply in a version's thread (the version's card is posted first if it is missing), once per key. Never throws. */
+async function replyInThread(deps: WorkSlackDeps, workspaceId: string, versionId: string, kind: 'final' | 'approval', key: string, say: (number: number) => string): Promise<boolean> {
   const { db, slack } = deps
   try {
     if (!slack?.live) return false
@@ -182,10 +195,10 @@ export async function postFinal(deps: WorkSlackDeps, workspaceId: string, versio
     await postVersion(deps, workspaceId, versionId)
     const card = (await db.query(`select channel_id, ts from core.work_slack_posts where design_id = $1 and dedupe_key = $2 and status = 'sent'`, [v.design_id, `version:${versionId}`])).rows[0]
     if (!card?.ts || !card.channel_id) return false
-    const id = await claim(db, workspaceId, v.design_id, versionId, 'final', `final:${versionId}`)
+    const id = await claim(db, workspaceId, v.design_id, versionId, kind, key)
     if (!id) return false
     try {
-      const posted = await slack.post(card.channel_id, `:white_check_mark: Version ${v.number} was marked final${by ? ` by ${slackText(by)}` : ''}.`, card.ts)
+      const posted = await slack.post(card.channel_id, say(v.number), card.ts)
       await db.query(`update core.work_slack_posts set status = 'sent', channel_id = $2, ts = $3 where id = $1`, [id, posted.channel, posted.ts])
       return true
     } catch (err) {

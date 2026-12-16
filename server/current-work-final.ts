@@ -13,6 +13,7 @@ import { insertMany } from './sql.js'
 import { CurrentWorkNotFound, CurrentWorkRefused } from './current-work.js'
 import { tellOwner } from './current-work-slack.js'
 import { MAX_MONITORED } from './timbre-monitor.js'
+import { assertNoApproval } from './current-work-approvals.js'
 import { visibleTeamIds } from './teams.js'
 
 export const WORK_MARKED_FINAL = 'work.marked_final'
@@ -53,7 +54,7 @@ export async function markFinal(db: Db, ctx: RequestContext, versionId: string):
   })
 }
 
-/** Clears a version's final flag, unless a requirement uses it. */
+/** Clears a version's final flag, unless a requirement uses it or it is waiting for or has an approval. */
 export async function unmarkFinal(db: Db, ctx: RequestContext, versionId: string): Promise<{ designId: string }> {
   return db.transaction(async (tx) => {
     const v = (await tx.query('select design_id, number, final_at from core.work_versions where workspace_id = $1 and id = $2 for update', [ctx.workspaceId, versionId])).rows[0]
@@ -66,6 +67,8 @@ export async function unmarkFinal(db: Db, ctx: RequestContext, versionId: string
         'final_in_use', undefined, 409, { requirements: used },
       )
     }
+    // Slice 7: a version waiting for, or holding, production or gallery approval stays final.
+    await assertNoApproval(tx, ctx, versionId, v.number)
     await tx.query('update core.work_versions set final_at = null, final_by = null where id = $1', [versionId])
     await audit(tx, ctx, 'core.work_designs', v.design_id, 'unmarked_final', { version: v.number })
     return { designId: v.design_id }

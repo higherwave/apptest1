@@ -2435,6 +2435,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-work/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which design a version belongs to, so a link to the version's approval (email, bell, Approvals page) can open the design's page. */
+        get: operations["getWorkVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/versions/{id}/approvals/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks for production or gallery approval of a final version. Owners and editors. One open request per design and kind (asking for a newer version replaces the older request). The approvers are told; the version's Slack thread gets a reply. */
+        post: operations["askWorkApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/versions/{id}/approvals/{kind}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** An approver or backup of the stage answers. Changes requested and rejections need a reason. The person who asked does not answer while someone else could (409 own_request). A gallery approval adds the design to the Prototype gallery, pointing at that version. */
+        post: operations["answerWorkApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/versions/{id}/approvals/{kind}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraws an open request. The person who asked, or an owner. */
+        post: operations["withdrawWorkApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-work/finals": {
         parameters: {
             query?: never;
@@ -4843,6 +4911,13 @@ export interface components {
                 }[];
                 /** @description Requirements in teams the caller cannot see that use this version (counted */
                 hiddenRequirements: number;
+                /** @description The version's latest production and gallery approval requests (an open one first); null for a kind never asked for. */
+                approvals: {
+                    production: components["schemas"]["WorkApproval"] | null;
+                    gallery: components["schemas"]["WorkApproval"] | null;
+                };
+                /** @description The Prototype gallery entry that points at this version. */
+                galleryEntry: string | null;
                 links: {
                     id: string;
                     /** @enum {string} */
@@ -5158,10 +5233,43 @@ export interface components {
             /** @description Why submitting would be refused right now; empty when it can go ahead. */
             blockers: string[];
         };
+        WorkApproval: {
+            requestId: string;
+            /** @enum {string} */
+            status: "open" | "approved" | "rejected" | "withdrawn";
+            /** @description Where its one stage stands: open, approved, changes_requested, rejected or unassigned. */
+            state: string;
+            askedBy: string | null;
+            askedAt: string;
+            closedAt: string | null;
+            approvers: string[];
+            backups: string[];
+            answers: {
+                by: string;
+                answer: string;
+                reason: string;
+                at: string;
+            }[];
+            canAnswer: boolean;
+            canWithdraw: boolean;
+        };
+        WorkApprovalAnswer: {
+            /** @enum {string} */
+            outcome: "approve" | "request_changes" | "reject";
+            reason?: string;
+        };
         TimbrePrototype: {
             id: string;
             title: string;
-            url: string;
+            /** @description The address it opens; null for an entry that points at a Current work version (see work). */
+            url: string | null;
+            /** @description The Current work version a gallery approval put here, opened through the app. */
+            work: {
+                designId: string;
+                designName: string;
+                versionId: string;
+                number: number;
+            } | null;
             product: string | null;
             pattern: string | null;
             usageNotes: string | null;
@@ -12203,6 +12311,123 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             /** @description final_in_use: a requirement uses this version; the body also carries requirements (how many). */
+            409: components["responses"]["Error"];
+        };
+    };
+    getWorkVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design and version number. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        designId: string;
+                        number: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    askWorkApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: "production" | "gallery";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDesign"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description already_asked or already_approved. */
+            409: components["responses"]["Error"];
+            /** @description not_final (mark it final first) or reviewers_missing (nobody approves that stage yet). */
+            422: components["responses"]["Error"];
+        };
+    };
+    answerWorkApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: "production" | "gallery";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkApprovalAnswer"];
+            };
+        };
+        responses: {
+            /** @description The design. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDesign"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description not_open or own_request. */
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    withdrawWorkApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: "production" | "gallery";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The design. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDesign"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };

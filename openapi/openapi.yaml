@@ -3337,6 +3337,83 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error', description: 'final_in_use: a requirement uses this version; the body also carries requirements (how many).' }
+  /current-work/versions/{id}:
+    get:
+      operationId: getWorkVersion
+      summary: Which design a version belongs to, so a link to the version's approval (email, bell, Approvals page) can open the design's page.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The design and version number.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [designId, number]
+                properties:
+                  designId: { type: string }
+                  number: { type: integer }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/approvals/{kind}:
+    post:
+      operationId: askWorkApproval
+      summary: Asks for production or gallery approval of a final version. Owners and editors. One open request per design and kind (asking for a newer version replaces the older request). The approvers are told; the version's Slack thread gets a reply.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [production, gallery] } }
+      responses:
+        '201':
+          description: The design.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDesign' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error', description: 'already_asked or already_approved.' }
+        '422': { $ref: '#/components/responses/Error', description: 'not_final (mark it final first) or reviewers_missing (nobody approves that stage yet).' }
+  /current-work/versions/{id}/approvals/{kind}/answers:
+    post:
+      operationId: answerWorkApproval
+      summary: An approver or backup of the stage answers. Changes requested and rejections need a reason. The person who asked does not answer while someone else could (409 own_request). A gallery approval adds the design to the Prototype gallery, pointing at that version.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [production, gallery] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkApprovalAnswer' }
+      responses:
+        '200':
+          description: The design.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDesign' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error', description: 'not_open or own_request.' }
+        '422': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/approvals/{kind}/withdraw:
+    post:
+      operationId: withdrawWorkApproval
+      summary: Withdraws an open request. The person who asked, or an owner.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [production, gallery] } }
+      responses:
+        '200':
+          description: The design.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDesign' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /current-work/finals:
     get:
       operationId: listWorkFinals
@@ -6458,7 +6535,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, final, requirements, hiddenRequirements]
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, final, requirements, hiddenRequirements, approvals, galleryEntry]
             properties:
               id: { type: string }
               number: { type: integer }
@@ -6503,6 +6580,20 @@ components:
                     projectId: { type: string }
                     projectName: { type: string }
               hiddenRequirements: { type: integer, description: Requirements in teams the caller cannot see that use this version (counted, never named). }
+              approvals:
+                type: object
+                description: The version's latest production and gallery approval requests (an open one first); null for a kind never asked for.
+                required: [production, gallery]
+                properties:
+                  production:
+                    oneOf:
+                      - { $ref: '#/components/schemas/WorkApproval' }
+                      - { type: 'null' }
+                  gallery:
+                    oneOf:
+                      - { $ref: '#/components/schemas/WorkApproval' }
+                      - { type: 'null' }
+              galleryEntry: { type: [string, 'null'], description: The Prototype gallery entry that points at this version. }
               links:
                 type: array
                 items:
@@ -6852,13 +6943,52 @@ components:
             contrast: { type: array, items: { $ref: '#/components/schemas/TimbreContrast' } }
             chartChecks: { type: array, items: { $ref: '#/components/schemas/TimbreChartCheck' } }
             blockers: { type: array, items: { type: string }, description: 'Why submitting would be refused right now; empty when it can go ahead.' }
+    WorkApproval:
+      type: object
+      required: [requestId, status, state, askedBy, askedAt, closedAt, approvers, backups, answers, canAnswer, canWithdraw]
+      properties:
+        requestId: { type: string }
+        status: { type: string, enum: [open, approved, rejected, withdrawn] }
+        state: { type: string, description: 'Where its one stage stands: open, approved, changes_requested, rejected or unassigned.' }
+        askedBy: { type: [string, 'null'] }
+        askedAt: { type: string }
+        closedAt: { type: [string, 'null'] }
+        approvers: { type: array, items: { type: string } }
+        backups: { type: array, items: { type: string } }
+        answers:
+          type: array
+          items:
+            type: object
+            required: [by, answer, reason, at]
+            properties:
+              by: { type: string }
+              answer: { type: string }
+              reason: { type: string }
+              at: { type: string }
+        canAnswer: { type: boolean }
+        canWithdraw: { type: boolean }
+    WorkApprovalAnswer:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: { type: string, enum: [approve, request_changes, reject] }
+        reason: { type: string, maxLength: 1000 }
     TimbrePrototype:
       type: object
-      required: [id, title, url, product, pattern, usageNotes, why, principles, waysToExtend, status, tags, ownerId, ownerName, createdAt, updatedAt, check]
+      required: [id, title, url, work, product, pattern, usageNotes, why, principles, waysToExtend, status, tags, ownerId, ownerName, createdAt, updatedAt, check]
       properties:
         id: { type: string }
         title: { type: string }
-        url: { type: string }
+        url: { type: [string, 'null'], description: The address it opens; null for an entry that points at a Current work version (see work). }
+        work:
+          type: [object, 'null']
+          description: The Current work version a gallery approval put here, opened through the app.
+          required: [designId, designName, versionId, number]
+          properties:
+            designId: { type: string }
+            designName: { type: string }
+            versionId: { type: string }
+            number: { type: integer }
         product: { type: [string, 'null'] }
         pattern: { type: [string, 'null'] }
         usageNotes: { type: [string, 'null'] }

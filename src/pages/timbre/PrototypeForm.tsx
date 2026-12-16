@@ -23,7 +23,9 @@ export function PrototypeForm({ open, prototype, onClose, onSaved }: { open: boo
   const pending = create.isPending || update.isPending
   const error = create.error ?? update.error
   const submit = async () => {
-    const body = { title: title.trim(), url: url.trim(), product: product.trim() || null, pattern: pattern.trim() || null, usageNotes: notes.trim() || null, status: status as TimbrePrototype['status'], tags: tags.split(',').map((t) => t.trim()).filter(Boolean), why: why.trim() || null, principles: lines(principles) }
+    // An entry made by a gallery approval points at a Current work version and has no address of its own to send.
+    const address = prototype?.work ? {} : { url: url.trim() }
+    const body = { title: title.trim(), ...address, product: product.trim() || null, pattern: pattern.trim() || null, usageNotes: notes.trim() || null, status: status as TimbrePrototype['status'], tags: tags.split(',').map((t) => t.trim()).filter(Boolean), why: why.trim() || null, principles: lines(principles) }
     try {
       const saved = prototype ? await update.mutateAsync({ id: prototype.id, body }) : await create.mutateAsync(body)
       // A new link gets its rendered check, and so its picture and score, without being asked. It runs behind the page; a failure shows with the checks.
@@ -42,14 +44,14 @@ export function PrototypeForm({ open, prototype, onClose, onSaved }: { open: boo
       modalHeading={prototype ? 'Change prototype' : 'Add a prototype'}
       primaryButtonText={pending ? 'Saving…' : 'Save'}
       secondaryButtonText="Cancel"
-      primaryButtonDisabled={pending || !title.trim() || !url.trim()}
+      primaryButtonDisabled={pending || !title.trim() || (!prototype?.work && !url.trim())}
       onRequestSubmit={submit}
       onRequestClose={onClose}
       onSecondarySubmit={onClose}
     >
       <div className={styles.form}>
         <TextInput id="proto-title" data-testid="proto-title" labelText="Title" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} />
-        <TextInput id="proto-url" data-testid="proto-url" labelText="Link to the prototype" helperText="It opens in a new tab. It must start with http:// or https://." value={url} onChange={(e) => setUrl(e.target.value)} />
+        {!prototype?.work && <TextInput id="proto-url" data-testid="proto-url" labelText="Link to the prototype" helperText="It opens in a new tab. It must start with http:// or https://." value={url} onChange={(e) => setUrl(e.target.value)} />}
         <TextInput id="proto-product" labelText="Product (optional)" value={product} maxLength={80} onChange={(e) => setProduct(e.target.value)} />
         <TextInput id="proto-pattern" labelText="Pattern it shows (optional)" helperText="For example Data table, Wizard or Empty state." value={pattern} maxLength={120} onChange={(e) => setPattern(e.target.value)} />
         <Select id="proto-status" labelText="Status" value={status} onChange={(e) => setStatus(e.target.value as TimbrePrototype['status'])}>

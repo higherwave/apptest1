@@ -66,9 +66,15 @@ export function PrototypeDetailPage() {
               </div>
               <div className={styles.actions}>
               {canEdit && <Button kind="tertiary" size="md" data-testid="proto-edit" onClick={() => setEditing(true)}>Change details</Button>}
-              <Button kind="primary" size="md" renderIcon={Launch} href={p.url} target="_blank" rel="noopener noreferrer" data-testid="proto-open">
-                Open prototype<span className="cds--visually-hidden"> (opens in a new tab)</span>
-              </Button>
+              {p.work ? (
+                <Button kind="primary" size="md" as={Link} to={`/timbre/work/${p.work.designId}?v=${p.work.number}`} data-testid="proto-open">
+                  Open version {p.work.number} in Current work
+                </Button>
+              ) : (
+                <Button kind="primary" size="md" renderIcon={Launch} href={p.url ?? undefined} target="_blank" rel="noopener noreferrer" data-testid="proto-open">
+                  Open prototype<span className="cds--visually-hidden"> (opens in a new tab)</span>
+                </Button>
+              )}
               </div>
             </div>
           </header>

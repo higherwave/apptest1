@@ -18,6 +18,7 @@ import { scanForData, type DataFlag } from './current-work-scan.js'
 import type { Finding } from './timbre-rules.js'
 import { tellOwner, WORK_STATUS_CHANGED, WORK_VERSION_ADDED } from './current-work-slack.js'
 import { requirementsOf, type LinkedRequirement } from './current-work-final.js'
+import { approvalsOf, type VersionApprovals } from './current-work-approvals.js'
 
 // A Vercel function takes at most 4.5 MB in one request; a design's own files are far smaller when it points at its design system's bundle
 // (the plan's sizing). Larger uploads go straight to the store from the browser once the Blob store exists.
@@ -162,6 +163,10 @@ export type VersionSummary = {
   /** The Signal Flow requirements whose design this version is, in teams the caller can see; hiddenRequirements counts the others. */
   requirements: LinkedRequirement[]
   hiddenRequirements: number
+  /** Slice 7: the version's latest production and gallery approval requests (open first), each null when never asked for. */
+  approvals: VersionApprovals
+  /** Slice 7: the Prototype gallery entry that points at this version, or null. */
+  galleryEntry: string | null
 }
 // Slice 3: a design's status (David, 2026-12-15). Set aside keeps it out of the default list; nothing is deleted (only the workspace owner deletes, slice 8).
 export const DESIGN_STATUSES = ['exploring', 'in_review', 'set_aside'] as const
@@ -317,6 +322,9 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
   ).rows
   const links = (await db.query('select id, version_id, kind, expires_at, revoked_at, created_at from core.work_links where workspace_id = $1 and version_id = any($2::uuid[]) order by created_at desc', [ctx.workspaceId, versions.map((v) => v.id)])).rows
   const linked = await requirementsOf(db, ctx, id)
+  const approvals = await approvalsOf(db, ctx, versions.map((v) => v.id as string))
+  const gallery = new Map<string, string>()
+  for (const g of (await db.query('select id, work_version_id from core.timbre_prototypes where workspace_id = $1 and work_version_id = any($2::uuid[])', [ctx.workspaceId, versions.map((v) => v.id)])).rows) gallery.set(g.work_version_id, g.id)
   const threads = new Map<string, string>()
   for (const p of (await db.query(`select version_id, permalink from core.work_slack_posts where workspace_id = $1 and design_id = $2 and kind = 'version' and status = 'sent' and permalink is not null`, [ctx.workspaceId, id])).rows) threads.set(p.version_id, p.permalink)
   return {
@@ -333,6 +341,8 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
       final: v.final_at ? { at: iso(v.final_at)!, by: v.final_name ?? null } : null,
       requirements: linked.byVersion.get(v.id) ?? [],
       hiddenRequirements: linked.hidden.get(v.id) ?? 0,
+      approvals: approvals.get(v.id) ?? { production: null, gallery: null },
+      galleryEntry: gallery.get(v.id) ?? null,
       // Expiring links are short-lived and made on every open; only the permanent ones are worth listing.
       links: links.filter((l) => l.version_id === v.id && l.kind === 'permanent').map((l) => ({ id: l.id, kind: l.kind, expiresAt: iso(l.expires_at), revokedAt: iso(l.revoked_at), createdAt: iso(l.created_at)! })),
     })),

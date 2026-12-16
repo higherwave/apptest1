@@ -304,6 +304,14 @@ export type WorkDataFlag = components['schemas']['WorkDataFlag']
 // Slice 6: final versions, and a requirement's design chosen from them in the Design step.
 export const markWorkFinal = (versionId: string) => request<WorkDesign>(`/current-work/versions/${versionId}/final`, { method: 'POST' })
 export const unmarkWorkFinal = (versionId: string) => request<WorkDesign>(`/current-work/versions/${versionId}/final`, { method: 'DELETE' })
+// Slice 7: production and gallery approval of a final version, on the design's page.
+export type WorkApprovalKind = 'production' | 'gallery'
+export type WorkApproval = components['schemas']['WorkApproval']
+export const askWorkApproval = (versionId: string, kind: WorkApprovalKind) => request<WorkDesign>(`/current-work/versions/${versionId}/approvals/${kind}`, { method: 'POST' })
+export const answerWorkApproval = (versionId: string, kind: WorkApprovalKind, body: { outcome: 'approve' | 'request_changes' | 'reject'; reason?: string }) =>
+  request<WorkDesign>(`/current-work/versions/${versionId}/approvals/${kind}/answers`, { method: 'POST', body })
+export const withdrawWorkApproval = (versionId: string, kind: WorkApprovalKind) => request<WorkDesign>(`/current-work/versions/${versionId}/approvals/${kind}/withdraw`, { method: 'POST' })
+export const getWorkVersion = (versionId: string) => request<{ designId: string; number: number }>(`/current-work/versions/${versionId}`)
 export type WorkFinalDesign = operations['listWorkFinals']['responses']['200']['content']['application/json']['designs'][number]
 export const listWorkFinals = () => request<{ designs: WorkFinalDesign[] }>('/current-work/finals')
 export const chooseDesignWork = (storyId: string, versionId: string | null) => request<DesignItem>(`/stories/${storyId}/design/work`, { method: 'PUT', body: { versionId } })

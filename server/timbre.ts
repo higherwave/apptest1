@@ -235,19 +235,24 @@ export { CONTRAST_PAIRS }
 
 export const PROTOTYPE_STATUSES = ['exploring', 'chosen', 'built', 'retired'] as const
 export type PrototypeStatus = (typeof PROTOTYPE_STATUSES)[number]
-export type Prototype = { id: string; title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; why: string | null; principles: string[]; waysToExtend: string[]; status: PrototypeStatus; tags: string[]; ownerId: string | null; ownerName: string | null; createdAt: string; updatedAt: string; check: CheckSummary | null }
+/**
+ * A gallery entry. `url` is the address it opens, or null for an entry that points at a Current work version (slice 7: added by a gallery approval);
+ * `work` is that version, opened through the app and never through a stored link.
+ */
+export type Prototype = { id: string; title: string; url: string | null; work: { designId: string; designName: string; versionId: string; number: number } | null; product: string | null; pattern: string | null; usageNotes: string | null; why: string | null; principles: string[]; waysToExtend: string[]; status: PrototypeStatus; tags: string[]; ownerId: string | null; ownerName: string | null; createdAt: string; updatedAt: string; check: CheckSummary | null }
 export type PrototypeFilter = { status?: string; owner?: string; product?: string; pattern?: string; tag?: string; q?: string }
 export type PrototypeInput = { title: string; url: string; product: string | null; pattern: string | null; usageNotes: string | null; why?: string | null; principles?: string[]; waysToExtend?: string[]; status: PrototypeStatus; tags: string[]; ownerId: string | null }
 
 /** `hasImage`: the check kept a picture of the page's first screen (the gallery's thumbnail). */
 export type CheckSummary = { id: string; score: number; errors: number; warnings: number; checkedAt: string; dsVersion: number | null; rulePack: string; hasImage: boolean }
 const shape = (r: Record<string, any>): Prototype => ({
-  id: r.id, title: r.title, url: r.url, product: r.product ?? null, pattern: r.pattern ?? null, usageNotes: r.usage_notes ?? null, why: r.why ?? null, principles: r.principles ?? [], waysToExtend: r.ways_to_extend ?? [], status: r.status, tags: r.tags ?? [],
+  id: r.id, title: r.title, url: r.url ?? null, work: r.work_version_id ? { designId: r.work_design_id, designName: r.work_design_name, versionId: r.work_version_id, number: r.work_number } : null, product: r.product ?? null, pattern: r.pattern ?? null, usageNotes: r.usage_notes ?? null, why: r.why ?? null, principles: r.principles ?? [], waysToExtend: r.ways_to_extend ?? [], status: r.status, tags: r.tags ?? [],
   ownerId: r.owner_id ?? null, ownerName: r.display_name ?? r.email ?? null, createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
   check: r.check_id ? { id: r.check_id, score: r.check_score, errors: r.check_errors, warnings: r.check_warnings, checkedAt: new Date(r.check_at).toISOString(), dsVersion: r.check_ds_version ?? null, rulePack: r.check_pack, hasImage: !!r.check_has_image } : null,
 })
-const SELECT = `select p.*, u.display_name, u.email, c.id as check_id, c.score as check_score, c.errors as check_errors, c.warnings as check_warnings, c.checked_at as check_at, c.ds_version as check_ds_version, c.rule_pack as check_pack, c.has_image as check_has_image
+const SELECT = `select p.*, u.display_name, u.email, wv.design_id as work_design_id, wv.number as work_number, wd.name as work_design_name, c.id as check_id, c.score as check_score, c.errors as check_errors, c.warnings as check_warnings, c.checked_at as check_at, c.ds_version as check_ds_version, c.rule_pack as check_pack, c.has_image as check_has_image
   from core.timbre_prototypes p left join core.users u on u.id = p.owner_id
+  left join core.work_versions wv on wv.id = p.work_version_id left join core.work_designs wd on wd.id = wv.design_id
   left join lateral (select id, score, errors, warnings, checked_at, ds_version, rule_pack, image is not null as has_image from core.timbre_checks k where k.prototype_id = p.id order by k.checked_at desc, k.id limit 1) c on true`
 
 /** The gallery, filtered, plus the values each filter can take (from everything in the gallery, so a filter never hides its own other choices). */
@@ -312,6 +317,9 @@ export async function updatePrototype(db: Db, ctx: RequestContext, id: string, i
     sets.push(`${col[k]} = $${params.length}`)
   }
   if (!sets.length) return getPrototype(db, ctx, id)
+  if (input.url !== undefined && (await getPrototype(db, ctx, id)).work) {
+    throw new TimbreRefused('This entry shows a version from Current work, so it has no address to change. A new gallery approval moves it to a newer version.', 'address_fixed', 'url')
+  }
   await db.transaction(async (tx) => {
     const r = await tx.query(`update core.timbre_prototypes set ${sets.join(', ')}, updated_at = now() where workspace_id = $1 and id = $2 returning id`, params)
     if (!r.rows[0]) throw new TimbreNotFound()
@@ -354,11 +362,20 @@ export async function rulesFor(db: Queryable, ctx: RequestContext, prototypeId: 
   return { custom, product, exceptions: Object.fromEntries(ex.map((e) => [e.rule_ref, { reason: e.reason, until: new Date(e.expires_at).toISOString() }])) }
 }
 
-/** Opens the prototype in the browser seam, applies the core rules and keeps the result. The browser is called BEFORE any transaction opens (it is slow and must not hold one). */
-export async function runCheck(db: Db, ctx: RequestContext, prototypeId: string, service: CheckService): Promise<CheckRow> {
+/**
+ * Opens the prototype in the browser seam, applies the core rules and keeps the result. The browser is called BEFORE any transaction opens (it is slow and must not hold one).
+ * An entry that points at a Current work version is opened through `workAddress` (a fresh expiring link, made for this check and never stored).
+ */
+export async function runCheck(db: Db, ctx: RequestContext, prototypeId: string, service: CheckService, opts: { workAddress?: (versionId: string) => Promise<string> } = {}): Promise<CheckRow> {
   const proto = await getPrototype(db, ctx, prototypeId)
   const pal = await palette(db, ctx)
-  const { snapshot, image } = await service(proto.url)
+  let address = proto.url
+  if (proto.work) {
+    if (!opts.workAddress) throw new TimbreRefused('Current work is not set up on this deployment, so this entry cannot be opened.', 'work_unavailable')
+    address = await opts.workAddress(proto.work.versionId)
+  }
+  if (!address) throw new TimbreNotFound()
+  const { snapshot, image } = await service(address)
   const result = evaluate(snapshot, pal.colors, pal.fontFamily, await rulesFor(db, ctx, prototypeId, proto.product))
   const id = await db.transaction(async (tx) => {
     const row = (

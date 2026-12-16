@@ -9,6 +9,7 @@ import { TimbreNotFound } from './TimbreNotFound'
 import { pinNotice } from './workPin'
 import { WorkDetailsForm } from './WorkDetailsForm'
 import { CheckTag, DataFlagsNotice, VersionChecks } from './WorkChecks'
+import { ApprovalError, WorkApprovals } from './WorkApprovals'
 import { FinalButton, FinalError, FinalTag, frameClass, frameWidth, RequirementsLine, ViewModes, type ViewMode } from './WorkFinal'
 import { checkLine } from './workCheckText'
 import { WORK_STATUS_LABEL, WORK_STATUS_TAG } from './workStatus'
@@ -62,6 +63,7 @@ export function WorkDesignPage() {
   const [editing, setEditing] = useState(false)
   const [mode, setMode] = useState<ViewMode>({ width: 'desktop', theme: 'light' })
   const [finalError, setFinalError] = useState<string | null>(null)
+  const [approvalError, setApprovalError] = useState<string | null>(null)
   if (!me.data) return null
   if (!access || !me.data.currentWork || design.isError) return <TimbreNotFound />
   const d = design.data
@@ -144,6 +146,8 @@ export function WorkDesignPage() {
           {downloadError && <InlineNotification lowContrast kind="error" title="Not downloaded" subtitle={downloadError} onCloseButtonClick={() => setDownloadError(null)} />}
           <FinalError message={finalError} onClose={() => setFinalError(null)} />
           {!comparing && <RequirementsLine version={shown} />}
+          <ApprovalError message={approvalError} onClose={() => setApprovalError(null)} />
+          {!comparing && <WorkApprovals version={shown} canEdit={canEdit} focus={params.get('panel') === 'production' || params.get('panel') === 'gallery' ? (params.get('panel') as 'production' | 'gallery') : null} onError={setApprovalError} />}
           <ViewModes mode={mode} onChange={setMode} />
           {comparing && other ? (
             <div className={styles.compare} data-testid="work-compare-view">
