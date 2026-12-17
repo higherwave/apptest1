@@ -7,7 +7,7 @@ import styles from './CurrentWork.module.scss'
 // Current work, slice 6 (David's decisions, 2026-12-16): a version flagged final (per version; a design can have several finals over time), the
 // Signal Flow requirements a version is the design of (chosen in the Design step), and the view modes a version is looked at in: desktop or tablet
 // width, light or dark. Dark asks the page for its dark look the standard way (the frame's color scheme, which a page reads as
-// prefers-color-scheme); a page built on the Clean Carbon starter follows it, others may stay light.
+// prefers-color-scheme); a page built on the Harmonic starter follows it, others may stay light.
 
 export function FinalTag({ version }: { version: WorkVersion }) {
   if (!version.final) return null

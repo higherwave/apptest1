@@ -18,7 +18,8 @@ const b64 = (b: Buffer) => b.toString('base64url')
 
 async function setup() {
   const { db } = await createDemoDatabase()
-  const as = (who?: string) => createApp({ env: { DEV_TOKEN: 's3cret', ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => db, currentWorkStore: new MemoryStore(), timbreCheck: null })
+  const store = new MemoryStore()
+  const as = (who?: string) => createApp({ env: { DEV_TOKEN: 's3cret', CURRENT_WORK_PREVIEW_URL: 'https://previews.example.test', ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => db, currentWorkStore: store, timbreCheck: null })
   const owner = as()
   const call = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) =>
     app.request(`/api/v1${path}`, { method, headers: body === undefined ? auth : { ...auth, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -176,4 +177,55 @@ test('the discovery documents name the server, the authorization server and PKCE
   assert.deepEqual([as.authorization_endpoint, as.token_endpoint, as.code_challenge_methods_supported], ['https://acme.example.test/connect/authorize', 'https://acme.example.test/api/v1/mcp/token', ['S256']])
   assert.equal('registration_endpoint' in as, false, 'only an owner makes a client')
   assert.equal((await t.owner.request('https://acme.example.test/.well-known/oauth-protected-resource')).status, 200)
+})
+
+// The tool's answer as Claude reads it.
+async function publishCall(t: Awaited<ReturnType<typeof setup>>, access: string, args: Record<string, unknown>) {
+  const res = await rpc(t.owner, access, 'tools/call', { name: 'publish_design', arguments: args }, 9)
+  assert.equal(res.status, 200)
+  const body = await res.text()
+  const json = JSON.parse(body.startsWith('{') ? body : body.split('\n').find((l: string) => l.startsWith('data:'))!.slice(5))
+  return { text: json.result.content[0].text as string, isError: !!json.result.isError }
+}
+const PAGE = [{ path: 'index.html', content: '<link rel="stylesheet" href="https://cdn.example.com/x.css"><h1>Checkout</h1>' }]
+
+test('publish_design: a new design as the person; a used name is asked about before a version is added', async () => {
+  const t = await setup()
+  const client = await (await t.call(t.owner, 'POST', '/mcp/clients', {})).json()
+  const access = (await connect(t, t.alex, client)).tokens.access_token
+  const first = await publishCall(t, access, { name: '  Checkout ', files: PAGE, note: 'First pass' })
+  assert.match(first.text, /^Published "Checkout", version 1\. Open it: .*\/timbre\/work\/[0-9a-f-]{36}/)
+  assert.match(first.text, /will be missing: https:\/\/cdn\.example\.com\/x\.css/)
+
+  const ask = await publishCall(t, access, { name: 'CHECKOUT', files: PAGE })
+  assert.equal(ask.isError, false)
+  assert.match(ask.text, /Not published yet\. "Checkout" is already in Current work\./)
+  assert.match(ask.text, /Ask the person: add this as version 2 of "Checkout" \(owner .+\)\?/)
+  assert.match((await publishCall(t, access, { name: 'Checkout', files: PAGE, add_version: 7 })).text, /Not published yet/, 'a yes is for one version number')
+  assert.match((await publishCall(t, access, { name: 'Checkout', files: PAGE, add_version: 2 })).text, /Published "Checkout", version 2/)
+
+  const designs = (await (await t.call(t.owner, 'GET', '/current-work/designs')).json()).designs
+  assert.deepEqual(designs.map((d: any) => [d.name, d.latestVersion]), [['Checkout', 2]])
+  const refused = await publishCall(t, access, { name: 'Other', files: [{ path: 'page.html', content: 'x' }] })
+  assert.ok(refused.isError)
+  assert.match(refused.text, /needs an index\.html/)
+})
+
+test('publish_design: refused for a viewer, and for a connection allowed before publishing was on the consent page', async () => {
+  const t = await setup()
+  const client = await (await t.call(t.owner, 'POST', '/mcp/clients', {})).json()
+  const viewer = (await connect(t, t.sam, client)).tokens.access_token
+  assert.match((await publishCall(t, viewer, { name: 'A', files: PAGE })).text, /you can view Harmonic but not change it/)
+
+  const old = (await connect(t, t.alex, client)).tokens
+  await t.db.query('update core.mcp_tokens set can_publish = false')
+  const r = await publishCall(t, old.access_token, { name: 'A', files: PAGE })
+  assert.ok(r.isError)
+  assert.match(r.text, /connect it again/)
+  // Refreshing does not add the permission.
+  const fresh = await t.owner.request('/api/v1/mcp/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form({ grant_type: 'refresh_token', client_id: client.clientId, client_secret: client.clientSecret, refresh_token: old.refresh_token }) })
+  const next = await fresh.json()
+  assert.equal(next.scope, 'design-system:read')
+  assert.match((await publishCall(t, next.access_token, { name: 'A', files: PAGE })).text, /connect it again/)
+  assert.equal((await (await t.call(t.owner, 'GET', '/current-work/designs')).json()).designs.length, 0)
 })

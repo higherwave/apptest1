@@ -1,7 +1,7 @@
 // Words the Sources page and the import wizard share.
 
 /** The design system an import was recognised as, in a sentence. */
-export const SYSTEM_NAME = (system: string | null) => (system === 'carbon' ? 'Clean Carbon' : system === 'shadcn' ? 'Tailwind + shadcn/ui' : 'Your design system')
+export const SYSTEM_NAME = (system: string | null) => (system === 'carbon' ? 'Harmonic' : system === 'shadcn' ? 'Tailwind + shadcn/ui' : 'Your design system')
 
 /** A date as people read it ("Dec 9, 2026"). */
 export const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })

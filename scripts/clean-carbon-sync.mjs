@@ -1,4 +1,4 @@
-// Writes the Clean Carbon design system repository from this app's sources, so the repository is never edited by hand and cannot drift:
+// Writes the Harmonic design system repository (higherwave/clean-carbon, its first name) from this app's sources, so the repository is never edited by hand and cannot drift:
 //
 //   node scripts/clean-carbon-sync.mjs --out ../clean-carbon           write the files (replacing what the script wrote before)
 //   node scripts/clean-carbon-sync.mjs --out ../clean-carbon --check   exit 1 when the files there are not what the sources give
@@ -36,11 +36,11 @@ const compile = (file) => sass.compile(join(root, file), { loadPaths: [join(root
 const lightCss = compile('src/theme.scss')
 const darkCss = compile('src/theme-dark.scss')
 
-const banner = (what) => `/* ${what}\n   Written by a script from the Clean Carbon sources. Do not edit by hand: change the token in Harmonic or in the app, then run the sync. */\n`
+const banner = (what) => `/* ${what}\n   Written by a script from the Harmonic sources. Do not edit by hand: change the token in Harmonic or in the app, then run the sync. */\n`
 // One class per type role (from src/tokens.scss), so a static page can use the same names a React page gets from role().
 const ROLES = [...readFileSync(join(root, 'src/tokens.scss'), 'utf8').matchAll(/\$name == '([a-z0-9-]+)'/g)].map((m) => m[1])
 const roleCss = sass.compileString(`@use 'tokens' as t;\n${ROLES.map((r) => `.${r} { @include t.role('${r}'); }`).join('\n')}`, { loadPaths: [join(root, 'src')], style: 'expanded', quietDeps: true, logger: sass.Logger.silent }).css
-add('tokens/clean-carbon.css', `${banner('Clean Carbon tokens: light (the default) and dark, then one class per type role. Use var(--at-*) and var(--cds-*) only, never a literal color.')}\n${lightCss}\n${darkCss}\n${roleCss}`)
+add('tokens/clean-carbon.css', `${banner('Harmonic tokens: light (the default) and dark, then one class per type role. Use var(--at-*) and var(--cds-*) only, never a literal color.')}\n${lightCss}\n${darkCss}\n${roleCss}`)
 
 // A plain list of the custom properties, light and dark, so a tool can read names and values without parsing CSS.
 const properties = (css, selector) => {
@@ -54,7 +54,7 @@ const properties = (css, selector) => {
 const light = properties(lightCss, /:root,\s*\[data-theme=['"]?light['"]?\]/)
 const dark = properties(darkCss, /:root\[data-theme=['"]?dark['"]?\]/)
 const own = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => k.startsWith('--at-')))
-add('tokens/tokens.json', JSON.stringify({ note: 'The --at-* tokens of Clean Carbon. The --cds-* tokens re-point Carbon at these (see tokens/clean-carbon.css).', light: own(light), dark: own(dark) }, null, 2))
+add('tokens/tokens.json', JSON.stringify({ note: 'The --at-* tokens of Harmonic. The --cds-* tokens re-point Carbon at these (see tokens/clean-carbon.css).', light: own(light), dark: own(dark) }, null, 2))
 
 add('harmonic/version.json', JSON.stringify(version, null, 2))
 add('harmonic/theme-map.json', read('harmonic/theme-map.json').trimEnd())
@@ -128,9 +128,9 @@ Read this before drawing anything. Everything you make is checked against these 
 
 add(
   'README.md',
-  `# Clean Carbon
+  `# Harmonic design system
 
-The Clean Carbon design system: Carbon's components with a restyled token layer. This repository is written by a script from the design system's sources. **Do not edit it by hand**; changes made here are overwritten.
+The Harmonic design system: IBM's Carbon components with a restyled token layer. This repository is written by a script from the design system's sources. **Do not edit it by hand**; changes made here are overwritten.
 
 - Follows Harmonic design system **version ${version.version}** (core release ${version.coreRelease}).
 - Source stamp: \`${sha(lightCss + darkCss + JSON.stringify(version))}\`.
@@ -150,7 +150,7 @@ The Clean Carbon design system: Carbon's components with a restyled token layer.
 | \`reference-patterns/\` | ${referenceCount.length} worked examples with code. |
 | \`versions.json\` | The exact package versions (Carbon ${carbon}). |
 | \`examples/\` | A small example page. |
-| \`starter/\` | A Vite + React project on Clean Carbon to build a design in, check it and publish it to Harmonic's Current work (see its README). |
+| \`starter/\` | A Vite + React project on the Harmonic design system to build a design in, check it and publish it to Harmonic's Current work (see its README). |
 
 ## Use
 
@@ -186,7 +186,7 @@ add(
     </header>
     <main id="overview">
       <h1>Project overview</h1>
-      <p class="lede">A small page built only from Clean Carbon tokens, with made-up content.</p>
+      <p class="lede">A small page built only from Harmonic tokens, with made-up content.</p>
       <section class="cards" aria-labelledby="summary">
         <h2 id="summary">Summary</h2>
         <article class="card">
@@ -244,7 +244,7 @@ th, td { text-align: left; padding: var(--at-space-sm) var(--at-space-md); borde
 )
 
 // -- Starter (Current work, slice 4) ------------------------------------------------
-// starter/ is a small Vite + React project on Clean Carbon that a designer's Claude Code builds in and publishes from: the brief, the tokens and type
+// starter/ is a small Vite + React project on the Harmonic design system that a designer's Claude Code builds in and publishes from: the brief, the tokens and type
 // roles, the pinned design rules (the same pack the validator and the MCP server read) and the design-rules command with its publish step. It is
 // written here like everything else, so its versions, tokens and rules never drift from the app's.
 const S = 'starter'
@@ -261,7 +261,7 @@ add(
       private: true,
       version: '0.0.0',
       type: 'module',
-      description: 'A page on Clean Carbon, checked against the design rules and published to Harmonic Current work.',
+      description: 'A page on the Harmonic design system, checked against the design rules and published to Harmonic Current work.',
       scripts: {
         dev: 'vite',
         build: 'vite build',
@@ -305,7 +305,7 @@ add(
   `${S}/design-rules.config.json`,
   JSON.stringify(
     {
-      note: 'Settings for the design-rules command and the design-rules MCP server: the pinned Clean Carbon pack, and the page source it checks. The token sources in src/scss are left out: they are where the values are written once.',
+      note: 'Settings for the design-rules command and the design-rules MCP server: the pinned Harmonic pack, and the page source it checks. The token sources in src/scss are left out: they are where the values are written once.',
       pack: 'vendor/design-rules/pack',
       include: ['src'],
       exclude: ['src/scss/theme.scss', 'src/scss/theme-dark.scss', 'src/scss/_repoints.scss', 'src/scss/tokens.scss'],
@@ -383,7 +383,7 @@ createRoot(document.getElementById('root')!).render(
 )
 add(
   `${S}/src/styles.scss`,
-  `// Carbon's components, then the Clean Carbon tokens (light, and dark under data-theme="dark"). Carbon's own web fonts are off: the page uses Inter,
+  `// Carbon's components, then the Harmonic tokens (light, and dark under data-theme="dark"). Carbon's own web fonts are off: the page uses Inter,
 // which main.tsx loads with the page.
 @use '@carbon/react' with ($css--font-face: false);
 @use './scss/theme';
@@ -459,9 +459,9 @@ export function App() {
 add(`${S}/src/vite-env.d.ts`, `/// <reference types="vite/client" />\ndeclare module '*.module.scss' {\n  const classes: Record<string, string>\n  export default classes\n}`)
 add(
   `${S}/CLAUDE.md`,
-  `# Building a design on Clean Carbon
+  `# Building a design on the Harmonic design system
 
-This project turns a design (from Claude Design or a description) into a page on Clean Carbon, checks it, and publishes it to Harmonic's Current work,
+This project turns a design (from Claude Design or a description) into a page on the Harmonic design system, checks it, and publishes it to Harmonic's Current work,
 where the team reviews it. Read \`DESIGN-BRIEF.md\` first; every rule there is checked.
 
 ## How to work
@@ -505,9 +505,9 @@ When the design comes as an image, plus perhaps a few words about it, work from 
 )
 add(
   `${S}/README.md`,
-  `# Clean Carbon starter
+  `# Harmonic starter
 
-A page on Clean Carbon (Carbon ${carbon} with the Clean Carbon tokens), checked against the design rules and published to Harmonic's Current work.
+A page on the Harmonic design system (IBM's Carbon ${carbon} with the Harmonic tokens), checked against the design rules and published to Harmonic's Current work.
 Written by a script from the design system's sources: do not edit it here; copy the folder and work in the copy.
 
 \`\`\`sh

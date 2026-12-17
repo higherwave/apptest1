@@ -95,6 +95,7 @@ import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkR
 import { storeFor, type FileStore } from './current-work-store.js'
 import { answerApproval as answerWorkApproval, askApproval as askWorkApproval, isWorkKind, versionPlace as workVersionPlace, withdrawApproval as withdrawWorkApproval } from './current-work-approvals.js'
 import { assertRoom, deleteDesign as deleteWorkDesign, purgeWorkFiles, storageState, trashedVersionIds, workLog } from './current-work-manage.js'
+import { registerPublishTool } from './mcp-publish.js'
 import { allowedRedirects, authorize as mcpAuthorize, authorizationServerMetadata, createClient as createMcpClient, describeAuthorization, exchange as mcpExchange, holderOf as mcpHolderOf, listClients as listMcpClients, McpRefused, protectedResourceMetadata, resourcePath, revokeClient as revokeMcpClient, touchToken as touchMcpToken } from './mcp-hosted.js'
 import { figmaTokens, recordFigmaSend } from './current-work-figma.js'
 import { handoffBundle, recordHandoff, setProductionRequired, workSettings } from './current-work-handoff.js'
@@ -214,8 +215,8 @@ export function createApp(options: AppOptions = {}) {
   // A ceiling on how often one person can start a costly thing: `kind` names the budget (AI work, exports, invitations), `max` is per minute.
   // Counted in the database (the app is many short-lived instances). A counting failure lets the request through: the limiter must not take the app down.
   const RATE_WINDOW_MS = 60_000
-  const limited = (kind: string, max: number): MiddlewareHandler => async (c, next) => {
-    const ctx = c.get('ctx')
+  /** Counts one more of a costly thing for this person; answers 429 past `max` in a minute. */
+  const countAgainst = async (c: Context, ctx: RequestContext, kind: string, max: number) => {
     let n = 0
     try {
       const start = new Date(Math.floor(Date.now() / RATE_WINDOW_MS) * RATE_WINDOW_MS)
@@ -231,6 +232,9 @@ export function createApp(options: AppOptions = {}) {
       c.header('Retry-After', String(Math.ceil((RATE_WINDOW_MS - (Date.now() % RATE_WINDOW_MS)) / 1000)))
       throw new ApiError(429, 'rate_limited', 'That is being done too often. Wait a minute and try again.')
     }
+  }
+  const limited = (kind: string, max: number): MiddlewareHandler => async (c, next) => {
+    await countAgainst(c, c.get('ctx'), kind, max)
     await next()
   }
 
@@ -3453,6 +3457,35 @@ export function createApp(options: AppOptions = {}) {
     const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)
     return `${local ? u.protocol.replace(':', '') : 'https'}://${host}`
   }
+  // What the connector's publish tool may do for this person: the same limits, allowance, Slack post and check as an upload from the command.
+  const publishFor = (c: Context, ctx: RequestContext, access: string, allowed: boolean): Parameters<typeof registerPublishTool>[1] => ({
+    db: getDb(),
+    ctx,
+    store: workStore!,
+    refusal: access === 'view' ? 'Not published: you can view Harmonic but not change it. Ask a workspace owner for edit access.'
+      : !allowed ? 'Not published: this connection can only read the design system. Disconnect Harmonic in Claude, connect it again and choose Allow, then publish.' : null,
+    prepare: async (upload) => {
+      await countAgainst(c, ctx, 'current-work-upload', 20)
+      await assertRoom(getDb(), ctx.workspaceId, uploadBytes(upload), storageMb)
+    },
+    published: async (design, added) => {
+      const version = design.versions[0]
+      // The connector has no signed-in session, so Slack is found by the workspace.
+      if (added) await postWorkVersion({ db: getDb(), env, slack: await slackFor(ctx.workspaceId) }, ctx.workspaceId, version.id)
+      let check: string | null = null
+      if (timbreCheck && env.DESIGN_CAPTURE !== 'false') {
+        try {
+          const r = await checkVersion(getDb(), ctx, version.id, timbreCheck, env.CURRENT_WORK_PREVIEW_URL!)
+          const named = r.findings.slice(0, 8).map((f) => `  ${f.severity}  ${f.title ?? f.rule}`)
+          check = [`Check: score ${r.score}, ${r.errors} ${r.errors === 1 ? 'error' : 'errors'}, ${r.warnings} ${r.warnings === 1 ? 'warning' : 'warnings'}.`, ...named].join('\n')
+        } catch (err) {
+          console.error('connector publish check failed', err instanceof Error ? err.name : 'error')
+          check = 'Not checked. Check it from its page in Harmonic.'
+        }
+      }
+      return { address: `${await baseUrlFor(getDb(), env, ctx.workspaceId)}/timbre/work/${design.id}`, check }
+    },
+  })
   const serveMcp = async (c: Context) => {
     const holder = await mcpHolderOf(platformDb(), c.req.header('authorization'))
     const ctx = holder && (await contextForUser(platformDb(), holder.workspaceId, holder.userId))
@@ -3462,7 +3495,8 @@ export function createApp(options: AppOptions = {}) {
     }
     return scope.run(ctx.workspaceId, async () => {
       // The person's role now, on every call: a connection never outlives their access to Harmonic.
-      if (!(await timbreAccess(getDb(), ctx))) throw new ApiError(403, 'forbidden', 'Harmonic is not available to this account.')
+      const access = await timbreAccess(getDb(), ctx)
+      if (!access) throw new ApiError(403, 'forbidden', 'Harmonic is not available to this account.')
       const pack = await packForRepo(getDb(), ctx.workspaceId, null)
       const problems = verifyPack(pack.manifest, pack.files)
       if (problems.length) throw new ApiError(409, 'pack_unavailable', 'The design system pack is not ready.')
@@ -3474,10 +3508,11 @@ export function createApp(options: AppOptions = {}) {
       const handler = createMcpHandler(() => {
         const server = new McpServer({ name: 'harmonic', version: '1.0.0' })
         registerDesignTools(server, () => data as never)
+        if (workStore && env.CURRENT_WORK_PREVIEW_URL) registerPublishTool(server, publishFor(c, ctx, access, holder.canPublish))
         return server
       })
       await touchMcpToken(getDb(), holder)
-      return handler.fetch(c.req.raw, { authInfo: { token: 'redacted', clientId: holder.clientId, scopes: ['design-system:read'] } })
+      return handler.fetch(c.req.raw, { authInfo: { token: 'redacted', clientId: holder.clientId, scopes: holder.canPublish ? ['design-system:read', 'current-work:publish'] : ['design-system:read'] } })
     })
   }
   app.post('/mcp', serveMcp)

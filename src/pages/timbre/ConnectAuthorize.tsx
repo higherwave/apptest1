@@ -35,7 +35,11 @@ export function ConnectAuthorizePage() {
         <div className={base.connect} data-testid="mcp-authorize">
           <p className={base.connectText}>
             <strong>{info.data.connector}</strong> in Claude is asking to read the design system of <strong>{info.data.workspace}</strong>: its tokens, components, slots and page patterns,
-            and to check a page against its rules. It cannot change anything, and it cannot see designs, people or anything else in your workspace.
+            and to check a page against its rules.
+          </p>
+          <p className={base.connectText} data-testid="mcp-publish-notice">
+            If you can edit Harmonic, it can also <strong>publish designs to Current work as you</strong>: a new design, or a new version of one, after asking you.
+            To do that it sees a design's name, owner and version history. It cannot delete or approve anything, or see the rest of your workspace.
           </p>
           <p className={base.connectText}>You can disconnect at any time: an owner revokes the connector in Harmonic.</p>
           {answer.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not sent" subtitle={friendlyMessage(answer.error)} />}

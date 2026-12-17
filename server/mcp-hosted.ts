@@ -8,8 +8,9 @@
 //              The connector's page shows the client id and, once, its secret; Claude is given both. A person signs in to Signal Flow as usual,
 //              sees what Claude asks for and allows it; a code (hashed, five minutes, once) is exchanged for an access token (an hour) and a
 //              refresh token (30 days, replaced each time it is used).
-//   What       the read and validate tools the local server has (registerDesignTools), over the workspace's own released rule pack. Never the
-//              hosted-registry write tool. Nothing in a workspace's designs, people or data is reachable from it.
+//   What       the read and validate tools the local server has (registerDesignTools), over the workspace's own released rule pack, and
+//              publish_design (mcp-publish.ts, 2026-12-17): a design or a new version in Current work, as the person, for an owner or editor who
+//              was told so when they allowed the connection. Never the hosted-registry write tool; no other design, person or data is reachable.
 //   Secrets    only hashes are kept (client secret, codes, tokens); each is shown once. Revoking a client ends all its tokens at once.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { RequestContext } from './context.js'
@@ -21,6 +22,8 @@ export const CODE_MINUTES = 5
 export const ACCESS_MINUTES = 60
 export const REFRESH_DAYS = 30
 export const SCOPE = 'design-system:read'
+export const PUBLISH_SCOPE = 'current-work:publish'
+const scopeOf = (canPublish: boolean) => (canPublish ? `${SCOPE} ${PUBLISH_SCOPE}` : SCOPE)
 /** Where claude.ai sends a person back after they allow a connector. Claude Code's is a localhost address, so it is never on the list. */
 export const DEFAULT_REDIRECTS = ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback']
 
@@ -123,7 +126,7 @@ export async function authorize(db: Db, ctx: RequestContext, req: AuthorizeReque
   if (req.codeChallengeMethod !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(req.codeChallenge)) throw new McpRefused('Claude must use PKCE with S256.', 'invalid_request', 400)
   const code = rand('hmk_', 32)
   await db.transaction(async (tx) => {
-    await tx.query(`insert into core.mcp_codes (code_hash, workspace_id, client_id, user_id, redirect_uri, code_challenge, expires_at) values ($1, $2, $3, $4, $5, $6, now() + make_interval(mins => $7))`, [hash(code), ctx.workspaceId, c.id, ctx.userId, req.redirectUri, req.codeChallenge, CODE_MINUTES])
+    await tx.query(`insert into core.mcp_codes (code_hash, workspace_id, client_id, user_id, redirect_uri, code_challenge, expires_at, can_publish) values ($1, $2, $3, $4, $5, $6, now() + make_interval(mins => $7), true)`, [hash(code), ctx.workspaceId, c.id, ctx.userId, req.redirectUri, req.codeChallenge, CODE_MINUTES])
     await audit(tx, ctx, 'core.mcp_clients', c.id, 'connector_allowed', { label: c.label ?? null })
   })
   to.searchParams.set('code', code)
@@ -144,36 +147,38 @@ export async function exchange(platform: Db, req: TokenRequest, allowed: string[
   if (!client || !same(hash(req.clientSecret), client.secret_hash)) throw new McpRefused('The client credentials are not valid.', 'invalid_client', 401)
   const access = rand('hma_', 32)
   const refresh = rand('hmr_', 32)
-  const issue = async (tx: Queryable, userId: string) => {
+  let canPublish = false
+  const issue = async (tx: Queryable, userId: string, publish: boolean) => {
+    canPublish = publish
     await tx.query(
-      `insert into core.mcp_tokens (workspace_id, client_id, user_id, access_hash, refresh_hash, access_expires_at, refresh_expires_at)
-       values ($1, $2, $3, $4, $5, now() + make_interval(mins => $6), now() + make_interval(days => $7))`,
-      [client.workspace_id, client.id, userId, hash(access), hash(refresh), ACCESS_MINUTES, REFRESH_DAYS],
+      `insert into core.mcp_tokens (workspace_id, client_id, user_id, access_hash, refresh_hash, access_expires_at, refresh_expires_at, can_publish)
+       values ($1, $2, $3, $4, $5, now() + make_interval(mins => $6), now() + make_interval(days => $7), $8)`,
+      [client.workspace_id, client.id, userId, hash(access), hash(refresh), ACCESS_MINUTES, REFRESH_DAYS, publish],
     )
   }
   await platform.transaction(async (tx) => {
     if (req.grantType === 'authorization_code') {
       if (!req.code || !req.codeVerifier || !req.redirectUri) throw bad('A code, its redirect address and the verifier are needed.', 'invalid_request')
       // Marking it used and reading it is one statement, so two exchanges of the same code cannot both succeed.
-      const c = (await tx.query('update core.mcp_codes set used_at = now() where code_hash = $1 and used_at is null and expires_at > now() returning client_id, user_id, redirect_uri, code_challenge', [hash(req.code)])).rows[0]
+      const c = (await tx.query('update core.mcp_codes set used_at = now() where code_hash = $1 and used_at is null and expires_at > now() returning client_id, user_id, redirect_uri, code_challenge, can_publish', [hash(req.code)])).rows[0]
       if (!c || c.client_id !== client.id || c.redirect_uri !== req.redirectUri || !allowed.includes(c.redirect_uri)) throw bad('That code is not valid, or was already used.')
       const challenge = createHash('sha256').update(req.codeVerifier).digest('base64url')
       if (!same(challenge, c.code_challenge)) throw bad('The verifier does not match.')
-      await issue(tx, c.user_id)
+      await issue(tx, c.user_id, !!c.can_publish)
     } else if (req.grantType === 'refresh_token') {
       if (!req.refreshToken) throw bad('A refresh token is needed.', 'invalid_request')
       // The old pair stops working as the new one starts.
-      const t = (await tx.query('update core.mcp_tokens set revoked_at = now() where refresh_hash = $1 and client_id = $2 and revoked_at is null and refresh_expires_at > now() returning user_id', [hash(req.refreshToken), client.id])).rows[0]
+      const t = (await tx.query('update core.mcp_tokens set revoked_at = now() where refresh_hash = $1 and client_id = $2 and revoked_at is null and refresh_expires_at > now() returning user_id, can_publish', [hash(req.refreshToken), client.id])).rows[0]
       if (!t) throw bad('That refresh token is not valid.')
-      await issue(tx, t.user_id)
+      await issue(tx, t.user_id, !!t.can_publish)
     } else {
       throw new McpRefused('Only authorization_code and refresh_token are supported.', 'unsupported_grant_type', 400)
     }
   })
-  return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_MINUTES * 60, refresh_token: refresh, scope: SCOPE }
+  return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_MINUTES * 60, refresh_token: refresh, scope: scopeOf(canPublish) }
 }
 
-export type McpHolder = { tokenId: string; workspaceId: string; userId: string; clientId: string }
+export type McpHolder = { tokenId: string; workspaceId: string; userId: string; clientId: string; canPublish: boolean }
 
 /** Who an access token belongs to now: not expired, not revoked, and its client not revoked. Whether the person may still read is the caller's next check. */
 export async function holderOf(platform: Queryable, header: string | undefined): Promise<McpHolder | null> {
@@ -181,13 +186,13 @@ export async function holderOf(platform: Queryable, header: string | undefined):
   if (!token || token.length > 200) return null
   const r = (
     await platform.query(
-      `select t.id::text as id, t.workspace_id::text as workspace_id, t.user_id::text as user_id, c.client_id
+      `select t.id::text as id, t.workspace_id::text as workspace_id, t.user_id::text as user_id, c.client_id, t.can_publish
          from core.mcp_tokens t join core.mcp_clients c on c.id = t.client_id
         where t.access_hash = $1 and t.revoked_at is null and t.access_expires_at > now() and c.revoked_at is null`,
       [hash(token)],
     )
   ).rows[0]
-  return r ? { tokenId: r.id, workspaceId: r.workspace_id, userId: r.user_id, clientId: r.client_id } : null
+  return r ? { tokenId: r.id, workspaceId: r.workspace_id, userId: r.user_id, clientId: r.client_id, canPublish: !!r.can_publish } : null
 }
 export const touchToken = (db: Queryable, h: McpHolder) => db.query('update core.mcp_tokens set last_used_at = now() where id::text = $1', [h.tokenId])
 export const isMcpToken = (header: string | undefined) => !!header?.match(/^Bearer\s+hma_/i)
@@ -195,7 +200,7 @@ export const isMcpToken = (header: string | undefined) => !!header?.match(/^Bear
 // ---- Discovery -------------------------------------------------------------------------------------------------------------------------------
 
 export const resourcePath = '/api/v1/mcp'
-export const protectedResourceMetadata = (base: string) => ({ resource: `${base}${resourcePath}`, authorization_servers: [base], bearer_methods_supported: ['header'], scopes_supported: [SCOPE], resource_name: 'Harmonic design system' })
+export const protectedResourceMetadata = (base: string) => ({ resource: `${base}${resourcePath}`, authorization_servers: [base], bearer_methods_supported: ['header'], scopes_supported: [SCOPE, PUBLISH_SCOPE], resource_name: 'Harmonic design system' })
 export const authorizationServerMetadata = (base: string) => ({
   issuer: base,
   authorization_endpoint: `${base}/connect/authorize`,
@@ -204,5 +209,5 @@ export const authorizationServerMetadata = (base: string) => ({
   grant_types_supported: ['authorization_code', 'refresh_token'],
   code_challenge_methods_supported: ['S256'],
   token_endpoint_auth_methods_supported: ['client_secret_post', 'client_secret_basic'],
-  scopes_supported: [SCOPE],
+  scopes_supported: [SCOPE, PUBLISH_SCOPE],
 })

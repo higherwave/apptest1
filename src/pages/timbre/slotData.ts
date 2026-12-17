@@ -9,9 +9,9 @@ const bySlot = (files: Record<string, SlotMapping>) => new Map(Object.values(fil
 
 export const MAPPINGS: Record<SystemId, Map<string, SlotMapping>> = { carbon: bySlot(carbon), shadcn: bySlot(shadcn) }
 
-export const SYSTEM_LABEL: Record<SystemId, string> = { carbon: 'Clean Carbon', shadcn: 'Tailwind + shadcn/ui' }
+export const SYSTEM_LABEL: Record<SystemId, string> = { carbon: 'Harmonic', shadcn: 'Tailwind + shadcn/ui' }
 export const SYSTEM_NOTE: Record<SystemId, string> = {
-  carbon: 'Clean Carbon as Signal Flow uses it, drawn in its own theme: a system a team brings keeps its own values.',
+  carbon: 'Harmonic, built on IBM’s Carbon, as Signal Flow uses it, drawn in its own theme: a system a team brings keeps its own values.',
   shadcn: 'The starter for teams without a design system. Its tokens are the core names, so the draft’s values, saved or not, are drawn here.',
 }
 

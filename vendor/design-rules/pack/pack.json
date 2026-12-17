@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "name": "Clean Carbon (Signal Flow)",
-  "version": "dev-5313604",
-  "id": "350ed0bab5586dd65116171a809c773c3f392087ad577bdfb5887ad8bcad6855",
+  "name": "Harmonic (Signal Flow)",
+  "version": "dev-d22de45",
+  "id": "1de22d68f87607d734e0bf4fe8ae9c6e0598cb0535ff37c7f9ab98cd1dfc8751",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "53136049de49629946fd2bd66a937e6a9834a2a2"
+    "commit": "d22de4536ea5a7d52ec6524fcedfd3b43604d667"
   },
   "files": {
     "components.json": {
@@ -153,8 +153,8 @@
       "bytes": 829
     },
     "profile.json": {
-      "sha256": "f9cfde3aad244604288c74aee946ac42e4ad097f47fd638340f27e4db1930174",
-      "bytes": 581
+      "sha256": "b65fac85f90345d0ce2baed2a19ee6cd842b8c24c819972326116c144e81d0cc",
+      "bytes": 577
     },
     "tokens.json": {
       "sha256": "90530726af964357d296f67c268049dff0102ef9c36f1d386f37be73ee5953ff",

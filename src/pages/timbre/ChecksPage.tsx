@@ -16,7 +16,7 @@ import styles from './Timbre.module.scss'
 // a repo by making its token here; the token is shown once.
 const where = (r: TimbreCiRun) => [r.pullRequest ? `Pull request #${r.pullRequest}` : null, r.branch].filter(Boolean).join(' · ') || 'Not given'
 // A repo picks its design system when it is connected (decided 2026-12-11); none chosen means the workspace's own.
-const SYSTEMS = { '': "The workspace's design system", carbon: 'Clean Carbon', shadcn: 'The shadcn/ui starter' } as const
+const SYSTEMS = { '': "The workspace's design system", carbon: 'Harmonic', shadcn: 'The shadcn/ui starter' } as const
 const lines = (l: number[]) => (l.length ? `${l.length === 1 ? 'line' : 'lines'} ${l.join(', ')}` : '')
 
 function ConnectDialog({ onClose }: { onClose: () => void }) {

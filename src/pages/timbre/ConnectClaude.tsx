@@ -51,7 +51,7 @@ export function ConnectClaudeDialog({ onClose }: { onClose: () => void }) {
         onRequestClose={() => setRevoking(null)}
         onSecondarySubmit={() => setRevoking(null)}
       >
-        <p className={base.connectText}>Everyone connected through it is disconnected at once, and Claude stops being able to read the design system with it. Nothing in Harmonic changes.</p>
+        <p className={base.connectText}>Everyone connected through it is disconnected at once, and Claude stops being able to read the design system or publish with it. Nothing in Harmonic changes.</p>
         {revoke.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not revoked" subtitle={friendlyMessage(revoke.error)} />}
       </Modal>
     )
@@ -62,8 +62,8 @@ export function ConnectClaudeDialog({ onClose }: { onClose: () => void }) {
       <div className={base.connect}>
         <p className={base.connectText}>
           Designers using Claude on the web or in the desktop app can read Harmonic's design system (tokens, components, slots and page patterns) and check a page
-          against its rules, without any code on their machine. It is read only: nothing is published or changed through it. Claude Code and editors use the local
-          design-rules server instead and cannot connect here.
+          against its rules, and publish a design to Current work, without a repo or a token. Owners and editors publish as themselves; viewers can only read.
+          Nothing is deleted or approved through it. Claude Code and editors use the local design-rules server instead and cannot connect here.
         </p>
         {made ? (
           <div className={base.connect} data-testid="mcp-made">
