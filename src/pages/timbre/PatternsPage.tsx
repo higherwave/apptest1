@@ -29,7 +29,7 @@ export function PatternsPage() {
   return (
     <div className={styles.page}>
       <PatternsHeader />
-      <p className={styles.intro}>Whole pages your products are built from. Open one to see it drawn in full, the slots it uses and what each design system can do with it.</p>
+      <p className={styles.intro}>Whole pages your products are built from. Open one to see it drawn in full, when to use it and the slots it uses.</p>
       <Search id="pattern-q" labelText="Search page patterns" placeholder="Search names, uses and slots" size="md" value={q} onChange={(e) => setQ(e.target.value)} data-testid="pattern-q" />
       {system.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(system.error)} />}
       {!system.data && !system.isError && <SkeletonRegion label="Loading page patterns"><SkeletonList cards={2} rows={0} /></SkeletonRegion>}

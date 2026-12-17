@@ -156,7 +156,7 @@ try {
   await waitText(page, 'Nothing is released yet')
   ok('Design system is current in the header on its own page', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].find((a) => a.getAttribute('aria-current') === 'page')?.innerText.trim() === 'Design system'))
   ok('Design system\'s tabs run along its title region, Latest version open', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-tab-"]')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Latest version*|Rules|Checks|Source|Version history'))
-  ok('the catalog\'s sections are tabs, Foundation, Slots and Data visualization, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Foundation 21|Slots 17|Data visualization 20'))
+  ok('the catalog\'s sections are tabs, Foundation, Slots and Data visualization, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Foundation 21|Slots 19|Data visualization 20'))
   await click(page, 'timbre-section-foundation')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-background"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
   ok('Foundation\'s menu groups Color, Type, Shape and Spacing, Color open with the first colour chosen', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-foundation-group-"]')].map((b) => `${b.innerText.replace(/\s+/g, ' ').trim()}${b.getAttribute('aria-expanded') === 'true' ? '*' : ''}`).join('|') === 'Color 15*|Type 3|Shape 1|Spacing 2'))
@@ -205,7 +205,7 @@ try {
     throw new Error(`the ${system} preview did not draw ${selector}${words ? ` with "${words}"` : ''}; frames: ${seen.join(' | ') || 'none'}`)
   }
   await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-slot-preview"]')?.offsetParent, { timeout: 8000 })
-  ok('it opens on the data table slot, with the Slots tab chosen and only the slots in the menu', await page.evaluate(() => document.querySelector('[data-testid="timbre-slot-data-table"]')?.getAttribute('aria-current') === 'true' && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 17 + 1 && !document.querySelector('[data-testid="timbre-slot-key-figures"]') && !document.querySelector('[data-testid^="timbre-token-"]') && !document.querySelector('[data-testid^="timbre-pattern-"]') && document.querySelector('[data-testid="timbre-section-slots"]').getAttribute('aria-selected') === 'true'))
+  ok('it opens on the data table slot, with the Slots tab chosen and only the slots in the menu', await page.evaluate(() => document.querySelector('[data-testid="timbre-slot-data-table"]')?.getAttribute('aria-current') === 'true' && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 19 + 1 && !document.querySelector('[data-testid="timbre-slot-key-figures"]') && !document.querySelector('[data-testid^="timbre-token-"]') && !document.querySelector('[data-testid^="timbre-pattern-"]') && document.querySelector('[data-testid="timbre-section-slots"]').getAttribute('aria-selected') === 'true'))
   ok('the mapping sits under the preview, not beside it, so the preview has the width', await page.evaluate(() => { const m = document.querySelector('[data-testid="timbre-mapping"]').getBoundingClientRect(); const f = document.querySelector('[data-testid="timbre-slot-preview"]').getBoundingClientRect(); return m.top > f.bottom && f.width > 800 }))
   ok('its Usage tab names the components, what does not fit, the props and the states, and nothing else shows', await page.$eval('[data-testid="timbre-mapping"]', (e) => ['Usage', 'Accessibility', 'Components', 'What it can’t do yet', 'Props', 'States', 'TableContainer', '@carbon/react'].every((t) => e.innerText.includes(t)) && !e.innerText.includes('What the slot asks for')))
   await click(page, 'timbre-mapping-a11y')
@@ -272,7 +272,8 @@ try {
   }
   page.off('console', onFrameError)
   ok('gate: neither system logged an error while drawing the page', !frameErrors.length, frameErrors.join(' | ').slice(0, 400))
-  ok('the slots the page uses are listed with what each system cannot do yet', await page.$eval('[data-testid="timbre-pattern-slots"]', (e) => ['Page title region', 'Filter rail', 'Bulk action table', 'Detail panel', 'Confirm dialog'].every((t) => e.innerText.includes(t))) && !(await page.$('[data-testid="timbre-pattern-problems"]')))
+  ok('the page says when to use the pattern', await page.$eval('[data-testid="pattern-card-when"]', (e) => e.innerText.includes('When to use it') && e.innerText.includes('Choose something else when') && !e.innerText.includes('Not written yet')))
+  ok('the slots the page uses are listed', await page.$eval('[data-testid="timbre-pattern-slots"]', (e) => ['Page title region', 'Filter rail', 'Bulk action table', 'Detail panel', 'Confirm dialog'].every((t) => e.innerText.includes(t))) && !(await page.$('[data-testid="timbre-pattern-problems"]')))
   await click(page, 'timbre-pattern-slot-filter-rail')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-slot-filter-rail"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
   ok('a slot named under the page opens that slot, in the same system', (await page.url()).includes('slot=filter-rail') && (await page.url()).includes('system=shadcn'))
@@ -835,7 +836,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('Components: the package read cleanly, and every component in Carbon\'s allowlist was found', (await page.$eval('[data-testid="import-allowlist"]', (e) => e.innerText)).includes('Every allowed component was found'))
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-slots"]', { timeout: 8000 })
-  ok('Slot mapping: the 21 slots with Carbon\'s fit, each a link to its drawing', (await page.$$('[data-testid="import-slots"] tbody tr')).length === 21 && (await page.$$('[data-testid="import-slots"] tbody a[href*="system=carbon"]')).length === 21)
+  ok('Slot mapping: the 23 slots with Carbon\'s fit, each a link to its drawing', (await page.$$('[data-testid="import-slots"] tbody tr')).length === 23 && (await page.$$('[data-testid="import-slots"] tbody a[href*="system=carbon"]')).length === 23)
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-rules"] li', { timeout: 8000 })
   ok('Rule modes: every rule starts in warn', await page.$$eval('[data-testid="import-rules"] li', (lis) => lis.length >= 10 && lis.every((li) => li.innerText.includes('Warn'))))
@@ -850,7 +851,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('gate: once approved, the imported Carbon is the released design system', (await (await api('GET', '/timbre/design-system')).json()).latest === 4)
   await page.goto(`${BASE}/timbre/sources`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="sources-table"]', { timeout: 8000 })
-  ok('Sources shows Carbon in use, and the token files, package and folder that were read, each read cleanly', (await page.$eval('[data-testid="sources-current"]', (e) => e.innerText)).includes('Carbon, imported') && await page.$$eval('[data-testid="sources-table"] tbody tr', (rows) => rows.length === 4 && rows.every((r) => r.innerText.includes('Read cleanly'))))
+  ok('Sources shows Carbon in use, and the token files, package and folder that were read, each read cleanly', (await page.$eval('[data-testid="sources-current"]', (e) => e.innerText)).includes('Harmonic, imported') && await page.$$eval('[data-testid="sources-table"] tbody tr', (rows) => rows.length === 4 && rows.every((r) => r.innerText.includes('Read cleanly'))))
 
   // Code checks (step 3): every rule starts in warn; an owner switches one off with a reason; enforcing asks Engineering, who approves it here.
   await page.goto(`${BASE}/timbre/rules?tab=code`, { waitUntil: 'networkidle0' })
