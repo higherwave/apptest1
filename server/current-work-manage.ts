@@ -118,7 +118,7 @@ const PHRASE: Record<string, string> = {
   token_created: 'made a publish token', token_revoked: 'revoked a publish token', exported: 'downloaded a version of', approval_asked: 'sent a version for approval of',
   design_chosen: 'chose a version as the design of a requirement:', design_cleared: 'cleared the design of a requirement:', moved: 'moved the gallery entry for', removed: 'removed',
   deleted: 'deleted the design', restored: 'restored the design', 'deleted permanently': 'removed for good the design', 'removed after 90 days': 'removed after 90 days the design', quota_changed: 'changed the storage allowance',
-  handoff_pulled: 'pulled for handoff a version of', handed_off: 'handed off a version of', handoff_rule_on: 'required production approval before handoff', handoff_rule_off: 'stopped requiring production approval before handoff',
+  sent_to_figma: 'sent to Figma a version of', handoff_pulled: 'pulled for handoff a version of', handed_off: 'handed off a version of', handoff_rule_on: 'required production approval before handoff', handoff_rule_off: 'stopped requiring production approval before handoff',
   requested: 'asked for approval of', approved: 'approved', rejected: 'rejected', withdrawn: 'withdrew the request for',
 }
 const WORK_ENTITIES = ['core.work_designs', 'core.work_links', 'core.work_publish_tokens', 'core.timbre_prototypes', 'core.timbre_monitor_pages', 'core.work_settings']

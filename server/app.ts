@@ -55,7 +55,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -94,6 +94,7 @@ import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkR
 import { storeFor, type FileStore } from './current-work-store.js'
 import { answerApproval as answerWorkApproval, askApproval as askWorkApproval, isWorkKind, versionPlace as workVersionPlace, withdrawApproval as withdrawWorkApproval } from './current-work-approvals.js'
 import { assertRoom, deleteDesign as deleteWorkDesign, purgeWorkFiles, storageState, trashedVersionIds, workLog } from './current-work-manage.js'
+import { figmaTokens, recordFigmaSend } from './current-work-figma.js'
 import { handoffBundle, recordHandoff, setProductionRequired, workSettings } from './current-work-handoff.js'
 import { linkRequirement, listFinals, markFinal, NotFinal, unmarkFinal } from './current-work-final.js'
 import { latestVersionId as latestWorkVersion, postApproval as postWorkApproval, postFinal as postWorkFinal, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
@@ -1599,6 +1600,14 @@ export function createApp(options: AppOptions = {}) {
     c.header('Content-Disposition', `attachment; filename="harmonic-version-${n}.json"`)
     return c.json(file)
   })
+  app.get('/timbre/versions/:number/figma', withReadContext, async (c) => {
+    await timbreOnly(c)
+    const n = timbreNumber(c.req.param('number'))
+    const file = await timbreErrors(() => figmaTokens(getDb(), c.get('ctx'), n))
+    c.header('Cache-Control', 'private, no-store')
+    c.header('Content-Disposition', `attachment; filename="harmonic-version-${n}-figma-tokens.json"`)
+    return c.json(file)
+  })
   app.post('/timbre/versions/:number/restore', withContext, async (c) => {
     await timbreOnly(c, 'owner')
     await timbreErrors(() => askToRestore(getDb(), c.get('ctx'), timbreNumber(c.req.param('number'))))
@@ -1850,6 +1859,13 @@ export function createApp(options: AppOptions = {}) {
     await workOnly(c, 'edit')
     const input = parseBody(workHandoffReportSchema, await readJson(c))
     const done = await workErrors(() => recordHandoff(getDb(), c.get('ctx'), workId(c), input))
+    return c.json(await workDesign(c, done.designId), 201)
+  })
+  // Slice 10: Figma as a one-way backup (current-work-figma.ts). Harmonic never calls Figma; a person imports the page and says they did.
+  app.post('/current-work/versions/:id/figma', withContext, async (c) => {
+    await workOnly(c, 'edit')
+    const input = parseBody(workFigmaSchema, await readJson(c))
+    const done = await workErrors(() => recordFigmaSend(getDb(), c.get('ctx'), workId(c), input.url ?? null))
     return c.json(await workDesign(c, done.designId), 201)
   })
   app.get('/current-work/audit', withReadContext, async (c) => {

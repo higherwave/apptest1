@@ -1071,3 +1071,38 @@ test('slice 9b: a workspace can require an approved production request on that e
   const log = (await (await call(owner, 'GET', '/current-work/audit')).json()).entries.map((e: any) => e.what)
   assert.ok(log.includes('required production approval before handoff') && log.includes('stopped requiring production approval before handoff'))
 })
+
+test('slice 10: a released version\'s tokens download in the design tokens format; only a final version is recorded as sent to Figma, and the page lists it', async () => {
+  const { db, owner, alex, sam, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  // A released version with one changed colour, so the file shows the version's own values.
+  const colour = { id: 'primary' }
+  const ws = (await db.query('select id from core.workspaces limit 1')).rows[0].id
+  await db.query(`insert into core.timbre_versions (workspace_id, number, base_core, overrides) values ($1, 1, '1.0', '{"primary":"#112233"}'::jsonb)`, [ws])
+  const file = await call(sam, 'GET', '/timbre/versions/1/figma')
+  assert.equal(file.status, 200)
+  assert.match(file.headers.get('content-disposition') ?? '', /harmonic-version-1-figma-tokens\.json/)
+  const tokens = await file.json()
+  assert.match(tokens.$description, /version 1/)
+  assert.deepEqual(tokens.Color[colour.id], { $type: 'color', $value: '#112233', $description: tokens.Color[colour.id].$description })
+  assert.equal(tokens.Type['font-size-base'].$type, 'number')
+  assert.equal(typeof tokens.Type['font-size-base'].$value, 'number')
+  assert.equal(tokens.Shape.radius.$type, 'dimension')
+  assert.equal((await call(sam, 'GET', '/timbre/versions/99/figma')).status, 404)
+
+  const v = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Approval chain'))).json()).design.versions[0]
+  const early = await call(alex, 'POST', `/current-work/versions/${v.id}/figma`, { url: null })
+  assert.equal(early.status, 409)
+  assert.equal((await early.json()).error.code, 'not_final')
+  await call(alex, 'POST', `/current-work/versions/${v.id}/final`)
+  assert.equal((await call(sam, 'POST', `/current-work/versions/${v.id}/figma`, { url: null })).status, 403, 'a viewer cannot record')
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${v.id}/figma`, { url: 'https://evil.example/figma.com/x' })).status, 422)
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${v.id}/figma`, { url: 'javascript:alert(1)' })).status, 422)
+  const sent = await call(alex, 'POST', `/current-work/versions/${v.id}/figma`, { url: 'https://www.figma.com/design/abc/Approval-chain' })
+  assert.equal(sent.status, 201)
+  await call(alex, 'POST', `/current-work/versions/${v.id}/figma`, { url: null })
+  const listed = (await sent.json()).versions[0].figma
+  assert.deepEqual([listed.length, listed[0].url, listed[0].by], [1, 'https://www.figma.com/design/abc/Approval-chain', 'Alex Rivera'])
+  const log = (await (await call(owner, 'GET', '/current-work/audit')).json()).entries.map((e: any) => e.what)
+  assert.ok(log.some((w: string) => /sent to Figma a version of/.test(w)))
+})

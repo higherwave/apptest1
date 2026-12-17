@@ -2790,6 +2790,21 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /timbre/versions/{number}/figma:
+    get:
+      operationId: getTimbreVersionFigma
+      summary: One released version's tokens in the design tokens format (W3C), grouped as the design system groups them, for Figma's variables import or Tokens Studio. A snapshot; nothing flows back. Everyone with Harmonic access may read.
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The tokens file.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /timbre/versions/{number}/tokens:
     get:
       operationId: getTimbreVersionTokens
@@ -3531,6 +3546,31 @@ paths:
                 branch: { type: string }
                 pullRequest: { type: [string, 'null'] }
                 pushed: { type: boolean }
+      responses:
+        '201':
+          description: The design.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDesign' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/figma:
+    post:
+      operationId: recordWorkFigma
+      summary: Says a final version was sent to Figma (the page imported with html.to.design), with the Figma file address if there is one. Harmonic never calls Figma. Owners and editors. Audited; the version's page lists it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url: { type: [string, 'null'] }
       responses:
         '201':
           description: The design.
@@ -6700,7 +6740,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, source, handoff, final, requirements, hiddenRequirements, approvals, galleryEntry]
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, source, handoff, figma, final, requirements, hiddenRequirements, approvals, galleryEntry]
             properties:
               id: { type: string }
               number: { type: integer }
@@ -6759,6 +6799,16 @@ components:
                       - { $ref: '#/components/schemas/WorkApproval' }
                       - { type: 'null' }
               galleryEntry: { type: [string, 'null'], description: The Prototype gallery entry that points at this version. }
+              figma:
+                type: array
+                description: 'Slice 10: when people said they sent this version to Figma (newest first), with the Figma address if they gave one.'
+                items:
+                  type: object
+                  required: [at, by, url]
+                  properties:
+                    at: { type: string }
+                    by: { type: [string, 'null'] }
+                    url: { type: [string, 'null'] }
               handoff:
                 type: object
                 description: 'Slice 9b: whether the version can be handed off to engineering now (it must be final, and have an approved production request when the workspace requires one) and each handoff so far, newest first.'

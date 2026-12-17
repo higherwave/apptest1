@@ -19,6 +19,7 @@ import type { Finding } from './timbre-rules.js'
 import { tellOwner, WORK_STATUS_CHANGED, WORK_VERSION_ADDED } from './current-work-slack.js'
 import { requirementsOf, type LinkedRequirement } from './current-work-final.js'
 import { approvalsOf, type VersionApprovals } from './current-work-approvals.js'
+import { figmaSendsOf, type FigmaSend } from './current-work-figma.js'
 import { handoffRule, handoffsOf, workSettings, type HandoffState } from './current-work-handoff.js'
 
 // A Vercel function takes at most 4.5 MB in one request; a design's own files are far smaller when it points at its design system's bundle
@@ -199,6 +200,8 @@ export type VersionSummary = {
   source: { fileCount: number; totalBytes: number; files: { path: string; bytes: number }[] } | null
   /** Slice 9b: whether the version can be handed off to engineering now (and if not why), and its handoffs so far. */
   handoff: HandoffState
+  /** Slice 10: when people said they sent the version to Figma (newest first), with the Figma address if they gave one. */
+  figma: FigmaSend[]
   /** The Signal Flow requirements whose design this version is, in teams the caller can see; hiddenRequirements counts the others. */
   requirements: LinkedRequirement[]
   hiddenRequirements: number
@@ -371,6 +374,7 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
   for (const g of (await db.query('select id, work_version_id from core.timbre_prototypes where workspace_id = $1 and work_version_id = any($2::uuid[])', [ctx.workspaceId, versions.map((v) => v.id)])).rows) gallery.set(g.work_version_id, g.id)
   const settings = await workSettings(db, ctx.workspaceId)
   const handoffs = await handoffsOf(db, ctx.workspaceId, id)
+  const figmas = await figmaSendsOf(db, ctx.workspaceId, id)
   const threads = new Map<string, string>()
   for (const p of (await db.query(`select version_id, permalink from core.work_slack_posts where workspace_id = $1 and design_id = $2 and kind = 'version' and status = 'sent' and permalink is not null`, [ctx.workspaceId, id])).rows) threads.set(p.version_id, p.permalink)
   return {
@@ -385,6 +389,7 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
       dataFlags: v.data_flags == null ? null : typeof v.data_flags === 'string' ? JSON.parse(v.data_flags) : v.data_flags,
       slackThread: threads.get(v.id) ?? null,
       source: sourceOf(v),
+      figma: figmas.get(v.id) ?? [],
       handoff: (() => { const r = handoffRule({ final: !!v.final_at, production: approvals.get(v.id)?.production?.status ?? null }, settings.productionRequired, v.number); return { ready: r.ready, reason: r.reason, done: handoffs.get(v.id) ?? [] } })(),
       final: v.final_at ? { at: iso(v.final_at)!, by: v.final_name ?? null } : null,
       requirements: linked.byVersion.get(v.id) ?? [],

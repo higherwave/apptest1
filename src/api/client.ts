@@ -314,6 +314,9 @@ export const deleteWorkDesign = (id: string) => request<void>(`/current-work/des
 export type WorkSettings = components['schemas']['WorkSettings']
 export const getWorkSettings = () => request<WorkSettings>('/current-work/settings')
 export const updateWorkSettings = (body: WorkSettings) => request<WorkSettings>('/current-work/settings', { method: 'PATCH', body })
+// Slice 10: Figma as a one-way backup: a released version's tokens as a file, and a note that a final version was sent.
+export const downloadFigmaTokens = (number: number) => download(`/timbre/versions/${number}/figma`)
+export const recordWorkFigma = (versionId: string, url: string | null) => request<WorkDesign>(`/current-work/versions/${versionId}/figma`, { method: 'POST', body: { url } })
 // Slice 7: production and gallery approval of a final version, on the design's page.
 export type WorkApprovalKind = 'production' | 'gallery'
 export type WorkApproval = components['schemas']['WorkApproval']

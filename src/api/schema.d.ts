@@ -2070,6 +2070,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/versions/{number}/figma": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One released version's tokens in the design tokens format (W3C), grouped as the design system groups them, for Figma's variables import or Tokens Studio. A snapshot; nothing flows back. Everyone with Harmonic access may read. */
+        get: operations["getTimbreVersionFigma"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/versions/{number}/tokens": {
         parameters: {
             query?: never;
@@ -2567,6 +2584,23 @@ export interface paths {
         put?: never;
         /** The command's report of the branch and pull request the files went into. Owners and editors, or a publish token. Audited; the version's page lists it. */
         post: operations["recordWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/versions/{id}/figma": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says a final version was sent to Figma (the page imported with html.to.design), with the Figma file address if there is one. Harmonic never calls Figma. Owners and editors. Audited; the version's page lists it. */
+        post: operations["recordWorkFigma"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5013,6 +5047,12 @@ export interface components {
                 };
                 /** @description The Prototype gallery entry that points at this version. */
                 galleryEntry: string | null;
+                /** @description Slice 10: when people said they sent this version to Figma (newest first), with the Figma address if they gave one. */
+                figma: {
+                    at: string;
+                    by: string | null;
+                    url: string | null;
+                }[];
                 /** @description Slice 9b: whether the version can be handed off to engineering now (it must be final, and have an approved production request when the workspace requires one) and each handoff so far, newest first. */
                 handoff: {
                     ready: boolean;
@@ -11601,6 +11641,33 @@ export interface operations {
             422: components["responses"]["Error"];
         };
     };
+    getTimbreVersionFigma: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tokens file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
     getTimbreVersionTokens: {
         parameters: {
             query?: never;
@@ -12710,6 +12777,39 @@ export interface operations {
                     branch: string;
                     pullRequest?: string | null;
                     pushed?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The design. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDesign"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    recordWorkFigma: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    url?: string | null;
                 };
             };
         };
