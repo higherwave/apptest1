@@ -1822,7 +1822,7 @@ export function createApp(options: AppOptions = {}) {
   })
   // Slice 8: the workspace's design storage, deleting a design (owners; it goes to the Trash), and the log (owners).
   const storageMb = env.CURRENT_WORK_STORAGE_MB ? Number(env.CURRENT_WORK_STORAGE_MB) : undefined
-  const uploadBytes = (u: { files: { body: Uint8Array }[] }) => u.files.reduce((n, f) => n + f.body.byteLength, 0)
+  const uploadBytes = (u: { files: { body: Uint8Array }[]; source: { body: Uint8Array }[] }) => [...u.files, ...u.source].reduce((n, f) => n + f.body.byteLength, 0)
   app.get('/current-work/storage', withReadContext, async (c) => {
     await workOnly(c)
     c.header('Cache-Control', 'private, no-store')

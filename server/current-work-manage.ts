@@ -13,7 +13,7 @@ import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { moveToTrash } from './trash.js'
 import { CurrentWorkNotFound, CurrentWorkRefused } from './current-work.js'
-import type { FileStore } from './current-work-store.js'
+import { sourcePrefix, type FileStore } from './current-work-store.js'
 import { WORK_SUBJECT } from './current-work-approvals.js'
 
 export const DEFAULT_STORAGE_MB = 1024
@@ -25,7 +25,7 @@ export type StorageState = { usedBytes: number; limitBytes: number }
 export async function storageState(db: Queryable, workspaceId: string, fallbackMb?: number): Promise<StorageState> {
   const w = (await db.query('select work_storage_mb from core.workspaces where id = $1', [workspaceId])).rows[0]
   const mb = (w?.work_storage_mb as number | null | undefined) ?? (Number.isFinite(fallbackMb) && fallbackMb! >= 0 ? fallbackMb! : DEFAULT_STORAGE_MB)
-  const used = (await db.query('select coalesce(sum(total_bytes), 0)::bigint as n from core.work_versions where workspace_id = $1', [workspaceId])).rows[0].n
+  const used = (await db.query('select coalesce(sum(total_bytes + source_bytes), 0)::bigint as n from core.work_versions where workspace_id = $1', [workspaceId])).rows[0].n
   return { usedBytes: Number(used), limitBytes: mb * MB }
 }
 
@@ -93,6 +93,7 @@ export async function purgeWorkFiles(store: FileStore, workspaceId: string, vers
   for (const id of versionIds) {
     try {
       await store.deletePrefix(`${workspaceId}/${id}`)
+      await store.deletePrefix(sourcePrefix(workspaceId, id))
     } catch (err) {
       failed++
       console.error('work files not removed', err instanceof Error ? err.name : 'error')

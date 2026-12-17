@@ -128,6 +128,7 @@ export function WorkDesignPage() {
                 {d.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}
                 <Tag type={shown.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{shown.harmonicVersion === null ? 'Not pinned' : `Design system version ${shown.harmonicVersion}`}</Tag>
                 <CheckTag version={shown} />
+                {shown.source && <Tag type="outline" size="sm" data-testid="work-source-tag">{`Source: ${shown.source.fileCount} ${shown.source.fileCount === 1 ? 'file' : 'files'}, in the download`}</Tag>}
                 <span>{label(shown)} of {d.versions.length}</span>
                 <span>Uploaded {when(shown.createdAt)}{shown.uploadedBy ? ` by ${shown.uploadedBy}` : ''}</span>
               </div>

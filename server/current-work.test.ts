@@ -935,3 +935,62 @@ test('slice 8: the daily cleanup removes a design\'s files after its 90 days in 
   assert.deepEqual(gone, [design.versions[0].id])
   assert.equal(store.size, 0)
 })
+
+// ---- Slice 9a: the page's source is kept with a version, apart from the built files, and never served ----
+
+function withSource(files: Record<string, string>, source: Record<string, string>, name = 'Approval chain') {
+  const form = folder(files, name)
+  for (const [path, body] of Object.entries(source)) form.append(`source:${path}`, new Blob([body]), path.split('/').pop())
+  return form
+}
+const SOURCE = { 'src/main.tsx': 'export const Page = () => <h1>Approval chain</h1>', 'src/page.scss': 'h1 { color: red }', 'package.json': '{"name":"page"}' }
+
+test('slice 9a: source uploaded with a version is listed, counted, zipped for editors, and never reachable through a link', async () => {
+  const { db, store, owner, alex, sam, call, open } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const made = await call(alex, 'POST', '/current-work/designs', withSource(PAGE, { ...SOURCE, '.env': 'SECRET=1', 'node_modules/x/index.js': 'x' }))
+  assert.equal(made.status, 201)
+  const body = await made.json()
+  const v = body.design.versions[0]
+  assert.deepEqual(body.skipped.sort(), ['.DS_Store', 'source/.env', 'source/node_modules/x/index.js'].sort())
+  assert.deepEqual([v.source.fileCount, v.source.files.map((f: any) => f.path)], [3, ['package.json', 'src/main.tsx', 'src/page.scss']])
+  const bytes = Object.values(SOURCE).reduce((n, s) => n + Buffer.byteLength(s), 0)
+  assert.equal(v.source.totalBytes, bytes)
+
+  // Counted in the allowance, but not in the built files' own size.
+  const used = (await (await call(alex, 'GET', '/current-work/storage')).json()).usedBytes
+  assert.equal(used, v.totalBytes + bytes)
+
+  // The editor's download holds the source in its own folder; a viewer cannot download.
+  const zip = await call(alex, 'GET', `/current-work/versions/${v.id}/download`)
+  assert.equal(zip.status, 200)
+  const names = Buffer.from(await zip.arrayBuffer()).toString('latin1')
+  assert.ok(names.includes('source/src/main.tsx') && names.includes('index.html'))
+  assert.equal((await call(sam, 'GET', `/current-work/versions/${v.id}/download`)).status, 403)
+
+  // A link opens the built page only: the source is under its own prefix and no path reaches it.
+  const link = await (await call(alex, 'POST', `/current-work/versions/${v.id}/links`, { kind: 'expiring' })).json()
+  const base = new URL(link.url)
+  assert.equal((await open(link.url)).status, 200)
+  for (const p of ['src/main.tsx', 'source/src/main.tsx', 'package.json']) assert.equal((await open(`${base.origin}${base.pathname}${p}`)).status, 404, p)
+
+  // Removed with the design's files for good.
+  const { purgeWorkFiles } = await import('./current-work-manage.js')
+  await purgeWorkFiles(store, (await db.query('select workspace_id from core.work_versions where id = $1', [v.id])).rows[0].workspace_id, [v.id])
+  assert.equal(store.size, 0)
+})
+
+test('slice 9a: odd source is refused, the size limit counts source, and source is scanned for personal data', async () => {
+  const { owner, alex, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const bad = await call(alex, 'POST', '/current-work/designs', withSource(PAGE, { 'src/logo.png': 'x', 'src/main.tsx': 'x' }))
+  assert.equal(bad.status, 422)
+  assert.match((await bad.json()).error.message, /Only text source files/)
+  const big = await call(alex, 'POST', '/current-work/designs', withSource(PAGE, { 'src/big.ts': 'x'.repeat(1024 * 1024 + 1) }))
+  assert.equal(big.status, 422)
+  const flagged = await (await call(alex, 'POST', '/current-work/designs', withSource(PAGE, { 'src/data.ts': 'export const email = "someone.real@acme-corp.com"' }))).json()
+  assert.ok(flagged.design.versions[0].dataFlags.some((f: any) => f.path === 'source/src/data.ts'))
+  // A version with no source says so.
+  const plain = await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Plain'))).json()
+  assert.equal(plain.design.versions[0].source, null)
+})

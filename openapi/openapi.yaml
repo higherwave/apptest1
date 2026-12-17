@@ -6591,7 +6591,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, final, requirements, hiddenRequirements, approvals, galleryEntry]
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, source, final, requirements, hiddenRequirements, approvals, galleryEntry]
             properties:
               id: { type: string }
               number: { type: integer }
@@ -6650,6 +6650,21 @@ components:
                       - { $ref: '#/components/schemas/WorkApproval' }
                       - { type: 'null' }
               galleryEntry: { type: [string, 'null'], description: The Prototype gallery entry that points at this version. }
+              source:
+                type: [object, 'null']
+                description: The page's source kept with the version (React, styles, JSON, text). Never served; owners and editors get it in the download. Null when none was uploaded.
+                required: [fileCount, totalBytes, files]
+                properties:
+                  fileCount: { type: integer }
+                  totalBytes: { type: integer }
+                  files:
+                    type: array
+                    items:
+                      type: object
+                      required: [path, bytes]
+                      properties:
+                        path: { type: string }
+                        bytes: { type: integer }
               links:
                 type: array
                 items:

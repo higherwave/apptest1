@@ -1,10 +1,10 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "ec51e6c2cf0c2ef9a8cfa8b9540baefdbd921752",
+  "commit": "ad2c573b83cb109adaf433c7b2e72d7adac9d2f6",
   "pack": {
     "name": "Clean Carbon (Signal Flow)",
-    "version": "dev-ec51e6c",
+    "version": "dev-ad2c573",
     "id": "350ed0bab5586dd65116171a809c773c3f392087ad577bdfb5887ad8bcad6855"
   },
   "files": {
@@ -81,7 +81,7 @@
       "sha256": "3eb9b675ffe72f7227aba8548947973e054c55b06bd8a31061cd9347e9062be0"
     },
     "pack/pack.json": {
-      "sha256": "dca6b8e565639cca43b5677386452f351e1201a3ef317fe72cdbf4e54dfcd561"
+      "sha256": "c38ae06ec3a742620c95395b07e4246641585dda7056ded2d26be22e89396482"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -135,13 +135,13 @@
       "sha256": "b36ed826bfd6f0f84f8b10d9e7b6785abc315d9a8f9b58b43393e0f542203521"
     },
     "packages/cli/cli.js": {
-      "sha256": "fc34416c8862dcf0f5f5a27f989b9ff6e2192537fb1700c4a093d9e7bb0acaa3"
+      "sha256": "9dd5bd4e5af0bd6902a04f312c622c438fef4eb1b7f8aef072381788aca25b07"
     },
     "packages/cli/harmonic.d.ts": {
-      "sha256": "28861dff3c418c7f8a258226f28db272d071cd7b3a9f2ee40e28aa6b2a1f9441"
+      "sha256": "decb135d3b0c22f5674b1dc3c218fb95786b9af78c11d0bab28d443e22609c28"
     },
     "packages/cli/harmonic.js": {
-      "sha256": "312682ec7eb0c72e1a1504cd92daba7509c6c9c5c27cb7279a4a1b8517f2a508"
+      "sha256": "5db59f9d30a9fac50eee8af1c7a79d65948cee8e6d035b908578109ade42f8b9"
     },
     "packages/cli/init.d.ts": {
       "sha256": "849d62092490ae238b0f37d5aff97df1f4b72580c53346aa4e40db8cd534e3ee"
@@ -342,7 +342,7 @@
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "1e863d63b17b02bd728c4526304fd536331906475fe49debb6b31cffe77815a2"
+      "sha256": "124f4a69efe1ff13877fc95381802ac9b6c6fe7756913492152ac1cdeab902cb"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"

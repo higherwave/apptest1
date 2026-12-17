@@ -4953,6 +4953,15 @@ export interface components {
                 };
                 /** @description The Prototype gallery entry that points at this version. */
                 galleryEntry: string | null;
+                /** @description The page's source kept with the version (React, styles, JSON, text). Never served; owners and editors get it in the download. Null when none was uploaded. */
+                source: {
+                    fileCount: number;
+                    totalBytes: number;
+                    files: {
+                        path: string;
+                        bytes: number;
+                    }[];
+                } | null;
                 links: {
                     id: string;
                     /** @enum {string} */

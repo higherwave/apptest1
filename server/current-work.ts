@@ -10,7 +10,7 @@ import { tokenHash } from './current-work-links.js'
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
-import { storeKey, typeOf, type FileStore } from './current-work-store.js'
+import { sourceKey, sourcePrefix, storeKey, typeOf, type FileStore } from './current-work-store.js'
 import { zip } from './current-work-zip.js'
 import { draftOverrides, latestVersion, same } from './timbre.js'
 import { openProposalId } from './timbre-approval.js'
@@ -35,7 +35,12 @@ export class CurrentWorkNotFound extends Error {}
 
 export type UploadFile = { path: string; body: Uint8Array; type: string }
 /** pin: the released Harmonic version the design was built on, as the uploader says (undefined: the latest released one). note: what this version changes. */
-export type Upload = { files: UploadFile[]; skipped: string[]; pin?: number; note: string | null }
+export type Upload = { files: UploadFile[]; skipped: string[]; pin?: number; note: string | null; source: UploadFile[] }
+// Slice 9a: the page's source, kept apart from the built files and never served. Text files only, so the personal-data scan can read them.
+export const MAX_SOURCE_FILES = 300
+export const MAX_SOURCE_BYTES = 1024 * 1024
+const SOURCE_EXT = new Set(['tsx', 'ts', 'jsx', 'js', 'mjs', 'cjs', 'css', 'scss', 'json', 'md', 'html', 'svg', 'txt', 'yml', 'yaml'])
+const SOURCE_TYPE = 'text/plain; charset=utf-8'
 
 const hash = tokenHash
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._@+~-]*$/
@@ -69,10 +74,31 @@ export async function readUpload(form: FormData): Promise<Upload> {
     total += body.byteLength
     files.push({ path, body, type })
   }
+  // The source folder (fields `source:<path>`): text files of the page's source, with dependencies and hidden files left out.
+  const source: UploadFile[] = []
+  const refusedSource: string[] = []
+  let sourceTotal = 0
+  for (const [field, value] of form.entries()) {
+    if (!field.startsWith('source:')) continue
+    const raw = field.slice(7)
+    if (typeof value === 'string') throw new CurrentWorkRefused(`${raw} is not a file.`, 'invalid_upload', 'source')
+    const path = filePath(raw)
+    if (path === null) throw new CurrentWorkRefused(`"${raw.slice(0, 120)}" is not a path inside the source folder.`, 'invalid_upload', 'source')
+    if (path === 'hidden' || path.split('/').includes('node_modules')) { skipped.push(`source/${raw}`); continue }
+    if (!SOURCE_EXT.has(path.split('.').pop()?.toLowerCase() ?? '')) { refusedSource.push(path); continue }
+    const body = new Uint8Array(await value.arrayBuffer())
+    sourceTotal += body.byteLength
+    source.push({ path, body, type: SOURCE_TYPE })
+  }
+  if (refusedSource.length) throw new CurrentWorkRefused(`Only text source files can be uploaded as source (TypeScript, JavaScript, styles, JSON, Markdown, HTML, SVG). Not: ${refusedSource.slice(0, 5).join(', ')}${refusedSource.length > 5 ? ` and ${refusedSource.length - 5} more` : ''}.`, 'invalid_upload', 'source')
+  if (source.length > MAX_SOURCE_FILES) throw new CurrentWorkRefused(`The source can hold up to ${MAX_SOURCE_FILES} files.`, 'too_large', 'source')
+  if (sourceTotal > MAX_SOURCE_BYTES) throw new CurrentWorkRefused(`The source can be up to ${MAX_SOURCE_BYTES / 1024 / 1024} MB.`, 'too_large', 'source')
+  if (new Set(source.map((f) => f.path)).size !== source.length) throw new CurrentWorkRefused('The same source file is in the upload twice.', 'invalid_upload', 'source')
+  source.sort((a, b) => (a.path < b.path ? -1 : 1))
   if (refusedTypes.length) throw new CurrentWorkRefused(`Only the files of a built web page can be uploaded (HTML, CSS, JavaScript, JSON, images and fonts). Not: ${refusedTypes.slice(0, 5).join(', ')}${refusedTypes.length > 5 ? ` and ${refusedTypes.length - 5} more` : ''}.`, 'invalid_upload', 'files')
   if (!files.length) throw new CurrentWorkRefused('The upload has no files.', 'invalid_upload', 'files')
   if (files.length > MAX_FILES) throw new CurrentWorkRefused(`A version can hold up to ${MAX_FILES} files.`, 'too_large', 'files')
-  if (total > MAX_UPLOAD_BYTES) throw new CurrentWorkRefused(`A version can be up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB. Point the page at its design system's bundle instead of including it.`, 'too_large', 'files')
+  if (total + sourceTotal > MAX_UPLOAD_BYTES) throw new CurrentWorkRefused(`A version can be up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB, source included. Point the page at its design system's bundle instead of including it.`, 'too_large', 'files')
   if (new Set(files.map((f) => f.path)).size !== files.length) throw new CurrentWorkRefused('The same file is in the upload twice.', 'invalid_upload', 'files')
   if (!files.some((f) => f.path === 'index.html')) throw new CurrentWorkRefused('The folder needs an index.html at its top.', 'invalid_upload', 'files')
   files.sort((a, b) => (a.path < b.path ? -1 : 1))
@@ -85,7 +111,7 @@ export async function readUpload(form: FormData): Promise<Upload> {
   const noteRaw = form.get('note')
   const note = typeof noteRaw === 'string' && noteRaw.trim() ? noteRaw.trim() : null
   if (note && note.length > 500) throw new CurrentWorkRefused('Keep the note to 500 characters.', 'invalid_upload', 'note')
-  return { files, skipped, pin, note }
+  return { files, skipped, pin, note, source }
 }
 
 /** The version a new upload is pinned to: the one it names, which must have been released, else the latest released one (null when there is none). */
@@ -103,14 +129,22 @@ const audit = (tx: Queryable, ctx: RequestContext, entity: string, id: string, v
 /** Writes the files first, then records the version; if recording fails, the files are removed again, so the store never keeps an unlisted version. */
 async function storeVersion(db: Db, store: FileStore, ctx: RequestContext, upload: Upload, record: (tx: Queryable, versionId: string, files: unknown[], bytes: number, flags: string) => Promise<void>) {
   const versionId = randomUUID()
-  const flags = JSON.stringify(scanForData(upload.files))
+  // The source is scanned with the built files (its paths say so), so a name, address or key left in it is flagged too.
+  const flags = JSON.stringify(scanForData([...upload.files, ...upload.source.map((f) => ({ ...f, path: `source/${f.path}` }))]))
   const listed = upload.files.map((f) => ({ path: f.path, bytes: f.body.byteLength, type: f.type }))
   const bytes = listed.reduce((n, f) => n + f.bytes, 0)
+  const listedSource = upload.source.map((f) => ({ path: f.path, bytes: f.body.byteLength, type: f.type }))
+  const sourceBytes = listedSource.reduce((n, f) => n + f.bytes, 0)
   try {
     for (const f of upload.files) await store.put(storeKey(ctx.workspaceId, versionId, f.path), f.body, f.type)
-    await db.transaction((tx) => record(tx, versionId, listed, bytes, flags))
+    for (const f of upload.source) await store.put(sourceKey(ctx.workspaceId, versionId, f.path), f.body, f.type)
+    await db.transaction(async (tx) => {
+      await record(tx, versionId, listed, bytes, flags)
+      if (listedSource.length) await tx.query('update core.work_versions set source = $2::jsonb, source_bytes = $3 where id = $1', [versionId, JSON.stringify(listedSource), sourceBytes])
+    })
   } catch (err) {
     await store.deletePrefix(`${ctx.workspaceId}/${versionId}`).catch(() => undefined)
+    await store.deletePrefix(sourcePrefix(ctx.workspaceId, versionId)).catch(() => undefined)
     throw err
   }
   return { versionId, flags: JSON.parse(flags) as DataFlag[] }
@@ -160,6 +194,8 @@ export type VersionSummary = {
   slackThread: string | null
   /** Slice 6: when the version was flagged final, and by whom; null when it is not final. */
   final: { at: string; by: string | null } | null
+  /** Slice 9a: the page's source kept with the version (never served); null when none was uploaded. */
+  source: { fileCount: number; totalBytes: number; files: { path: string; bytes: number }[] } | null
   /** The Signal Flow requirements whose design this version is, in teams the caller can see; hiddenRequirements counts the others. */
   requirements: LinkedRequirement[]
   hiddenRequirements: number
@@ -199,6 +235,11 @@ export async function designSystemState(db: Queryable, workspaceId: string): Pro
   const draft = await draftOverrides(db, workspaceId)
   const draftChanged = latest ? !same(draft, latest.overrides) : Object.keys(draft).length > 0
   return { released, inReview, draftChanged }
+}
+
+const sourceOf = (v: Record<string, any>): VersionSummary['source'] => {
+  const files = (typeof v.source === 'string' ? JSON.parse(v.source) : v.source) as { path: string; bytes: number }[] | null
+  return files?.length ? { fileCount: files.length, totalBytes: Number(v.source_bytes), files: files.map((f) => ({ path: f.path, bytes: f.bytes })) } : null
 }
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
@@ -338,6 +379,7 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
         : null,
       dataFlags: v.data_flags == null ? null : typeof v.data_flags === 'string' ? JSON.parse(v.data_flags) : v.data_flags,
       slackThread: threads.get(v.id) ?? null,
+      source: sourceOf(v),
       final: v.final_at ? { at: iso(v.final_at)!, by: v.final_name ?? null } : null,
       requirements: linked.byVersion.get(v.id) ?? [],
       hiddenRequirements: linked.hidden.get(v.id) ?? 0,
@@ -375,7 +417,7 @@ export async function createLink(db: Db, ctx: RequestContext, versionId: string,
  */
 export async function versionZip(db: Db, store: FileStore, ctx: RequestContext, versionId: string): Promise<{ name: string; body: Uint8Array }> {
   const v = (
-    await db.query('select v.number, v.files, d.name, d.id as design_id from core.work_versions v join core.work_designs d on d.id = v.design_id where v.workspace_id = $1 and v.id = $2', [ctx.workspaceId, versionId])
+    await db.query('select v.number, v.files, v.source, d.name, d.id as design_id from core.work_versions v join core.work_designs d on d.id = v.design_id where v.workspace_id = $1 and v.id = $2', [ctx.workspaceId, versionId])
   ).rows[0]
   if (!v) throw new CurrentWorkNotFound()
   const listed = (typeof v.files === 'string' ? JSON.parse(v.files) : v.files) as { path: string }[]
@@ -384,6 +426,13 @@ export async function versionZip(db: Db, store: FileStore, ctx: RequestContext, 
     const got = await store.get(storeKey(ctx.workspaceId, versionId, f.path))
     if (!got) throw new Error('current work: a listed file is missing from the store')
     entries.push({ path: f.path, body: got.body })
+  }
+  // The source goes in a folder of its own, for owners and editors (this route is theirs alone).
+  const source = (typeof v.source === 'string' ? JSON.parse(v.source) : v.source) as { path: string }[]
+  for (const f of source ?? []) {
+    const got = await store.get(sourceKey(ctx.workspaceId, versionId, f.path))
+    if (!got) throw new Error('current work: a listed source file is missing from the store')
+    entries.push({ path: `source/${f.path}`, body: got.body })
   }
   await db.transaction((tx) => audit(tx, ctx, 'core.work_designs', v.design_id, 'exported', { version: v.number, files: entries.length }))
   const slug = String(v.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'design'

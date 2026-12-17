@@ -90,6 +90,9 @@ export class BlobStore implements FileStore {
   }
 }
 
+/** A version's source files live under their own prefix, which a link can never name (a link holds a version id, and the preview host reads only `<workspace>/<version>/<path>`). */
+export const sourceKey = (workspaceId: string, versionId: string, path: string) => `${workspaceId}/source/${versionId}/${path}`
+export const sourcePrefix = (workspaceId: string, versionId: string) => `${workspaceId}/source/${versionId}`
 export const storeKey = (workspaceId: string, versionId: string, path: string) => `${workspaceId}/${versionId}/${path}`
 
 const cache = new Map<string, FileStore>()
