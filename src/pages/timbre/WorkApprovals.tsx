@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, type ReactNode } from 'react'
 import { Button, InlineNotification, Modal, Tag, TextArea } from '@carbon/react'
 import { Link } from 'react-router-dom'
 import { friendlyMessage, type WorkApproval, type WorkApprovalKind, type WorkVersion } from '../../api/client'
@@ -36,7 +36,7 @@ function Standing({ a }: { a: WorkApproval }) {
 }
 
 /** The two approvals of the shown version. `focus` scrolls to one (the link in an email or the Approvals page: ?panel=production|gallery). */
-export function WorkApprovals({ version, canEdit, focus, onError }: { version: WorkVersion; canEdit: boolean; focus: WorkApprovalKind | null; onError: (message: string | null) => void }) {
+export function WorkApprovals({ version, canEdit, focus, onError, beside }: { version: WorkVersion; canEdit: boolean; focus: WorkApprovalKind | null; onError: (message: string | null) => void; beside?: ReactNode }) {
   const act = useWorkApproval()
   const [answering, setAnswering] = useState<{ kind: WorkApprovalKind; outcome: (typeof ANSWERS)[number]['outcome'] } | null>(null)
   const [reason, setReason] = useState('')
@@ -66,7 +66,8 @@ export function WorkApprovals({ version, canEdit, focus, onError }: { version: W
         const a = version.approvals[k.kind]
         const open = a?.status === 'open'
         const canAsk = canEdit && version.final && (!a || a.status !== 'open') && a?.status !== 'approved'
-        if (!a && !canAsk) return null
+        // Gallery approval is asked for from the page's menu; its section appears once there is a request.
+        if (!a && (k.kind === 'gallery' || !canAsk)) return null
         return (
           <section key={k.kind} ref={focus === k.kind ? focused : undefined} className={styles.approvalCard} aria-label={k.title} data-testid={`work-approval-${k.kind}`}>
             <div className={styles.approvalHead}>
@@ -91,6 +92,7 @@ export function WorkApprovals({ version, canEdit, focus, onError }: { version: W
                 <Button key={x.outcome} kind={x.kind} size="sm" data-testid={`work-answer-${k.kind}-${x.outcome}`} onClick={() => { setReason(''); setAnswering({ kind: k.kind, outcome: x.outcome }) }}>{x.label}</Button>
               ))}
               {open && a.canWithdraw && <Button kind="ghost" size="sm" data-testid={`work-withdraw-${k.kind}`} onClick={() => setWithdrawing(k.kind)}>Withdraw</Button>}
+              {k.kind === 'production' && beside}
             </div>
           </section>
         )

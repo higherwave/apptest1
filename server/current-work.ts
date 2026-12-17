@@ -298,8 +298,14 @@ export async function listDesigns(db: Queryable, ctx: RequestContext, f: DesignF
   const params: unknown[] = [ctx.workspaceId]
   const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replaceAll('?', `$${params.length}`)) }
   if (f.status !== 'all') {
-    if (f.status && (DESIGN_STATUSES as readonly string[]).includes(f.status)) add('d.status = ?', f.status)
-    else where.push(`d.status <> 'set_aside'`)
+    if (f.status === 'set_aside') where.push(`d.status = 'set_aside'`)
+    else {
+      where.push(`d.status <> 'set_aside'`)
+      // A design is in review until one of its versions is marked final.
+      const final = 'exists (select 1 from core.work_versions fv where fv.design_id = d.id and fv.final_at is not null)'
+      if (f.status === 'final') where.push(final)
+      else if (f.status === 'in_review') where.push(`not ${final}`)
+    }
   }
   if (f.owner && UUID.test(f.owner)) add('d.owner_id = ?', f.owner)
   if (f.tag) add('? = any(d.tags)', f.tag)

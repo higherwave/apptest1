@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Dropdown, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
-import { ChevronLeft, Download, Launch } from '@carbon/icons-react'
+import { Button, Dropdown, InlineNotification, OverflowMenu, OverflowMenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import { ChevronLeft, Edit, Launch } from '@carbon/icons-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { downloadWorkVersion, friendlyMessage, type WorkDesign, type WorkVersion } from '../../api/client'
-import { useMe, useWorkDesign } from '../../api/hooks'
+import { useMe, useUpdateWorkDesign, useWorkApproval, useWorkDesign } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { TimbreNotFound } from './TimbreNotFound'
 import { pinNotice } from './workPin'
@@ -15,13 +15,12 @@ import { WorkCopyLink } from './WorkCopyLink'
 import { WorkPicture } from './WorkPicture'
 import { DeleteDesign } from './WorkManage'
 import { HandoffButton, HandoffLine } from './WorkHandoff'
-import { FigmaButton, FigmaLine } from './WorkFigma'
+import { FigmaLine } from './WorkFigma'
 import { checkLine } from './workCheckText'
-import { WORK_STATUS_LABEL, WORK_STATUS_TAG } from './workStatus'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
-// Current work, slice 2: one design and its versions, laid out like a prototype's page (2026-12-17): title and three actions, three cards (this
+// Current work, slice 2: one design and its versions, laid out like a prototype's page (2026-12-17): title and its actions (change, copy link, open, and a menu), three cards (this
 // version, sign-off, where it is used), the picture, the checks, then the versions. A version switcher, a side-by-side compare of two versions, each version's pinned design
 // system version with a warning when a newer one is released, in review or in the draft, the version history, and (owners and editors) a zip
 // download. A version is shown here as the picture its check kept, and runs only in the full view (WorkViewPage.tsx), one click away; Copy link
@@ -57,6 +56,9 @@ export function WorkDesignPage() {
   const [editing, setEditing] = useState(false)
   const [finalError, setFinalError] = useState<string | null>(null)
   const [approvalError, setApprovalError] = useState<string | null>(null)
+  const [asideError, setAsideError] = useState<string | null>(null)
+  const approval = useWorkApproval()
+  const update = useUpdateWorkDesign()
   if (!me.data) return null
   if (!access || !me.data.currentWork || design.isError) return <TimbreNotFound />
   const d = design.data
@@ -100,6 +102,22 @@ export function WorkDesignPage() {
       setDownloading(false)
     }
   }
+  const askGallery = async (v: WorkVersion) => {
+    setApprovalError(null)
+    try {
+      await approval.mutateAsync({ versionId: v.id, kind: 'gallery', action: 'ask' })
+    } catch (err) {
+      setApprovalError(friendlyMessage(err))
+    }
+  }
+  const setAside = async (design: WorkDesign) => {
+    setAsideError(null)
+    try {
+      await update.mutateAsync({ id: design.id, body: { status: design.status === 'set_aside' ? 'exploring' : 'set_aside' } })
+    } catch (err) {
+      setAsideError(friendlyMessage(err))
+    }
+  }
   return (
     <div className={base.page}>
       <div><Link to="/timbre/work" className={base.protoBack} data-testid="work-back"><ChevronLeft size={20} aria-hidden />Current work</Link></div>
@@ -113,21 +131,28 @@ export function WorkDesignPage() {
             </div>
             <div className={base.protoBar}>
               <div className={base.protoMeta} data-testid="work-meta">
-                <Tag type={WORK_STATUS_TAG[d.status]} size="sm" data-testid="work-status-tag">{WORK_STATUS_LABEL[d.status]}</Tag>
-                <FinalTag version={shown} />
-                <span>Owner: {d.owner?.name ?? 'nobody'}</span>
+                {d.status === 'set_aside' && <Tag type="gray" size="sm" data-testid="work-aside-tag">Set aside</Tag>}
+                {shown.final ? <FinalTag version={shown} /> : <Tag type="blue" size="sm" data-testid="work-status-tag">In review</Tag>}
                 {d.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}
               </div>
               <div className={base.actions}>
-                {canEdit && <Button kind="tertiary" size="md" data-testid="work-edit" onClick={() => setEditing(true)}>Change details</Button>}
+                {canEdit && <Button kind="tertiary" size="md" hasIconOnly renderIcon={Edit} iconDescription="Change details" data-testid="work-edit" onClick={() => setEditing(true)} />}
                 {!comparing && <WorkCopyLink designId={d.id} versionId={shown.id} number={shown.number} />}
                 <Button kind="primary" size="md" renderIcon={Launch} as={Link} to={shown.number === d.versions[0].number ? `/timbre/work/${d.id}/view` : `/timbre/work/versions/${shown.id}/view`} target="_blank" data-testid="work-open">
                   Open in a new tab<span className="cds--visually-hidden"> ({label(shown)})</span>
                 </Button>
+                {canEdit && (
+                  <OverflowMenu className={styles.more} size="md" flipped aria-label="More actions" iconDescription="More actions" data-testid="work-more">
+                    {!comparing && <OverflowMenuItem itemText="Send for gallery approval" disabled={!shown.final || shown.approvals.gallery?.status === 'open' || shown.approvals.gallery?.status === 'approved'} onClick={() => void askGallery(shown)} data-testid="work-ask-gallery" />}
+                    <OverflowMenuItem itemText={downloading ? 'Preparing…' : 'Download'} disabled={downloading} onClick={() => void download(shown)} data-testid="work-download" />
+                    <OverflowMenuItem itemText={d.status === 'set_aside' ? 'Move back to the list' : 'Set aside'} onClick={() => void setAside(d)} data-testid="work-set-aside" />
+                  </OverflowMenu>
+                )}
               </div>
             </div>
           </header>
           {downloadError && <InlineNotification lowContrast kind="error" title="Not downloaded" subtitle={downloadError} onCloseButtonClick={() => setDownloadError(null)} />}
+          {asideError && <InlineNotification lowContrast kind="error" title="Not changed" subtitle={asideError} onCloseButtonClick={() => setAsideError(null)} />}
           <FinalError message={finalError} onClose={() => setFinalError(null)} />
           <ApprovalError message={approvalError} onClose={() => setApprovalError(null)} />
           {!comparing && shown.number < d.versions[0].number && (
@@ -153,23 +178,18 @@ export function WorkDesignPage() {
               ))}
               {card('work-card-signoff', 'Sign-off', (
                 <>
-                  <p className={base.protoText}>{shown.final ? 'Final' : 'Not final'}</p>
+                  <p className={base.protoText}>{shown.final ? 'Final' : 'In review'}</p>
+                  {!shown.final && <p className={base.protoEmpty}>Mark a version final to send it for approval or hand it off.</p>}
+                  <WorkApprovals version={shown} canEdit={canEdit} focus={params.get('panel') === 'production' || params.get('panel') === 'gallery' ? (params.get('panel') as 'production' | 'gallery') : null} onError={setApprovalError} beside={canEdit && shown.final ? <HandoffButton key={shown.id} version={shown} /> : null} />
                   {canEdit && <div><FinalButton key={shown.id} version={shown} onError={setFinalError} /></div>}
-                  {!shown.final && !shown.approvals.production && !shown.approvals.gallery && <p className={base.protoEmpty}>Mark a version final to send it for production or gallery approval.</p>}
-                  <WorkApprovals version={shown} canEdit={canEdit} focus={params.get('panel') === 'production' || params.get('panel') === 'gallery' ? (params.get('panel') as 'production' | 'gallery') : null} onError={setApprovalError} />
                 </>
               ))}
               {card('work-card-used', "Where it's used", (
                 <>
-                  {shown.requirements.length + shown.hiddenRequirements > 0 ? <RequirementsLine version={shown} /> : <p className={base.protoEmpty}>No requirement uses this version yet.</p>}
+                  {shown.requirements.length + shown.hiddenRequirements > 0 ? <RequirementsLine version={shown} /> : <p className={base.protoEmpty}>Mark a version final, then choose it on a requirement in Signal Flow’s Design step.</p>}
                   <HandoffLine version={shown} />
                   <FigmaLine version={shown} />
-                  <div className={base.actions}>
-                    {canEdit && shown.final && <HandoffButton key={shown.id} version={shown} />}
-                    {canEdit && shown.final && <FigmaButton key={`figma-${shown.id}`} design={d} version={shown} />}
-                    {canEdit && <Button kind="tertiary" size="sm" renderIcon={Download} disabled={downloading} data-testid="work-download" onClick={() => download(shown)}>{downloading ? 'Preparing…' : 'Download'}</Button>}
-                    {shown.slackThread && <Button kind="ghost" size="sm" renderIcon={Launch} href={shown.slackThread} target="_blank" rel="noreferrer" data-testid="work-slack-thread">Comments in Slack</Button>}
-                  </div>
+                  {shown.slackThread && <div><Button kind="ghost" size="sm" renderIcon={Launch} href={shown.slackThread} target="_blank" rel="noreferrer" data-testid="work-slack-thread">Comments in Slack</Button></div>}
                 </>
               ))}
             </div>

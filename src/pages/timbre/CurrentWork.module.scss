@@ -8,12 +8,8 @@
 .pictureScroll { max-block-size: 48rem; overflow: auto; }
 
 // The full view: one bar, then the design fills what is left of the tab.
-.view { display: flex; flex-direction: column; block-size: 100dvh; background: var(--at-canvas); }
-.viewBar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-md); padding: var(--at-space-xs) var(--at-space-md); border-block-end: 1px solid var(--at-hairline); @include tokens.role('body-md'); color: var(--at-ink); }
 .viewTitle { @include tokens.role('heading-3'); margin: 0; }
-.viewDetails { margin-inline-start: auto; color: var(--at-link); }
 .viewNotice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-md); padding: 0 var(--at-space-md); }
-.viewFrame { flex: 1; inline-size: 100%; min-block-size: 0; border: 0; }
 
 .switcher { min-inline-size: 14rem; }
 
@@ -63,3 +59,8 @@
 // The design page's cards and versions.
 .cardTags { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); }
 .historyTools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs); }
+
+// The full view's one stop on the way to a design, and the design page's "more" menu drawn like the buttons beside it.
+.viewGate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--at-space-md); min-block-size: 100vh; padding: var(--at-space-lg); }
+.viewChoice { display: flex; flex-direction: column; align-items: center; gap: var(--at-space-sm); }
+.more.more { border: 1px solid var(--at-hairline); border-radius: var(--at-radius-md); background: var(--at-canvas); }

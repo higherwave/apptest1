@@ -1,6 +1,7 @@
-// Current work's design statuses (David, 2026-12-15) in words and tag colours. Final is a separate flag (slice 6), not a status.
-import type { WorkStatus } from '../../api/client'
-
-export const WORK_STATUS_LABEL: Record<WorkStatus, string> = { exploring: 'Exploring', in_review: 'In review', set_aside: 'Set aside' }
-export const WORK_STATUS_TAG: Record<WorkStatus, 'outline' | 'blue' | 'gray'> = { exploring: 'outline', in_review: 'blue', set_aside: 'gray' }
-export const WORK_STATUSES = Object.keys(WORK_STATUS_LABEL) as WorkStatus[]
+// Current work's standing, in words and tag colours (David, 2026-12-17): a design is in review until a version is marked final. Set aside is not a
+// standing to choose but a way to tidy the list; the stored status still holds it ('exploring' and 'in_review' both mean not set aside).
+export const WORK_FILTERS = [
+  { value: 'in_review', label: 'In review' },
+  { value: 'final', label: 'Final' },
+  { value: 'set_aside', label: 'Set aside' },
+] as const

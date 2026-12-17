@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, Modal, TextInput } from '@carbon/react'
+import { Copy } from '@carbon/icons-react'
 import base from './Timbre.module.scss'
 
 // The addresses to paste into Jira, Confluence or a requirement. Both are Harmonic's own, behind sign-in, and do not expire: one always shows the
@@ -14,7 +15,7 @@ export function WorkCopyLink({ designId, versionId, number }: { designId: string
   ]
   return (
     <>
-      <Button kind="tertiary" size="md" data-testid="work-copy-link" onClick={() => { setCopied(null); setOpen(true) }}>Copy link</Button>
+      <Button kind="tertiary" size="md" hasIconOnly renderIcon={Copy} iconDescription="Copy link" data-testid="work-copy-link" onClick={() => { setCopied(null); setOpen(true) }} />
       <Modal open={open} size="sm" passiveModal modalHeading="Copy link" modalLabel="Current work" onRequestClose={() => setOpen(false)}>
         <div className={base.connect}>
           <p className={base.connectText}>Anyone in your company who can view Harmonic can open these. They sign in first, and the address does not expire.</p>

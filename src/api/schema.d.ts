@@ -12321,7 +12321,8 @@ export interface operations {
             query?: {
                 /** @description Words in the name */
                 q?: string;
-                status?: "exploring" | "in_review" | "set_aside" | "all";
+                /** @description final has a version marked final; in_review has none. */
+                status?: "in_review" | "final" | "set_aside" | "all";
                 /** @description The owner's user id. */
                 owner?: string;
                 tag?: string;

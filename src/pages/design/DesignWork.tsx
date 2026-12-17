@@ -9,7 +9,6 @@ import styles from './DesignWork.module.scss'
 // Current work. It stays until someone chooses another; when a newer final of the same design exists the row says so and offers it. The notes stay
 // the requirement's own, beside it.
 
-const STATUS: Record<string, string> = { exploring: 'Exploring', in_review: 'In review', set_aside: 'Set aside' }
 type Version = WorkFinalDesign['versions'][number]
 
 export function DesignWork({ item, canEdit, onChoose }: { item: DesignItem; canEdit: boolean; onChoose: (storyId: string, versionId: string | null) => Promise<unknown> }) {
@@ -37,7 +36,6 @@ export function DesignWork({ item, canEdit, onChoose }: { item: DesignItem; canE
           <p className={styles.line}>
             <Link to={`/timbre/work/${work.designId}?v=${work.number}`}>{work.name}, version {work.number}</Link>
             <Tag type="green" size="sm">Final</Tag>
-            <Tag type="outline" size="sm">{STATUS[work.status] ?? work.status}</Tag>
             <Tag type={work.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{work.harmonicVersion === null ? 'Not pinned' : `Design system version ${work.harmonicVersion}`}</Tag>
           </p>
           {work.newerFinal && (

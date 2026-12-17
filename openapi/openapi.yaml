@@ -3153,7 +3153,7 @@ paths:
       summary: The designs in Current work, newest upload first, with the filters' choices. Without a status, set-aside designs are left out. Everyone with Harmonic access may read. Not found while Current work is off on the deployment.
       parameters:
         - { name: q, in: query, required: false, schema: { type: string }, description: Words in the name, the owner, a tag or a version's note. }
-        - { name: status, in: query, required: false, schema: { type: string, enum: [exploring, in_review, set_aside, all] } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [in_review, final, set_aside, all] }, description: "final has a version marked final; in_review has none." }
         - { name: owner, in: query, required: false, schema: { type: string }, description: The owner's user id. }
         - { name: tag, in: query, required: false, schema: { type: string } }
       responses:

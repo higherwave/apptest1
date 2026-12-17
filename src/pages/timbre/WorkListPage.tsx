@@ -6,7 +6,7 @@ import { useMe, useWorkDesigns } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { PatternsHeader } from './DesignSystemHeader'
 import { TimbreNotFound } from './TimbreNotFound'
-import { WORK_STATUS_LABEL, WORK_STATUS_TAG, WORK_STATUSES } from './workStatus'
+import { WORK_FILTERS } from './workStatus'
 import { PublishDialog } from './WorkPublish'
 import { ConnectClaudeDialog } from './ConnectClaude'
 import { WorkPicture } from './WorkPicture'
@@ -58,8 +58,8 @@ export function WorkListPage() {
       <div className={styles.listFilters}>
         <Search id="work-q" labelText="Search Current work" placeholder="Search names, owners, tags and notes" size="md" value={text} onChange={(e) => { setText(e.target.value); set('q', e.target.value) }} data-testid="work-q" />
         <Select id="work-status" labelText="Status" size="md" value={params.get('status') ?? ''} onChange={(e) => set('status', e.target.value)} data-testid="work-status">
-          <SelectItem value="" text="Working list" />
-          {WORK_STATUSES.map((s) => <SelectItem key={s} value={s} text={WORK_STATUS_LABEL[s]} />)}
+          <SelectItem value="" text="All" />
+          {WORK_FILTERS.map((s) => <SelectItem key={s.value} value={s.value} text={s.label} />)}
           <SelectItem value="all" text="All, with set aside" />
         </Select>
         <Select id="work-owner" labelText="Owner" size="md" value={params.get('owner') ?? ''} onChange={(e) => set('owner', e.target.value)} data-testid="work-owner">
@@ -86,7 +86,8 @@ export function WorkListPage() {
               <WorkPicture versionId={d.latestVersionId} has={d.latestPicture} />
               <div className={base.card}>
                 <div className={base.cardFlags}>
-                  <Tag type={WORK_STATUS_TAG[d.status]} size="sm">{WORK_STATUS_LABEL[d.status]}</Tag>
+                  {d.status === 'set_aside' && <Tag type="gray" size="sm">Set aside</Tag>}
+                  {d.finalVersion === null && <Tag type="blue" size="sm">In review</Tag>}
                   {d.finalVersion !== null && <Tag type="green" size="sm">{d.finalVersion === d.latestVersion ? 'Final' : `Version ${d.finalVersion} is final`}</Tag>}
                 </div>
                 <h3 className={base.cardTitle}>{d.name}</h3>

@@ -281,6 +281,11 @@ test('slice 3: designs have an owner, a status and tags; the list filters and se
   assert.deepEqual(all.facets.tags, ['approvals', 'launch'])
   assert.equal(all.facets.owners.length, 2)
   assert.deepEqual(await names('?status=set_aside'), ['Onboarding checklist'])
+  // In review and final are read from the versions, not from the stored status: a design is in review until a version is marked final.
+  assert.deepEqual(await names('?status=in_review'), ['Pricing page', 'Approval chain'])
+  assert.deepEqual(await names('?status=final'), [])
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${c.design.versions[0].id}/final`)).status, 200)
+  assert.deepEqual(await names('?status=final'), ['Pricing page'])
   assert.deepEqual(await names('?status=in_review'), ['Approval chain'])
   assert.deepEqual(await names('?tag=launch'), ['Approval chain'])
   assert.deepEqual(await names('?q=claude%20design'), ['Approval chain'], 'a version note is searched')
@@ -293,7 +298,7 @@ test('slice 3: designs have an owner, a status and tags; the list filters and se
   assert.ok(c.design.id)
 
   const audited = (await db.query(`select after from core.audit_log where entity = 'core.work_designs' and verb = 'changed' order by created_at`)).rows
-  assert.deepEqual(audited.map((r: any) => r.after.fields), [['status', 'tags'], ['status'], ['takeOwnership']])
+  assert.deepEqual(audited.filter((r: any) => r.after.fields).map((r: any) => r.after.fields), [['status', 'tags'], ['status'], ['takeOwnership']])
 })
 
 test('the Blob store keeps files private, reads them back with their type, and removes a whole version page by page', async () => {
@@ -622,7 +627,7 @@ test('slice 5: the owner hears, in the bell and the weekly page, when someone el
   const rows = await told()
   assert.deepEqual(rows.map((r: any) => [r.kind, r.status, r.email.split('@')[0]]), [['work.version_added', 'digest', 'alex'], ['work.status_changed', 'digest', 'alex']])
   assert.deepEqual(describeNotice('work.version_added', rows[0].payload, null), { title: 'Approval chain: version 3 published', detail: `By ${rows[0].payload.by}`, path: `/timbre/work/${design.id}?v=3` })
-  assert.equal(describeNotice('work.status_changed', rows[1].payload, null).title, 'Approval chain: moved to Exploring')
+  assert.equal(describeNotice('work.status_changed', rows[1].payload, null).title, 'Approval chain: moved to In review')
 
   const bell = await (await call(alex, 'GET', '/notifications')).json()
   assert.ok(JSON.stringify(bell).includes('Approval chain: version 3 published'), 'in the bell')

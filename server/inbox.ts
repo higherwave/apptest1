@@ -15,7 +15,7 @@ export type InboxItem = { id: string; kind: string; title: string; detail: strin
 
 const LAUNCH_KINDS = ['launch.requested', 'launch.answered', 'launch.decided', 'launch.ready_for_signoff', 'launch.reopened', 'launch.escalated', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'launch.reviewer_away', 'launch.storyboard', 'launch.requirements_locked', 'launch.requirements_reopened']
 export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest', 'timbre.monitor_report', 'work.version_added', 'work.status_changed', 'work.marked_final', ...APPROVAL_MESSAGE_KINDS]
-const WORK_STATUS: Record<string, string> = { exploring: 'Exploring', in_review: 'In review', set_aside: 'Set aside' }
+const WORK_STATUS: Record<string, string> = { exploring: 'In review', in_review: 'In review', set_aside: 'Set aside' }
 
 type Row = { id: string; kind: string; payload: Record<string, any>; created_at: string | Date; read_at: string | Date | null; launch_name: string | null }
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
