@@ -23,6 +23,8 @@ import { MeasurePage } from './pages/measure/MeasurePage'
 import { TopicsPage } from './pages/pulse/TopicsPage'
 import { TopicDetailPage } from './pages/pulse/TopicDetailPage'
 import { DesignSystemPage } from './pages/timbre/DesignSystemPage'
+import { PatternsPage } from './pages/timbre/PatternsPage'
+import { PatternDetailPage } from './pages/timbre/PatternDetailPage'
 import { MyNotificationsPage } from './pages/notifications/MyNotificationsPage'
 import { GalleryPage } from './pages/timbre/GalleryPage'
 import { MonitoringPage } from './pages/timbre/MonitoringPage'
@@ -114,7 +116,8 @@ export function App() {
         <Route path="pulse/signals" element={<Navigate to="/pulse?tab=all" replace />} />
         <Route path="timbre" element={<HomePage />} />
         <Route path="timbre/system" element={<DesignSystemPage />} />
-        <Route path="timbre/patterns" element={<DesignSystemPage />} />
+        <Route path="timbre/patterns" element={<PatternsPage />} />
+        <Route path="timbre/patterns/:id" element={<PatternDetailPage />} />
         <Route path="timbre/versions" element={<DesignSystemPage />} />
         <Route path="timbre/rules" element={<RulesPage />} />
         <Route path="timbre/checks" element={<ChecksPage />} />

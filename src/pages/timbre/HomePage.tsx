@@ -283,7 +283,7 @@ export function HomePage() {
           <section className={styles.column} aria-labelledby="home-patterns">
             <div className={styles.columnHead}><h2 id="home-patterns" className={styles.columnTitle}>Page patterns</h2><Link to="/timbre/patterns">All patterns</Link></div>
             {STARTER_PATTERNS.map((p) => (
-              <ClickableTile key={p.id} href={`/timbre/patterns?pattern=${p.id}`} className={styles.tile} data-testid={`home-pattern-${p.id}`} onClick={(e) => { e.preventDefault(); navigate(`/timbre/patterns?pattern=${p.id}`) }}>
+              <ClickableTile key={p.id} href={`/timbre/patterns/${p.id}`} className={styles.tile} data-testid={`home-pattern-${p.id}`} onClick={(e) => { e.preventDefault(); navigate(`/timbre/patterns/${p.id}`) }}>
                 <span className={styles.sketchFrame}><PatternSketch id={p.id} /></span>
                 <span className={styles.tileText}>
                   <span className={styles.tileTitle}>{p.title}</span>

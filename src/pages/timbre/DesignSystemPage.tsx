@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, InlineNotification, Modal, TextInput } from '@carbon/react'
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { ApiRequestError, checkTimbreChanges, friendlyMessage } from '../../api/client'
 import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreApproval, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
 import { ApprovalPanel, ApproverSettingsLink } from './ApprovalPanel'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
-import { DesignSystemHeader, PatternsHeader } from './DesignSystemHeader'
+import { DesignSystemHeader } from './DesignSystemHeader'
 import { SystemBrowser } from './SystemBrowser'
 import { SYSTEMS, type SystemId } from '../../previews/protocol'
 import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
 import { VersionsPanel } from './VersionsPanel'
 import styles from './Timbre.module.scss'
 
-// Three tabs by address: Design system's Latest version (/timbre/system; Harmonic's home is /timbre since 2026-12-11) and Version history (/timbre/versions), and
-// Patterns and prototypes' Page-level patterns (/timbre/patterns).
+// Two tabs by address: Design system's Latest version (/timbre/system; Harmonic's home is /timbre since 2026-12-11) and Version history (/timbre/versions).
 // The core design system as this team has made it, as a browser (the catalog, the chosen item, how it is used); a draft that becomes a numbered version when an
 // owner asks and Design, Engineering and Accessibility approve (slice A5). A release never touches a page that is already in use.
 export function DesignSystemPage() {
@@ -27,8 +26,7 @@ export function DesignSystemPage() {
   const approvalQuery = useTimbreApproval(!!access)
   const [params, setParams] = useSearchParams()
   const { pathname } = useLocation()
-  const navigate = useNavigate()
-  const section = pathname.startsWith('/timbre/patterns') ? 'patterns' : pathname.startsWith('/timbre/versions') ? 'versions' : 'latest'
+  const section = pathname.startsWith('/timbre/versions') ? 'versions' : 'latest'
   const [releasing, setReleasing] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [note, setNote] = useState('')
@@ -75,11 +73,10 @@ export function DesignSystemPage() {
   // Links from before the tabs (?tab=versions, a ?pattern= on the catalog) land on the tab that holds them now.
   if (section === 'latest' && params.get('tab') === 'versions') return <Navigate to="/timbre/versions" replace />
   if (section === 'latest' && params.get('pattern')) return <Navigate to={`/timbre/patterns?${params.toString()}`} replace />
-  // The chosen item is kept in the address so a link lands on it: ?item=primary for a token, ?slot=data-table (with &system= and &state=) for a slot, ?pattern=review-a-list for a page pattern.
+  // The chosen item is kept in the address so a link lands on it: ?item=primary for a token, ?slot=data-table (with &system= and &state=) for a slot.
   // Older links (?group=color) still work; one to a component (?component=table) opens the slots.
   const legacy = params.get('group') && sys ? sys.items.find((i) => i.kind === 'token' && i.category.toLowerCase() === params.get('group'))?.id : undefined
   const selected = params.get('item') ?? legacy ?? null
-  const pattern = section === 'patterns' ? params.get('pattern') : null
   const slot = selected ? null : params.get('slot') ?? 'data-table'
   const drawWith: SystemId = (SYSTEMS as readonly string[]).includes(params.get('system') ?? '') ? (params.get('system') as SystemId) : 'carbon'
   const choose = (next: Record<string, string>) => setParams({ ...(params.get('panel') ? { panel: params.get('panel') as string } : {}), ...next }, { replace: true })
@@ -144,7 +141,7 @@ export function DesignSystemPage() {
 
   return (
     <div className={styles.page}>
-      {section === 'patterns' ? <PatternsHeader /> : <DesignSystemHeader />}
+      <DesignSystemHeader />
       {section !== 'versions' ? (
         <>
             {system.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(system.error)} />}
@@ -189,16 +186,11 @@ export function DesignSystemPage() {
                   errors={errors}
                   selected={selected}
                   slot={slot}
-                  pattern={pattern}
-                  patternsOnly={section === 'patterns'}
                   system={drawWith}
                   state={params.get('state')}
                   onSelect={(id) => choose({ item: id })}
-                  onSlot={(id) => (section === 'patterns'
-                    ? navigate(`/timbre/system?${new URLSearchParams({ slot: id, system: new URLSearchParams(window.location.search).get('system') ?? drawWith })}`) // a slot named under a page opens in Latest version, in the same system
-                    : chooseSlot((prev) => ({ slot: id, system: prev.get('system') ?? drawWith })))}
-                  onPattern={(id) => chooseSlot((prev) => ({ pattern: id, system: prev.get('system') ?? drawWith }))}
-                  onSystem={(id) => chooseSlot((prev): Record<string, string> => (section === 'patterns' ? { ...(prev.get('pattern') ? { pattern: prev.get('pattern') as string } : {}), system: id } : { slot: prev.get('slot') ?? slot ?? 'data-table', system: id, ...(prev.get('state') ? { state: prev.get('state') as string } : {}) }))}
+                  onSlot={(id) => chooseSlot((prev) => ({ slot: id, system: prev.get('system') ?? drawWith }))}
+                  onSystem={(id) => chooseSlot((prev) => ({ slot: prev.get('slot') ?? slot ?? 'data-table', system: id, ...(prev.get('state') ? { state: prev.get('state') as string } : {}) }))}
                   onState={(id) => chooseSlot((prev) => ({ slot: prev.get('slot') ?? slot ?? 'data-table', system: prev.get('system') ?? drawWith, state: id }))}
                   onChange={edit}
                   onReset={reset}

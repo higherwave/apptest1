@@ -119,7 +119,7 @@ test('search finds every kind by name, job or description, grouped, with a link 
   // A job finds the slots of that job and the page patterns that use them.
   const job = await find('find and compare')
   assert.ok(job.some((r) => r.id === 'filter-rail'))
-  assert.ok(job.some((r) => r.kind === 'pattern' && r.id === 'review-a-list' && r.to === '/timbre/patterns?pattern=review-a-list'))
+  assert.ok(job.some((r) => r.kind === 'pattern' && r.id === 'review-a-list' && r.to === '/timbre/patterns/review-a-list'))
   assert.ok((await find('contrast')).some((r) => r.kind === 'rule'))
 
   assert.deepEqual(await find('   '), [])

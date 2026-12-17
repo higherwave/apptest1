@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from '@carbon/icons-react'
 import { Button, ContentSwitcher, Select, SelectItem, Switch, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
-import { CATEGORICAL, DIVERGING, SEQUENTIAL, STARTER_PATTERNS, STARTER_SLOTS, STATUS, bindPattern, checkChartColours, slotsUsed, type ChartCheck, type SlotState } from '@higherwave/design-rules'
+import { CATEGORICAL, DIVERGING, SEQUENTIAL, STATUS, checkChartColours, type ChartCheck, type SlotState } from '@higherwave/design-rules'
 import type { TimbreContrast, TimbreItem } from '../../api/client'
-import { FIXTURES, PAGE_DATA } from '../../previews/fixtures'
+import { FIXTURES } from '../../previews/fixtures'
 import { SYSTEMS, type SystemId } from '../../previews/protocol'
 import { LivePreview } from './LivePreview'
 import { SlotFrame } from './SlotFrame'
@@ -11,7 +11,7 @@ import { GROUP_LABEL, MAPPINGS, SLOTS, STATE_LABEL, SYSTEM_LABEL, SYSTEM_NOTE, s
 import { TIER_POLICY } from './tiers'
 import styles from './SystemBrowser.module.scss'
 
-// The design system as a browser (Harmonic components design, 2026-12-08; slots 2026-12-09; sections as tabs 2026-12-10; page patterns moved to their own Design system tab the same day): the catalog's sections (Foundation, Slots, Data visualization; Color, Type, Shape and Spacing sit under Foundation since 2026-12-14) as
+// The design system as a browser (Harmonic components design, 2026-12-08; slots 2026-12-09; sections as tabs 2026-12-10; page patterns have their own pages, PatternsPage): the catalog's sections (Foundation, Slots, Data visualization; Color, Type, Shape and Spacing sit under Foundation since 2026-12-14) as
 // tabs across the top, the chosen section's items on the left, the chosen token or slot in the
 // middle, and how it is used (a token) or mapped (a slot) on the right. The right panel moves under the middle one when the space is narrow. Edits to tokens are kept by the page
 // until Save, across every item, as before. A slot is drawn by a real bundle of the chosen design system's components, in a sandboxed frame (SlotFrame).
@@ -44,17 +44,12 @@ export type BrowserProps = {
   errors: Record<string, string>
   /** The chosen token's id, or null when a slot is chosen. */
   selected: string | null
-  /** The chosen slot's id, or null when a token or a page pattern is chosen. */
+  /** The chosen slot's id, or null when a token is chosen. */
   slot: string | null
-  /** The chosen page pattern's id, or null. */
-  pattern: string | null
-  /** The Page-level patterns tab of Design system: only the patterns, with no section tabs (they are not a section of the catalog since 2026-12-10). */
-  patternsOnly?: boolean
   system: SystemId
   state: string | null
   onSelect: (id: string) => void
   onSlot: (id: string) => void
-  onPattern: (id: string) => void
   onSystem: (id: SystemId) => void
   onState: (id: string) => void
   onChange: (id: string, value: string) => void
@@ -62,7 +57,6 @@ export type BrowserProps = {
 }
 
 const SLOT_SECTION = 'Slots'
-const PATTERN_SECTION = 'Page patterns'
 /** Charts and the slots that show data (key figures): their colours and slots share a tab. */
 const VIZ_SECTION = 'Data visualization'
 const VIZ_SLOTS = SLOTS.filter((s) => s.section === 'data-visualization')
@@ -76,18 +70,17 @@ const VIZ_GROUPS: { label: string; ids: readonly string[] }[] = [
 
 export function SystemBrowser(p: BrowserProps) {
   const groups = useMemo(() => FOUNDATION.map((s) => ({ section: s, items: p.items.filter((i) => i.kind === 'token' && i.category === s) })).filter((g) => g.items.length), [p.items])
-  const pattern = p.patternsOnly ? STARTER_PATTERNS.find((x) => x.id === p.pattern) ?? STARTER_PATTERNS[0] : null
   const slot = p.slot ? SLOTS.find((s) => s.id === p.slot) ?? null : null
-  const current = slot || pattern ? null : p.items.find((i) => i.kind === 'token' && i.id === p.selected) ?? null
-  const chosenSlot = slot ?? (current || pattern ? null : PLAIN_SLOTS[0])
+  const current = slot ? null : p.items.find((i) => i.kind === 'token' && i.id === p.selected) ?? null
+  const chosenSlot = slot ?? (current ? null : PLAIN_SLOTS[0])
   const vizSlot = !!chosenSlot && VIZ_SLOTS.some((s) => s.id === chosenSlot.id)
   const vizItems = p.items.filter((i) => i.kind === 'token' && i.category === VIZ_SECTION)
   // A tab says when an item in it is not saved or needs a fix, since only the chosen tab's items are listed.
   // The tab is the chosen item's section. Each tab remembers the item last chosen in it, so going back to a tab returns to it; a tab never chosen opens on its first item.
-  const active = pattern ? PATTERN_SECTION : chosenSlot ? (vizSlot ? VIZ_SECTION : SLOT_SECTION) : current?.category === VIZ_SECTION ? VIZ_SECTION : FOUNDATION_SECTION
+  const active = chosenSlot ? (vizSlot ? VIZ_SECTION : SLOT_SECTION) : current?.category === VIZ_SECTION ? VIZ_SECTION : FOUNDATION_SECTION
   const foundation = groups.flatMap((g) => g.items)
   const last = useRef<Record<string, string>>({})
-  last.current[active] = pattern?.id ?? chosenSlot?.id ?? current?.id ?? ''
+  last.current[active] = chosenSlot?.id ?? current?.id ?? ''
   const tabs = [
     ...(foundation.length
       ? [{ section: FOUNDATION_SECTION, count: foundation.length, flag: foundation.some((i) => p.errors[i.id]) ? 'Needs a fix' : foundation.some((i) => p.edits[i.id] !== undefined) ? 'Not saved' : null, open: () => p.onSelect(last.current[FOUNDATION_SECTION] || foundation[0].id) }]
@@ -102,7 +95,7 @@ export function SystemBrowser(p: BrowserProps) {
   const at = Math.max(0, tabs.findIndex((t) => t.section === active))
 
   const body = (
-    <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot || pattern ? 'slot' : 'token'}>
+    <div className={styles.browser} data-testid="timbre-browser" data-view={chosenSlot ? 'slot' : 'token'}>
                   <nav className={styles.nav} aria-label={active}>
                     <ul className={styles.navItems}>
                       {active === VIZ_SECTION
@@ -120,23 +113,10 @@ export function SystemBrowser(p: BrowserProps) {
                               </li>
                             )
                           })
-                        : active === PATTERN_SECTION
-                          ? STARTER_PATTERNS.map((x) => {
-                              const on = x.id === pattern?.id
-                              return (
-                                <li key={x.id}>
-                                  <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-pattern-${x.id}`} onClick={() => p.onPattern(x.id)}>
-                                    <span>{x.title}</span>
-                                  </Button>
-                                </li>
-                              )
-                            })
-                          : <FoundationNav {...p} groups={groups} current={current?.id ?? null} />}
+                        : <FoundationNav {...p} groups={groups} current={current?.id ?? null} />}
                     </ul>
                   </nav>
-                  {pattern ? (
-                    <PatternView {...p} patternId={pattern.id} />
-                  ) : chosenSlot ? (
+                  {chosenSlot ? (
                     <SlotView {...p} slotId={chosenSlot.id} />
                   ) : current ? (
                     <>
@@ -160,7 +140,6 @@ export function SystemBrowser(p: BrowserProps) {
                   ) : null}
     </div>
   )
-  if (p.patternsOnly) return <div className={styles.frame}>{body}</div>
 
   return (
     <div className={styles.frame}>
@@ -265,69 +244,6 @@ function SlotView({ slotId, system, state, values, onSystem, onState }: BrowserP
         ) : (
           <p className={styles.factText}>Not mapped yet.</p>
         )}
-      </aside>
-    </>
-  )
-}
-
-// A page pattern: the whole page drawn by the chosen system, exactly as the pattern is shipped, with only its sample data filled in (bindPattern);
-// under it, the slots it uses and what each system's mapping cannot do yet. Data that does not meet a slot's contract is listed, not drawn.
-function PatternView({ patternId, system, values, onSystem, onSlot }: BrowserProps & { patternId: string }) {
-  const pattern = STARTER_PATTERNS.find((x) => x.id === patternId)!
-  const { pattern: bound, problems } = useMemo(() => bindPattern(pattern, PAGE_DATA[pattern.id] ?? {}, STARTER_SLOTS), [pattern])
-  const used = slotsUsed(pattern)
-  const unmapped = used.filter((id) => !MAPPINGS[system].has(id))
-  // A panel or dialog the data opens covers part of the page; it can be closed here to see the page behind it (the pattern is not changed).
-  const opens = bound.slots.some((n) => n.props?.open === true)
-  const [closed, setClosed] = useState(false)
-  const page = useMemo(() => (closed ? bound.slots.map((n) => (typeof n.props?.open === 'boolean' ? { ...n, props: { ...n.props, open: false } } : n)) : bound.slots), [bound, closed])
-  return (
-    <>
-      <section className={styles.main} aria-labelledby="timbre-item-title">
-        <header className={styles.head}>
-          <p className={styles.eyebrow}>Page pattern</p>
-          <div className={styles.titleRow}>
-            <h2 id="timbre-item-title" className={styles.title}>{pattern.title}</h2>
-            <Tag type="outline" size="md">{used.length} slots</Tag>
-          </div>
-          <p className={styles.description}>{pattern.job}.</p>
-        </header>
-        <div className={styles.block}>
-          <ContentSwitcher key={system} size="lg" className={styles.switcher} selectedIndex={SYSTEMS.indexOf(system)} onChange={(e) => onSystem(SYSTEMS[e.index ?? 0])} aria-label="Design system to draw it with">
-            {SYSTEMS.map((id) => <Switch key={id} name={id} text={SYSTEM_LABEL[id]} data-testid={`timbre-system-${id}`} />)}
-          </ContentSwitcher>
-          <p className={styles.note}>Drawn from the pattern as shipped, unedited; only the sample data is filled in. {SYSTEM_NOTE[system]}</p>
-        </div>
-        <div className={styles.stage}>
-          {opens && (
-            <div className={styles.states} role="group" aria-label="What the page shows">
-              <Button kind={closed ? 'tertiary' : 'primary'} size="sm" aria-pressed={!closed} data-testid="timbre-page-open" onClick={() => setClosed(false)}>Panel open</Button>
-              <Button kind={closed ? 'primary' : 'tertiary'} size="sm" aria-pressed={closed} data-testid="timbre-page-closed" onClick={() => setClosed(true)}>Panel closed</Button>
-            </div>
-          )}
-          {problems.length || unmapped.length ? (
-            <ul className={styles.bullets} data-testid="timbre-pattern-problems">
-              {unmapped.map((id) => <li key={id}>{SYSTEM_LABEL[system]} does not fill the {slotName(id).toLowerCase()} slot yet.</li>)}
-              {problems.map((x) => <li key={x}>{x}</li>)}
-            </ul>
-          ) : (
-            <SlotFrame key={system} system={system} slot="page" state="default" props={{}} page={page} values={values} title={`${pattern.title}, drawn with ${SYSTEM_LABEL[system]}`} />
-          )}
-        </div>
-      </section>
-      <aside className={styles.rail} aria-labelledby="timbre-usage-title" data-testid="timbre-pattern-slots">
-        <h2 id="timbre-usage-title" className={styles.railTitle}>The slots it uses, in {SYSTEM_LABEL[system]}</h2>
-        <ul className={styles.slotList}>
-          {used.map((id) => {
-            const gaps = MAPPINGS[system].get(id)?.gaps ?? []
-            return (
-              <li key={id} className={styles.fact}>
-                <Button kind="ghost" size="sm" className={styles.factLink} data-testid={`timbre-pattern-slot-${id}`} onClick={() => onSlot(id)}>{slotName(id)}</Button>
-                {gaps.length ? <ul className={styles.bullets}>{gaps.map((g) => <li key={g}>{g}</li>)}</ul> : <p className={styles.factText}>A full fit.</p>}
-              </li>
-            )
-          })}
-        </ul>
       </aside>
     </>
   )

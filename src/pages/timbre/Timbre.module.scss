@@ -267,3 +267,9 @@
 // Monitoring, the weekly run: its switch beside the title, and the pages the last run named.
 .monitorWeeklyHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--at-space-md); }
 .monitorRunList { margin: var(--at-space-xs) 0 0; padding: 0; list-style: none; @include tokens.role('meta'); color: var(--at-body); }
+
+// Page-level patterns: the card picture is the page drawn 80rem wide and scaled down (PatternThumb sets the scale), and the full page on its own page.
+.patternThumb.patternThumb { display: block; position: relative; pointer-events: none; }
+.patternPage { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 80rem; transform-origin: 0 0; }
+.patternSlots { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.patternStage { border: 1px solid var(--at-hairline); border-radius: var(--at-radius-lg); overflow: hidden; background: var(--at-canvas); }

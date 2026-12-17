@@ -61,13 +61,20 @@ const typeInto = async (page, selector, value) => {
 // (typing before it shows goes into an input that is then replaced, and the edit is lost).
 // Page patterns are a tab of Patterns and prototypes, not a section of the catalog; going back to a catalog section from there opens Design system's Latest version first.
 const pick = async (page, testid, section) => {
+  // A page pattern is a card on its own tab, and a page of its own.
+  if (section === 'page-patterns') {
+    if (!(await page.$('[data-testid="timbre-tab-patterns"]'))) await page.click('nav[data-nav] a[data-label="Patterns and prototypes"]')
+    await click(page, 'timbre-tab-patterns')
+    await click(page, testid)
+    await page.waitForSelector('[data-testid="timbre-pattern-slots"]', { timeout: 8000 })
+    return
+  }
   if (!(await page.$(`[data-testid="${testid}"]`))) {
     const header = async (tab, label) => {
       if (!(await page.$(`[data-testid="${tab}"]`))) await page.click(`nav[data-nav] a[data-label="${label}"]`)
       await click(page, tab)
     }
-    if (section === 'page-patterns') await header('timbre-tab-patterns', 'Patterns and prototypes')
-    else {
+    {
       if (!(await page.$('[data-testid="timbre-section-foundation"]'))) await header('timbre-tab-latest', 'Design system')
       // Color, Type, Shape and Spacing are groups in the Foundation tab's menu.
       const group = ['color', 'type', 'shape', 'spacing'].includes(section) ? section : null

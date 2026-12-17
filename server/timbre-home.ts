@@ -185,7 +185,7 @@ export async function searchHarmonic(db: Queryable, ctx: RequestContext, q: stri
   for (const p of STARTER_PATTERNS) {
     const used = slotsUsed(p)
     const jobs = [...new Set(used.map((id) => jobOf.get(id)).filter(Boolean))].join(' ')
-    candidates.push({ kind: 'pattern', id: p.id, name: p.title, detail: p.job, value: null, to: `/timbre/patterns?pattern=${p.id}`, hay: `${p.title} ${p.job} ${used.map(slotName).join(' ')} ${jobs}` })
+    candidates.push({ kind: 'pattern', id: p.id, name: p.title, detail: p.job, value: null, to: `/timbre/patterns/${p.id}`, hay: `${p.title} ${p.job} ${used.map(slotName).join(' ')} ${jobs}` })
   }
   for (const r of CORE_RULES) candidates.push({ kind: 'rule', id: r.id, name: r.title, detail: r.appliesTo, value: null, to: '/timbre/rules', hay: `${r.title} ${r.reason} ${r.appliesTo}` })
   const custom = (await db.query(`select id::text, name, template from core.timbre_rules where workspace_id = $1 and enabled`, [ctx.workspaceId])).rows

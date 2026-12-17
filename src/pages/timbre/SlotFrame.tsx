@@ -11,7 +11,7 @@ import styles from './SystemBrowser.module.scss'
 // them, so in development only the frame keeps the app's origin; the protocol is the same, and the production build is the one checked.
 const SANDBOX = import.meta.env.DEV ? 'allow-scripts allow-same-origin' : 'allow-scripts'
 
-export function SlotFrame({ system, slot, state, props, nested, page, values, title }: {
+export function SlotFrame({ system, slot, state, props, nested, page, values, title, still }: {
   system: SystemId
   slot: string
   /** A whole page to draw instead of one slot: a page pattern's slots with their data filled in. */
@@ -21,6 +21,8 @@ export function SlotFrame({ system, slot, state, props, nested, page, values, ti
   nested?: PatternNode[]
   values: Record<string, string>
   title: string
+  /** A picture of a page, not one to use: it takes no focus. */
+  still?: boolean
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
@@ -50,10 +52,11 @@ export function SlotFrame({ system, slot, state, props, nested, page, values, ti
       src={`/preview/${system}.html`}
       title={title}
       sandbox={SANDBOX}
-      allow="focus-without-user-activation"
+      allow={still ? undefined : "focus-without-user-activation"}
+      tabIndex={still ? -1 : undefined}
       className={styles.slotFrame}
       data-ready={ready}
-      data-testid="timbre-slot-preview"
+      data-testid={still ? 'timbre-pattern-thumb' : 'timbre-slot-preview'}
     />
   )
 }
