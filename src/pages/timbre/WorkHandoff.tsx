@@ -3,6 +3,7 @@ import { Button, InlineNotification, Modal, TextInput, Toggle } from '@carbon/re
 import { friendlyMessage, type WorkVersion } from '../../api/client'
 import { useUpdateWorkSettings, useWorkSettings } from '../../api/hooks'
 import base from './Timbre.module.scss'
+import settingsStyles from '../settings/NotificationsPage.module.scss'
 import styles from './CurrentWork.module.scss'
 
 // Current work, slice 9b: handing a final version off to engineering. The pull request is opened from the engineer's own machine by the
@@ -73,7 +74,6 @@ export function HandoffSetting() {
     <div className={styles.setting} data-testid="work-handoff-setting">
       <Toggle
         id="work-production-required"
-        size="sm"
         labelText="Hand off only versions with an approved production request"
         labelA="Off"
         labelB="On"
@@ -81,7 +81,7 @@ export function HandoffSetting() {
         disabled={update.isPending}
         onToggle={(on: boolean) => update.mutate({ productionRequired: on })}
       />
-      <p className={styles.muted}>Off: any final version can be handed off. On: the version must also have an approved production request.</p>
+      <p className={settingsStyles.text}>Off: any final version can be handed off. On: the version must also have an approved production request.</p>
       {update.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not changed" subtitle={friendlyMessage(update.error)} />}
     </div>
   )

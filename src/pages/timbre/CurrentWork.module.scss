@@ -59,7 +59,6 @@
 .approvalAnswers { margin: 0; padding-inline-start: var(--at-space-md); @include tokens.role('body-md'); }
 
 // Slice 8: storage line.
-.storageFull { color: var(--at-ink); @include tokens.role('body-md'); }
 
 // The design page's cards and versions.
 .cardTags { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); }

@@ -1,6 +1,6 @@
 import { InlineNotification, Loading, ProgressBar, Tag } from '@carbon/react'
 import { friendlyMessage } from '../../api/client'
-import { useUsage } from '../../api/hooks'
+import { useMe, useUsage, useWorkStorage } from '../../api/hooks'
 import { formatBytes, LEVEL_LABEL, share } from './usageText'
 import styles from './AppStatusPage.module.scss'
 
@@ -40,6 +40,26 @@ export function SystemUsage() {
           <p className={styles.meta}>{row.note}</p>
         </section>
       ))}
+      <DesignStorage />
     </div>
+  )
+}
+
+// Harmonic's Current work: the workspace's one allowance for uploaded designs (the Trash is not counted). Nothing shows while Current work is off.
+function DesignStorage() {
+  const me = useMe()
+  const storage = useWorkStorage(!!me.data?.currentWork && !!me.data.timbre)
+  if (!storage.data) return null
+  const { usedBytes, limitBytes } = storage.data
+  const full = usedBytes >= limitBytes * 0.9
+  return (
+    <section className={styles.card} aria-label="Design storage" data-testid="work-storage">
+      <h2 className={styles.head}>
+        Design storage{' '}
+        {full && <Tag size="sm" type="red">Almost full</Tag>}
+      </h2>
+      <ProgressBar label="Design storage against its limit" hideLabel size="small" value={Math.min(usedBytes, limitBytes)} max={limitBytes} helperText={`${formatBytes(usedBytes)} of ${formatBytes(limitBytes)} (${share(usedBytes, limitBytes)}%)`} />
+      <p className={styles.meta}>Designs uploaded to Harmonic’s Current work. The Trash is not counted.{full ? ' Delete designs that are no longer needed to make room.' : ''}</p>
+    </section>
   )
 }

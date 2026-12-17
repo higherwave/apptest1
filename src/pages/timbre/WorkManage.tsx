@@ -4,28 +4,14 @@ import { ChevronLeft } from '@carbon/icons-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { friendlyMessage, type WorkDesign } from '../../api/client'
 import { T } from '../../../shared/terms.mjs'
-import { useDeleteWorkDesign, useMe, useWorkLog, useWorkStorage } from '../../api/hooks'
+import { useDeleteWorkDesign, useMe, useWorkLog } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { TimbreNotFound } from './TimbreNotFound'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
-// Current work, slice 8 (David, 2026-12-16): what an owner manages. The workspace's design storage (one allowance; the Trash is not counted), deleting a
+// Current work, slice 8 (David, 2026-12-16): what an owner manages. Deleting a
 // whole design (it goes to the Trash for 90 days, and nothing final, in review, in the gallery or used by a requirement can be deleted), and the log.
-
-const mb = (bytes: number) => (bytes / (1024 * 1024)).toLocaleString(undefined, { maximumFractionDigits: bytes < 10 * 1024 * 1024 ? 1 : 0 })
-
-export function StorageLine() {
-  const storage = useWorkStorage()
-  if (!storage.data) return null
-  const { usedBytes, limitBytes } = storage.data
-  const full = usedBytes >= limitBytes * 0.9
-  return (
-    <p className={full ? styles.storageFull : styles.muted} data-testid="work-storage">
-      Design storage: {mb(usedBytes)} of {mb(limitBytes)} MB used{full ? '. Almost full: an owner can delete designs that are no longer needed.' : '.'}
-    </p>
-  )
-}
 
 /** Owners only. Moves the design to the Trash; refused, with the reason, while any of its versions is protected. */
 export function DeleteDesign({ design }: { design: WorkDesign }) {

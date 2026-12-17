@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { friendlyMessage } from '../../api/client'
 import { useMe, usePulseDemo, usePulsePreview, useSetPulseDemo, useSetPulsePreview, useSetTimbrePreview, useSetup, useTimbrePreview } from '../../api/hooks'
 import { T } from '../../../shared/terms.mjs'
+import { HandoffSetting } from '../timbre/WorkHandoff'
 import { ConnectionsSection } from './ConnectionsSection'
 import { PulseSettings } from './PulseSettings'
 import { WatchRulesCard } from './WatchRulesCard'
@@ -76,6 +77,7 @@ export function AppsPage() {
             onToggle={(on: boolean) => setTimbre.mutate(on)}
           />
           {(timbre.isError || setTimbre.isError) && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(setTimbre.error ?? timbre.error)} />}
+          {!!timbre.data?.enabled && !!me.data?.currentWork && <HandoffSetting />}
         </section>
       )}
       <ConnectionsSection />
