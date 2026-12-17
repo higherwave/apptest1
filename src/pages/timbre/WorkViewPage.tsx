@@ -1,4 +1,4 @@
-import { Button, InlineNotification, Tag } from '@carbon/react'
+import { Button, InlineNotification } from '@carbon/react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { friendlyMessage, type WorkDesign, type WorkVersion } from '../../api/client'
 import { useMe, useWorkDesign, useWorkLink, useWorkVersion } from '../../api/hooks'
