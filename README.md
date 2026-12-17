@@ -372,7 +372,7 @@ permanent links and revoke them (audited).
   - *Pictures and lasting links (2026-12-17, migration 0121):* a version's check keeps a picture of it (file store, its own prefix; served to
     the workspace at `/current-work/versions/{id}/picture`). The list is one card per design with that picture, and the design page shows the
     picture instead of running the design. A design runs full page on the preview host, reached from a lasting address that needs sign-in and redirects to a fresh expiring link: `/timbre/work/{id}/view` (always the latest) and
-    `/timbre/work/versions/{versionId}/view` (that version, saying when a newer one exists), behind sign-in, framing a fresh expiring link.
+    `/timbre/work/versions/{versionId}/view` (that version, saying when a newer one exists), behind sign-in, then redirecting to a fresh expiring link.
     **Copy link** on the design page gives both. Versions checked before this have no picture until checked again.
   - *One name, one design (2026-12-17):* a name belongs to one design in a workspace, capitals and spacing aside; a new design or a rename that
     takes a used name answers 409 `name_taken`. Publishing a used name can only add a version, and `publish` stops first and prints the question
