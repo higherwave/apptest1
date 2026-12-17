@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Button, InlineNotification, Modal, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@carbon/react'
-import { ChevronLeft } from '@carbon/icons-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { friendlyMessage, type WorkDesign } from '../../api/client'
 import { T } from '../../../shared/terms.mjs'
 import { useDeleteWorkDesign, useMe, useWorkLog } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { TimbreNotFound } from './TimbreNotFound'
+import { LogsHeader } from './DesignSystemHeader'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
@@ -56,8 +56,7 @@ export function WorkLogPage() {
   if (!owner) return <TimbreNotFound />
   return (
     <div className={base.page}>
-      <div><Link to="/timbre/work" className={base.protoBack} data-testid="work-log-back"><ChevronLeft size={20} aria-hidden />Current work</Link></div>
-      <h1 className={base.protoTitle}>Current work log</h1>
+      <LogsHeader />
       <p className={base.intro}>{`What was done in Current work: uploads, links, final flags, ${T.approvals}, gallery changes, downloads, deletions and restores, and changes to the storage allowance. The newest 200, kept for 12 months.`}</p>
       {log.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(log.error)} />}
       {!log.data && !log.isError && <SkeletonRegion label="Loading the log"><SkeletonList cards={0} rows={6} /></SkeletonRegion>}

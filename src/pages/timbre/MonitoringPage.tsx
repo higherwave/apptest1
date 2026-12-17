@@ -5,7 +5,7 @@ import { friendlyMessage, type MonitorPage } from '../../api/client'
 import { useAddMonitorPage, useCheckMonitorPage, useMe, useMonitorPages, useRemoveMonitorPage, useTimbrePrototypes } from '../../api/hooks'
 import { RightPanel } from '../../components/RightPanel'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
-import { MonitoringHeader } from './DesignSystemHeader'
+import { LogsHeader } from './DesignSystemHeader'
 import { MonitorDetail } from './MonitorDetail'
 import { MonitorSummary } from './MonitorSummary'
 import { MonitorWeeklyBox } from './MonitorWeeklyBox'
@@ -53,7 +53,7 @@ function AddDialog({ onClose }: { onClose: () => void }) {
     <Modal
       open
       size="sm"
-      modalLabel="Monitoring"
+      modalLabel="Production pages"
       modalHeading="Add a page"
       primaryButtonText={add.isPending ? 'Adding…' : 'Add page'}
       secondaryButtonText="Cancel"
@@ -153,7 +153,7 @@ export function MonitoringPage() {
   )
   return (
     <div className={styles.page}>
-      <MonitoringHeader />
+      <LogsHeader />
       {canEdit && (
         <div className={styles.filterBar}>
           <div aria-live="polite">{running && <InlineLoading description={`Checking ${running.done + 1} of ${running.total}: ${running.name}`} data-testid="monitor-progress" />}</div>
@@ -229,7 +229,7 @@ export function MonitoringPage() {
           open
           danger
           size="sm"
-          modalLabel="Monitoring"
+          modalLabel="Production pages"
           modalHeading={`Stop watching ${removing.name}?`}
           primaryButtonText="Remove"
           secondaryButtonText="Cancel"

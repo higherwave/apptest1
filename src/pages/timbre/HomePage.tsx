@@ -93,7 +93,7 @@ function ReleaseCard({ release, canEdit }: { release: TimbreHome['release']; can
         <Changes release={release} />
         <div className={styles.releaseActions}>
           {canEdit ? <Button kind="primary" size="md" data-testid="home-open-draft" onClick={() => navigate('/timbre/system')}>Open the draft</Button> : <Link to="/timbre/system">See the draft</Link>}
-          {latest && <Link to="/timbre/versions">Version history</Link>}
+          {latest && <Link to="/timbre/versions">Design system versions</Link>}
         </div>
       </section>
     )
@@ -107,7 +107,7 @@ function ReleaseCard({ release, canEdit }: { release: TimbreHome['release']; can
         <Changes release={release} />
         <div className={styles.releaseActions}>
           {more && <Link to="/timbre/versions">{more}</Link>}
-          <Link to="/timbre/versions">Version history</Link>
+          <Link to="/timbre/versions">Design system versions</Link>
         </div>
       </section>
     )

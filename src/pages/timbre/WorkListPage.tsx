@@ -53,7 +53,6 @@ export function WorkListPage() {
         <p className={base.intro}>Designs in progress, from the first exploration to the version the team settles on. Open one to switch between its versions, compare two side by side, or download it.</p>
         {canEdit && <Button kind="tertiary" size="md" data-testid="work-publish-open" onClick={() => setPublishing(true)}>Publish from Claude Code</Button>}
         {access === 'owner' && <Button kind="tertiary" size="md" data-testid="mcp-connect-open" onClick={() => setConnecting(true)}>Connect Claude</Button>}
-        {access === 'owner' && <Button kind="ghost" size="md" as={Link} to="/timbre/work/log" data-testid="work-log-open">Log</Button>}
       </div>
       <div className={styles.listFilters}>
         <Search id="work-q" labelText="Search Current work" placeholder="Search names, owners, tags and notes" size="md" value={text} onChange={(e) => { setText(e.target.value); set('q', e.target.value) }} data-testid="work-q" />

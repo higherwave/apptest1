@@ -25,6 +25,8 @@ export type AppDef = {
 
 const startsWith = (prefix: string) => (path: string) => path === prefix || path.startsWith(prefix + '/')
 
+const inLogs = (p: string) => ['/timbre/monitoring', '/timbre/versions', '/timbre/work/log'].some((start) => startsWith(start)(p))
+
 export const APPS: Record<AppKey, AppDef> = {
   pulse: {
     key: 'pulse',
@@ -74,11 +76,12 @@ export const APPS: Record<AppKey, AppDef> = {
     icon: '/app-icons/harmonic.svg',
     mark: '/app-icons/harmonic-mark.svg',
     items: [
-      // Home (2026-12-11) and Monitoring (2026-12-14), and between them two items, each with tabs of its own (DESIGN_SYSTEM_TABS and PATTERN_TABS in pages/timbre/DesignSystemHeader.tsx).
+      // Home (2026-12-11), then three items, each with tabs of its own (DESIGN_SYSTEM_TABS, PATTERN_TABS and LOG_TABS in pages/timbre/DesignSystemHeader.tsx). The released
+      // versions and the Current work log keep their old addresses but belong to Logs and monitors.
       { to: '/timbre', label: 'Home', match: (p) => p === '/timbre' || p === '/timbre/' },
-      { to: '/timbre/system', label: 'Design system', match: (p) => startsWith('/timbre')(p) && p !== '/timbre' && p !== '/timbre/' && !startsWith('/timbre/gallery')(p) && !startsWith('/timbre/work')(p) && !startsWith('/timbre/patterns')(p) && !startsWith('/timbre/monitoring')(p) },
-      { to: '/timbre/patterns', label: 'Patterns and prototypes', match: (p) => startsWith('/timbre/patterns')(p) || startsWith('/timbre/gallery')(p) || startsWith('/timbre/work')(p) },
-      { to: '/timbre/monitoring', label: 'Monitoring', match: startsWith('/timbre/monitoring') },
+      { to: '/timbre/system', label: 'Design system', match: (p) => startsWith('/timbre')(p) && p !== '/timbre' && p !== '/timbre/' && !startsWith('/timbre/gallery')(p) && !startsWith('/timbre/work')(p) && !startsWith('/timbre/patterns')(p) && !inLogs(p) },
+      { to: '/timbre/patterns', label: 'Patterns and prototypes', match: (p) => startsWith('/timbre/patterns')(p) || startsWith('/timbre/gallery')(p) || (startsWith('/timbre/work')(p) && !inLogs(p)) },
+      { to: '/timbre/monitoring', label: 'Logs and monitors', match: inLogs },
     ],
     hasTour: false,
     owns: startsWith('/timbre'),

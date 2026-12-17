@@ -6,7 +6,7 @@ import { HarmonicGraphic } from './HarmonicGraphic'
 import { ResonanceGraphic } from './ResonanceGraphic'
 
 // The title area at the top of a main screen, reaching to the edges of the content area. Whatever is passed as children (a button, a switcher) sits at its right.
-// `tabs` puts a row of links along the bottom of the region, for the sections of one area (Harmonic's Design system: Latest version ... Version history); `onTab` goes to one.
+// `tabs` puts a row of links along the bottom of the region, for the sections of one area (Harmonic's Design system: Latest version ... Source); `onTab` goes to one.
 // variant "wave" is the newer look (Platform Insights, Projects, Resonance): a white region with a hairline below and a row of signal bars behind its right side. `graphic` picks the picture: the signal bars (default), Pulse's heartbeat line, Harmonic's staggered bars or Resonance's ripple (each after its mark). `flush` is for a title region that sits outside the page's padded area (under the app header, as on Settings): it carries its own side padding and does not reach back out through the page's. The default is the slate blue wash.
 export type HeroTab = { label: string; to: string; active: boolean; testId?: string }
 
