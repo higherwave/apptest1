@@ -266,7 +266,7 @@ add(
         dev: 'vite',
         build: 'vite build',
         check: 'design-rules check',
-        'publish:design': 'design-rules check && vite build && node --env-file-if-exists=.env.local node_modules/@higherwave/design-rules-cli/bin.js publish dist',
+        'publish:design': 'design-rules check && vite build && node --env-file-if-exists=.env.local node_modules/@higherwave/design-rules-cli/bin.js publish dist --source src',
       },
       dependencies: {
         '@carbon/icons-react': pin('@carbon/icons-react'),
@@ -478,6 +478,21 @@ where the team reviews it. Read \`DESIGN-BRIEF.md\` first; every rule there is c
    It needs \`HARMONIC_URL\` and \`HARMONIC_PUBLISH_TOKEN\` in \`.env.local\` (see \`.env.example\`); the token is the designer's own.
 6. Report what the publish printed: the address, any personal-data warning (fix it with sample content and publish again), and the check's
    findings. Fix the errors before anyone moves the design to review.
+
+## From a picture (and a prompt)
+
+When the design comes as an image, plus perhaps a few words about it, work from the picture alone and check yourself against it:
+
+1. Look at the picture closely: layout and regions, what each region holds, the order and grouping, colours, type sizes and spacing. Write down what is
+   there before you build. Anything that has no slot or component is said, not invented.
+2. Build the page as in "How to work": slots and Carbon components, tokens and type roles. Pick the nearest token for each colour, size and space in the
+   picture; never copy a value out of it.
+3. Run \`npm run dev\`, take a screenshot of the page at the picture's width (a PNG), and run
+   \`npx design-rules compare <picture.png> <screenshot.png>\`. It says how close the render is and which regions are furthest from the picture.
+4. Correct the furthest regions, screenshot and compare again. Stop at 90% or better, or when what remains is a token choice the design system will
+   not bend on (say so); then look at both images yourself, because text, icons and fine spacing are for your eyes, not the comparison.
+5. Publish with a note that says it was built from a picture and the prompt, if there was one: \`--note "From a picture: <the prompt>"\`. Never put a
+   real person's or company's data from the picture into the page; replace it with sample content.
 
 ## Never
 
