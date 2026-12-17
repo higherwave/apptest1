@@ -9,6 +9,7 @@ import { TimbreNotFound } from './TimbreNotFound'
 import { WORK_STATUS_LABEL, WORK_STATUS_TAG, WORK_STATUSES } from './workStatus'
 import { PublishDialog } from './WorkPublish'
 import { StorageLine } from './WorkManage'
+import { HandoffSetting } from './WorkHandoff'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
@@ -52,6 +53,7 @@ export function WorkListPage() {
         {access === 'owner' && <Button kind="ghost" size="md" as={Link} to="/timbre/work/log" data-testid="work-log-open">Log</Button>}
       </div>
       <StorageLine />
+      {access === 'owner' && <HandoffSetting />}
       <div className={styles.listFilters}>
         <Search id="work-q" labelText="Search Current work" placeholder="Search names, owners, tags and notes" size="md" value={text} onChange={(e) => { setText(e.target.value); set('q', e.target.value) }} data-testid="work-q" />
         <Select id="work-status" labelText="Status" size="md" value={params.get('status') ?? ''} onChange={(e) => set('status', e.target.value)} data-testid="work-status">

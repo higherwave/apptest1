@@ -12,6 +12,7 @@ import { CheckTag, DataFlagsNotice, VersionChecks } from './WorkChecks'
 import { ApprovalError, WorkApprovals } from './WorkApprovals'
 import { FinalButton, FinalError, FinalTag, frameClass, frameWidth, RequirementsLine, ViewModes, type ViewMode } from './WorkFinal'
 import { DeleteDesign } from './WorkManage'
+import { HandoffButton, HandoffLine } from './WorkHandoff'
 import { checkLine } from './workCheckText'
 import { WORK_STATUS_LABEL, WORK_STATUS_TAG } from './workStatus'
 import base from './Timbre.module.scss'
@@ -140,6 +141,7 @@ export function WorkDesignPage() {
                 {d.versions.length > 1 && (comparing
                   ? <Button kind="tertiary" size="md" data-testid="work-compare-stop" onClick={() => set({ compare: null })}>Stop comparing</Button>
                   : <Button kind="tertiary" size="md" data-testid="work-compare" onClick={startCompare}>Compare versions</Button>)}
+                {canEdit && !comparing && shown.final && <HandoffButton key={shown.id} version={shown} />}
                 {canEdit && <Button kind="tertiary" size="md" renderIcon={Download} disabled={downloading} data-testid="work-download" onClick={() => download(shown)}>{downloading ? 'Preparing…' : 'Download'}</Button>}
                 {shown.slackThread && <Button kind="ghost" size="md" renderIcon={Launch} href={shown.slackThread} target="_blank" rel="noreferrer" data-testid="work-slack-thread">Comments in Slack</Button>}
                 <OpenButton version={shown} />
@@ -149,6 +151,7 @@ export function WorkDesignPage() {
           {downloadError && <InlineNotification lowContrast kind="error" title="Not downloaded" subtitle={downloadError} onCloseButtonClick={() => setDownloadError(null)} />}
           <FinalError message={finalError} onClose={() => setFinalError(null)} />
           {!comparing && <RequirementsLine version={shown} />}
+          {!comparing && <HandoffLine version={shown} />}
           <ApprovalError message={approvalError} onClose={() => setApprovalError(null)} />
           {!comparing && <WorkApprovals version={shown} canEdit={canEdit} focus={params.get('panel') === 'production' || params.get('panel') === 'gallery' ? (params.get('panel') as 'production' | 'gallery') : null} onError={setApprovalError} />}
           <ViewModes mode={mode} onChange={setMode} />

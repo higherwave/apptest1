@@ -3442,6 +3442,106 @@ paths:
                   limitBytes: { type: integer }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /current-work/settings:
+    get:
+      operationId: getWorkSettings
+      summary: The workspace's Current work settings. Today one, whether handing a version off needs an approved production request (off by default).
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkSettings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateWorkSettings
+      summary: Changes the settings. Workspace owners only. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkSettings' }
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkSettings' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/handoff:
+    get:
+      operationId: getWorkHandoff
+      summary: What `design-rules handoff` writes into a repository (built files and React source, with the facts for a README). Owners and editors, or a publish token; only a final version, and only one with an approved production request when the workspace requires it (409 not_final, production_not_approved). Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The bundle.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [design, version, check, requirements, files, source]
+                properties:
+                  design:
+                    type: object
+                    required: [id, name]
+                    properties: { id: { type: string }, name: { type: string } }
+                  version:
+                    type: object
+                    required: [id, number, harmonicVersion, note]
+                    properties:
+                      id: { type: string }
+                      number: { type: integer }
+                      harmonicVersion: { type: [integer, 'null'] }
+                      note: { type: [string, 'null'] }
+                  check:
+                    type: [object, 'null']
+                    required: [score, errors, warnings]
+                    properties: { score: { type: integer }, errors: { type: integer }, warnings: { type: integer } }
+                  requirements:
+                    type: array
+                    items: { type: object, required: [title], properties: { title: { type: string } } }
+                  files: { type: array, items: { $ref: '#/components/schemas/WorkHandoffFile' } }
+                  source: { type: array, items: { $ref: '#/components/schemas/WorkHandoffFile' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/handoffs:
+    post:
+      operationId: recordWorkHandoff
+      summary: The command's report of the branch and pull request the files went into. Owners and editors, or a publish token. Audited; the version's page lists it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branch]
+              properties:
+                branch: { type: string }
+                pullRequest: { type: [string, 'null'] }
+                pushed: { type: boolean }
+      responses:
+        '201':
+          description: The design.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDesign' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /current-work/audit:
     get:
       operationId: getWorkLog
@@ -6561,6 +6661,15 @@ components:
         latestAt: { type: [string, 'null'] }
         latestNote: { type: [string, 'null'] }
         harmonicVersion: { type: [integer, 'null'], description: The latest version's pinned design system version. }
+    WorkSettings:
+      type: object
+      required: [productionRequired]
+      properties:
+        productionRequired: { type: boolean, description: Handing a version off needs an approved production request on that exact version. }
+    WorkHandoffFile:
+      type: object
+      required: [path, base64]
+      properties: { path: { type: string }, base64: { type: string } }
     WorkDesign:
       type: object
       required: [id, name, status, tags, owner, createdBy, createdAt, designSystem, versions, slack]
@@ -6591,7 +6700,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, source, final, requirements, hiddenRequirements, approvals, galleryEntry]
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, source, handoff, final, requirements, hiddenRequirements, approvals, galleryEntry]
             properties:
               id: { type: string }
               number: { type: integer }
@@ -6650,6 +6759,23 @@ components:
                       - { $ref: '#/components/schemas/WorkApproval' }
                       - { type: 'null' }
               galleryEntry: { type: [string, 'null'], description: The Prototype gallery entry that points at this version. }
+              handoff:
+                type: object
+                description: 'Slice 9b: whether the version can be handed off to engineering now (it must be final, and have an approved production request when the workspace requires one) and each handoff so far, newest first.'
+                required: [ready, reason, done]
+                properties:
+                  ready: { type: boolean }
+                  reason: { type: [string, 'null'], description: Why it cannot be handed off yet, in words. }
+                  done:
+                    type: array
+                    items:
+                      type: object
+                      required: [at, by, branch, pullRequest]
+                      properties:
+                        at: { type: string }
+                        by: { type: [string, 'null'] }
+                        branch: { type: string }
+                        pullRequest: { type: [string, 'null'] }
               source:
                 type: [object, 'null']
                 description: The page's source kept with the version (React, styles, JSON, text). Never served; owners and editors get it in the download. Null when none was uploaded.

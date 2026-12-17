@@ -2521,6 +2521,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-work/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The workspace's Current work settings. Today one, whether handing a version off needs an approved production request (off by default). */
+        get: operations["getWorkSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the settings. Workspace owners only. Audited. */
+        patch: operations["updateWorkSettings"];
+        trace?: never;
+    };
+    "/current-work/versions/{id}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What `design-rules handoff` writes into a repository (built files and React source, with the facts for a README). Owners and editors, or a publish token; only a final version, and only one with an approved production request when the workspace requires it (409 not_final, production_not_approved). Audited. */
+        get: operations["getWorkHandoff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-work/versions/{id}/handoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The command's report of the branch and pull request the files went into. Owners and editors, or a publish token. Audited; the version's page lists it. */
+        post: operations["recordWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-work/audit": {
         parameters: {
             query?: never;
@@ -4887,6 +4939,14 @@ export interface components {
             /** @description The latest version's pinned design system version. */
             harmonicVersion: number | null;
         };
+        WorkSettings: {
+            /** @description Handing a version off needs an approved production request on that exact version. */
+            productionRequired: boolean;
+        };
+        WorkHandoffFile: {
+            path: string;
+            base64: string;
+        };
         WorkDesign: {
             id: string;
             name: string;
@@ -4953,6 +5013,18 @@ export interface components {
                 };
                 /** @description The Prototype gallery entry that points at this version. */
                 galleryEntry: string | null;
+                /** @description Slice 9b: whether the version can be handed off to engineering now (it must be final, and have an approved production request when the workspace requires one) and each handoff so far, newest first. */
+                handoff: {
+                    ready: boolean;
+                    /** @description Why it cannot be handed off yet */
+                    reason: string | null;
+                    done: {
+                        at: string;
+                        by: string | null;
+                        branch: string;
+                        pullRequest: string | null;
+                    }[];
+                };
                 /** @description The page's source kept with the version (React, styles, JSON, text). Never served; owners and editors get it in the download. Null when none was uploaded. */
                 source: {
                     fileCount: number;
@@ -12522,6 +12594,140 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getWorkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateWorkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        design: {
+                            id: string;
+                            name: string;
+                        };
+                        version: {
+                            id: string;
+                            number: number;
+                            harmonicVersion: number | null;
+                            note: string | null;
+                        };
+                        check: {
+                            score: number;
+                            errors: number;
+                            warnings: number;
+                        } | null;
+                        requirements: {
+                            title: string;
+                        }[];
+                        files: components["schemas"]["WorkHandoffFile"][];
+                        source: components["schemas"]["WorkHandoffFile"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    recordWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    branch: string;
+                    pullRequest?: string | null;
+                    pushed?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The design. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDesign"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     getWorkLog: {

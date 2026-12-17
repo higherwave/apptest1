@@ -18,6 +18,8 @@
 .viewModes > * { inline-size: auto; min-inline-size: 12rem; }
 .requirements { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); @include tokens.role('body-md'); color: var(--at-ink); }
 .muted { color: var(--at-muted); }
+.handoffs { display: flex; flex-direction: column; gap: var(--at-space-xxs); margin: 0; padding: 0; list-style: none; @include tokens.role('body-md'); color: var(--at-ink); }
+.setting { display: flex; flex-direction: column; gap: var(--at-space-xs); }
 
 // Two versions side by side; one above the other on a narrow screen.
 .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--at-space-lg); }

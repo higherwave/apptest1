@@ -136,6 +136,8 @@ export const currentWorkDesignPatchSchema = z.object({
 }).partial()
 export const currentWorkPublishTokenSchema = z.object({ label: optionalText(80) })
 export const designWorkSchema = z.object({ versionId: z.union([z.string().uuid('Choose a version.'), z.null()]) })
+export const workSettingsSchema = z.object({ productionRequired: z.boolean() })
+export const workHandoffReportSchema = z.object({ branch: text(200).min(1), pullRequest: z.string().trim().max(300).regex(/^https:\/\/\S+$/, 'That is not a web address.').nullish(), pushed: z.boolean().optional() })
 export const currentWorkLinkSchema = z.object({ kind: z.enum(['permanent', 'expiring']) })
 export const timbreMonitorExceptionSchema = z.object({ rule: text(80).min(1), reason: text(500).min(1, 'Say why the rule is set aside.'), expiresOn: text(10).min(1, 'Choose the date the exception ends.') })
 export const timbrePrototypeSchema = z.object({

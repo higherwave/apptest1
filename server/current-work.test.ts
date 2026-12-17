@@ -994,3 +994,80 @@ test('slice 9a: odd source is refused, the size limit counts source, and source 
   const plain = await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Plain'))).json()
   assert.equal(plain.design.versions[0].source, null)
 })
+
+test('slice 9b: only a final version is handed off; the command pulls its files and source with a publish token, reports the branch, and the page lists it', async () => {
+  const { db, owner, alex, sam, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const v = (await (await call(alex, 'POST', '/current-work/designs', withSource(PAGE, SOURCE, 'Approval chain'))).json()).design.versions[0]
+  const { token } = await (await call(alex, 'POST', '/current-work/publish-tokens', { label: 'Laptop' })).json()
+  const viaToken = (method: string, path: string, body?: unknown) =>
+    owner.request(`/api/v1${path}`, { method, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
+
+  const early = await viaToken('GET', `/current-work/versions/${v.id}/handoff`)
+  assert.equal(early.status, 409)
+  assert.equal((await early.json()).error.code, 'not_final')
+  const designId = (await db.query('select design_id from core.work_versions where id = $1', [v.id])).rows[0].design_id
+  assert.equal((await (await call(alex, 'GET', `/current-work/designs/${designId}`)).json()).versions[0].handoff.ready, false)
+
+  await call(alex, 'POST', `/current-work/versions/${v.id}/final`)
+  assert.equal((await call(sam, 'GET', `/current-work/versions/${v.id}/handoff`)).status, 403, 'a viewer cannot pull the files')
+  const pulled = await viaToken('GET', `/current-work/versions/${v.id}/handoff`)
+  assert.equal(pulled.status, 200)
+  const bundle = await pulled.json()
+  assert.deepEqual(bundle.files.map((f: any) => f.path).sort(), ['css/app.css', 'index.html'])
+  assert.deepEqual(bundle.source.map((f: any) => f.path).sort(), ['package.json', 'src/main.tsx', 'src/page.scss'])
+  assert.equal(Buffer.from(bundle.source.find((f: any) => f.path === 'src/main.tsx').base64, 'base64').toString(), SOURCE['src/main.tsx'])
+  assert.deepEqual([bundle.design.name, bundle.version.number, bundle.check], ['Approval chain', 1, null])
+
+  assert.equal((await viaToken('POST', `/current-work/versions/${v.id}/handoffs`, { branch: 'harmonic/approval-chain-v1', pullRequest: 'javascript:alert(1)' })).status, 422)
+  const told = await viaToken('POST', `/current-work/versions/${v.id}/handoffs`, { branch: 'harmonic/approval-chain-v1', pullRequest: 'https://github.com/acme/app/pull/12' })
+  assert.equal(told.status, 201)
+  const h = (await told.json()).versions[0].handoff
+  assert.deepEqual([h.ready, h.done.length, h.done[0].branch, h.done[0].pullRequest, h.done[0].by], [true, 1, 'harmonic/approval-chain-v1', 'https://github.com/acme/app/pull/12', 'Alex Rivera'])
+  // A push that did not happen is not listed as a handoff.
+  await viaToken('POST', `/current-work/versions/${v.id}/handoffs`, { branch: 'harmonic/x', pushed: false })
+  const again = (await (await call(alex, 'GET', `/current-work/designs/${bundle.design.id}`)).json()).versions[0].handoff
+  assert.equal(again.done.length, 1)
+
+  const log = (await (await call(owner, 'GET', '/current-work/audit')).json()).entries.map((e: any) => e.what)
+  assert.ok(log.some((w: string) => /pulled for handoff a version of/.test(w)) && log.some((w: string) => /handed off a version of/.test(w)))
+})
+
+test('slice 9b: a workspace can require an approved production request on that exact version; only an owner changes it', async () => {
+  const { db, owner, alex, sam, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', withSource(PAGE, SOURCE, 'Approval chain'))).json()).design
+  const v1 = design.versions[0]
+  await call(alex, 'POST', `/current-work/versions/${v1.id}/final`)
+  const pull = (id = v1.id) => call(alex, 'GET', `/current-work/versions/${id}/handoff`)
+
+  assert.deepEqual(await (await call(sam, 'GET', '/current-work/settings')).json(), { productionRequired: false }, 'off by default; anyone who can see Harmonic reads it')
+  assert.equal((await pull()).status, 200, 'off: final is enough')
+  assert.equal((await call(alex, 'PATCH', '/current-work/settings', { productionRequired: true })).status, 403, 'an editor may not change it')
+  assert.equal((await call(owner, 'PATCH', '/current-work/settings', { productionRequired: true })).status, 200)
+
+  const blocked = await pull()
+  assert.equal(blocked.status, 409)
+  const err = (await blocked.json()).error
+  assert.equal(err.code, 'production_not_approved')
+  assert.match(err.message, /approved production request/)
+
+  // Approval on version 1 does not cover version 2.
+  const [alexId, samId] = [await idOf(db, 'alex'), await idOf(db, 'sam')]
+  await call(owner, 'PUT', '/approval-workflows/work_production/stages/product/reviewers', { teamId: null, approvers: [alexId, samId], backups: [] })
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${v1.id}/approvals/production`)).status, 201)
+  assert.equal((await pull()).status, 409, 'waiting is not approved')
+  const shown = (await (await call(alex, 'GET', `/current-work/designs/${design.id}`)).json()).versions[0].handoff
+  assert.deepEqual([shown.ready, /one waiting/.test(shown.reason)], [false, true])
+  assert.equal((await call(sam, 'POST', `/current-work/versions/${v1.id}/approvals/production/answers`, { outcome: 'approve' })).status, 200)
+  assert.equal((await pull()).status, 200)
+
+  const v2 = (await (await call(alex, 'POST', `/current-work/designs/${design.id}/versions`, withSource(PAGE, SOURCE))).json()).design.versions[0]
+  await call(alex, 'POST', `/current-work/versions/${v2.id}/final`)
+  assert.equal((await pull(v2.id)).status, 409, 'version 2 was never approved')
+
+  assert.equal((await call(owner, 'PATCH', '/current-work/settings', { productionRequired: false })).status, 200)
+  assert.equal((await pull(v2.id)).status, 200)
+  const log = (await (await call(owner, 'GET', '/current-work/audit')).json()).entries.map((e: any) => e.what)
+  assert.ok(log.includes('required production approval before handoff') && log.includes('stopped requiring production approval before handoff'))
+})

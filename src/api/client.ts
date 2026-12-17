@@ -310,6 +310,10 @@ export const getWorkStorage = () => request<WorkStorage>('/current-work/storage'
 export type WorkLogEntry = operations['getWorkLog']['responses']['200']['content']['application/json']['entries'][number]
 export const getWorkLog = () => request<{ entries: WorkLogEntry[] }>('/current-work/audit')
 export const deleteWorkDesign = (id: string) => request<void>(`/current-work/designs/${id}`, { method: 'DELETE' })
+// Slice 9b: handing a final version off to engineering (the command opens the pull request from the customer's machine) and the workspace's one setting.
+export type WorkSettings = components['schemas']['WorkSettings']
+export const getWorkSettings = () => request<WorkSettings>('/current-work/settings')
+export const updateWorkSettings = (body: WorkSettings) => request<WorkSettings>('/current-work/settings', { method: 'PATCH', body })
 // Slice 7: production and gallery approval of a final version, on the design's page.
 export type WorkApprovalKind = 'production' | 'gallery'
 export type WorkApproval = components['schemas']['WorkApproval']
