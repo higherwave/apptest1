@@ -10,6 +10,7 @@ import { WORK_STATUS_LABEL, WORK_STATUS_TAG, WORK_STATUSES } from './workStatus'
 import { PublishDialog } from './WorkPublish'
 import { StorageLine } from './WorkManage'
 import { HandoffSetting } from './WorkHandoff'
+import { ConnectClaudeDialog } from './ConnectClaude'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
@@ -29,6 +30,7 @@ export function WorkListPage() {
   // The search box keeps its own text: the address follows each key, and a box driven only by the address can drop letters typed in between.
   const [text, setText] = useState(params.get('q') ?? '')
   const [publishing, setPublishing] = useState(false)
+  const [connecting, setConnecting] = useState(false)
   const filter: WorkFilter = Object.fromEntries(KEYS.map((k) => [k, params.get(k) ?? undefined]))
   const list = useWorkDesigns(filter, on)
   const set = (k: (typeof KEYS)[number], v: string) => {
@@ -50,6 +52,7 @@ export function WorkListPage() {
       <div className={styles.listIntro}>
         <p className={base.intro}>Designs in progress, from the first exploration to the version the team settles on. Open one to switch between its versions, compare two side by side, or download it.</p>
         {canEdit && <Button kind="tertiary" size="md" data-testid="work-publish-open" onClick={() => setPublishing(true)}>Publish from Claude Code</Button>}
+        {access === 'owner' && <Button kind="tertiary" size="md" data-testid="mcp-connect-open" onClick={() => setConnecting(true)}>Connect Claude</Button>}
         {access === 'owner' && <Button kind="ghost" size="md" as={Link} to="/timbre/work/log" data-testid="work-log-open">Log</Button>}
       </div>
       <StorageLine />
@@ -120,6 +123,7 @@ export function WorkListPage() {
         </div>
       )}
       {publishing && <PublishDialog onClose={() => setPublishing(false)} />}
+      {connecting && <ConnectClaudeDialog onClose={() => setConnecting(false)} />}
     </div>
   )
 }

@@ -181,7 +181,7 @@ test('unknown routes use the error envelope', async () => {
 
 test('every operation in the spec has a route, and every route is in the spec', async () => {
   const app = createApp({ env: {}, getDb: () => forbiddenDb })
-  const routes = app.routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method.toLowerCase()} ${r.path.replace('/api/v1', '').replace(/:(\w+)/g, '{$1}')}`)
+  const routes = app.routes.filter((r) => r.method !== 'ALL' && !r.path.startsWith('/.well-known/')).map((r) => `${r.method.toLowerCase()} ${r.path.replace('/api/v1', '').replace(/:(\w+)/g, '{$1}')}`)
   const declared = Object.entries(spec.paths).flatMap(([p, ops]: [string, any]) => Object.keys(ops).map((m) => `${m} ${p}`))
   assert.deepEqual([...new Set(routes)].sort(), declared.sort())
 })

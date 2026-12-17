@@ -10,7 +10,7 @@ import { zip, type ZipFile } from './zip.js'
 import { LAUNCH_SUBJECT, launchAnswerFor } from './launch-approvals.js'
 
 /** Columns that are never exported, by table: secrets (even encrypted ones) are not data the customer needs, and leave with the connection. */
-const REDACT: Record<string, string[]> = { 'core.workspace_integrations': ['secret_enc'], 'core.trash': ['payload'], 'core.timbre_repo_tokens': ['token_hash'], 'core.work_links': ['token_hash'], 'core.work_publish_tokens': ['token_hash'] } // the Trash lists what is in it; restore an item to include its content
+const REDACT: Record<string, string[]> = { 'core.workspace_integrations': ['secret_enc'], 'core.trash': ['payload'], 'core.timbre_repo_tokens': ['token_hash'], 'core.work_links': ['token_hash'], 'core.work_publish_tokens': ['token_hash'], 'core.mcp_clients': ['secret_hash'], 'core.mcp_codes': ['code_hash', 'code_challenge'], 'core.mcp_tokens': ['access_hash', 'refresh_hash'] } // the Trash lists what is in it; restore an item to include its content
 
 type Row = Record<string, any>
 type Tables = Record<string, Row[]>

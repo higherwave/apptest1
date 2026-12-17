@@ -38,6 +38,7 @@ import {
 } from './approvals.js'
 import { runApprovalMessages, sendApprovalMessages } from './approval-messages.js'
 import { askToRelease, askToRestore, currentApproval, followDraft, versionApprovals } from './timbre-approval.js'
+import { verifyPack } from '@higherwave/design-rules/pack'
 import { contextForUser, requestContext, type RequestContext } from './context.js'
 import { getMailer, type Mailer } from './mailer.js'
 import { startThread } from './launch-slack.js'
@@ -55,7 +56,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, mcpClientSchema, mcpAuthorizeSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -94,6 +95,7 @@ import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkR
 import { storeFor, type FileStore } from './current-work-store.js'
 import { answerApproval as answerWorkApproval, askApproval as askWorkApproval, isWorkKind, versionPlace as workVersionPlace, withdrawApproval as withdrawWorkApproval } from './current-work-approvals.js'
 import { assertRoom, deleteDesign as deleteWorkDesign, purgeWorkFiles, storageState, trashedVersionIds, workLog } from './current-work-manage.js'
+import { allowedRedirects, authorize as mcpAuthorize, authorizationServerMetadata, createClient as createMcpClient, describeAuthorization, exchange as mcpExchange, holderOf as mcpHolderOf, listClients as listMcpClients, McpRefused, protectedResourceMetadata, resourcePath, revokeClient as revokeMcpClient, touchToken as touchMcpToken } from './mcp-hosted.js'
 import { figmaTokens, recordFigmaSend } from './current-work-figma.js'
 import { handoffBundle, recordHandoff, setProductionRequired, workSettings } from './current-work-handoff.js'
 import { linkRequirement, listFinals, markFinal, NotFinal, unmarkFinal } from './current-work-final.js'
@@ -171,14 +173,16 @@ export function createApp(options: AppOptions = {}) {
     c.res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   })
 
-  app.onError((err, c) => {
+  const onAppError = (err: Error, c: Context) => {
     if (err instanceof ApiError) return c.json(envelope(err.code, err.message, err.field, err.extra), err.status)
     // The error's name, code and message only: a database error's detail can carry a value someone typed.
     const e = err as { name?: string; code?: string; message?: string }
     console.error('unhandled error', e.name ?? 'Error', e.code ?? '', String(e.message ?? '').slice(0, 300))
     return c.json(envelope('internal_error', 'Something went wrong.'), 500)
-  })
-  app.notFound((c) => c.json(envelope('not_found', `No route for ${c.req.method} ${c.req.path}.`), 404))
+  }
+  app.onError(onAppError)
+  const onNotFound = (c: Context) => c.json(envelope('not_found', `No route for ${c.req.method} ${c.req.path}.`), 404)
+  app.notFound(onNotFound)
 
   // The request's identity, then the team check: a route that names a project (or a theme, document, story or step of one) is refused as
   // not found when the project is another team's, and refused as forbidden for a write when the caller may only read in that team.
@@ -3388,7 +3392,115 @@ export function createApp(options: AppOptions = {}) {
     return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(topicMatching ? { topicMatching } : {}), ...(themeMatching ? { themeMatching } : {}), ...(closedLoop ? { closedLoop } : {}), ...(pulseAlerts ? { pulseAlerts } : {}), ...(pulseDigest ? { pulseDigest } : {}), ...(approvals ? { approvals } : {}) })
   })
 
-  return app
+  // Slice 12: the hosted MCP server for Claude on the web and in the desktop app (mcp-hosted.ts). Claude Code uses the local server instead.
+  const mcpErrors = async <T,>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run()
+    } catch (err) {
+      if (err instanceof McpRefused) throw new ApiError(err.status === 401 ? 401 : err.status === 400 ? 422 : err.status, err.code, err.message)
+      throw err
+    }
+  }
+  app.get('/mcp/clients', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ clients: await listMcpClients(getDb(), c.get('ctx')) })
+  })
+  app.post('/mcp/clients', withContext, limited('mcp-client', 10), async (c) => {
+    await timbreOnly(c, 'owner')
+    const input = parseBody(mcpClientSchema, await readJson(c))
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await mcpErrors(() => createMcpClient(getDb(), c.get('ctx'), input.label ?? null)), 201)
+  })
+  app.delete('/mcp/clients/:id', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const id = c.req.param('id') ?? ''
+    if (!UUID.test(id)) throw new ApiError(404, 'not_found', 'Not found.')
+    await mcpErrors(() => revokeMcpClient(getDb(), c.get('ctx'), id))
+    return c.body(null, 204)
+  })
+  // The consent page (the app's /connect/authorize) asks what is being allowed, then answers allow or deny as the signed-in person.
+  app.get('/mcp/authorize', withContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await mcpErrors(() => describeAuthorization(getDb(), c.get('ctx'), c.req.query('client_id') ?? '', c.req.query('redirect_uri') ?? '', allowedRedirects(env))))
+  })
+  app.post('/mcp/authorize', withContext, limited('mcp-authorize', 20), async (c) => {
+    await timbreOnly(c)
+    const input = parseBody(mcpAuthorizeSchema, await readJson(c))
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await mcpErrors(() => mcpAuthorize(getDb(), c.get('ctx'), input, allowedRedirects(env), input.decision)))
+  })
+  // Called by Claude's servers with the connector's credentials, not by a person: the credentials name the workspace. Answers in OAuth's own shape.
+  app.post('/mcp/token', async (c) => {
+    const form = await c.req.parseBody().catch(() => ({}) as Record<string, string | File>)
+    const field = (k: string) => (typeof form[k] === 'string' ? (form[k] as string) : undefined)
+    const basic = c.req.header('authorization')?.match(/^Basic\s+(\S+)$/i)?.[1]
+    const [bid, bsecret] = basic ? Buffer.from(basic, 'base64').toString().split(/:(.*)/s).map((x) => decodeURIComponent(x ?? '')) : []
+    c.header('Cache-Control', 'no-store')
+    c.header('Pragma', 'no-cache')
+    try {
+      const out = await mcpExchange(platformDb(), { grantType: field('grant_type') ?? '', clientId: field('client_id') ?? bid, clientSecret: field('client_secret') ?? bsecret, code: field('code'), redirectUri: field('redirect_uri'), codeVerifier: field('code_verifier'), refreshToken: field('refresh_token') }, allowedRedirects(env))
+      return c.json(out)
+    } catch (err) {
+      if (err instanceof McpRefused) return c.json({ error: err.code, error_description: err.message }, err.status === 401 ? 401 : 400)
+      throw err
+    }
+  })
+  const publicOrigin = (c: Context) => {
+    const u = new URL(c.req.url)
+    const host = c.req.header('x-forwarded-host') ?? c.req.header('host') ?? u.host
+    const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)
+    return `${local ? u.protocol.replace(':', '') : 'https'}://${host}`
+  }
+  const serveMcp = async (c: Context) => {
+    const holder = await mcpHolderOf(platformDb(), c.req.header('authorization'))
+    const ctx = holder && (await contextForUser(platformDb(), holder.workspaceId, holder.userId))
+    if (!holder || !ctx) {
+      c.header('WWW-Authenticate', `Bearer resource_metadata="${publicOrigin(c)}/.well-known/oauth-protected-resource${resourcePath}"`)
+      return c.json(envelope('invalid_token', 'Connect this server from Claude, with the credentials a workspace owner made in Harmonic.'), 401)
+    }
+    return scope.run(ctx.workspaceId, async () => {
+      // The person's role now, on every call: a connection never outlives their access to Harmonic.
+      if (!(await timbreAccess(getDb(), ctx))) throw new ApiError(403, 'forbidden', 'Harmonic is not available to this account.')
+      const pack = await packForRepo(getDb(), ctx.workspaceId, null)
+      const problems = verifyPack(pack.manifest, pack.files)
+      if (problems.length) throw new ApiError(409, 'pack_unavailable', 'The design system pack is not ready.')
+      const json = (name: string) => JSON.parse(pack.files[name])
+      const folder = (name: string) => Object.keys(pack.files).filter((f) => f.startsWith(`${name}/`) && f.endsWith('.json')).sort().map(json)
+      const data = { profile: json('profile.json'), components: json('components.json'), tokens: json('tokens.json'), patterns: folder('patterns'), localRestricted: [], mappings: folder('mappings'), pagePatterns: folder('page-patterns') }
+      // Loaded on use, so a problem with the MCP packages can never stop the rest of the API from starting.
+      const [{ createMcpHandler, McpServer }, { registerDesignTools }] = await Promise.all([import('@modelcontextprotocol/server'), import('@higherwave/design-rules-mcp')])
+      const handler = createMcpHandler(() => {
+        const server = new McpServer({ name: 'harmonic', version: '1.0.0' })
+        registerDesignTools(server, () => data as never)
+        return server
+      })
+      await touchMcpToken(getDb(), holder)
+      return handler.fetch(c.req.raw, { authInfo: { token: 'redacted', clientId: holder.clientId, scopes: ['design-system:read'] } })
+    })
+  }
+  app.post('/mcp', serveMcp)
+  // Stateless: there is no stream to open and no session to end, which the protocol allows a server to say with 405.
+  const noStream = (c: Context) => {
+    c.header('Allow', 'POST')
+    return c.json(envelope('method_not_allowed', 'This server answers POST requests only.'), 405)
+  }
+  app.get('/mcp', noStream)
+  app.delete('/mcp', noStream)
+
+  // Discovery documents live at the address's root, outside /api/v1 (the app below wraps this one).
+  const discovery = new Hono()
+  discovery.get('/.well-known/oauth-protected-resource', (c) => c.json(protectedResourceMetadata(publicOrigin(c))))
+  discovery.get(`/.well-known/oauth-protected-resource${resourcePath}`, (c) => c.json(protectedResourceMetadata(publicOrigin(c))))
+  discovery.get('/.well-known/oauth-authorization-server', (c) => c.json(authorizationServerMetadata(publicOrigin(c))))
+  const root = new Hono()
+  root.route('/', discovery)
+  root.route('/', app)
+  // The wrapper answers what the app would: its error envelope for a failure and for a route that is not there.
+  root.onError(onAppError)
+  root.notFound(onNotFound)
+  return root
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

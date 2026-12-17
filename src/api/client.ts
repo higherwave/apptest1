@@ -317,6 +317,14 @@ export const updateWorkSettings = (body: WorkSettings) => request<WorkSettings>(
 // Slice 10: Figma as a one-way backup: a released version's tokens as a file, and a note that a final version was sent.
 export const downloadFigmaTokens = (number: number) => download(`/timbre/versions/${number}/figma`)
 export const recordWorkFigma = (versionId: string, url: string | null) => request<WorkDesign>(`/current-work/versions/${versionId}/figma`, { method: 'POST', body: { url } })
+// Slice 12: the hosted MCP server for Claude on the web and in the desktop app: connectors owners make, and the consent page.
+export type McpClient = components['schemas']['McpClient']
+export const listMcpClients = () => request<{ clients: McpClient[] }>('/mcp/clients')
+export const createMcpClient = (label: string | null) => request<McpClient & { clientSecret: string }>('/mcp/clients', { method: 'POST', body: { label } })
+export const revokeMcpClient = (id: string) => request<void>(`/mcp/clients/${id}`, { method: 'DELETE' })
+export type McpAuthorizeParams = { clientId: string; redirectUri: string; codeChallenge: string; codeChallengeMethod?: string; state?: string }
+export const describeMcpAuthorization = (clientId: string, redirectUri: string) => request<{ connector: string; workspace: string; scope: string }>(`/mcp/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`)
+export const answerMcpAuthorization = (p: McpAuthorizeParams & { decision: 'allow' | 'deny' }) => request<{ redirectTo: string }>('/mcp/authorize', { method: 'POST', body: p })
 // Slice 7: production and gallery approval of a final version, on the design's page.
 export type WorkApprovalKind = 'production' | 'gallery'
 export type WorkApproval = components['schemas']['WorkApproval']
