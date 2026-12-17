@@ -50,18 +50,18 @@ export function VersionChecks({ version, canEdit }: { version: WorkVersion; canE
     : <Button kind="tertiary" size="sm" renderIcon={Renew} data-testid={testId} onClick={() => check.mutate(version.id)}>{text}</Button>)
   const failed = check.isError && check.variables === version.id && <InlineNotification lowContrast kind="error" title="Not checked" subtitle={friendlyMessage(check.error)} onCloseButtonClick={() => check.reset()} />
   return (
-    <section className={styles.checks} aria-labelledby="work-checks" data-testid="work-checks">
-      <div className={styles.checksHead}>
-        <h2 id="work-checks" className={base.groupTitle}>Checks</h2>
-        <div className={styles.historyTools}>
-          {canEdit && needed && run('work-check', 'Check this version')}
-          {c && <Button kind="ghost" size="sm" renderIcon={ArrowRight} data-testid="work-checks-open" onClick={() => setOpen(true)}>View details</Button>}
-        </div>
-      </div>
-      <p className={base.itemText} data-testid="work-check-line">
+    <section className={base.protoCard} aria-labelledby="work-checks" data-testid="work-checks">
+      <h2 id="work-checks" className={base.protoCardTitle}>Checks</h2>
+      <p className={base.protoText} data-testid="work-check-line">
         {checkLine(c)}
         {!c ? '. Harmonic opens the version in its browser and scores it against the rules.' : !version.picture ? '. Check it again to take its picture.' : '.'}
       </p>
+      {((canEdit && needed) || c) && (
+        <div className={styles.historyTools}>
+          {canEdit && needed && run('work-check', 'Check this version')}
+          {c && <Button kind="tertiary" size="sm" renderIcon={ArrowRight} data-testid="work-checks-open" onClick={() => setOpen(true)}>View details</Button>}
+        </div>
+      )}
       {!open && failed}
       <RightPanel open={open} wide heading="Checks" label={`Version ${version.number}`} onClose={() => setOpen(false)}>
         {open && c && (

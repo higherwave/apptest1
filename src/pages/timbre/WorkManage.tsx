@@ -14,38 +14,35 @@ import styles from './CurrentWork.module.scss'
 // whole design (it goes to the Trash for 90 days, and nothing final, in review, in the gallery or used by a requirement can be deleted), and the log.
 
 /** Owners only. Moves the design to the Trash; refused, with the reason, while any of its versions is protected. */
-export function DeleteDesign({ design }: { design: WorkDesign }) {
+export function DeleteDesign({ design, open, onClose }: { design: WorkDesign; open: boolean; onClose: () => void }) {
   const del = useDeleteWorkDesign()
   const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
+  const close = () => { del.reset(); onClose() }
   return (
-    <>
-      <Button kind="danger--ghost" size="md" data-testid="work-delete" onClick={() => { del.reset(); setOpen(true) }}>Delete design</Button>
-      <Modal
-        open={open}
-        size="sm"
-        danger
-        modalHeading={`Delete ${design.name}?`}
-        modalLabel="Current work"
-        primaryButtonText={del.isPending ? 'Deleting…' : 'Delete'}
-        secondaryButtonText="Keep it"
-        primaryButtonDisabled={del.isPending}
-        onRequestSubmit={async () => {
-          try {
-            await del.mutateAsync(design.id)
-            setOpen(false)
-            navigate('/timbre/work')
-          } catch {
-            /* shown below */
-          }
-        }}
-        onRequestClose={() => setOpen(false)}
-        onSecondarySubmit={() => setOpen(false)}
-      >
-        <p className={styles.muted}>All {design.versions.length === 1 ? 'one version' : `${design.versions.length} versions`} move to the Trash. You can restore the design there for 90 days; after that its files are removed for good.</p>
-        {del.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not deleted" subtitle={friendlyMessage(del.error)} data-testid="work-delete-error" />}
-      </Modal>
-    </>
+    <Modal
+      open={open}
+      size="sm"
+      danger
+      modalHeading={`Delete ${design.name}?`}
+      modalLabel="Current work"
+      primaryButtonText={del.isPending ? 'Deleting…' : 'Delete'}
+      secondaryButtonText="Keep it"
+      primaryButtonDisabled={del.isPending}
+      onRequestSubmit={async () => {
+        try {
+          await del.mutateAsync(design.id)
+          onClose()
+          navigate('/timbre/work')
+        } catch {
+          /* shown below */
+        }
+      }}
+      onRequestClose={close}
+      onSecondarySubmit={close}
+    >
+      <p className={styles.muted}>All {design.versions.length === 1 ? 'one version' : `${design.versions.length} versions`} move to the Trash. You can restore the design there for 90 days; after that its files are removed for good.</p>
+      {del.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not deleted" subtitle={friendlyMessage(del.error)} data-testid="work-delete-error" />}
+    </Modal>
   )
 }
 

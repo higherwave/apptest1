@@ -54,6 +54,7 @@ export function WorkDesignPage() {
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [finalError, setFinalError] = useState<string | null>(null)
   const [approvalError, setApprovalError] = useState<string | null>(null)
   const [asideError, setAsideError] = useState<string | null>(null)
@@ -146,6 +147,7 @@ export function WorkDesignPage() {
                     {!comparing && <OverflowMenuItem itemText="Send for gallery approval" disabled={!shown.final || shown.approvals.gallery?.status === 'open' || shown.approvals.gallery?.status === 'approved'} onClick={() => void askGallery(shown)} data-testid="work-ask-gallery" />}
                     <OverflowMenuItem itemText={downloading ? 'Preparing…' : 'Download'} disabled={downloading} onClick={() => void download(shown)} data-testid="work-download" />
                     <OverflowMenuItem itemText={d.status === 'set_aside' ? 'Move back to the list' : 'Set aside'} onClick={() => void setAside(d)} data-testid="work-set-aside" />
+                    {access === 'owner' && !comparing && <OverflowMenuItem itemText="Delete design" isDelete hasDivider onClick={() => setDeleting(true)} data-testid="work-delete" />}
                   </OverflowMenu>
                 )}
               </div>
@@ -257,9 +259,9 @@ export function WorkDesignPage() {
               </Table>
             </TableContainer>
           </section>
-          {access === 'owner' && !comparing && <div><DeleteDesign design={d} /></div>}
         </>
       )}
+      {d && access === 'owner' && <DeleteDesign design={d} open={deleting} onClose={() => setDeleting(false)} />}
       {d && editing && <WorkDetailsForm design={d} meId={me.data.userId} onClose={() => setEditing(false)} />}
     </div>
   )
