@@ -7,6 +7,7 @@
 //   Rendered check  the same check prototypes get (our browser opens the version through a fresh expiring link and the core rules score it),
 //                   held to the design system version the version is pinned to. The result is kept on the version; no picture is kept.
 //   Review gate     reviewConcern and updateDesign in current-work.ts.
+import { pictureKey, type FileStore } from './current-work-store.js'
 import { createHash, randomBytes } from 'node:crypto'
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
@@ -84,13 +85,20 @@ export type VersionCheck = { score: number; errors: number; warnings: number; fi
  * Held to the colors and type of the design system version it is pinned to (the latest released one when it has no pin). The browser runs
  * before any transaction opens.
  */
-export async function checkVersion(db: Db, ctx: RequestContext, versionId: string, service: CheckService, previewUrl: string): Promise<VersionCheck> {
+export async function checkVersion(db: Db, ctx: RequestContext, versionId: string, service: CheckService, previewUrl: string, store: FileStore): Promise<VersionCheck> {
   const v = (await db.query('select design_id, number, harmonic_version from core.work_versions where workspace_id = $1 and id = $2', [ctx.workspaceId, versionId])).rows[0]
   if (!v) throw new CurrentWorkNotFound()
   const link = await createLink(db, ctx, versionId, 'expiring', previewUrl)
   const pal = await palette(db, ctx, v.harmonic_version ?? undefined)
   const custom = (await db.query('select * from core.timbre_rules where workspace_id = $1 and enabled order by created_at', [ctx.workspaceId])).rows
-  const { snapshot } = await service(link.url)
+  const { snapshot, image } = await service(link.url)
+  // The same visit keeps the version's picture. A store that fails leaves the version without one; the check itself still counts.
+  try {
+    await store.put(pictureKey(ctx.workspaceId, versionId), new Uint8Array(image.data), image.type)
+    await db.query('update core.work_versions set picture_type = $3 where workspace_id = $1 and id = $2', [ctx.workspaceId, versionId, image.type])
+  } catch (err) {
+    console.error('version picture not kept', err instanceof Error ? err.name : 'error')
+  }
   const evaluated = evaluate(snapshot, pal.colors, pal.fontFamily, { custom: custom.map(ruleShape), product: null })
   // Each finding names its rule in words, so the publish command can print it without the rule list.
   const result = { ...evaluated, findings: evaluated.findings.map((f) => ({ ...f, title: f.title ?? CORE_RULES.find((r) => r.id === f.rule)?.title })) }

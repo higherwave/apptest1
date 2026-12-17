@@ -42,7 +42,7 @@ function Screen({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function SignInScreen() {
+export function SignInScreen() {
   const options = useSignInOptions()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

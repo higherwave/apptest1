@@ -3382,6 +3382,20 @@ paths:
                   number: { type: integer }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /current-work/versions/{id}/picture:
+    get:
+      operationId: getWorkVersionPicture
+      summary: The picture a version's check kept, as the image itself. 404 when the version has none.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The picture.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /current-work/versions/{id}/approvals/{kind}:
     post:
       operationId: askWorkApproval
@@ -6851,8 +6865,10 @@ components:
         name: { type: string }
     WorkDesignSummary:
       type: object
-      required: [id, name, status, tags, owner, createdBy, versions, latestVersion, latestAt, latestNote, harmonicVersion, finalVersion]
+      required: [id, name, status, tags, owner, createdBy, versions, latestVersion, latestVersionId, latestPicture, latestAt, latestNote, harmonicVersion, finalVersion]
       properties:
+        latestVersionId: { type: [string, 'null'] }
+        latestPicture: { type: boolean, description: Whether the latest version has a picture. }
         finalVersion: { type: [integer, 'null'], description: The newest version flagged final. }
         id: { type: string }
         name: { type: string }
@@ -6915,8 +6931,9 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, source, handoff, figma, final, requirements, hiddenRequirements, approvals, galleryEntry]
+            required: [id, number, fileCount, totalBytes, files, uploadedBy, createdAt, harmonicVersion, note, links, check, dataFlags, slackThread, source, handoff, figma, final, requirements, hiddenRequirements, approvals, galleryEntry, picture]
             properties:
+              picture: { type: boolean, description: Whether its check kept a picture of it. }
               id: { type: string }
               number: { type: integer }
               fileCount: { type: integer }

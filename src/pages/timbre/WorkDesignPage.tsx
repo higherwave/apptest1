@@ -3,14 +3,16 @@ import { Button, Dropdown, InlineNotification, Table, TableBody, TableCell, Tabl
 import { ChevronLeft, Download, Launch } from '@carbon/icons-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { downloadWorkVersion, friendlyMessage, type WorkDesign, type WorkVersion } from '../../api/client'
-import { useMe, useWorkDesign, useWorkLink } from '../../api/hooks'
+import { useMe, useWorkDesign } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { TimbreNotFound } from './TimbreNotFound'
 import { pinNotice } from './workPin'
 import { WorkDetailsForm } from './WorkDetailsForm'
 import { CheckTag, DataFlagsNotice, VersionChecks } from './WorkChecks'
 import { ApprovalError, WorkApprovals } from './WorkApprovals'
-import { FinalButton, FinalError, FinalTag, frameClass, frameWidth, RequirementsLine, ViewModes, type ViewMode } from './WorkFinal'
+import { FinalButton, FinalError, FinalTag, RequirementsLine } from './WorkFinal'
+import { WorkCopyLink } from './WorkCopyLink'
+import { WorkPicture } from './WorkPicture'
 import { DeleteDesign } from './WorkManage'
 import { HandoffButton, HandoffLine } from './WorkHandoff'
 import { FigmaButton, FigmaLine } from './WorkFigma'
@@ -21,33 +23,13 @@ import styles from './CurrentWork.module.scss'
 
 // Current work, slice 2: one design and its versions. A version switcher, a side-by-side compare of two versions, each version's pinned design
 // system version with a warning when a newer one is released, in review or in the draft, the version history, and (owners and editors) a zip
-// download. A version is drawn from the preview host through its own expiring link, in a frame sandboxed without same-origin: the files are
-// other people's code and never run as the app. Slice 3 added the status, owner and tags, Change details, and the list it returns to. Slice 4
-// added the checks: the personal-data warning above the version, its score in the header, and the Checks section with its findings. Slice 6
-// added final (WorkFinal.tsx), the requirements a version is the design of, and the view modes (desktop or tablet, light or dark).
+// download. A version is shown here as the picture its check kept, and runs only in the full view (WorkViewPage.tsx), one click away; Copy link
+// gives the lasting addresses (WorkCopyLink.tsx). An older version says that a newer one exists. Slice 3 added the status, owner and tags,
+// Change details, and the list it returns to. Slice 4 added the checks: the personal-data warning, the score in the header, and the Checks
+// section with its findings. Slice 6 added final (WorkFinal.tsx) and the requirements a version is the design of.
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 const label = (v: WorkVersion) => `Version ${v.number}`
-
-function VersionFrame({ design, version, mode }: { design: WorkDesign; version: WorkVersion; mode: ViewMode }) {
-  const link = useWorkLink(version.id)
-  if (link.isError) return <InlineNotification hideCloseButton lowContrast kind="error" title="Not opened" subtitle={friendlyMessage(link.error)} />
-  if (!link.data) return <SkeletonRegion label={`Opening ${label(version)}`}><SkeletonCard lines={6} /></SkeletonRegion>
-  // In a box of its own: the page stretches its direct children to full width, which would undo the tablet width.
-  return (
-    <div className={styles.frameBox}>
-    <iframe
-      className={frameClass(mode)}
-      width={frameWidth(mode)}
-      src={link.data.url}
-      title={`${design.name}, ${label(version)}`}
-      sandbox="allow-scripts"
-      referrerPolicy="no-referrer"
-      data-testid={`work-frame-${version.number}`}
-    />
-    </div>
-  )
-}
 
 function PinLine({ design, version }: { design: WorkDesign; version: WorkVersion }) {
   const notice = pinNotice(version.harmonicVersion, design.designSystem)
@@ -64,7 +46,6 @@ export function WorkDesignPage() {
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [mode, setMode] = useState<ViewMode>({ width: 'desktop', theme: 'light' })
   const [finalError, setFinalError] = useState<string | null>(null)
   const [approvalError, setApprovalError] = useState<string | null>(null)
   if (!me.data) return null
@@ -146,7 +127,10 @@ export function WorkDesignPage() {
                 {canEdit && !comparing && shown.final && <FigmaButton key={`figma-${shown.id}`} design={d} version={shown} />}
                 {canEdit && <Button kind="tertiary" size="md" renderIcon={Download} disabled={downloading} data-testid="work-download" onClick={() => download(shown)}>{downloading ? 'Preparing…' : 'Download'}</Button>}
                 {shown.slackThread && <Button kind="ghost" size="md" renderIcon={Launch} href={shown.slackThread} target="_blank" rel="noreferrer" data-testid="work-slack-thread">Comments in Slack</Button>}
-                <OpenButton version={shown} />
+                {!comparing && <WorkCopyLink designId={d.id} versionId={shown.id} number={shown.number} />}
+                <Button kind="primary" size="md" renderIcon={Launch} as={Link} to={shown.number === d.versions[0].number ? `/timbre/work/${d.id}/view` : `/timbre/work/versions/${shown.id}/view`} target="_blank" data-testid="work-open">
+                  Open in a new tab<span className="cds--visually-hidden"> ({label(shown)})</span>
+                </Button>
               </div>
             </div>
           </header>
@@ -157,7 +141,12 @@ export function WorkDesignPage() {
           {!comparing && <FigmaLine version={shown} />}
           <ApprovalError message={approvalError} onClose={() => setApprovalError(null)} />
           {!comparing && <WorkApprovals version={shown} canEdit={canEdit} focus={params.get('panel') === 'production' || params.get('panel') === 'gallery' ? (params.get('panel') as 'production' | 'gallery') : null} onError={setApprovalError} />}
-          <ViewModes mode={mode} onChange={setMode} />
+          {!comparing && shown.number < d.versions[0].number && (
+            <div className={styles.viewNotice} data-testid="work-superseded">
+              <InlineNotification hideCloseButton lowContrast kind="warning" title="This is not the latest version" subtitle={`You are looking at version ${shown.number}; version ${d.versions[0].number} is newer.`} />
+              <Button kind="tertiary" size="md" onClick={() => set({ v: null })}>Show the latest</Button>
+            </div>
+          )}
           {comparing && other ? (
             <div className={styles.compare} data-testid="work-compare-view">
               {[{ v: other, key: 'compare', id: 'work-left' }, { v: shown, key: 'v', id: 'work-right' }].map((side) => (
@@ -168,7 +157,8 @@ export function WorkDesignPage() {
                   </div>
                   <PinLine design={d} version={side.v} />
                   <DataFlagsNotice version={side.v} />
-                  <VersionFrame design={d} version={side.v} mode={mode} />
+                  <div className={styles.pictureScroll}><WorkPicture versionId={side.v.id} has={side.v.picture} checkedAt={side.v.check?.checkedAt} className={styles.picture} alt={`${d.name}, ${label(side.v)}`} /></div>
+                  <div><Button kind="ghost" size="md" renderIcon={Launch} as={Link} to={`/timbre/work/versions/${side.v.id}/view`} target="_blank">Open {label(side.v).toLowerCase()} in a new tab</Button></div>
                 </section>
               ))}
             </div>
@@ -176,7 +166,7 @@ export function WorkDesignPage() {
             <>
               <PinLine design={d} version={shown} />
               <DataFlagsNotice version={shown} />
-              <VersionFrame design={d} version={shown} mode={mode} />
+              <WorkPicture versionId={shown.id} has={shown.picture} checkedAt={shown.check?.checkedAt} className={styles.picture} alt={`${d.name}, ${label(shown)}`} />
               <VersionChecks version={shown} canEdit={canEdit} />
             </>
           )}
@@ -215,15 +205,5 @@ export function WorkDesignPage() {
       )}
       {d && editing && <WorkDetailsForm design={d} meId={me.data.userId} onClose={() => setEditing(false)} />}
     </div>
-  )
-}
-
-// Opens the shown version on its own, full size, in a new tab (on the preview host, through the same expiring link).
-function OpenButton({ version }: { version: WorkVersion }) {
-  const link = useWorkLink(version.id)
-  return (
-    <Button kind="primary" size="md" renderIcon={Launch} href={link.data?.url} disabled={!link.data} target="_blank" rel="noopener noreferrer" data-testid="work-open">
-      Open in a new tab<span className="cds--visually-hidden"> ({label(version)})</span>
-    </Button>
   )
 }

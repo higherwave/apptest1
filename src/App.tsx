@@ -36,6 +36,7 @@ import { WorkDesignPage } from './pages/timbre/WorkDesignPage'
 import { WorkLogPage } from './pages/timbre/WorkManage'
 import { ConnectAuthorizePage } from './pages/timbre/ConnectAuthorize'
 import { WorkVersionRedirect } from './pages/timbre/WorkVersionRedirect'
+import { WorkViewPage } from './pages/timbre/WorkViewPage'
 import { WorkListPage } from './pages/timbre/WorkListPage'
 import { AppsPage } from './pages/settings/AppsPage'
 import { LaunchPage } from './pages/launch/LaunchPage'
@@ -79,6 +80,9 @@ export function App() {
     <AuthGate>
     <Routes>
       <Route path="sign-in" element={<SignInRoute />} />
+      {/* A design's full view has the tab to itself: no app header or menu around it. */}
+      <Route path="timbre/work/:id/view" element={<WorkViewPage />} />
+      <Route path="timbre/work/versions/:versionId/view" element={<WorkViewPage />} />
       <Route element={<TourProvider><PeekProvider><AppShell /></PeekProvider></TourProvider>}>
         <Route index element={<Navigate to="/insights/themes" replace />} />
         <Route path="projects" element={<ProjectsPage />} />

@@ -91,7 +91,7 @@ import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLau
 import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
 import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, publishHolder, revokePublishToken, touchPublishToken } from './current-work-publish.js'
-import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
+import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, versionPicture, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
 import { storeFor, type FileStore } from './current-work-store.js'
 import { answerApproval as answerWorkApproval, askApproval as askWorkApproval, isWorkKind, versionPlace as workVersionPlace, withdrawApproval as withdrawWorkApproval } from './current-work-approvals.js'
 import { assertRoom, deleteDesign as deleteWorkDesign, purgeWorkFiles, storageState, trashedVersionIds, workLog } from './current-work-manage.js'
@@ -1816,7 +1816,7 @@ export function createApp(options: AppOptions = {}) {
     if (!timbreCheck || env.DESIGN_CAPTURE === 'false') throw new ApiError(503, 'capture_unavailable', 'Checking a page is switched off on this deployment.')
     try {
       const id = workId(c)
-      const result = await workErrors(() => checkVersion(getDb(), c.get('ctx'), id, timbreCheck, env.CURRENT_WORK_PREVIEW_URL!))
+      const result = await workErrors(() => checkVersion(getDb(), c.get('ctx'), id, timbreCheck, env.CURRENT_WORK_PREVIEW_URL!, workStore!))
       await postWorkVersion(await workSlack(c), c.get('ctx').workspaceId, id)
       return c.json(result, 201)
     } catch (err) {
@@ -1964,6 +1964,11 @@ export function createApp(options: AppOptions = {}) {
     await workOnly(c, 'edit')
     const done = await approvalErrors2(() => withdrawWorkApproval(getDb(), c.get('ctx'), workId(c), workKind(c)))
     return c.json(await workDesign(c, done.designId))
+  })
+  app.get('/current-work/versions/:id/picture', withReadContext, async (c) => {
+    const store = await workOnly(c)
+    const img = await workErrors(() => versionPicture(getDb(), store, c.get('ctx'), workId(c)))
+    return new Response(new Uint8Array(img.data), { headers: { 'content-type': img.type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' } })
   })
   app.get('/current-work/designs', workRead, async (c) => {
     await workOnly(c)
@@ -3475,7 +3480,7 @@ export function createApp(options: AppOptions = {}) {
       let check: string | null = null
       if (timbreCheck && env.DESIGN_CAPTURE !== 'false') {
         try {
-          const r = await checkVersion(getDb(), ctx, version.id, timbreCheck, env.CURRENT_WORK_PREVIEW_URL!)
+          const r = await checkVersion(getDb(), ctx, version.id, timbreCheck, env.CURRENT_WORK_PREVIEW_URL!, workStore!)
           const named = r.findings.slice(0, 8).map((f) => `  ${f.severity}  ${f.title ?? f.rule}`)
           check = [`Check: score ${r.score}, ${r.errors} ${r.errors === 1 ? 'error' : 'errors'}, ${r.warnings} ${r.warnings === 1 ? 'warning' : 'warnings'}.`, ...named].join('\n')
         } catch (err) {
@@ -3483,7 +3488,8 @@ export function createApp(options: AppOptions = {}) {
           check = 'Not checked. Check it from its page in Harmonic.'
         }
       }
-      return { address: `${await baseUrlFor(getDb(), env, ctx.workspaceId)}/timbre/work/${design.id}`, check }
+      const base = await baseUrlFor(getDb(), env, ctx.workspaceId)
+      return { address: `${base}/timbre/work/${design.id}`, share: `${base}/timbre/work/${design.id}/view`, check }
     },
   })
   const serveMcp = async (c: Context) => {

@@ -28,7 +28,7 @@ export type PublishDeps = {
   /** Counts the upload, makes room, stores and announces it; throws what the API would refuse with. */
   prepare: (upload: Upload) => Promise<void>
   store: Parameters<typeof createDesign>[1]
-  published: (design: DesignDetail, added: boolean) => Promise<{ address: string; check: string | null }>
+  published: (design: DesignDetail, added: boolean) => Promise<{ address: string; share: string; check: string | null }>
 }
 
 const say = (text: string, isError = false) => ({ content: [{ type: 'text' as const, text }], ...(isError ? { isError: true } : {}) })
@@ -65,11 +65,12 @@ async function publish(d: PublishDeps, input: PublishInput) {
 
   await d.prepare(upload)
   const design = found ? await addVersion(d.db, d.store, d.ctx, found.id, upload) : await createDesign(d.db, d.store, d.ctx, name, upload)
-  const { address, check } = await d.published(design, !!found)
+  const { address, share, check } = await d.published(design, !!found)
   const v = design.versions[0]
   const external = outside(input.files)
   return say([
     `Published "${design.name}", version ${v.number}. Open it: ${address}`,
+    `Link to share with others (sign-in needed, always the latest version): ${share}`,
     check,
     ...(v.dataFlags ?? []).map((f) => `Warning: possible real data (${f.kind}, ${f.count}) in ${f.path}. Replace it with sample content and publish again.`),
     external.length ? `Warning: Harmonic blocks anything loaded from another site, so these will be missing: ${external.slice(0, 5).join(', ')}${external.length > 5 ? ` and ${external.length - 5} more` : ''}. Put them inside the files and publish again.` : null,

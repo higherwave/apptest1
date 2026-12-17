@@ -2470,6 +2470,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-work/versions/{id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The picture a version's check kept, as the image itself. 404 when the version has none. */
+        get: operations["getWorkVersionPicture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-work/versions/{id}/approvals/{kind}": {
         parameters: {
             query?: never;
@@ -5047,6 +5064,9 @@ export interface components {
             name: string;
         };
         WorkDesignSummary: {
+            latestVersionId: string | null;
+            /** @description Whether the latest version has a picture. */
+            latestPicture: boolean;
             /** @description The newest version flagged final. */
             finalVersion: number | null;
             id: string;
@@ -5105,6 +5125,8 @@ export interface components {
                 connected: boolean;
             };
             versions: {
+                /** @description Whether its check kept a picture of it. */
+                picture: boolean;
                 id: string;
                 number: number;
                 fileCount: number;
@@ -12642,6 +12664,31 @@ export interface operations {
                         designId: string;
                         number: number;
                     };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getWorkVersionPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
                 };
             };
             401: components["responses"]["Error"];

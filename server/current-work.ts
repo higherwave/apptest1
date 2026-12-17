@@ -10,7 +10,7 @@ import { tokenHash } from './current-work-links.js'
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
-import { sourceKey, sourcePrefix, storeKey, typeOf, type FileStore } from './current-work-store.js'
+import { sourceKey, sourcePrefix, storeKey, typeOf, type FileStore, pictureKey } from './current-work-store.js'
 import { zip } from './current-work-zip.js'
 import { draftOverrides, latestVersion, same } from './timbre.js'
 import { openProposalId } from './timbre-approval.js'
@@ -216,6 +216,8 @@ export type LinkSummary = { id: string; kind: 'permanent' | 'expiring'; expiresA
 /** The rendered check's result on a version (current-work-publish.ts), or null before it is checked. */
 export type VersionCheckSummary = { score: number; errors: number; warnings: number; findings: Finding[]; checkedAt: string; checkedBy: string | null }
 export type VersionSummary = {
+  /** Whether its check kept a picture of it. */
+  picture: boolean
   id: string; number: number; fileCount: number; totalBytes: number; files: { path: string; bytes: number; type: string }[]; uploadedBy: string | null; createdAt: string; harmonicVersion: number | null; note: string | null; links: LinkSummary[]
   check: VersionCheckSummary | null
   /** What the personal-data scan found (kind, file, count); null for a version uploaded before the scan existed. */
@@ -242,7 +244,7 @@ export type VersionSummary = {
 export const DESIGN_STATUSES = ['exploring', 'in_review', 'set_aside'] as const
 export type DesignStatus = (typeof DESIGN_STATUSES)[number]
 export type Person = { id: string; name: string }
-export type DesignSummary = {
+export type DesignSummary = { latestVersionId: string | null; latestPicture: boolean;
   id: string; name: string; status: DesignStatus; tags: string[]; owner: Person | null; createdBy: string | null
   versions: number; latestVersion: number | null; latestAt: string | null; latestNote: string | null; harmonicVersion: number | null
   /** The newest version flagged final (slice 6), or null. */
@@ -281,12 +283,12 @@ const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
 const LIST = `
   select d.id, d.name, d.status, d.tags, d.owner_id, coalesce(o.display_name, o.email) as owner_name, c.display_name as created_by_name, d.updated_at,
          (select count(*)::int from core.work_versions v where v.design_id = d.id) as versions,
-         l.number as latest_number, l.created_at as latest_at, l.note as latest_note, l.harmonic_version,
+         l.id as latest_id, l.picture_type as latest_picture, l.number as latest_number, l.created_at as latest_at, l.note as latest_note, l.harmonic_version,
          (select max(number) from core.work_versions f where f.design_id = d.id and f.final_at is not null) as final_number
     from core.work_designs d
     left join core.users o on o.id = d.owner_id
     left join core.users c on c.id = d.created_by
-    left join lateral (select number, created_at, note, harmonic_version from core.work_versions v where v.design_id = d.id order by number desc limit 1) l on true`
+    left join lateral (select id, picture_type, number, created_at, note, harmonic_version from core.work_versions v where v.design_id = d.id order by number desc limit 1) l on true`
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const like = (q: string) => `%${q.replace(/[%_\\]/g, (m) => '\\' + m)}%`
@@ -329,7 +331,7 @@ const person = (id: unknown, name: unknown): Person | null => (id ? { id: id as 
 function summary(r: Record<string, any>): DesignSummary {
   return {
     id: r.id, name: r.name, status: r.status, tags: r.tags ?? [], owner: person(r.owner_id, r.owner_name), createdBy: r.created_by_name ?? null,
-    versions: r.versions, latestVersion: r.latest_number ?? null, latestAt: iso(r.latest_at), latestNote: r.latest_note ?? null, harmonicVersion: r.harmonic_version ?? null,
+    versions: r.versions, latestVersion: r.latest_number ?? null, latestVersionId: r.latest_id ?? null, latestPicture: !!r.latest_picture, latestAt: iso(r.latest_at), latestNote: r.latest_note ?? null, harmonicVersion: r.harmonic_version ?? null,
     finalVersion: r.final_number ?? null,
   }
 }
@@ -422,6 +424,7 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
       dataFlags: v.data_flags == null ? null : typeof v.data_flags === 'string' ? JSON.parse(v.data_flags) : v.data_flags,
       slackThread: threads.get(v.id) ?? null,
       source: sourceOf(v),
+      picture: !!v.picture_type,
       figma: figmas.get(v.id) ?? [],
       handoff: (() => { const r = handoffRule({ final: !!v.final_at, production: approvals.get(v.id)?.production?.status ?? null }, settings.productionRequired, v.number); return { ready: r.ready, reason: r.reason, done: handoffs.get(v.id) ?? [] } })(),
       final: v.final_at ? { at: iso(v.final_at)!, by: v.final_name ?? null } : null,
@@ -433,6 +436,15 @@ export async function getDesign(db: Queryable, ctx: RequestContext, id: string):
       links: links.filter((l) => l.version_id === v.id && l.kind === 'permanent').map((l) => ({ id: l.id, kind: l.kind, expiresAt: iso(l.expires_at), revokedAt: iso(l.revoked_at), createdAt: iso(l.created_at)! })),
     })),
   }
+}
+
+/** The picture a version's check kept. */
+export async function versionPicture(db: Queryable, store: FileStore, ctx: RequestContext, versionId: string): Promise<{ type: string; data: Uint8Array }> {
+  if (!UUID.test(versionId)) throw new CurrentWorkNotFound()
+  const v = (await db.query('select picture_type from core.work_versions where workspace_id = $1 and id = $2', [ctx.workspaceId, versionId])).rows[0]
+  const file = v?.picture_type ? await store.get(pictureKey(ctx.workspaceId, versionId)) : null
+  if (!file) throw new CurrentWorkNotFound()
+  return { type: v.picture_type as string, data: file.body }
 }
 
 /** Makes a link to one version. The token is in the answer and nowhere else. */

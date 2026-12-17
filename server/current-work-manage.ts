@@ -13,7 +13,7 @@ import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { moveToTrash } from './trash.js'
 import { CurrentWorkNotFound, CurrentWorkRefused } from './current-work.js'
-import { sourcePrefix, type FileStore } from './current-work-store.js'
+import { picturePrefix, sourcePrefix, type FileStore } from './current-work-store.js'
 import { WORK_SUBJECT } from './current-work-approvals.js'
 
 export const DEFAULT_STORAGE_MB = 1024
@@ -94,6 +94,7 @@ export async function purgeWorkFiles(store: FileStore, workspaceId: string, vers
     try {
       await store.deletePrefix(`${workspaceId}/${id}`)
       await store.deletePrefix(sourcePrefix(workspaceId, id))
+      await store.deletePrefix(picturePrefix(workspaceId, id))
     } catch (err) {
       failed++
       console.error('work files not removed', err instanceof Error ? err.name : 'error')

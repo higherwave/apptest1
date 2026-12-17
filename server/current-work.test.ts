@@ -1124,3 +1124,23 @@ test('a name belongs to one design, capitals and spacing aside: publishing or re
   assert.equal((await call(alex, 'PATCH', `/current-work/designs/${second.id}`, { name: 'Approval Chain' })).status, 409)
   assert.equal((await call(alex, 'PATCH', `/current-work/designs/${first.id}`, { name: 'Approval Chain' })).status, 200, 'a design may change its own capitals')
 })
+
+test('a check keeps a picture of the version: served to the workspace, shown on the list, apart from the files, and purged with them', async () => {
+  const service: CheckService = async () => ({ snapshot: snapshot([]), image: { type: 'image/jpeg', data: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) } })
+  const { db, store, owner, alex, sam, call } = await setup(undefined, service)
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Pictured'))).json()).design
+  const id = design.versions[0].id
+  assert.equal(design.versions[0].picture, false)
+  assert.equal((await call(sam, 'GET', `/current-work/versions/${id}/picture`)).status, 404, 'none before a check')
+  assert.equal((await call(alex, 'POST', `/current-work/versions/${id}/check`)).status, 201)
+  const img = await call(sam, 'GET', `/current-work/versions/${id}/picture`)
+  assert.equal(img.status, 200)
+  assert.equal(img.headers.get('content-type'), 'image/jpeg')
+  assert.equal((await img.arrayBuffer()).byteLength, 4)
+  const listed = (await (await call(sam, 'GET', '/current-work/designs')).json()).designs[0]
+  assert.deepEqual([listed.latestVersionId, listed.latestPicture], [id, true])
+  const ws = (await db.query('select workspace_id from core.work_versions where id = $1', [id])).rows[0].workspace_id
+  await purgeWorkFiles(store, ws, [id])
+  assert.equal(store.size, 0, 'the picture goes with the files')
+})

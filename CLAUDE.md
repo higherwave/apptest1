@@ -108,7 +108,7 @@ Launch (release readiness) is built in slices; the plan is the "Launch: build pl
 
 Uploaded design versions are other people's code. They are only ever served by the preview host (`server/current-work-serve.ts`), never by the app:
 on a registrable domain of its own (the app's cookies cover its parent domain), sandboxed without `allow-same-origin`, `connect-src 'none'`.
-Do not serve an uploaded file from the API or from any address under the app's domain, and do not loosen those headers. The one exception is the
+Do not serve an uploaded file from the API or from any address under the app's domain, and do not loosen those headers. A version's picture (from its check) is stored under `picturePrefix`, which a link can never name; the app shows pictures, and runs a design only in the full view (`WorkViewPage`), whose lasting addresses are what people share. The one exception is the
 version download (`versionZip`): a zip sent as an attachment with a `sandbox` policy, never a page. Link tokens are stored only
 as a hash. `versionForToken` (`server/current-work-links.ts`) is the one place that reads links without a workspace, because a link holder is in no
 workspace: live it runs as the role `sf_preview` (migration 0111), which may read only those columns of `core.work_links`. Grant that role nothing

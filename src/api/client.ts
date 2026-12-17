@@ -344,6 +344,12 @@ export const revokeWorkPublishToken = (id: string) => request<void>(`/current-wo
 export const checkTimbrePrototype = (id: string) => request<TimbreCheck>(`/timbre/prototypes/${id}/check`, { method: 'POST' })
 export const listTimbreChecks = (id: string) => request<{ checks: TimbreCheck[] }>(`/timbre/prototypes/${id}/checks`)
 /** A check's picture, fetched with the same sign-in as every other request (an img tag would send none in a tab that signs in with a token) and handed back as an address the page can show. */
+export async function workVersionPicture(versionId: string): Promise<string> {
+  const bearer = getToken()
+  const res = await fetch(`/api/v1/current-work/versions/${versionId}/picture`, { headers: bearer ? { authorization: `Bearer ${bearer}` } : {} })
+  if (!res.ok) throw new ApiRequestError(res.status, 'image_unavailable', 'The picture is not available.')
+  return URL.createObjectURL(await res.blob())
+}
 export async function timbreCheckImage(id: string, checkId: string): Promise<string> {
   const bearer = getToken()
   const res = await fetch(`/api/v1/timbre/prototypes/${id}/checks/${checkId}/image`, { headers: bearer ? { authorization: `Bearer ${bearer}` } : {} })

@@ -369,6 +369,11 @@ permanent links and revoke them (audited).
   - *The command:* `design-rules publish <folder> --name ... | --design <id>` in the design-rules CLI (upstream, `packages/cli/src/harmonic.ts`),
     with `HARMONIC_URL` and `HARMONIC_PUBLISH_TOKEN`. It uploads, then asks for the check, and prints warnings and findings; it exits 0 once the
     version is up (warn, never block).
+  - *Pictures and lasting links (2026-12-17, migration 0121):* a version's check keeps a picture of it (file store, its own prefix; served to
+    the workspace at `/current-work/versions/{id}/picture`). The list is one card per design with that picture, and the design page shows the
+    picture instead of running the design. The design runs in the full view: `/timbre/work/{id}/view` (always the latest) and
+    `/timbre/work/versions/{versionId}/view` (that version, saying when a newer one exists), behind sign-in, framing a fresh expiring link.
+    **Copy link** on the design page gives both. Versions checked before this have no picture until checked again.
   - *One name, one design (2026-12-17):* a name belongs to one design in a workspace, capitals and spacing aside; a new design or a rename that
     takes a used name answers 409 `name_taken`. Publishing a used name can only add a version, and `publish` stops first and prints the question
     for the person (design, owner, version count), then adds it with `--add-version <n>`. The project folder remembers its design in

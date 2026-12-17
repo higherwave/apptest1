@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Button, InlineNotification, Search, Select, SelectItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Button, ClickableTile, InlineNotification, Search, Select, SelectItem, Tag } from '@carbon/react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { friendlyMessage, type WorkFilter } from '../../api/client'
 import { useMe, useWorkDesigns } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
@@ -11,10 +11,11 @@ import { PublishDialog } from './WorkPublish'
 import { StorageLine } from './WorkManage'
 import { HandoffSetting } from './WorkHandoff'
 import { ConnectClaudeDialog } from './ConnectClaude'
+import { WorkPicture } from './WorkPicture'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
-// Current work, slice 3 (the Current work tab of Patterns and prototypes): every design in progress, newest upload first. Search covers names,
+// Current work, slice 3 (the Current work tab of Patterns and prototypes): a card with a picture for every design in progress, newest upload first. Search covers names,
 // owners, tags and version notes; status, owner and tag narrow the list. Set-aside designs stay out of the working list until asked for. The
 // filters live in the address, so a filtered view can be shared or reloaded. Designs arrive from Claude Code through the design-rules publish
 // command; owners and editors make their own publish token here (slice 4).
@@ -27,6 +28,7 @@ export function WorkListPage() {
   const access = me.data?.timbre ?? null
   const on = !!access && !!me.data?.currentWork
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   // The search box keeps its own text: the address follows each key, and a box driven only by the address can drop letters typed in between.
   const [text, setText] = useState(params.get('q') ?? '')
   const [publishing, setPublishing] = useState(false)
@@ -75,45 +77,29 @@ export function WorkListPage() {
         </div>
       )}
       {list.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(list.error)} />}
-      {!data && !list.isError && <SkeletonRegion label="Loading Current work"><SkeletonList cards={0} rows={4} /></SkeletonRegion>}
+      {!data && !list.isError && <SkeletonRegion label="Loading Current work"><SkeletonList cards={3} rows={0} /></SkeletonRegion>}
       {data && data.designs.length === 0 && (
         <p className={base.empty} data-testid="work-empty">
           {filtered ? 'No design matches these filters.' : 'Nothing in progress yet. Designs appear here when Claude Code publishes them with the design-rules publish command.'}
         </p>
       )}
       {data && data.designs.length > 0 && (
-        <TableContainer>
-          <Table size="md" aria-label="Designs in progress" data-testid="work-table">
-            <TableHead>
-              <TableRow>
-                <TableHeader>Design</TableHeader>
-                <TableHeader>Status</TableHeader>
-                <TableHeader>Owner</TableHeader>
-                <TableHeader>Latest version</TableHeader>
-                <TableHeader>Design system</TableHeader>
-                <TableHeader>Tags</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {data.designs.map((d) => (
-                <TableRow key={d.id} data-testid={`work-design-${d.id}`}>
-                  <TableCell>
-                    <Link to={`/timbre/work/${d.id}`} className={styles.designLink}>{d.name}</Link>
-                    {d.latestNote && <span className={styles.rowNote}>{d.latestNote}</span>}
-                  </TableCell>
-                  <TableCell><Tag type={WORK_STATUS_TAG[d.status]} size="sm">{WORK_STATUS_LABEL[d.status]}</Tag></TableCell>
-                  <TableCell>{d.owner?.name ?? 'Nobody'}</TableCell>
-                  <TableCell>
-                    {d.latestVersion ? `Version ${d.latestVersion}, ${when(d.latestAt)}` : ''}
-                    {d.finalVersion !== null && <span className={styles.rowNote}>{d.finalVersion === d.latestVersion ? 'Final' : `Version ${d.finalVersion} is final`}</span>}
-                  </TableCell>
-                  <TableCell>{d.harmonicVersion === null ? 'Not pinned' : `Version ${d.harmonicVersion}`}</TableCell>
-                  <TableCell><span className={styles.rowTags}>{d.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}</span></TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <div className={base.cards} data-testid="work-cards">
+          {data.designs.map((d) => (
+            <ClickableTile key={d.id} href={`/timbre/work/${d.id}`} className={base.galleryTile} data-testid={`work-design-${d.id}`} onClick={(e) => { e.preventDefault(); navigate(`/timbre/work/${d.id}`) }}>
+              <WorkPicture versionId={d.latestVersionId} has={d.latestPicture} />
+              <div className={base.card}>
+                <div className={base.cardFlags}>
+                  <Tag type={WORK_STATUS_TAG[d.status]} size="sm">{WORK_STATUS_LABEL[d.status]}</Tag>
+                  {d.finalVersion !== null && <Tag type="green" size="sm">{d.finalVersion === d.latestVersion ? 'Final' : `Version ${d.finalVersion} is final`}</Tag>}
+                </div>
+                <h3 className={base.cardTitle}>{d.name}</h3>
+                {d.latestVersion && <p className={base.cardMeta}>Version {d.latestVersion}, {when(d.latestAt)}</p>}
+                <p className={base.cardMeta}>{[d.owner?.name ?? 'No owner', ...d.tags].join(' · ')}</p>
+              </div>
+            </ClickableTile>
+          ))}
+        </div>
       )}
       {data && data.setAside > 0 && !showingAside && (
         <div>

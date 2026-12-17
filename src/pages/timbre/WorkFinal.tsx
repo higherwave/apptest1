@@ -1,13 +1,11 @@
-import { Button, ContentSwitcher, InlineNotification, Switch, Tag } from '@carbon/react'
+import { Button, InlineNotification, Tag } from '@carbon/react'
 import { Link } from 'react-router-dom'
 import { friendlyMessage, type WorkVersion } from '../../api/client'
 import { useWorkFinal } from '../../api/hooks'
 import styles from './CurrentWork.module.scss'
 
 // Current work, slice 6 (David's decisions, 2026-12-16): a version flagged final (per version; a design can have several finals over time), the
-// Signal Flow requirements a version is the design of (chosen in the Design step), and the view modes a version is looked at in: desktop or tablet
-// width, light or dark. Dark asks the page for its dark look the standard way (the frame's color scheme, which a page reads as
-// prefers-color-scheme); a page built on the Harmonic starter follows it, others may stay light.
+// and the Signal Flow requirements a version is the design of (chosen in the Design step).
 
 export function FinalTag({ version }: { version: WorkVersion }) {
   if (!version.final) return null
@@ -54,27 +52,3 @@ export function RequirementsLine({ version }: { version: WorkVersion }) {
     </p>
   )
 }
-
-export type ViewMode = { width: 'desktop' | 'tablet'; theme: 'light' | 'dark' }
-
-/** The two view switches above a version. */
-export function ViewModes({ mode, onChange }: { mode: ViewMode; onChange: (m: ViewMode) => void }) {
-  return (
-    <div className={styles.viewModes} data-testid="work-view-modes">
-      <ContentSwitcher size="sm" selectedIndex={mode.width === 'desktop' ? 0 : 1} onChange={({ index }) => onChange({ ...mode, width: index === 0 ? 'desktop' : 'tablet' })} data-testid="work-view-width">
-        <Switch name="desktop" text="Desktop" />
-        <Switch name="tablet" text="Tablet" />
-      </ContentSwitcher>
-      <ContentSwitcher size="sm" selectedIndex={mode.theme === 'light' ? 0 : 1} onChange={({ index }) => onChange({ ...mode, theme: index === 0 ? 'light' : 'dark' })} data-testid="work-view-theme">
-        <Switch name="light" text="Light" />
-        <Switch name="dark" text="Dark" />
-      </ContentSwitcher>
-    </div>
-  )
-}
-
-/** The frame's width attribute for a view mode: 1024 CSS pixels for tablet (the width Monitoring checks at), none for desktop (the stylesheet's full width). */
-export const frameWidth = (mode: ViewMode) => (mode.width === 'tablet' ? 1024 : undefined)
-
-/** The frame's classes for a view mode. */
-export const frameClass = (mode: ViewMode) => [styles.frame, mode.width === 'tablet' ? styles.frameTablet : styles.frameFull, mode.theme === 'dark' ? styles.frameDark : ''].filter(Boolean).join(' ')
