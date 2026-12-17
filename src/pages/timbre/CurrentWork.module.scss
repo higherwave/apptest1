@@ -64,3 +64,4 @@
 .viewGate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--at-space-md); min-block-size: 100vh; padding: var(--at-space-lg); }
 .viewChoice { display: flex; flex-direction: column; align-items: center; gap: var(--at-space-sm); }
 .more.more { border: 1px solid var(--at-hairline); border-radius: var(--at-radius-md); background: var(--at-canvas); }
+.standing { display: flex; align-items: center; gap: var(--at-space-xs); }

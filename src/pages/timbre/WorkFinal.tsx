@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, InlineNotification, Modal, Tag } from '@carbon/react'
+import { Renew } from '@carbon/icons-react'
 import { Link } from 'react-router-dom'
 import { friendlyMessage, type WorkVersion } from '../../api/client'
 import { useWorkFinal } from '../../api/hooks'
@@ -13,7 +14,7 @@ export function FinalTag({ version }: { version: WorkVersion }) {
   return <Tag type="green" size="sm" data-testid="work-final-tag">Final</Tag>
 }
 
-/** Flag or clear final for the shown version. Clearing is refused while a requirement uses the version; the page shows why (onError). */
+/** Mark the shown version final (a button), or revert it to in review (an icon beside "Final"). Clearing is refused while a requirement uses the version; the page shows why (onError). */
 export function FinalButton({ version, onError }: { version: WorkVersion; onError: (message: string | null) => void }) {
   const change = useWorkFinal()
   const [asking, setAsking] = useState(false)
@@ -29,9 +30,13 @@ export function FinalButton({ version, onError }: { version: WorkVersion; onErro
   }
   return (
     <>
-      <Button kind={version.final ? 'ghost' : 'secondary'} size="sm" disabled={change.isPending} onClick={() => (!version.final && concern ? setAsking(true) : void toggle())} data-testid="work-final">
-        {change.isPending ? 'Saving…' : version.final ? 'Clear final' : 'Mark final'}<span className="cds--visually-hidden"> (Version {version.number})</span>
-      </Button>
+      {version.final ? (
+        <Button kind="ghost" size="sm" hasIconOnly renderIcon={Renew} iconDescription="Revert to In Review" disabled={change.isPending} onClick={() => void toggle()} data-testid="work-final" />
+      ) : (
+        <Button kind="secondary" size="sm" disabled={change.isPending} onClick={() => (concern ? setAsking(true) : void toggle())} data-testid="work-final">
+          {change.isPending ? 'Saving…' : 'Mark final'}<span className="cds--visually-hidden"> (Version {version.number})</span>
+        </Button>
+      )}
       <Modal open={asking} size="sm" modalLabel="Current work" modalHeading="Mark final with these results?" primaryButtonText="Mark final anyway" secondaryButtonText="Cancel" onRequestSubmit={() => void toggle()} onRequestClose={() => setAsking(false)} onSecondarySubmit={() => setAsking(false)} data-testid="work-final-concern">
         <p className={styles.muted}>{concern} The design page shows what the check found.</p>
       </Modal>

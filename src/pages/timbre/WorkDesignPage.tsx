@@ -178,10 +178,13 @@ export function WorkDesignPage() {
               ))}
               {card('work-card-signoff', 'Sign-off', (
                 <>
-                  <p className={base.protoText}>{shown.final ? 'Final' : 'In review'}</p>
+                  <div className={styles.standing}>
+                    <p className={base.protoText}>{shown.final ? 'Final' : 'In review'}</p>
+                    {canEdit && shown.final && <FinalButton key={shown.id} version={shown} onError={setFinalError} />}
+                  </div>
                   {!shown.final && <p className={base.protoEmpty}>Mark a version final to send it for approval or hand it off.</p>}
                   <WorkApprovals version={shown} canEdit={canEdit} focus={params.get('panel') === 'production' || params.get('panel') === 'gallery' ? (params.get('panel') as 'production' | 'gallery') : null} onError={setApprovalError} beside={canEdit && shown.final ? <HandoffButton key={shown.id} version={shown} /> : null} />
-                  {canEdit && <div><FinalButton key={shown.id} version={shown} onError={setFinalError} /></div>}
+                  {canEdit && !shown.final && <div><FinalButton key={shown.id} version={shown} onError={setFinalError} /></div>}
                 </>
               ))}
               {card('work-card-used', "Where it's used", (
