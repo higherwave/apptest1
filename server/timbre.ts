@@ -3,12 +3,13 @@
 // Who can do what is decided in ONE place, `timbreAccess`: nobody while an owner has not switched Harmonic on (the answer is the one a page that does not exist gives); then every
 // signed-in member can read; owners and editors change the draft and the gallery; only an owner releases or restores a version. The read-only demo visitor and external members
 // see nothing yet. A release never touches any running page: it only writes a new version. (The approval flow that lets someone other than an owner release arrives in slice 3.)
+import { designColors } from './design-colors.js'
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { chartBlockers, checkChartColours, type ChartCheck } from '@higherwave/design-rules'
 import { CORE_RULES, checkRuleParams, evaluate, RULE_PACK, runCustom, TEMPLATES, type CustomRule, type Extra, type Finding, type Severity, type Snapshot } from './timbre-rules.js'
-import { CORE_ITEMS, ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
+import { ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
 
 export type TimbreAccess = 'owner' | 'edit' | 'view'
 export class TimbreRefused extends Error {
@@ -346,13 +347,8 @@ const KEEP_CHECKS = 10
 
 /** The colors and typeface a page is held to: the workspace's latest RELEASED version (what new pages use), or the core defaults while it has none. `version` asks for one released version instead. */
 export async function palette(db: Queryable, ctx: RequestContext, version?: number | null): Promise<{ colors: string[]; fontFamily: string; version: number | null }> {
-  const row = (
-    version === undefined
-      ? await db.query('select number, overrides from core.timbre_versions where workspace_id = $1 order by number desc limit 1', [ctx.workspaceId])
-      : await db.query('select number, overrides from core.timbre_versions where workspace_id = $1 and number = $2', [ctx.workspaceId, version ?? -1])
-  ).rows[0]
-  const values = resolve((row?.overrides ?? {}) as Overrides)
-  return { colors: CORE_ITEMS.filter((i) => i.type === 'color').map((i) => values[i.id]), fontFamily: values['font-sans'], version: row?.number ?? null }
+  const design = await designColors(db, ctx.workspaceId, version)
+  return { ...design, colors: design.colors.flatMap((c) => (c.dark ? [c.value, c.dark] : [c.value])) }
 }
 
 /** What the owner's rules and the exceptions add to a check of this prototype. An exception counts until its expiry. */

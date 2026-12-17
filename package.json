@@ -22,7 +22,7 @@
     "e2e": "npm --prefix e2e install --silent && node e2e/run.mjs",
     "ai:fixtures": "tsx scripts/make-analysis-fixtures.ts",
     "rules:sync": "node scripts/sync-design-rules.mjs",
-    "theme:sync": "node scripts/harmonic-theme.mjs",
+    "theme:sync": "node scripts/harmonic-theme.mjs && node scripts/theme-colors.mjs",
     "check:harmonic": "node scripts/harmonic-theme.mjs --check",
     "clean-carbon:sync": "node scripts/clean-carbon-sync.mjs --out ../clean-carbon",
     "check:clean-carbon": "node scripts/check-clean-carbon.mjs",

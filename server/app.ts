@@ -1,4 +1,5 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
+import { designColors, withColorValues } from './design-colors.js'
 import { assertNotHeld, listHolds, placeHold, releaseHold, runRetention } from './retention.js'
 import { listTrash, purgeFromTrash, restoreFromTrash } from './trash.js'
 import { exportWorkspace, auditCsv, aiUsageCsv } from './export.js'
@@ -3508,7 +3509,7 @@ export function createApp(options: AppOptions = {}) {
       if (problems.length) throw new ApiError(409, 'pack_unavailable', 'The design system pack is not ready.')
       const json = (name: string) => JSON.parse(pack.files[name])
       const folder = (name: string) => Object.keys(pack.files).filter((f) => f.startsWith(`${name}/`) && f.endsWith('.json')).sort().map(json)
-      const data = { profile: json('profile.json'), components: json('components.json'), tokens: json('tokens.json'), patterns: folder('patterns'), localRestricted: [], mappings: folder('mappings'), pagePatterns: folder('page-patterns') }
+      const data = { profile: json('profile.json'), components: json('components.json'), tokens: withColorValues(json('tokens.json'), json('profile.json').tokens.section, await designColors(getDb(), ctx.workspaceId)), patterns: folder('patterns'), localRestricted: [], mappings: folder('mappings'), pagePatterns: folder('page-patterns') }
       // Loaded on use, so a problem with the MCP packages can never stop the rest of the API from starting.
       const [{ createMcpHandler, McpServer }, { registerDesignTools }] = await Promise.all([import('@modelcontextprotocol/server'), import('@higherwave/design-rules-mcp')])
       const handler = createMcpHandler(() => {
