@@ -152,9 +152,37 @@ async function storeVersion(db: Db, store: FileStore, ctx: RequestContext, uploa
   return { versionId, flags: JSON.parse(flags) as DataFlag[] }
 }
 
+/** A design's name as it is kept: trimmed, with single spaces. */
+export const designName = (raw: string) => raw.trim().replace(/\s+/g, ' ')
+
+// A name belongs to one design in a workspace (capitals and spacing aside), so publishing that name again can only mean another version of it
+// (design-rules publish asks first). Designs that already shared a name before this rule keep it until one is renamed.
+async function assertNameFree(db: Queryable, ctx: RequestContext, name: string, except: string | null = null) {
+  const taken = (await db.query(
+    `select d.id, d.name, coalesce(o.display_name, o.email) as owner_name, (select count(*)::int from core.work_versions v where v.design_id = d.id) as versions
+       from core.work_designs d left join core.users o on o.id = d.owner_id
+      where d.workspace_id = $1 and lower(regexp_replace(btrim(d.name), '\\s+', ' ', 'g')) = lower($2) and ($3::uuid is null or d.id <> $3::uuid)
+      order by d.created_at limit 1`,
+    [ctx.workspaceId, designName(name), except],
+  )).rows[0]
+  if (!taken) return
+  throw new CurrentWorkRefused(
+    `“${taken.name}” is already in Current work (${taken.versions} ${taken.versions === 1 ? 'version' : 'versions'}, owner ${taken.owner_name ?? 'nobody'}). Add a version to it, or use another name.`,
+    'name_taken', 'name', 409, { designId: taken.id },
+  )
+}
+
+/** Held to the end of the transaction, so two people cannot take the same name at once. */
+const lockName = (tx: Queryable, ctx: RequestContext, name: string) => tx.query('select pg_advisory_xact_lock(hashtext($1))', [`work-name:${ctx.workspaceId}:${designName(name).toLowerCase()}`])
+
 export async function createDesign(db: Db, store: FileStore, ctx: RequestContext, name: string, upload: Upload): Promise<DesignDetail> {
   const designId = randomUUID()
+  name = designName(name)
+  // Asked before any file is stored, and again under the lock below.
+  await assertNameFree(db, ctx, name)
   await storeVersion(db, store, ctx, upload, async (tx, versionId, files, bytes, flags) => {
+    await lockName(tx, ctx, name)
+    await assertNameFree(tx, ctx, name)
     const pin = await pinFor(tx, ctx, upload.pin)
     await tx.query('insert into core.work_designs (id, workspace_id, name, created_by, owner_id) values ($1, $2, $3, $4, $4)', [designId, ctx.workspaceId, name, ctx.userId])
     await tx.query(
@@ -314,7 +342,8 @@ export async function updateDesign(db: Db, ctx: RequestContext, id: string, chan
   const sets: string[] = []
   const params: unknown[] = [ctx.workspaceId, id]
   const set = (col: string, v: unknown) => { params.push(v); sets.push(`${col} = $${params.length}`) }
-  if (change.name !== undefined) set('name', change.name)
+  const renamed = change.name === undefined ? undefined : designName(change.name)
+  if (renamed !== undefined) set('name', renamed)
   if (change.status !== undefined) set('status', change.status)
   if (change.tags !== undefined) set('tags', [...new Set(change.tags)])
   if (change.takeOwnership) set('owner_id', ctx.userId)
@@ -324,6 +353,10 @@ export async function updateDesign(db: Db, ctx: RequestContext, id: string, chan
       // Into review: a version with errors, or one never checked, goes only once the person has confirmed it (David, 2026-12-16: warn, never block).
       const prior = (await tx.query('select status from core.work_designs where workspace_id = $1 and id = $2 for update', [ctx.workspaceId, id])).rows[0]
       if (!prior) throw new CurrentWorkNotFound()
+      if (renamed !== undefined) {
+        await lockName(tx, ctx, renamed)
+        await assertNameFree(tx, ctx, renamed, id)
+      }
       const concern = change.status === 'in_review' && prior.status !== 'in_review' ? await reviewConcern(tx, ctx.workspaceId, id) : null
       if (concern && !change.confirmChecks) {
         const msg = concern.errors === null ? `Version ${concern.version} has not been checked yet.` : `Version ${concern.version} has ${concern.errors} ${concern.errors === 1 ? 'error' : 'errors'} from its check.`

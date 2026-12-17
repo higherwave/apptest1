@@ -66,7 +66,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
             <ol className={base.steps}>
               <li>In the design's project, set <strong>HARMONIC_URL</strong> to <strong>{origin}</strong> and <strong>HARMONIC_PUBLISH_TOKEN</strong> to this token, in your shell or in a file that is never committed (such as .env.local).</li>
               <li>Ask Claude Code to build the page and run <strong>design-rules publish dist --name "Your design"</strong>. It prints the design's address here.</li>
-              <li>For the next version: <strong>design-rules publish dist --design &lt;id&gt; --note "What changed"</strong>.</li>
+              <li>For the next version: publish again from the same project, or with the same name. A name belongs to one design, so Claude Code asks you before adding a version to it.</li>
             </ol>
             <div><Button kind="ghost" size="md" onClick={() => { setMade(null); setCopied(false); setLabel('') }}>Done</Button></div>
           </div>

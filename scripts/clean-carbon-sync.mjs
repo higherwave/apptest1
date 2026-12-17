@@ -473,8 +473,10 @@ where the team reviews it. Read \`DESIGN-BRIEF.md\` first; every rule there is c
 3. Replace \`src/App.tsx\` and \`src/App.module.scss\` with the design. Sample content only: made-up names, companies and numbers.
 4. \`validate_page\` on each file, then \`npm run check\`, until both pass. \`npm run dev\` to look at it, in light and dark: \`src/main.tsx\` follows
    the viewer's light or dark preference (Harmonic's Dark view mode asks for dark the same way), so keep that and use tokens that work in both.
-5. Publish: \`npm run publish:design -- --name "<design name>" --note "<what it is>"\`. For the next version of the same design:
-   \`npm run publish:design -- --design <id> --note "<what changed>"\` (the id is printed after the first publish, and is in the design's address).
+5. Publish: \`npm run publish:design -- --name "<design name>" --note "<what it is>"\`. For the next version of the same design, leave the name
+   out: this folder remembers its design in \`harmonic-design.json\` (commit it). A name belongs to one design, so adding a version always stops
+   first: ask the person the question it prints, in the conversation, and only when they say yes run it again with the \`--add-version <n>\` it gives.
+   Never add \`--add-version\` without their answer. If they say it is a different design, publish with another \`--name\`.
    It needs \`HARMONIC_URL\` and \`HARMONIC_PUBLISH_TOKEN\` in \`.env.local\` (see \`.env.example\`); the token is the designer's own.
 6. Report what the publish printed: the address, any personal-data warning (fix it with sample content and publish again), and the check's
    findings. Fix the errors before anyone moves the design to review.

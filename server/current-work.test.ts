@@ -1106,3 +1106,21 @@ test('slice 10: a released version\'s tokens download in the design tokens forma
   const log = (await (await call(owner, 'GET', '/current-work/audit')).json()).entries.map((e: any) => e.what)
   assert.ok(log.some((w: string) => /sent to Figma a version of/.test(w)))
 })
+
+test('a name belongs to one design, capitals and spacing aside: publishing or renaming to a taken name is refused', async () => {
+  const { store, owner, alex, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const first = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, '  Approval   chain '))).json()).design
+  assert.equal(first.name, 'Approval chain')
+  const stored = store.size
+  const taken = await call(owner, 'POST', '/current-work/designs', folder(PAGE, 'approval CHAIN'))
+  assert.equal(taken.status, 409)
+  const { error } = await taken.json()
+  assert.equal(error.code, 'name_taken')
+  assert.match(error.message, /“Approval chain” is already in Current work \(1 version, owner /)
+  assert.equal(store.size, stored, 'nothing is stored for a refused upload')
+
+  const second = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Onboarding'))).json()).design
+  assert.equal((await call(alex, 'PATCH', `/current-work/designs/${second.id}`, { name: 'Approval Chain' })).status, 409)
+  assert.equal((await call(alex, 'PATCH', `/current-work/designs/${first.id}`, { name: 'Approval Chain' })).status, 200, 'a design may change its own capitals')
+})

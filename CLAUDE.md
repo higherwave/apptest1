@@ -113,7 +113,7 @@ version download (`versionZip`): a zip sent as an attachment with a `sandbox` po
 as a hash. `versionForToken` (`server/current-work-links.ts`) is the one place that reads links without a workspace, because a link holder is in no
 workspace: live it runs as the role `sf_preview` (migration 0111), which may read only those columns of `core.work_links`. Grant that role nothing
 more. The preview host's deployment (`preview-host/`) bundles only `current-work-serve.ts`, `-store.ts` and `-links.ts`: keep their imports
-to those three and their packages, or the bundle pulls in the app. A publish token (`hcw_`, slice 4) stands for one person through `contextForUser` and is
+to those three and their packages, or the bundle pulls in the app. A design's name belongs to one design per workspace (`assertNameFree`, capitals and spacing aside; no database constraint, because designs made before the rule may share one), and `design-rules publish` adds a version to an existing design only with `--add-version`, after the person has been asked: keep that confirmation. A publish token (`hcw_`, slice 4) stands for one person through `contextForUser` and is
 accepted only by the routes wrapped in `orPublish` (upload, read designs, check a version): never widen that list to anything that changes
 access, makes links or tokens, or reads outside Current work. The personal-data scan keeps kinds, files and counts only, never the matched text. A design's Slack posts (slice 5, `server/current-work-slack.ts`) follow Launch's
 rules: each once by dedupe key, a failed post never fails the action, user text through `slackText`, nothing read back; the button opens the app, and

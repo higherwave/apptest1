@@ -369,6 +369,10 @@ permanent links and revoke them (audited).
   - *The command:* `design-rules publish <folder> --name ... | --design <id>` in the design-rules CLI (upstream, `packages/cli/src/harmonic.ts`),
     with `HARMONIC_URL` and `HARMONIC_PUBLISH_TOKEN`. It uploads, then asks for the check, and prints warnings and findings; it exits 0 once the
     version is up (warn, never block).
+  - *One name, one design (2026-12-17):* a name belongs to one design in a workspace, capitals and spacing aside; a new design or a rename that
+    takes a used name answers 409 `name_taken`. Publishing a used name can only add a version, and `publish` stops first and prints the question
+    for the person (design, owner, version count), then adds it with `--add-version <n>`. The project folder remembers its design in
+    `harmonic-design.json` (no secret; committed), so later versions need no name; they are asked about too.
   - *Data scan:* every upload's text files, for email addresses (not RFC 2606 sample domains), phone numbers (not the 555 exchange), card numbers
     (Luhn), and keys and secrets. Kind, file and count are kept on the version (`data_flags`); the matched text never is.
   - *Rendered check:* `POST /current-work/versions/{id}/check` opens the version through a fresh expiring link in the same browser seam as
