@@ -75,7 +75,7 @@ export function FigmaButton({ design, version }: { design: WorkDesign; version: 
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button kind="tertiary" size="md" data-testid="work-figma" onClick={() => setOpen(true)}>Send to Figma<span className="cds--visually-hidden"> (Version {version.number})</span></Button>
+      <Button kind="tertiary" size="sm" data-testid="work-figma" onClick={() => setOpen(true)}>Send to Figma<span className="cds--visually-hidden"> (Version {version.number})</span></Button>
       <Modal open={open} size="md" modalLabel="Current work" modalHeading={`Send version ${version.number} to Figma`} passiveModal onRequestClose={() => setOpen(false)} data-testid="work-figma-dialog">
         {open && <FigmaSteps design={design} version={version} onDone={() => setOpen(false)} />}
       </Modal>

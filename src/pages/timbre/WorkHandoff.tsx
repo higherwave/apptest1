@@ -17,7 +17,7 @@ export function HandoffButton({ version }: { version: WorkVersion }) {
   const command = `design-rules handoff ${version.id}`
   return (
     <>
-      <Button kind="secondary" size="md" data-testid="work-handoff" onClick={() => { setCopied(false); setOpen(true) }}>
+      <Button kind="secondary" size="sm" data-testid="work-handoff" onClick={() => { setCopied(false); setOpen(true) }}>
         Hand off<span className="cds--visually-hidden"> (Version {version.number})</span>
       </Button>
       <Modal open={open} size="md" modalLabel="Current work" modalHeading={`Hand off version ${version.number} to engineering`} passiveModal onRequestClose={() => setOpen(false)} data-testid="work-handoff-dialog">

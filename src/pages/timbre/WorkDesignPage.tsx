@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button, Dropdown, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
 import { ChevronLeft, Download, Launch } from '@carbon/icons-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -21,7 +21,8 @@ import { WORK_STATUS_LABEL, WORK_STATUS_TAG } from './workStatus'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
-// Current work, slice 2: one design and its versions. A version switcher, a side-by-side compare of two versions, each version's pinned design
+// Current work, slice 2: one design and its versions, laid out like a prototype's page (2026-12-17): title and three actions, three cards (this
+// version, sign-off, where it is used), the picture, the checks, then the versions. A version switcher, a side-by-side compare of two versions, each version's pinned design
 // system version with a warning when a newer one is released, in review or in the draft, the version history, and (owners and editors) a zip
 // download. A version is shown here as the picture its check kept, and runs only in the full view (WorkViewPage.tsx), one click away; Copy link
 // gives the lasting addresses (WorkCopyLink.tsx). An older version says that a newer one exists. Slice 3 added the status, owner and tags,
@@ -30,6 +31,14 @@ import styles from './CurrentWork.module.scss'
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 const label = (v: WorkVersion) => `Version ${v.number}`
+// A choice made in the versions list changes what is shown at the top of the page.
+const toTop = () => window.scrollTo({ top: 0 })
+const card = (id: string, title: string, body: ReactNode) => (
+  <section className={base.protoCard} aria-labelledby={id} data-testid={id}>
+    <h2 id={id} className={base.protoCardTitle}>{title}</h2>
+    {body}
+  </section>
+)
 
 function PinLine({ design, version }: { design: WorkDesign; version: WorkVersion }) {
   const notice = pinNotice(version.harmonicVersion, design.designSystem)
@@ -99,7 +108,6 @@ export function WorkDesignPage() {
         <>
           <header className={base.protoHead}>
             <div className={base.protoHeadText}>
-              <p className={base.protoEyebrow}>Current work</p>
               <h1 className={base.protoTitle}>{d.name}</h1>
               <p className={base.protoSummary} data-testid="work-note">{shown.note ?? `${label(shown)} has no note.`}</p>
             </div>
@@ -109,24 +117,9 @@ export function WorkDesignPage() {
                 <FinalTag version={shown} />
                 <span>Owner: {d.owner?.name ?? 'nobody'}</span>
                 {d.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}
-                <Tag type={shown.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{shown.harmonicVersion === null ? 'Not pinned' : `Design system version ${shown.harmonicVersion}`}</Tag>
-                <CheckTag version={shown} />
-                {shown.source && <Tag type="outline" size="sm" data-testid="work-source-tag">{`Source: ${shown.source.fileCount} ${shown.source.fileCount === 1 ? 'file' : 'files'}, in the download`}</Tag>}
-                <span>{label(shown)} of {d.versions.length}</span>
-                <span>Uploaded {when(shown.createdAt)}{shown.uploadedBy ? ` by ${shown.uploadedBy}` : ''}</span>
               </div>
               <div className={base.actions}>
-                {canEdit && <Button kind="ghost" size="md" data-testid="work-edit" onClick={() => setEditing(true)}>Change details</Button>}
-                {access === 'owner' && !comparing && <DeleteDesign design={d} />}
-                {canEdit && !comparing && <FinalButton key={shown.id} version={shown} onError={setFinalError} />}
-                {!comparing && <div className={styles.switcher}>{switcher('work-version', 'Version', shown, (v) => set({ v: String(v.number) }))}</div>}
-                {d.versions.length > 1 && (comparing
-                  ? <Button kind="tertiary" size="md" data-testid="work-compare-stop" onClick={() => set({ compare: null })}>Stop comparing</Button>
-                  : <Button kind="tertiary" size="md" data-testid="work-compare" onClick={startCompare}>Compare versions</Button>)}
-                {canEdit && !comparing && shown.final && <HandoffButton key={shown.id} version={shown} />}
-                {canEdit && !comparing && shown.final && <FigmaButton key={`figma-${shown.id}`} design={d} version={shown} />}
-                {canEdit && <Button kind="tertiary" size="md" renderIcon={Download} disabled={downloading} data-testid="work-download" onClick={() => download(shown)}>{downloading ? 'Preparing…' : 'Download'}</Button>}
-                {shown.slackThread && <Button kind="ghost" size="md" renderIcon={Launch} href={shown.slackThread} target="_blank" rel="noreferrer" data-testid="work-slack-thread">Comments in Slack</Button>}
+                {canEdit && <Button kind="tertiary" size="md" data-testid="work-edit" onClick={() => setEditing(true)}>Change details</Button>}
                 {!comparing && <WorkCopyLink designId={d.id} versionId={shown.id} number={shown.number} />}
                 <Button kind="primary" size="md" renderIcon={Launch} as={Link} to={shown.number === d.versions[0].number ? `/timbre/work/${d.id}/view` : `/timbre/work/versions/${shown.id}/view`} target="_blank" data-testid="work-open">
                   Open in a new tab<span className="cds--visually-hidden"> ({label(shown)})</span>
@@ -136,15 +129,49 @@ export function WorkDesignPage() {
           </header>
           {downloadError && <InlineNotification lowContrast kind="error" title="Not downloaded" subtitle={downloadError} onCloseButtonClick={() => setDownloadError(null)} />}
           <FinalError message={finalError} onClose={() => setFinalError(null)} />
-          {!comparing && <RequirementsLine version={shown} />}
-          {!comparing && <HandoffLine version={shown} />}
-          {!comparing && <FigmaLine version={shown} />}
           <ApprovalError message={approvalError} onClose={() => setApprovalError(null)} />
-          {!comparing && <WorkApprovals version={shown} canEdit={canEdit} focus={params.get('panel') === 'production' || params.get('panel') === 'gallery' ? (params.get('panel') as 'production' | 'gallery') : null} onError={setApprovalError} />}
           {!comparing && shown.number < d.versions[0].number && (
             <div className={styles.viewNotice} data-testid="work-superseded">
               <InlineNotification hideCloseButton lowContrast kind="warning" title="This is not the latest version" subtitle={`You are looking at version ${shown.number}; version ${d.versions[0].number} is newer.`} />
               <Button kind="tertiary" size="md" onClick={() => set({ v: null })}>Show the latest</Button>
+            </div>
+          )}
+          {!comparing && <PinLine design={d} version={shown} />}
+          {!comparing && <DataFlagsNotice version={shown} />}
+          {!comparing && (
+            <div className={base.protoCards}>
+              {card('work-card-version', 'This version', (
+                <>
+                  <p className={base.protoText}>Version {shown.number} of {d.versions.length}</p>
+                  <p className={base.protoEmpty}>Uploaded {when(shown.createdAt)}{shown.uploadedBy ? ` by ${shown.uploadedBy}` : ''}</p>
+                  <div className={styles.cardTags}>
+                    <Tag type={shown.harmonicVersion === null ? 'gray' : 'blue'} size="sm">{shown.harmonicVersion === null ? 'Not pinned' : `Design system version ${shown.harmonicVersion}`}</Tag>
+                    <CheckTag version={shown} />
+                  </div>
+                  {shown.source && <p className={base.protoEmpty} data-testid="work-source-tag">Source: {shown.source.fileCount} {shown.source.fileCount === 1 ? 'file' : 'files'}, in the download</p>}
+                </>
+              ))}
+              {card('work-card-signoff', 'Sign-off', (
+                <>
+                  <p className={base.protoText}>{shown.final ? 'Final' : 'Not final'}</p>
+                  {canEdit && <div><FinalButton key={shown.id} version={shown} onError={setFinalError} /></div>}
+                  {!shown.final && !shown.approvals.production && !shown.approvals.gallery && <p className={base.protoEmpty}>Mark a version final to send it for production or gallery approval.</p>}
+                  <WorkApprovals version={shown} canEdit={canEdit} focus={params.get('panel') === 'production' || params.get('panel') === 'gallery' ? (params.get('panel') as 'production' | 'gallery') : null} onError={setApprovalError} />
+                </>
+              ))}
+              {card('work-card-used', "Where it's used", (
+                <>
+                  {shown.requirements.length + shown.hiddenRequirements > 0 ? <RequirementsLine version={shown} /> : <p className={base.protoEmpty}>No requirement uses this version yet.</p>}
+                  <HandoffLine version={shown} />
+                  <FigmaLine version={shown} />
+                  <div className={base.actions}>
+                    {canEdit && shown.final && <HandoffButton key={shown.id} version={shown} />}
+                    {canEdit && shown.final && <FigmaButton key={`figma-${shown.id}`} design={d} version={shown} />}
+                    {canEdit && <Button kind="tertiary" size="sm" renderIcon={Download} disabled={downloading} data-testid="work-download" onClick={() => download(shown)}>{downloading ? 'Preparing…' : 'Download'}</Button>}
+                    {shown.slackThread && <Button kind="ghost" size="sm" renderIcon={Launch} href={shown.slackThread} target="_blank" rel="noreferrer" data-testid="work-slack-thread">Comments in Slack</Button>}
+                  </div>
+                </>
+              ))}
             </div>
           )}
           {comparing && other ? (
@@ -164,14 +191,20 @@ export function WorkDesignPage() {
             </div>
           ) : (
             <>
-              <PinLine design={d} version={shown} />
-              <DataFlagsNotice version={shown} />
               <WorkPicture versionId={shown.id} has={shown.picture} checkedAt={shown.check?.checkedAt} className={styles.picture} alt={`${d.name}, ${label(shown)}`} />
-              <VersionChecks version={shown} canEdit={canEdit} />
+              <VersionChecks key={shown.id} version={shown} canEdit={canEdit} />
             </>
           )}
           <section className={styles.history} aria-labelledby="work-history">
-            <h2 id="work-history" className={base.groupTitle}>Version history</h2>
+            <div className={styles.checksHead}>
+              <h2 id="work-history" className={base.groupTitle}>Versions</h2>
+              <div className={styles.historyTools}>
+                {!comparing && <div className={styles.switcher}>{switcher('work-version', 'Version', shown, (v) => set({ v: String(v.number) }))}</div>}
+                {d.versions.length > 1 && (comparing
+                  ? <Button kind="tertiary" size="md" data-testid="work-compare-stop" onClick={() => set({ compare: null })}>Stop comparing</Button>
+                  : <Button kind="tertiary" size="md" data-testid="work-compare" onClick={() => { startCompare(); toTop() }}>Compare versions</Button>)}
+              </div>
+            </div>
             <TableContainer>
               <Table size="md" aria-labelledby="work-history" data-testid="work-history-table">
                 <TableHead>
@@ -193,7 +226,7 @@ export function WorkDesignPage() {
                       <TableCell>{checkLine(v.check)}{v.dataFlags?.length ? '. May hold real data' : ''}</TableCell>
                       <TableCell>{v.note ?? ''}</TableCell>
                       <TableCell>
-                        {v.id !== shown.id && <Button kind="ghost" size="sm" onClick={() => set({ v: String(v.number), compare: null })}>View<span className="cds--visually-hidden"> {label(v)}</span></Button>}
+                        {v.id !== shown.id && <Button kind="ghost" size="sm" onClick={() => { set({ v: String(v.number), compare: null }); toTop() }}>View<span className="cds--visually-hidden"> {label(v)}</span></Button>}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -201,6 +234,7 @@ export function WorkDesignPage() {
               </Table>
             </TableContainer>
           </section>
+          {access === 'owner' && !comparing && <div><DeleteDesign design={d} /></div>}
         </>
       )}
       {d && editing && <WorkDetailsForm design={d} meId={me.data.userId} onClose={() => setEditing(false)} />}

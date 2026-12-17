@@ -24,7 +24,7 @@ export function FinalButton({ version, onError }: { version: WorkVersion; onErro
     }
   }
   return (
-    <Button kind={version.final ? 'ghost' : 'secondary'} size="md" disabled={change.isPending} onClick={() => void toggle()} data-testid="work-final">
+    <Button kind={version.final ? 'ghost' : 'secondary'} size="sm" disabled={change.isPending} onClick={() => void toggle()} data-testid="work-final">
       {change.isPending ? 'Saving…' : version.final ? 'Clear final' : 'Mark final'}<span className="cds--visually-hidden"> (Version {version.number})</span>
     </Button>
   )

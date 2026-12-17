@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { friendlyMessage, type WorkApproval, type WorkApprovalKind, type WorkVersion } from '../../api/client'
 import { useWorkApproval } from '../../api/hooks'
 import { T } from '../../../shared/terms.mjs'
+import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
 // Current work, slice 7 (David, 2026-12-16): production approval and gallery approval of a final version, asked for and answered here on the design's
@@ -69,11 +70,11 @@ export function WorkApprovals({ version, canEdit, focus, onError }: { version: W
         return (
           <section key={k.kind} ref={focus === k.kind ? focused : undefined} className={styles.approvalCard} aria-label={k.title} data-testid={`work-approval-${k.kind}`}>
             <div className={styles.approvalHead}>
-              <h2 className={styles.approvalTitle}>{k.title}</h2>
+              <h3 className={styles.approvalTitle}>{k.title}</h3>
               {a && <Standing a={a} />}
               {k.kind === 'gallery' && version.galleryEntry && <Link to={`/timbre/gallery/${version.galleryEntry}`} data-testid="work-gallery-entry">In the Prototype gallery</Link>}
             </div>
-            <p className={styles.muted}>{k.question}</p>
+            {!a && <p className={base.protoEmpty}>{k.question}</p>}
             {a && (
               <p className={styles.muted}>
                 {a.askedBy ?? 'Someone'} asked on {when(a.askedAt)}. {open ? `${T.Approvers}: ${names(a.approvers)}${a.backups.length ? `. ${T.Backups}: ${names(a.backups)}` : ''}.` : a.closedAt ? `Closed ${when(a.closedAt)}.` : ''}
@@ -85,11 +86,11 @@ export function WorkApprovals({ version, canEdit, focus, onError }: { version: W
               </ul>
             )}
             <div className={styles.approvalActions}>
-              {canAsk && <Button kind={a ? 'tertiary' : 'secondary'} size="md" disabled={act.isPending} data-testid={`work-ask-${k.kind}`} onClick={() => void run(k.kind, 'ask')}>{a && a.status !== 'open' ? `Ask again for ${k.title.toLowerCase()}` : k.ask}</Button>}
+              {canAsk && <Button kind={a ? 'tertiary' : 'secondary'} size="sm" disabled={act.isPending} data-testid={`work-ask-${k.kind}`} onClick={() => void run(k.kind, 'ask')}>{a && a.status !== 'open' ? `Ask again for ${k.title.toLowerCase()}` : k.ask}</Button>}
               {open && a.canAnswer && ANSWERS.map((x) => (
-                <Button key={x.outcome} kind={x.kind} size="md" data-testid={`work-answer-${k.kind}-${x.outcome}`} onClick={() => { setReason(''); setAnswering({ kind: k.kind, outcome: x.outcome }) }}>{x.label}</Button>
+                <Button key={x.outcome} kind={x.kind} size="sm" data-testid={`work-answer-${k.kind}-${x.outcome}`} onClick={() => { setReason(''); setAnswering({ kind: k.kind, outcome: x.outcome }) }}>{x.label}</Button>
               ))}
-              {open && a.canWithdraw && <Button kind="ghost" size="md" data-testid={`work-withdraw-${k.kind}`} onClick={() => setWithdrawing(k.kind)}>Withdraw</Button>}
+              {open && a.canWithdraw && <Button kind="ghost" size="sm" data-testid={`work-withdraw-${k.kind}`} onClick={() => setWithdrawing(k.kind)}>Withdraw</Button>}
             </div>
           </section>
         )
