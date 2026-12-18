@@ -2,7 +2,7 @@ import { createContext, useContext, useId, useState, type ReactNode } from 'reac
 import { Button, ContentSwitcher, InlineNotification, SkeletonPlaceholder, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@carbon/react'
 import { ChartTheme, DonutChart, GroupedBarChart, LineChart, ScaleTypes, SimpleBarChart } from '@carbon/charts-react'
 import { num, text } from '../protocol'
-import { CHART_TEXT, asOfText, capitalise, heading, longForm, partsOf, rowsOf, seriesOf, sortRows, sparkPoints, trendWords, valueAxis, type ChartRow, type Series } from '../charts'
+import { CHART_TEXT, asOfText, capitalise, heading, longForm, partsOf, rowsOf, seriesOf, sortRows, valueAxis, type ChartRow, type Series } from '../charts'
 import type { SlotProps } from './slots'
 import styles from './Preview.module.scss'
 
@@ -152,20 +152,4 @@ export function PartOfWhole(p: SlotProps) {
   }
   const data = parts.map((x) => ({ group: x.name, value: x.value }))
   return <ChartFrame {...p} label={category} labelName={capitalise(category)} rows={rows} series={tableSeries} plot={<DonutChart data={data} options={options} />} />
-}
-
-/** A small line of recent values: decoration (aria-hidden), what it shows is said beside it. Carbon has no sparkline component. */
-export function Sparkline({ values }: { values: number[] }) {
-  const points = sparkPoints(values)
-  if (!points) return null
-  return (
-    <svg className={styles.spark} viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-/** A table cell for a trend column: the small line, then the latest value and its direction in words. */
-export function TrendCell({ values }: { values: number[] }) {
-  return <span className={styles.trendCell}><Sparkline values={values} /><span>{trendWords(values)}</span></span>
 }

@@ -1,0 +1,5 @@
+// Doubled class: it has to win over the Carbon tag type underneath without !important.
+.warning.warning {
+  background-color: var(--at-tint-yellow);
+  color: var(--at-on-tint-yellow);
+}

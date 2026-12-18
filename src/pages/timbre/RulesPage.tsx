@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { StatusTag } from '../../components/StatusTag'
 import { Button, InlineNotification, Modal, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, Toggle } from '@carbon/react'
 import { useSearchParams } from 'react-router-dom'
 import { CodeRulesPanel } from './CodeRulesPanel'
@@ -11,7 +12,7 @@ import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
-const sevTag = (s: string) => <Tag type={s === 'error' ? 'red' : 'warm-gray'} size="sm">{s === 'error' ? 'Error' : 'Warning'}</Tag>
+const sevTag = (s: string) => <StatusTag kind={s === 'error' ? 'error' : 'warning'} size="sm">{s === 'error' ? 'Error' : 'Warning'}</StatusTag>
 const summary = (r: TimbreCustomRule, title: string) => `${title}${Object.values(r.params).length ? ': ' + Object.values(r.params).map((v) => (Array.isArray(v) ? v.join(', ') : String(v))).join('; ') : ''}`
 
 // The rules: the core pack (read only, the same for every team) and an owner's own, built from templates. A rule flags pages; it never stops a release. Exceptions set one rule aside for one prototype until a date.

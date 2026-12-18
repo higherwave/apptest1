@@ -1,0 +1,29 @@
+@use '../tokens' as tokens;
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+}
+
+.label {
+  @include tokens.role('eyebrow-sm');
+  margin: 0;
+  padding: 0 var(--at-space-sm);
+  color: var(--at-muted);
+}
+
+.count {
+  @include tokens.role('caption');
+  padding-inline-start: var(--at-space-sm);
+  color: var(--at-muted);
+}
+
+// The comma that makes a reader say "Interviews, 12" and not "Interviews 12"; nothing to see.
+.pause {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

@@ -103,15 +103,6 @@
   gap: var(--at-space-md);
 }
 
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--at-space-sm);
-  padding: var(--at-space-xxl) var(--at-space-lg);
-  text-align: center;
-}
-
 .live {
   @include tokens.role('body-md');
   color: var(--at-muted);
@@ -144,20 +135,6 @@
 // The Chart | Table switch: room for both words.
 .viewSwitch {
   inline-size: 12rem;
-}
-
-// A small line of recent values (a key figure's history, a trend column): text-coloured, sized to sit beside text.
-.spark {
-  display: block;
-  inline-size: 6rem;
-  block-size: 1.5rem;
-  color: var(--at-ink);
-}
-
-.trendCell {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--at-space-xs);
 }
 
 // The time range at the end of the title row.
@@ -256,15 +233,3 @@
   padding: 0 var(--at-space-sm);
 }
 
-.navGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--at-space-xxs);
-}
-
-.navLabel {
-  @include tokens.role('eyebrow-sm');
-  margin: 0;
-  padding: 0 var(--at-space-sm);
-  color: var(--at-muted);
-}

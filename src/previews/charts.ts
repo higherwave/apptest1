@@ -65,13 +65,6 @@ export function trendWords(values: number[]): string {
   return `${last}, ${d > 0 ? `up ${d}` : d < 0 ? `down ${-d}` : 'no change'}`
 }
 
-/** Points for a small line in a 100 x 24 box. */
-export function sparkPoints(values: number[]): string {
-  if (values.length < 2) return ''
-  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1
-  return values.map((v, i) => `${(i / (values.length - 1)) * 100},${22 - ((v - lo) / span) * 20}`).join(' ')
-}
-
 export type Part = { name: string; value: number; share: number; status?: 'good' | 'warning' | 'bad' }
 const MAX_PARTS = 5
 /** The parts of a whole, largest first; past five the smallest fold into "Other". Each carries its share in whole percent. */

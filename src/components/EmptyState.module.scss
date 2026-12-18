@@ -1,0 +1,21 @@
+@use '../tokens' as tokens;
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-xxl) var(--at-space-lg);
+  text-align: center;
+}
+
+.heading {
+  @include tokens.role('heading-section');
+  margin: 0;
+}
+
+.message {
+  @include tokens.role('body-md');
+  color: var(--at-muted);
+  margin: 0;
+}

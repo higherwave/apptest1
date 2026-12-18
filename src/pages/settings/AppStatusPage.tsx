@@ -1,4 +1,5 @@
 import { ProgressBar, Tag } from '@carbon/react'
+import { StatusTag } from '../../components/StatusTag'
 import { useAiStatus, useMe } from '../../api/hooks'
 import styles from './AppStatusPage.module.scss'
 
@@ -30,9 +31,9 @@ export function AiUsage() {
               <h2 className={styles.head}>
                 Spend this month{ai.data.month ? ` (${ai.data.month})` : ''}{' '}
                 {ai.data.spendLevel && ai.data.spendLevel !== 'ok' && (
-                  <Tag size="sm" type={ai.data.spendLevel === 'half' ? 'warm-gray' : 'red'}>
+                  <StatusTag size="sm" kind={ai.data.spendLevel === 'half' ? 'warning' : 'error'}>
                     {SPEND_LABEL[ai.data.spendLevel]}
-                  </Tag>
+                  </StatusTag>
                 )}
               </h2>
               <ProgressBar

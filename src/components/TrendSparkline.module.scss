@@ -1,0 +1,12 @@
+.spark {
+  display: block;
+  inline-size: 6rem;
+  block-size: 1.5rem;
+  color: var(--at-ink);
+}
+
+.cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--at-space-xs);
+}

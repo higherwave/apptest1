@@ -9,8 +9,12 @@ import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules
 import { RightPanel } from '../../components/RightPanel'
 import { SkeletonCard, SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { STATE_TEXT, flag, list, num, text } from '../protocol'
-import { historyOf } from '../charts'
-import { Sparkline, TrendCell } from './charts'
+import { historyOf, trendWords } from '../charts'
+import { StatusTag } from '../../components/StatusTag'
+import { TrendCell, TrendSparkline } from '../../components/TrendSparkline'
+import { EmptyState as EmptyStatePart } from '../../components/EmptyState'
+import { LiveStatus } from '../../components/LiveStatus'
+import { SideNavGroup } from '../../components/SideNavGroup'
 import styles from './Preview.module.scss'
 
 // The 18 starter slots drawn with Carbon as Signal Flow uses it, following vendor/design-rules/pack/mappings (the Carbon mappings). Each takes
@@ -29,7 +33,7 @@ type Column = { key: string; label: string; sortable: boolean; end: boolean; tre
 const columnsOf = (v: PropValue | undefined): Column[] => list(v).map((c) => ({ key: text(c.key), label: text(c.label), sortable: flag(c.sortable), end: c.align === 'end', trend: c.kind === 'trend' }))
 const cell = (row: Record<string, PropValue>, key: string) => text(row[key])
 // What a column shows in a row: its text, or for a trend column the small line with the latest value and its direction in words.
-const show = (row: Record<string, PropValue>, c: Column) => (c.trend ? <TrendCell values={historyOf(row[c.key])} /> : cell(row, c.key))
+const show = (row: Record<string, PropValue>, c: Column) => (c.trend ? <TrendCell values={historyOf(row[c.key])} words={trendWords(historyOf(row[c.key]))} /> : cell(row, c.key))
 
 function useSort(rows: Record<string, PropValue>[]) {
   const [sort, setSort] = useState<{ key: string; dir: 'ASC' | 'DESC' } | null>(null)
@@ -85,7 +89,7 @@ export function PageTitleRegion({ props }: SlotProps) {
 
 export function DetailPanel({ props, state, nested, render, inPage }: SlotProps) {
   const panel = (
-    <RightPanel open={state === 'open'} heading={text(props.title)} onClose={() => undefined}>
+    <RightPanel open={state === 'open'} heading={text(props.title)} closeLabel={typeof props.closeLabel === 'string' ? props.closeLabel : undefined} onClose={() => undefined}>
       <div className={styles.step} data-panel-start tabIndex={-1}>{nested?.map((c, i) => <Fragment key={i}>{render(c, 'default')}</Fragment>)}</div>
     </RightPanel>
   )
@@ -268,7 +272,8 @@ export function BulkActionTable({ props, state, render }: SlotProps) {
   )
 }
 
-const TONE = { neutral: 'gray', info: 'blue', success: 'green', warning: 'warm-gray', error: 'red' } as const
+const KIND = ['neutral', 'info', 'success', 'warning', 'error'] as const
+const kindOf = (v: PropValue | undefined) => KIND.find((k) => k === v) ?? 'neutral'
 
 export function StatusCardGrid({ props, state, render }: SlotProps) {
   if (state === 'loading') return render({ slot: 'loading-skeleton', props: { shape: 'cards', rows: 4 } }, 'loading')
@@ -281,7 +286,7 @@ export function StatusCardGrid({ props, state, render }: SlotProps) {
         <li key={text(c.id)}>
           <ClickableTile href="#" className={styles.tile} onClick={(e) => e.preventDefault()}>
             <h3 className={styles.cardTitle}>{text(c.title)}</h3>
-            {c.status && <Tag type={TONE[(text(c.statusKind, 'neutral') as keyof typeof TONE)] ?? 'gray'} size="sm">{text(c.status)}</Tag>}
+            {c.status && <StatusTag kind={kindOf(c.statusKind)} size="sm">{text(c.status)}</StatusTag>}
             {c.meta && <p className={styles.muted}>{text(c.meta)}</p>}
             {c.description && <p className={styles.body}>{text(c.description)}</p>}
           </ClickableTile>
@@ -306,7 +311,7 @@ export function StepCard({ props }: SlotProps) {
                 {props.source && <p className={styles.muted}>{text(props.source)}</p>}
               </div>
             </div>
-            {props.status && <Tag type={TONE[(text(props.statusKind, 'neutral') as keyof typeof TONE)] ?? 'gray'} size="md">{text(props.status)}</Tag>}
+            {props.status && <StatusTag kind={kindOf(props.statusKind)} size="md">{text(props.status)}</StatusTag>}
           </div>
           {ask && actions.length > 0 && (
             <div className={styles.stepActions}>
@@ -329,14 +334,7 @@ export function SideNavSlot({ props }: SlotProps) {
         </SideNavItems>
       </SideNav>
       {list(props.groups).map((g) => (
-        <div key={text(g.label)} className={styles.navGroup}>
-          <p className={styles.navLabel}>{text(g.label)}</p>
-          <SideNav aria-label={text(g.label)} expanded isFixedNav isChildOfHeader={false}>
-            <SideNavItems>
-              {list(g.items).map((i) => <SideNavLink key={text(i.id)} href="#" isActive={flag(i.current)} onClick={(e) => e.preventDefault()}>{text(i.label)}</SideNavLink>)}
-            </SideNavItems>
-          </SideNav>
-        </div>
+        <SideNavGroup key={text(g.label)} label={text(g.label)} items={list(g.items).map((i) => ({ id: text(i.id), label: text(i.label), href: '#', current: flag(i.current), ...(i.count !== undefined ? { count: num(i.count) } : {}) }))} onNavigate={() => undefined} />
       ))}
     </nav>
   )
@@ -352,7 +350,7 @@ export function KeyFigures({ props, state }: SlotProps) {
           <Tile className={styles.tile}>
             <p className={styles.label}>{text(f.label)}</p>
             {state === 'loading' ? <SkeletonText heading /> : <p className={styles.figure}>{text(f.value)}</p>}
-            {state !== 'loading' && <Sparkline values={historyOf(f.history)} />}
+            {state !== 'loading' && <TrendSparkline values={historyOf(f.history)} />}
             {state !== 'loading' && f.change && <p className={styles.muted}>{f.trend ? `${TREND[text(f.trend) as keyof typeof TREND]}: ` : ''}{text(f.change)}</p>}
           </Tile>
         </Column>
@@ -471,7 +469,7 @@ export function PeopleAndRoles({ props, state, render }: SlotProps) {
           {props.invite && <Button kind="primary">{text(props.invite)}</Button>}
         </TableToolbarContent>
       </TableToolbar>
-      <p className={styles.sr} aria-live="polite">{said}</p>
+      <LiveStatus message={said} />
       {tableState(state, columns, render, 4) ?? (
         <Table aria-label="People and their roles">
           <TableHead><TableRow>{columns.map((c) => <TableHeader key={c.key}>{c.label}</TableHeader>)}</TableRow></TableHead>
@@ -495,13 +493,7 @@ export function PeopleAndRoles({ props, state, render }: SlotProps) {
 }
 
 export function EmptyState({ props }: SlotProps) {
-  return (
-    <div className={styles.empty}>
-      <h2 className={styles.heading}>{text(props.title)}</h2>
-      <p className={styles.muted}>{text(props.message)}</p>
-      {props.action && <Button kind="primary">{text(props.action)}</Button>}
-    </div>
-  )
+  return <EmptyStatePart title={text(props.title)} message={props.message ? text(props.message) : undefined} action={props.action ? text(props.action) : undefined} />
 }
 
 export function LoadingSkeleton({ props }: SlotProps) {

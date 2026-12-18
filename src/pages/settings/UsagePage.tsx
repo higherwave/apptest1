@@ -1,4 +1,5 @@
 import { InlineNotification, Loading, ProgressBar, Tag } from '@carbon/react'
+import { StatusTag } from '../../components/StatusTag'
 import { friendlyMessage } from '../../api/client'
 import { useMe, useUsage, useWorkStorage } from '../../api/hooks'
 import { formatBytes, LEVEL_LABEL, share } from './usageText'
@@ -18,9 +19,9 @@ export function SystemUsage() {
           <h2 className={styles.head}>
             {row.label}{' '}
             {row.level !== 'ok' && (
-              <Tag size="sm" type={row.level === 'half' ? 'warm-gray' : 'red'}>
+              <StatusTag size="sm" kind={row.level === 'half' ? 'warning' : 'error'}>
                 {LEVEL_LABEL[row.level]}
-              </Tag>
+              </StatusTag>
             )}
           </h2>
           {row.used === null ? (

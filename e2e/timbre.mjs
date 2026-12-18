@@ -235,10 +235,10 @@ try {
   tf = await slotFrame('carbon', 'tbody input[type="checkbox"]')
   await tf.evaluate(() => document.querySelector('tbody input[type="checkbox"]').click())
   ok('choosing a row in the bulk-action table shows the batch actions with the count', await tf.evaluate(() => /1 item selected/i.test(document.querySelector('main').innerText) && document.querySelector('main').innerText.includes('Approve')))
-  await click(page, 'timbre-slot-status-card-grid')
-  // Wait for this slot's own gaps: the table before it has a gap list too.
-  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-slot-status-card-grid"]')?.getAttribute('aria-current') === 'true' && document.querySelector('[data-testid="timbre-gaps"]')?.innerText.includes('amber'), { timeout: 8000 }).catch(() => {})
-  ok('a slot that does not fit the system fully says what it cannot do yet, in the catalog and beside the preview', await page.$eval('[data-testid="timbre-gaps"]', (e) => e.innerText.includes('amber')) && await page.$eval('[data-testid="timbre-slot-status-card-grid"]', (b) => b.innerText.includes('1 gap')))
+  await click(page, 'timbre-slot-step-card')
+  // A slot that still has gaps (step-card's card-variants note is open; use another such slot if it closes). Wait for this slot's own gaps.
+  await page.waitForFunction(() => document.querySelector('[data-testid="timbre-slot-step-card"]')?.getAttribute('aria-current') === 'true' && document.querySelector('[data-testid="timbre-gaps"]')?.innerText.includes('Cards'), { timeout: 8000 }).catch(() => {})
+  ok('a slot that does not fit the system fully says what it cannot do yet, in the catalog and beside the preview', await page.$eval('[data-testid="timbre-gaps"]', (e) => e.innerText.includes('Cards')) && await page.$eval('[data-testid="timbre-slot-step-card"]', (b) => b.innerText.includes('1 gap')))
   // The first release's gate: the review-a-list page pattern, as the rules package ships it, renders in both systems with only its data filled in.
   const frameErrors = []
   const onFrameError = (m) => { if (m.type() === 'error') frameErrors.push(m.text()) }
