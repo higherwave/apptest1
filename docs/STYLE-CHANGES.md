@@ -214,3 +214,7 @@ To undo: restore the previous `--at-panel-aurora` (two radial glows over a 115de
 ## 2026-12-18: Rules is one list with one flag per rule
 - **What:** The Rules page no longer has Prototype checks and Code checks tabs. It has category tabs (All rules, Accessibility, Colors and type, Spacing and layout, Components, Charts, Your rules). Each rule shows a Block (red) or Warn (amber) tag, Harmonic's own flag, where it is checked, why and how to fix. Owners get "Make this rule block" or "Back to Harmonic's default". Custom rules say Block or Warn instead of Error or Warning.
 - **Why:** One set of flags for pages and code, no Off, no approval to tighten.
+
+## 2026-12-18: Personas and Journeys moved to Resonance
+- **What:** Personas and Journeys are items of Resonance (`/measure/personas`, `/measure/journeys`), after Results and Case studies. Platform Insights keeps Platform Themes only, so its row of sections is gone. The old addresses (`/insights/personas`, `/insights/journey`, `/insights/customers`, `/insights/onboarding`) redirect, keeping a chosen workflow. The Platform Insights tour now visits them in Resonance.
+- **Why:** Platform Insights is the starting view (themes, reminders, jump links), observability and project management. Resonance is about understanding customers, their journey and what worked.

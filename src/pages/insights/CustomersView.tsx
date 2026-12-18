@@ -7,7 +7,7 @@ import { CategoryBadge } from '../themes/CategoryBadge'
 import { groupByArea } from './areaGroups'
 import { GroupBy, type Grouping } from './GroupBy'
 import groupStyles from './GroupBy.module.scss'
-import { InsightsHeader } from './InsightsHeader'
+import { PageHero } from '../../shell/PageHero'
 import { STATUS } from './labels'
 import styles from './CustomersView.module.scss'
 
@@ -90,7 +90,7 @@ export function CustomersView({ state, customers, errorText, onOpenTheme, onOpen
   }
   return (
     <div className={styles.page}>
-      <InsightsHeader title="Platform Insights" description="Who our customers are, in the words of the people we have talked to" />
+      <PageHero title="Personas" description="Who our customers are, in the words of the people we have talked to." glow="left" variant="wave" />
       {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
       {state === 'loading' && <Loading small withOverlay={false} description="Loading personas" />}
       {state === 'empty' && <p className={styles.muted}>No personas yet. Analyze a project’s transcripts and the people in it appear here, grouped by their role.</p>}

@@ -66,9 +66,9 @@ try {
   // (once a visitor's lookup failed with "The demo data is not loaded yet.").
   const errorShown = async () => { const t = await text(); return t.includes('Something went wrong') || t.includes('not loaded yet') || (await page.evaluate(() => !!document.querySelector('[data-testid="problem-banner"]'))) }
   let clean = true
-  for (const key of ['themes', 'personas', 'journey']) {
-    await page.goto(`${BASE}/insights/${key}`, { waitUntil: 'networkidle0' })
-    await waitText('Platform Insights')
+  for (const [path, title] of [['/insights/themes', 'Platform Insights'], ['/measure/personas', 'Personas'], ['/measure/journeys', 'Journeys']]) {
+    await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' })
+    await waitText(title)
     clean = clean && !(await errorShown())
   }
   await page.goto(`${BASE}/measure/case-studies`, { waitUntil: 'networkidle0' })

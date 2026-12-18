@@ -63,6 +63,11 @@ import { NewTestPlanPage } from './pages/testplan/NewTestPlanPage'
 // Routes follow the prototype's handoff. Each placeholder is replaced by a real screen in its slice.
 // The project step that used to be the Journey Map is the Storyboard; old addresses and bookmarks lead there.
 // Case studies moved from Platform Insights to Resonance (2026-12-12): old links keep their project and grouping.
+// Personas and Journeys moved to Resonance (2026-12-18); the old address keeps its query (a chosen workflow).
+function OldJourney() {
+  const { search } = useLocation()
+  return <Navigate to={`/measure/journeys${search}`} replace />
+}
 function OldCaseStudies() {
   const { search } = useLocation()
   return <Navigate to={`/measure/case-studies${search}`} replace />
@@ -140,10 +145,12 @@ export function App() {
         <Route path="projects/:projectId/:section" element={<Placeholder />} />
         <Route path="members" element={<Navigate to="/settings/access?tab=people" replace />} />
         <Route path="insights/themes" element={<InsightThemesPage />} />
-        <Route path="insights/personas" element={<CustomersPage />} />
-        <Route path="insights/customers" element={<Navigate to="/insights/personas" replace />} />
+        <Route path="measure/personas" element={<CustomersPage />} />
+        <Route path="measure/journeys" element={<PlatformJourneyPage />} />
+        <Route path="insights/personas" element={<Navigate to="/measure/personas" replace />} />
+        <Route path="insights/customers" element={<Navigate to="/measure/personas" replace />} />
         <Route path="insights/case-studies" element={<OldCaseStudies />} />
-        <Route path="insights/journey" element={<PlatformJourneyPage />} />
+        <Route path="insights/journey" element={<OldJourney />} />
         <Route path="insights/areas" element={<Navigate to="/settings/categories" replace />} />
         <Route path="notifications" element={<NotificationsPage standalone />} />
         <Route path="setup" element={<SetupPage />} />
@@ -165,7 +172,7 @@ export function App() {
           <Route path="data" element={<DataPage />} />
           <Route path="audit" element={<AuditLogPage />} />
         </Route>
-        <Route path="insights/onboarding" element={<Navigate to="/insights/journey" replace />} />
+        <Route path="insights/onboarding" element={<Navigate to="/measure/journeys" replace />} />
         <Route path="insights/:section" element={<Placeholder />} />
         <Route path="*" element={<Placeholder title="Page not found" />} />
       </Route>

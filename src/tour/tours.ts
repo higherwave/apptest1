@@ -60,13 +60,13 @@ export const TOURS: Tour[] = [
       {
         title: 'Who is behind the themes',
         body: 'Personas group what the themes say by kind of customer, so a leader can see who feels each pain, not just how many.',
-        route: '/insights/personas',
+        route: '/measure/personas',
         target: '[data-testid^="customer-"]',
       },
       {
         title: 'The journey the customer is on',
         body: 'Journeys lay the whole customer-success lifecycle out as a service blueprint: what the customer does, what the team does behind the scenes, and where research found friction. Every project is placed on it, so gaps and overlaps show up quickly.',
-        route: '/insights/journey',
+        route: '/measure/journeys',
         target: '[data-testid="workflow-map"], [data-tour="journey-map"]',
       },
       {

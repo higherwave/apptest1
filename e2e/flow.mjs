@@ -1237,7 +1237,7 @@ try {
     ok('an open theme has no Tidy this theme tools', await page.evaluate((id) => !document.querySelector(`[data-testid="tools-${id}"]`), first))
     await pickFrom('theme-order', 'Reach')
   }
-  await page.evaluate(() => [...document.querySelectorAll('[data-label]')].find((a) => a.dataset.label === 'Personas').click())
+  await page.goto(`${BASE}/measure/personas`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid^="customer-"]', { timeout: 8000 })
   const customers = await (await fetch(`${API}/api/v1/insights/customers`)).json()
   ok('Personas lists each group once, the largest first, every group folded', await page.evaluate((groups) => { const rows = [...document.querySelectorAll('[data-testid^="customer-"]')]; return rows.length === groups.length && rows.every((r, i) => r.innerText.includes(groups[i].name) && r.innerText.includes(`${groups[i].participantCount} participant`)) && rows.every((r) => r.dataset.open === 'false') }, customers.groups))
@@ -1371,8 +1371,8 @@ try {
     ok('Undo brings the theme back to the list', true)
   }
   await page.goto(`${BASE}/insights/customers`, { waitUntil: 'networkidle0' })
-  ok('the old Customers address leads to Personas', await page.evaluate(() => location.pathname === '/insights/personas'))
-  await page.evaluate(() => [...document.querySelectorAll('[data-label]')].find((a) => a.dataset.label === 'Personas').click())
+  ok('the old Customers address leads to Personas', await page.evaluate(() => location.pathname === '/measure/personas'))
+  await page.goto(`${BASE}/measure/personas`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid^="customer-"]')
   await page.goto(`${BASE}/insights/case-studies`, { waitUntil: 'networkidle0' })
   ok('the old Case studies address leads to Resonance, where Case studies is an item of its own', await page.evaluate(() => location.pathname === '/measure/case-studies' && document.querySelector('[data-testid="app-brand"]').innerText.trim() === 'Resonance' && document.querySelector('nav[data-nav] a[aria-current="page"]')?.dataset.label === 'Case studies'))
@@ -1410,14 +1410,14 @@ try {
   await page.waitForFunction((id) => location.pathname === '/insights/themes' && location.search === `?theme=${id}`, { timeout: 8000 }, chip.id)
   await page.waitForFunction((id) => document.querySelector(`[data-testid="platform-theme-${id}"]`)?.dataset.open === 'true', { timeout: 8000 }, chip.id)
   ok('a case study’s theme chip opens that theme’s row', true)
-  await page.evaluate(() => [...document.querySelectorAll('[data-label]')].find((a) => a.dataset.label === 'Journeys').click())
+  await page.goto(`${BASE}/measure/journeys`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid^="journey-stage-"]', { timeout: 8000 })
   const journey = await (await fetch(`${API}/api/v1/insights/journey`)).json()
   ok('the platform journey uses the same map format: a dark stage row, then Themes, Pain points, Sentiment and Opportunity rows', await page.evaluate((j) => { const heads = [...document.querySelectorAll('[data-testid^="journey-stage-"]')]; const labels = [...document.querySelectorAll('[class*="rowLabel"]')].map((e) => e.textContent.trim()); const themes = [...document.querySelectorAll('article[data-category]')].map((a) => a.innerText); return heads.length === j.stages.length && heads.every((h, i) => h.innerText.toLowerCase().includes(j.stages[i].name.toLowerCase()) && h.innerText.toLowerCase().includes(`stage ${i + 1}`)) && labels.join() === 'Themes,Pain points,Sentiment,Opportunity' && j.stages.every((st) => st.themes.every((t) => themes.some((x) => x.includes(t.title)))) && !!document.querySelector('[role="img"][aria-label^="Sentiment by stage"]') && heads.length === document.querySelector('[data-columns]').getAttribute('data-columns') * 1 }, journey))
   ok('a theme card on the journey opens that theme', await (async () => { await page.evaluate(() => document.querySelector('article[data-category] button').click()); await throughDrawer('theme', 'Theme summary'); await page.waitForFunction(() => location.pathname === '/insights/themes' && location.search.startsWith('?theme='), { timeout: 8000 }); await page.goBack({ waitUntil: 'networkidle0' }); await page.waitForSelector('[data-testid^="journey-stage-"]'); return true })())
   ok('the old Onboarding page is gone from the tabs', await page.evaluate(() => ![...document.querySelectorAll('[data-label]')].some((a) => a.dataset.label === 'Onboarding')))
   await page.goto(`${BASE}/insights/onboarding`, { waitUntil: 'networkidle0' })
-  ok('and its old address leads to the journey', await page.evaluate(() => location.pathname === '/insights/journey'))
+  ok('and its old address leads to the journey', await page.evaluate(() => location.pathname === '/measure/journeys'))
   ok('the platform journey’s sentiment chart is drawn: tall, with round points placed over it', await page.evaluate(() => { const chart = document.querySelector('[role="img"][aria-label^="Sentiment by stage"]'); const pt = chart?.querySelector('[class*="point"]'); return !!chart && chart.getBoundingClientRect().height > 150 && getComputedStyle(chart).position === 'relative' && !!pt && getComputedStyle(pt).position === 'absolute' && getComputedStyle(pt).borderRadius !== '0px' }))
 
   const clickPage = async (t) => {
@@ -1434,11 +1434,11 @@ try {
     await page.evaluate((l) => [...document.querySelectorAll('[role=option]')].find((o) => o.innerText.trim().startsWith(l)).click(), label)
     await new Promise((r) => setTimeout(r, 700))
   }
-  await page.goto(`${BASE}/insights/journey`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/measure/journeys`, { waitUntil: 'networkidle0' })
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.innerText.includes('Add the Anchor CX example')), { timeout: 8000 })
   ok('with no workflow yet, an editor is offered the Anchor CX example', true)
-  ok('the Platform Insights tab is called Journeys', await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Platform Insights sections"] [data-label]')].map((b) => b.dataset.label).join('|') === 'Platform Themes|Personas|Journeys'))
-  ok('New Journey is the primary (blue) button above the content at its right edge, as Save is on the Test Plan', await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'New Journey'); if (!b) return false; const r = b.getBoundingClientRect(); const bg = getComputedStyle(b).backgroundColor.match(/\d+/g).map(Number); const tabs = document.querySelector('nav[aria-label="Platform Insights sections"]').getBoundingClientRect(); const first = [...document.querySelectorAll('p')].find((p) => /A journey is the blueprint/.test(p.innerText)); return bg.slice(0, 3).join(',') === '37,99,235' && Math.abs(r.right - tabs.right) < 40 && r.top > tabs.bottom && !!first && r.bottom <= first.getBoundingClientRect().top }))
+  ok('Personas and Journeys are items of Resonance, and Platform Insights has no sections row of its own', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].map((a) => a.dataset.label).join('|') === 'Results|Case studies|Personas|Journeys' && !document.querySelector('nav[aria-label="Platform Insights sections"]')))
+  ok('New Journey is the primary (blue) button above the content at its right edge, as Save is on the Test Plan', await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'New Journey'); if (!b) return false; const r = b.getBoundingClientRect(); const bg = getComputedStyle(b).backgroundColor.match(/\d+/g).map(Number); const tabs = document.querySelector('h1').getBoundingClientRect(); const first = [...document.querySelectorAll('p')].find((p) => /A journey is the blueprint/.test(p.innerText)); return bg.slice(0, 3).join(',') === '37,99,235' && r.right > window.innerWidth / 2 && r.top > tabs.bottom && !!first && r.bottom <= first.getBoundingClientRect().top }))
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.includes('Add the Anchor CX example')).click())
   await page.waitForSelector('[data-testid="workflow-map"]', { timeout: 8000 })
   ok('adding it opens the Anchor CX workflow as a blueprint: its five journey stages, what good looks like, backstage with owners, marked as from the blueprint', await page.evaluate(() => { const t = document.body.innerText; const heads = [...document.querySelectorAll('[data-testid^="journey-stage-"]')].map((h) => h.innerText.split('\n').pop().trim()); return heads.join('|') === 'Prepare for a customer|Judge account health|Spot risk early|Hand off to the right team|Renew and report' && /Customer success lifecycle/.test(t) && /what good looks like/i.test(t) && /Owner: /.test(t) && /Customer 360 timeline/.test(t) && /from the blueprint/i.test(t) }))
@@ -1454,7 +1454,7 @@ try {
   ] }
   ok('a workflow of the clinic’s stages can be made through the API', (await fetch(`${API}/api/v1/workflows`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify(clinicFlow) })).status === 201)
   const flows = (await (await fetch(`${API}/api/v1/workflows`)).json()).data
-  await page.goto(`${BASE}/insights/journey`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/measure/journeys`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('#workflow-picker', { timeout: 8000 })
   await page.click('#workflow-picker')
   await page.waitForSelector('[role=option]', { visible: true })
@@ -1469,7 +1469,7 @@ try {
   ok('putting a project on a workflow maps its five stages to the workflow’s by name', onFlow.workflow?.name === 'Patient access and scheduling' && onFlow.stages.length === 5 && onFlow.stages.every((x) => x.workflowStage && (x.workflowStage.backstage ?? []).length > 0))
 
   // The platform journey for that workflow lays the project's research over the blueprint, and a persona can be traced.
-  await page.goto(`${BASE}/insights/journey`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/measure/journeys`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="workflow-map"]', { timeout: 8000 })
   ok('the workflow opens by default now that a project is on it, with that project’s themes and personas in the stages', await page.evaluate(() => /Research from 1 project on this journey/.test(document.body.innerText) && document.querySelectorAll('article[data-category]').length > 0 && !!document.querySelector('[data-testid="persona-row"]')))
   const traceChip = await page.evaluate(() => document.querySelector('[data-testid^="trace-"]')?.dataset.testid ?? null)
@@ -1481,17 +1481,17 @@ try {
 
   ok('the Personas row sits just under Stage goal, then Themes, Pain points, Opportunity, Sentiment and Backstage', await page.evaluate(() => { const map = document.querySelector('[data-testid="workflow-map"]'); const labels = [...map.children].slice(1).map((r) => r.children[0].innerText.trim().split('\n')[0].toUpperCase()); return labels.join('|') === 'STAGE GOAL|PERSONAS|THEMES|PAIN POINTS|OPPORTUNITY|SENTIMENT|BACKSTAGE' }))
   const titles = []
-  for (const path of ['/insights/themes', '/insights/personas', '/insights/journey']) {
+  for (const path of ['/insights/themes', '/measure/personas', '/measure/journeys']) {
     await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' })
     await page.waitForSelector('h1')
     titles.push(await page.evaluate(() => document.querySelector('h1').innerText.trim()))
   }
-  ok('every Platform Insights tab keeps the same title, Platform Insights (only the description changes)', titles.every((t) => t === 'Platform Insights'), titles.join(' | '))
-  await page.goto(`${BASE}/insights/journey`, { waitUntil: 'networkidle0' })
+  ok('Platform Insights keeps its title, and Personas and Journeys each have their own in Resonance', titles.join('|') === 'Platform Insights|Personas|Journeys', titles.join(' | '))
+  await page.goto(`${BASE}/measure/journeys`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="workflow-map"]', { timeout: 8000 })
 
   // Editing the blueprint in place, and the audit log keeping the record.
-  ok('Edit Journey sits just to the right of the picker, and New Journey is on the same row at the right edge, both text only', await page.evaluate(() => { const btn = (t) => [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === t); const e = btn('Edit Journey'); const n = btn('New Journey'); const pick = document.querySelector('#workflow-picker'); if (!e || !n || !pick) return false; const er = e.getBoundingClientRect(); const nr = n.getBoundingClientRect(); const p = pick.getBoundingClientRect(); const tabs = document.querySelector('nav[aria-label="Platform Insights sections"]').getBoundingClientRect(); const bottom = (r) => Math.round(r.bottom); return er.left > p.right && er.left - p.right < 80 && Math.abs(bottom(er) - bottom(p)) < 6 && Math.abs(bottom(nr) - bottom(p)) < 6 && nr.left > er.right && Math.abs(nr.right - tabs.right) < 40 && !e.querySelector('svg') && !n.querySelector('svg') }))
+  ok('Edit Journey sits just to the right of the picker, and New Journey is on the same row at the right edge, both text only', await page.evaluate(() => { const btn = (t) => [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === t); const e = btn('Edit Journey'); const n = btn('New Journey'); const pick = document.querySelector('#workflow-picker'); if (!e || !n || !pick) return false; const er = e.getBoundingClientRect(); const nr = n.getBoundingClientRect(); const p = pick.getBoundingClientRect(); const tabs = document.querySelector('h1').getBoundingClientRect(); const bottom = (r) => Math.round(r.bottom); return er.left > p.right && er.left - p.right < 80 && Math.abs(bottom(er) - bottom(p)) < 6 && Math.abs(bottom(nr) - bottom(p)) < 6 && nr.left > er.right && nr.right > window.innerWidth / 2 && !e.querySelector('svg') && !n.querySelector('svg') }))
   await clickText('Edit Journey')
   await page.waitForSelector('[data-testid="blueprint-editor"]', { timeout: 8000 })
   ok('Edit Journey opens a box for every stage’s name, what good looks like, signal and handoff, and its backstage entries', await page.evaluate(() => document.querySelectorAll('[data-testid="blueprint-editor"] textarea[id$="-good"], [data-testid="blueprint-editor"] textarea[id$="-signal"], [data-testid="blueprint-editor"] textarea[id$="-handoff"]').length === 15 && document.querySelectorAll('[data-testid="backstage-entry"]').length >= 5))
@@ -1525,7 +1525,7 @@ try {
   await clickPage('Cancel')
   await page.waitForFunction(() => !document.querySelector('[data-testid="blueprint-editor"]'), { timeout: 8000 })
   const throwaway = await (await fetch(`${API}/api/v1/workflows`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Throwaway workflow', stages: [{ name: 'Only stage', backstage: [] }] }) })).json()
-  await page.goto(`${BASE}/insights/journey?workflow=${throwaway.id}`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/measure/journeys?workflow=${throwaway.id}`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="workflow-map"]', { timeout: 8000 })
   await clickText('Edit Journey')
   await page.waitForSelector('[data-testid="blueprint-editor"]', { timeout: 8000 })

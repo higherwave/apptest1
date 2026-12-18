@@ -2,7 +2,7 @@ import { Button, Dropdown, InlineNotification, Loading } from '@carbon/react'
 import type { ReactNode } from 'react'
 import type { PlatformJourney, Workflow } from '../../api/client'
 import { CATEGORY_LABEL } from '../themes/themeEdits'
-import { InsightsHeader } from './InsightsHeader'
+import { PageHero } from '../../shell/PageHero'
 import { STATUS } from './labels'
 import { SentimentRow } from './SentimentRow'
 import { journeyPersonas, WorkflowJourneyMap } from './WorkflowJourneyMap'
@@ -52,7 +52,7 @@ export function PlatformJourneyView(p: PlatformJourneyViewProps) {
   const personas = journey && onWorkflow ? journeyPersonas(journey) : []
   return (
     <div className={cx(map.page, styles.page)}>
-      <InsightsHeader title="Platform Insights" description="The customer’s journey, stage by stage, with goals and themes" />
+      <PageHero title="Journeys" description="The customer’s journey, stage by stage, with goals and themes." glow="left" variant="wave" />
       {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
 
       {!p.editor && (p.workflows.length > 0 || p.canEdit) && (
