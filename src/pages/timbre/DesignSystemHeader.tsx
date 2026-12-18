@@ -27,7 +27,7 @@ export function PatternsHeader() {
       title="Patterns and prototypes"
       description="The page-level patterns your products are built from, and the prototypes that put them to use. Open one to see what it shows and how it is used."
       variant="wave"
-      graphic="harmonic"
+     
       tabsLabel="Patterns and prototypes sections"
       tabs={PATTERN_TABS.filter((t) => t.key !== 'work' || work).map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
       onTab={(to) => navigate(to)}
@@ -52,7 +52,7 @@ export function LogsHeader() {
       title="Logs and monitors"
       description="Your live pages checked against the released design system, and the record of what has been released and done."
       variant="wave"
-      graphic="harmonic"
+     
       tabsLabel="Logs and monitors sections"
       tabs={LOG_TABS.filter((t) => t.key !== 'log' || log).map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
       onTab={(to) => navigate(to)}
@@ -68,7 +68,7 @@ export function DesignSystemHeader() {
       title="Design system"
       description="The core design system, made your own. Change what is safe to change, see it live, and ask for a version to be released when it is ready. A release never changes a page that is already in use."
       variant="wave"
-      graphic="harmonic"
+     
       tabsLabel="Design system sections"
       tabs={DESIGN_SYSTEM_TABS.map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
       onTab={(to) => navigate(to)}

@@ -227,7 +227,7 @@ export function CaseStudiesView({ state, cases, briefs, errorText, onCopy, onOpe
   const all = [...briefs.map((b) => `p-${b.projectId}`), ...cases.map((c) => `c-${c.id}`)]
   return (
     <div className={styles.page}>
-      <PageHero title="Case studies" description="What the team changed because of what it learned, for each project where something it shipped worked." glow="left" variant="wave" graphic="resonance" />
+      <PageHero title="Case studies" description="What the team changed because of what it learned, for each project where something it shipped worked." glow="left" variant="wave" />
       {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
       {state === 'loading' && <Loading small withOverlay={false} description="Loading case studies" />}
       {state === 'empty' && <p className={styles.small}>No case studies yet. A project appears here once something it shipped has worked: the latest reading of one of its launch’s measures says Worked, and none needs attention.</p>}

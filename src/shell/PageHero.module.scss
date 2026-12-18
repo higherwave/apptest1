@@ -109,43 +109,18 @@
 
 .art {
   position: absolute;
-  inset-block: 0;
-  inset-inline: 38% 0;
+  inset: 0;
   pointer-events: none;
-  mask-image: linear-gradient(to right, transparent 0%, var(--at-ribbon-mask) 40%);
-
-  @media (max-width: 56.25rem) { inset-inline-start: 55%; }
 }
 
-.wave {
+// The strength of each ring is set where it is drawn (RingsGraphic.tsx).
+.rings {
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  opacity: 0.22; // quiet on purpose, so the title and tabs come first (2026-12-12; it was 0.35, and 0.75 before 2026-12-11). The one setting for every title picture and the project bar
 }
 
 .stopMint { stop-color: var(--at-signature-mint); }
 .stopSky { stop-color: var(--at-ribbon-sky); }
-.stopBlue { stop-color: var(--at-link); }
+.stopBlue { stop-color: var(--at-glow-blue); }
 .stopViolet { stop-color: var(--at-glow-violet); }
-.stopLilac { stop-color: var(--at-ribbon-lilac); }
-// Resonance's mark runs green to pink.
-.stopGreen { stop-color: var(--at-success-border); }
-.stopTeal { stop-color: var(--at-ribbon-teal); }
-.stopPink { stop-color: color-mix(in srgb, var(--at-signature-coral) 35%, var(--at-glow-violet)); }
-
-// Harmonic's picture sits 6.25rem (100px) further right than the wave, the same size, its right end running off the edge (the region hides overflow) (2026-12-10).
-.art[data-graphic='harmonic'] {
-  inset-inline: calc(38% + 6.25rem) -6.25rem;
-
-  @media (max-width: 56.25rem) { inset-inline-start: calc(55% + 6.25rem); }
-}
-
-// The Pulse picture: six strands, each its own colour. (Its strands are thinner than the bars, so it is drawn a little stronger; it was 0.45.)
-.art[data-graphic='pulse'] .wave { opacity: 0.3; }
-.strandMint { stroke: var(--at-signature-mint); }
-.strandTeal { stroke: var(--at-ribbon-teal); }
-.strandSky { stroke: var(--at-ribbon-sky); }
-.strandBlue { stroke: var(--at-link); }
-.strandViolet { stroke: var(--at-glow-violet); }
-.strandLilac { stroke: var(--at-ribbon-lilac); }
