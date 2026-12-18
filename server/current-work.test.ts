@@ -39,12 +39,15 @@ async function setup(env: Record<string, string> = { CURRENT_WORK_PREVIEW_URL: `
   const store = new MemoryStore()
   const as = (who?: string) => createApp({ env: { DEV_TOKEN: 's3cret', ...env, ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => db, currentWorkStore: store, timbreCheck: timbreCheck ?? null, ...(slack ? { slack } : {}) })
   const owner = as()
-  const call = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) =>
-    app.request(`/api/v1${path}`, {
+  // Asking for an approval needs a check with no gaps (2026-12-18); the tests that are not about that give each version a clean one when it is asked for.
+  const call = async (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) => {
+    if (method === 'POST' && /\/approvals\/(production|gallery)$/.test(path)) await db.query(`update core.work_versions set check_score = 100, check_errors = 0, check_warnings = 0, check_findings = '[]'::jsonb, checked_at = now() where checked_at is null`)
+    return app.request(`/api/v1${path}`, {
       method,
       headers: body instanceof FormData || body === undefined ? auth : { ...auth, 'content-type': 'application/json' },
       body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
     })
+  }
   const preview = createPreviewApp({ previewHost: PREVIEW, appOrigin: 'https://app.example.test', store, platformDb: () => db })
   const open = (url: string, init: RequestInit = {}) => preview.request(url, { ...init, headers: { host: new URL(url).host, ...(init.headers ?? {}) } })
   return { db, store, owner, alex: as('alex'), sam: as('sam'), call, open }
@@ -1169,4 +1172,56 @@ test('a check keeps a picture of the version: served to the workspace, shown on 
   const ws = (await db.query('select workspace_id from core.work_versions where id = $1', [id])).rows[0].workspace_id
   await purgeWorkFiles(store, ws, [id])
   assert.equal(store.size, 0, 'the picture goes with the files')
+})
+
+// ---- Slice D (2026-12-18): a Block refuses at upload, and nothing with a gap is promoted ----
+
+const NO_ALT = '<!doctype html><html lang="en"><head><title>x</title></head><body><main><h1>Hi</h1><img src="a.png"></main></body></html>'
+const NO_LANG = '<!doctype html><html><head><title>x</title></head><body><main><h1>Hi</h1><img src="a.png" alt=""></main></body></html>'
+
+test('slice D: an upload with a picture that has no alt, or a page with no language, is refused with the fix, nothing is stored, and only counts are kept', async () => {
+  const { db, owner, alex, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const refused = await call(alex, 'POST', '/current-work/designs', folder({ 'index.html': NO_ALT }, 'No alt'))
+  assert.equal(refused.status, 422)
+  const err = (await refused.json()).error
+  assert.equal(err.code, 'blocked')
+  assert.match(err.message, /Images have a text alternative/)
+  assert.match(err.message, /To fix:/)
+  assert.equal((await db.query(`select count(*)::int as n from core.work_designs where name = 'No alt'`)).rows[0].n, 0, 'nothing stored')
+  assert.equal((await call(alex, 'POST', '/current-work/designs', folder({ 'index.html': NO_LANG }, 'No lang'))).status, 422)
+  const logged = (await db.query(`select after from core.audit_log where entity = 'core.work_publish_refusals' order by created_at`)).rows
+  assert.deepEqual(logged.map((r: any) => r.after), [{ rules: { 'image-alt': 1 } }, { rules: { 'page-language': 1 } }], 'counts by rule only')
+  assert.equal((await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Fine'))).status, 201)
+})
+
+test('slice D: a Block gap stops a production request, any gap stops a gallery request, and a design with no check yet is asked to be checked', async () => {
+  const { db, owner, alex, sam, call } = await setup()
+  await call(owner, 'PUT', '/timbre/preview', { enabled: true })
+  const design = (await (await call(alex, 'POST', '/current-work/designs', folder(PAGE, 'Gappy'))).json()).design
+  const v = design.versions[0]
+  await call(alex, 'POST', `/current-work/versions/${v.id}/final`)
+  const [alexId, samId] = [await idOf(db, 'alex'), await idOf(db, 'sam')]
+  await call(owner, 'PUT', '/approval-workflows/work_production/stages/product/reviewers', { teamId: null, approvers: [samId], backups: [] })
+  await call(owner, 'PUT', '/approval-workflows/work_gallery/stages/design_leadership/reviewers', { teamId: null, approvers: [samId], backups: [] })
+  void alexId
+  const ask = (kind: string) => alex.request(`/api/v1/current-work/versions/${v.id}/approvals/${kind}`, { method: 'POST', headers: { authorization: 'Bearer s3cret' } })
+  const unchecked = await ask('production')
+  assert.equal(unchecked.status, 422)
+  assert.equal((await unchecked.json()).error.code, 'not_checked')
+  const set = (findings: unknown[]) => db.query(`update core.work_versions set check_score = 70, check_errors = 0, check_warnings = 1, check_findings = $2::jsonb, checked_at = now() where id = $1`, [v.id, JSON.stringify(findings)])
+  await set([{ rule: 'inline-style', severity: 'warning', count: 3, examples: ['p'] }])
+  const gallery = await ask('gallery')
+  assert.equal(gallery.status, 422)
+  const gerr = (await gallery.json()).error
+  assert.equal(gerr.code, 'has_gaps')
+  assert.match(gerr.message, /no gaps/)
+  assert.equal((await ask('production')).status, 201, 'a Warn may go to production')
+  await call(alex, 'POST', `/current-work/versions/${v.id}/approvals/production/withdraw`)
+  await set([{ rule: 'image-alt', severity: 'error', count: 1, examples: ['img'] }])
+  const production = await ask('production')
+  assert.equal(production.status, 422)
+  assert.match((await production.json()).error.message, /A Block stops a design going to production/)
+  await set([])
+  assert.equal((await ask('gallery')).status, 201, 'no gaps, so it may go')
 })

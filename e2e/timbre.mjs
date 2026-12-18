@@ -888,6 +888,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.type('[data-testid="gaps-search"]', 'zzz-nothing')
   await page.waitForSelector('[data-testid="gaps-no-match"]', { timeout: 5000 })
   ok('a search that matches nothing says so', true)
+  await page.goto(`${BASE}/timbre/checks`, { waitUntil: 'networkidle0' })
   await click(page, 'repo-revoke-acme/storefront')
   await page.waitForSelector('.cds--modal.is-visible.cds--modal--danger', { timeout: 5000 })
   await page.evaluate(() => document.querySelector('.cds--modal.is-visible .cds--modal-footer .cds--btn--danger').click())

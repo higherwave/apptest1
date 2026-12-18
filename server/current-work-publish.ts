@@ -13,7 +13,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { CORE_RULES, evaluate, type Finding } from './timbre-rules.js'
-import { palette, ruleShape, type CheckService } from './timbre.js'
+import { palette, ruleShape, teamFlags, type CheckService } from './timbre.js'
 import { createLink, CurrentWorkNotFound, CurrentWorkRefused } from './current-work.js'
 
 export const PUBLISH_PREFIX = 'hcw_'
@@ -99,7 +99,7 @@ export async function checkVersion(db: Db, ctx: RequestContext, versionId: strin
   } catch (err) {
     console.error('version picture not kept', err instanceof Error ? err.name : 'error')
   }
-  const evaluated = evaluate(snapshot, pal.colors, pal.fontFamily, { custom: custom.map(ruleShape), product: null })
+  const evaluated = evaluate(snapshot, pal.colors, pal.fontFamily, { custom: custom.map(ruleShape), product: null, flags: await teamFlags(db, ctx.workspaceId) })
   // Each finding names its rule in words, so the publish command can print it without the rule list.
   const result = { ...evaluated, findings: evaluated.findings.map((f) => ({ ...f, title: f.title ?? CORE_RULES.find((r) => r.id === f.rule)?.title })) }
   const at = await db.transaction(async (tx) => {

@@ -25,6 +25,7 @@ import {
 import type { Outcome, WorkflowInput } from './approval-rules.js'
 import { CurrentWorkNotFound, CurrentWorkRefused } from './current-work.js'
 import { T } from '../shared/terms.mjs'
+import { refusalText, versionGaps } from './design-gate.js'
 
 export const WORK_KINDS = ['production', 'gallery'] as const
 export type WorkApprovalKind = (typeof WORK_KINDS)[number]
@@ -131,6 +132,14 @@ const kindOf = (subjectType: string): WorkApprovalKind => (subjectType === WORK_
 export async function askApproval(db: Db, ctx: RequestContext, versionId: string, kind: WorkApprovalKind): Promise<{ designId: string; requestId: string }> {
   const v = await versionOf(db, ctx, versionId)
   if (!v.final_at) throw new CurrentWorkRefused(`Mark version ${v.number} final first: only a final version can be sent for ${LABEL[kind].toLowerCase()}.`, 'not_final')
+  // Nothing with a gap is promoted (2026-12-18): a Block stops both kinds; a Warn may go to production but never into the gallery, which holds only what Harmonic recommends.
+  const gate = await versionGaps(db, ctx, versionId)
+  if (!gate.checked) throw new CurrentWorkRefused(`Version ${v.number} has not been checked yet. Run its check first, so its gaps are known before it is sent for ${LABEL[kind].toLowerCase()}.`, 'not_checked')
+  const stopping = gate.gaps.filter((g) => kind === 'gallery' || g.flag === 'block')
+  if (stopping.length) {
+    const what = kind === 'gallery' ? 'The gallery holds only designs with no gaps' : 'A Block stops a design going to production'
+    throw new CurrentWorkRefused(`${what}. Version ${v.number} still has:\n${refusalText(stopping)}\nFix these, publish a new version and check it, then ask again.`, 'has_gaps', undefined, 422, { gaps: stopping })
+  }
   if (!(await covered(db, ctx, kind))) {
     throw new CurrentWorkRefused(`Nobody approves ${STAGE[kind].name} yet. An owner chooses ${T.a('approver')} in Settings, under User Access.`, 'reviewers_missing')
   }

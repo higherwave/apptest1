@@ -98,6 +98,7 @@ import { storeFor, type FileStore } from './current-work-store.js'
 import { answerApproval as answerWorkApproval, askApproval as askWorkApproval, isWorkKind, versionPlace as workVersionPlace, withdrawApproval as withdrawWorkApproval } from './current-work-approvals.js'
 import { assertRoom, deleteDesign as deleteWorkDesign, purgeWorkFiles, storageState, trashedVersionIds, isLogAction, workLog } from './current-work-manage.js'
 import { registerPublishTool } from './mcp-publish.js'
+import { assertUploadAllowed, precheckFiles } from './design-gate.js'
 import { allowedRedirects, authorize as mcpAuthorize, authorizationServerMetadata, createClient as createMcpClient, describeAuthorization, exchange as mcpExchange, holderOf as mcpHolderOf, listClients as listMcpClients, McpRefused, protectedResourceMetadata, resourcePath, revokeClient as revokeMcpClient, touchToken as touchMcpToken } from './mcp-hosted.js'
 import { figmaTokens, recordFigmaSend } from './current-work-figma.js'
 import { handoffBundle, recordHandoff, setProductionRequired, workSettings } from './current-work-handoff.js'
@@ -1981,6 +1982,7 @@ export function createApp(options: AppOptions = {}) {
     const name = String(form.get('name') ?? '').trim()
     if (!name || name.length > 160) throw new ApiError(422, 'validation_failed', 'Give the design a name of up to 160 characters.', 'name')
     const upload = await workErrors(() => readUpload(form))
+    await workErrors(() => assertUploadAllowed(getDb(), c.get('ctx'), upload))
     await workErrors(() => assertRoom(getDb(), c.get('ctx').workspaceId, uploadBytes(upload), storageMb))
     const made = await workErrors(() => createDesign(getDb(), store, c.get('ctx'), name, upload))
     return c.json({ design: await workDesign(c, made.id), skipped: upload.skipped }, 201)
@@ -2021,6 +2023,7 @@ export function createApp(options: AppOptions = {}) {
     const store = await workOnly(c, 'edit')
     const id = workId(c)
     const upload = await workErrors(async () => readUpload(await workForm(c)))
+    await workErrors(() => assertUploadAllowed(getDb(), c.get('ctx'), upload))
     await workErrors(() => assertRoom(getDb(), c.get('ctx').workspaceId, uploadBytes(upload), storageMb))
     const design = await workErrors(() => addVersion(getDb(), store, c.get('ctx'), id, upload))
     await postWorkVersion(await workSlack(c), c.get('ctx').workspaceId, design.versions[0].id)
@@ -3416,6 +3419,8 @@ export function createApp(options: AppOptions = {}) {
     store: workStore!,
     refusal: access === 'view' ? 'Not published: you can view Harmonic but not change it. Ask a workspace owner for edit access.'
       : !allowed ? 'Not published: this connection can only read the design system. Disconnect Harmonic in Claude, connect it again and choose Allow, then publish.' : null,
+    gate: (upload) => assertUploadAllowed(getDb(), ctx, upload),
+    precheck: (files) => precheckFiles(getDb(), ctx, files),
     prepare: async (upload) => {
       await countAgainst(c, ctx, 'current-work-upload', 20)
       await assertRoom(getDb(), ctx.workspaceId, uploadBytes(upload), storageMb)

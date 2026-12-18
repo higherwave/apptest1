@@ -180,8 +180,8 @@ test('the discovery documents name the server, the authorization server and PKCE
 })
 
 // The tool's answer as Claude reads it.
-async function publishCall(t: Awaited<ReturnType<typeof setup>>, access: string, args: Record<string, unknown>) {
-  const res = await rpc(t.owner, access, 'tools/call', { name: 'publish_design', arguments: args }, 9)
+async function publishCall(t: Awaited<ReturnType<typeof setup>>, access: string, args: Record<string, unknown>, tool = 'publish_design') {
+  const res = await rpc(t.owner, access, 'tools/call', { name: tool, arguments: args }, 9)
   assert.equal(res.status, 200)
   const body = await res.text()
   const json = JSON.parse(body.startsWith('{') ? body : body.split('\n').find((l: string) => l.startsWith('data:'))!.slice(5))
@@ -228,4 +228,23 @@ test('publish_design: refused for a viewer, and for a connection allowed before 
   assert.equal(next.scope, 'design-system:read')
   assert.match((await publishCall(t, next.access_token, { name: 'A', files: PAGE })).text, /connect it again/)
   assert.equal((await (await t.call(t.owner, 'GET', '/current-work/designs')).json()).designs.length, 0)
+})
+
+test('check_design and publish_design: a Block in the files is refused with the fix, Claude can fix it and retry, nothing is stored', async () => {
+  const t = await setup()
+  const client = await (await t.call(t.owner, 'POST', '/mcp/clients', {})).json()
+  const access = (await connect(t, t.alex, client)).tokens.access_token
+  const bad = [{ path: 'index.html', content: '<!doctype html><html><body><main><h1>Hi</h1><img src="a.png"></main></body></html>' }]
+  const good = [{ path: 'index.html', content: '<!doctype html><html lang="en"><body><main><h1>Hi</h1><img src="a.png" alt="A product photo"></main></body></html>' }]
+  const checked = await publishCall(t, access, { files: bad }, 'check_design')
+  assert.match(checked.text, /Would be refused/)
+  assert.match(checked.text, /Images have a text alternative/)
+  assert.match(checked.text, /The page says what language it is in/)
+  assert.match(checked.text, /Nothing was stored/)
+  const refused = await publishCall(t, access, { name: 'Hero', files: bad })
+  assert.ok(refused.isError)
+  assert.match(refused.text, /^Not published: .*To fix:/s)
+  assert.equal((await (await t.call(t.owner, 'GET', '/current-work/designs')).json()).designs.length, 0)
+  assert.match((await publishCall(t, access, { files: good }, 'check_design')).text, /Nothing in the files would stop a publish/)
+  assert.match((await publishCall(t, access, { name: 'Hero', files: good })).text, /^Published "Hero"/)
 })

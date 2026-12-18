@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { RequestContext } from './context.js'
 import type { Db } from './db.js'
+import { refusalText, type GateFinding } from './design-gate.js'
 import { addVersion, createDesign, designName, getDesign, listDesigns, readUpload, CurrentWorkRefused, type DesignDetail, type Upload } from './current-work.js'
 
 const inputSchema = z.object({
@@ -28,6 +29,10 @@ export type PublishDeps = {
   /** Counts the upload, makes room, stores and announces it; throws what the API would refuse with. */
   prepare: (upload: Upload) => Promise<void>
   store: Parameters<typeof createDesign>[1]
+  /** Refuses (and counts) an upload with a Block the files show; the same gate every way in uses. */
+  gate: (upload: Upload) => Promise<void>
+  /** The rules the files alone can show, with today's flags; stores and counts nothing. */
+  precheck: (files: PublishInput['files']) => Promise<GateFinding[]>
   published: (design: DesignDetail, added: boolean) => Promise<{ address: string; share: string; check: string | null }>
 }
 
@@ -45,6 +50,8 @@ async function publish(d: PublishDeps, input: PublishInput) {
   if (input.note) form.append('note', input.note)
   for (const f of input.files) form.append(`file:${f.path}`, new Blob([f.encoding === 'base64' ? Buffer.from(f.content, 'base64') : f.content]), f.path.split('/').pop())
   const upload = await readUpload(form)
+  // A Block the files show stops here, before the person is asked anything about names.
+  await d.gate(upload)
 
   const same = (await listDesigns(d.db, d.ctx, { q: name, status: 'all' })).designs.filter((x) => designName(x.name).toLowerCase() === name.toLowerCase())
   // Only designs made before a name had to be its own can share one.
@@ -79,10 +86,19 @@ async function publish(d: PublishDeps, input: PublishInput) {
 
 export function registerPublishTool(server: McpServer, deps: PublishDeps): void {
   server.registerTool(
+    'check_design',
+    {
+      title: 'Check a design before publishing',
+      description: 'Checks the files you are about to publish against Harmonic\'s Block and Warn rules, without storing anything. Call it before publish_design. If it lists Blocks, change the files as each fix says and call it again until it passes; only then publish.',
+      inputSchema: checkSchema,
+    },
+    async (input: z.infer<typeof checkSchema>) => (deps.refusal ? say(deps.refusal.replace('Not published:', 'Not checked:'), true) : check(deps, input)),
+  )
+  server.registerTool(
     'publish_design',
     {
       title: 'Publish a design to Harmonic',
-      description: 'Publishes a prototype to Harmonic\'s Current work as the signed-in person: a new design, or a new version of the design with that name. Send plain HTML, CSS and JavaScript with index.html at the top. Everything must be inside the files: nothing is loaded from other sites (no CDN links). Use sample content only, never customer or confidential data. If the answer says it was not published yet, ask the person the question it gives, in the conversation, and set add_version only after they say yes.',
+      description: 'Publishes a prototype to Harmonic\'s Current work as the signed-in person: a new design, or a new version of the design with that name. Send plain HTML, CSS and JavaScript with index.html at the top. Everything must be inside the files: nothing is loaded from other sites (no CDN links). Use sample content only, never customer or confidential data. Call check_design first and fix every Block it lists. If the answer says it was not published yet, ask the person the question it gives, in the conversation, and set add_version only after they say yes.',
       inputSchema,
     },
     async (input: PublishInput) => {
@@ -96,4 +112,21 @@ export function registerPublishTool(server: McpServer, deps: PublishDeps): void 
       }
     },
   )
+}
+
+const checkSchema = z.object({ files: inputSchema.shape.files })
+
+/** What check_design says: blocks that would refuse a publish, warnings that would not, and what only the browser check can find. */
+async function check(d: PublishDeps, input: z.infer<typeof checkSchema>) {
+  const found = await d.precheck(input.files)
+  const blocks = found.filter((f) => f.flag === 'block')
+  const warns = found.filter((f) => f.flag === 'warn')
+  const outsideRefs = outside(input.files)
+  const lines = [
+    blocks.length ? `Would be refused. Fix these Blocks, then check again:\n${refusalText(blocks)}` : 'Nothing in the files would stop a publish.',
+    warns.length ? `Warnings (allowed into production, never into the gallery):\n${refusalText(warns)}` : null,
+    outsideRefs.length ? `Warning: things loaded from another site will be missing: ${outsideRefs.slice(0, 5).join(', ')}.` : null,
+    'Nothing was stored. Colors, sizes and names are checked in a browser after publishing, so publishing can still report more.',
+  ]
+  return say(lines.filter(Boolean).join('\n'))
 }
