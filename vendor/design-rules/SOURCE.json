@@ -1,11 +1,11 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "4196bccf5868a9df9460638e27efcfab52f32889",
+  "commit": "e7172f490ee0d1a23b2adb98f400f2fe67955593",
   "pack": {
     "name": "Harmonic (Signal Flow)",
-    "version": "dev-4196bcc",
-    "id": "8c77d01889ccd3c8fd9362aeefdb073faf33dddef02f3dc3151881df4066f2e2"
+    "version": "dev-e7172f4",
+    "id": "a8818a50ab3a9f4beba8247ec3398daa4b8766e4c5c439969c5772c3b480409d"
   },
   "files": {
     "pack/components.json": {
@@ -81,7 +81,7 @@
       "sha256": "3eb9b675ffe72f7227aba8548947973e054c55b06bd8a31061cd9347e9062be0"
     },
     "pack/pack.json": {
-      "sha256": "e0168f9a6292eb1128c1dd74cad1c1ff9fbcdd0b57eadf476b7b7a7de3579ec3"
+      "sha256": "71aca665b11affdb9b103323decf2b451589c4d2ced74405c303924d1ca40a68"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -93,7 +93,7 @@
       "sha256": "0bcf47da70d37d2756dcf4f12db92cb0e379a05235ed88f11c99dfb9b8cec80c"
     },
     "pack/profile.json": {
-      "sha256": "b65fac85f90345d0ce2baed2a19ee6cd842b8c24c819972326116c144e81d0cc"
+      "sha256": "5122cd7e1f93e66a56dfdca36e5d1e0d70a563603ded34478c3bfa21d9c2f966"
     },
     "pack/tokens.json": {
       "sha256": "90530726af964357d296f67c268049dff0102ef9c36f1d386f37be73ee5953ff"
@@ -189,10 +189,10 @@
       "sha256": "6b0c6043215000a8e4039ee5070ec5b8ab5a731c1adf86b1ecdf006a632b74f9"
     },
     "packages/rules/index.d.ts": {
-      "sha256": "13482acde09a12d3f04656830770a2ca05c4e7d810b0647e4ab3e41b630e412d"
+      "sha256": "21b325ab4a6c79f9e102bc278a12bd1cf1b473ac5e7b386125f0e025ec8d81ab"
     },
     "packages/rules/index.js": {
-      "sha256": "1c427c145e9a83881783ae757de3aaa23e1182905899c62ef892c8e422c9c1d3"
+      "sha256": "a4e05d489f53e0c5179ba520d41439387d039d0c5c73c2eaf362fbef330f35fe"
     },
     "packages/rules/inventory.d.ts": {
       "sha256": "762ba08090724471be1c3e0cc5b4fd9f49ea80db3a627681fa6e50476aa8eed4"
@@ -210,10 +210,16 @@
       "sha256": "63346ce9eaf1eaacb8e51200bbcd750eb892fbd03254e82e400b59455aa5100e"
     },
     "packages/rules/rendered.d.ts": {
-      "sha256": "e41028255fb30a5ab83b1a853f08b217e3c4091bcced1bdfba36cb6e747194e7"
+      "sha256": "82660ae3bfefd23e54c006b47fdfedd0e4dd9322dab587cc0fbc44d1e96ada4e"
     },
     "packages/rules/rendered.js": {
-      "sha256": "40986bffc3e8c38dbe089f91d3ca3f33925dbeaa780abcf835bfef68db879263"
+      "sha256": "7c75693cf8920cfa2aed6ff6861e98839aa002b38ecd48b1127189adb15bb8f2"
+    },
+    "packages/rules/ruleSet.d.ts": {
+      "sha256": "242a718b845139da204cd9c2fbac2f896b29d2adff04fde1f9f6b72bc57c5972"
+    },
+    "packages/rules/ruleSet.js": {
+      "sha256": "996b9b9e0e9493dad20fa29abefdd2950a9648f8f6990a35cf4f0e524ae35bca"
     },
     "packages/rules/scss.d.ts": {
       "sha256": "5c6413d77f92d980de6ade33024514c97d3134b7beb69c518859d003a1672cc8"
@@ -228,10 +234,10 @@
       "sha256": "5e048f2f9bbda2623006a820df456c435c18a68b68a4ece7dc9e9bc359c1a8cf"
     },
     "packages/rules/source.d.ts": {
-      "sha256": "9d7b9afdac55ae81a1b2eb06b463c645a34c861abfd56087260be62dd0516675"
+      "sha256": "c3e51365638a949b8c48913b0bfe5b0307a3c7d4023def0823e2a6fd7e9f70c0"
     },
     "packages/rules/source.js": {
-      "sha256": "94bf8a00773a52798dd5361ddda316d9a3fada2fa7a38d2a6843e5988394a524"
+      "sha256": "e242743146449d7aaece97c09b8a0a2e973bbb6fa27b8acbf073679157328343"
     },
     "packages/rules/starterSlots.d.ts": {
       "sha256": "530b43a5d1f0a0d203d100bf36d1a6faf689486690d8f7620c93f31ce347f80b"
@@ -321,7 +327,7 @@
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "1afceb5878f3632007d9ddd87215d3b96d757720e21c70e83253f031c8dc7d2d"
+      "sha256": "196a499ca605ff6ff2ae22d07c9644f8149d6831a97b6b63db4037b97da0747f"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"
