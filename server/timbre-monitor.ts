@@ -8,7 +8,7 @@ import { CaptureError } from './capture.js'
 import { insertMany } from './sql.js'
 import { evaluate, RULE_PACK, type Finding } from './timbre-rules.js'
 import { createLink } from './current-work.js'
-import { assertRule, checkedException, monitorRules, palette, reevaluatePages, TimbreNotFound, TimbreRefused, type CheckService } from './timbre.js'
+import { monitorRules, palette, reevaluatePages, TimbreNotFound, TimbreRefused, type CheckService } from './timbre.js'
 
 export const MONITOR_WIDTHS = [1280, 1024] as const
 export const MAX_MONITORED = 200
@@ -39,8 +39,6 @@ const fingerprint = (custom: unknown[]) => createHash('sha1').update(JSON.string
 
 export type MonitorPageDetail = MonitorPage & {
   findings: Finding[]; truncated: boolean; dsVersion: number | null
-  /** Whether a rule can be set aside now: the newest check kept what it read, so the findings can be worked out again. */
-  canSetAside: boolean
   history: MonitorCheckTotals[]
 }
 
@@ -104,34 +102,7 @@ async function monitorHistory(db: Queryable, ctx: RequestContext, id: string): P
 export async function monitorPageDetail(db: Queryable, ctx: RequestContext, id: string): Promise<MonitorPageDetail> {
   const r = (await db.query(`${SELECT} where p.workspace_id = $1 and p.id = $2`, [ctx.workspaceId, id])).rows[0]
   if (!r) throw new TimbreNotFound()
-  return { ...shape(r), findings: r.findings as Finding[], truncated: r.truncated, dsVersion: r.ds_version ?? null, canSetAside: r.snapshot !== null, history: await monitorHistory(db, ctx, id) }
-}
-
-/** Sets one rule aside for one watched page until a date, with the reason. A second for the same rule replaces the first. */
-export async function setMonitorException(db: Db, ctx: RequestContext, id: string, input: { rule: string; reason: string; expiresOn: string }): Promise<MonitorPageDetail> {
-  const { reason, until } = checkedException(input)
-  await db.transaction(async (tx) => {
-    await assertRule(tx, ctx, input.rule)
-    await getMonitorPage(tx, ctx, id)
-    await tx.query(
-      `insert into core.timbre_monitor_exceptions (workspace_id, page_id, rule_ref, reason, expires_at, created_by) values ($1, $2, $3, $4, $5, $6)
-       on conflict (page_id, rule_ref) do update set reason = excluded.reason, expires_at = excluded.expires_at, created_by = excluded.created_by, created_at = now()`,
-      [ctx.workspaceId, id, input.rule, reason, until.toISOString(), ctx.userId],
-    )
-    await audit(tx, ctx, id, 'set_aside', { rule: input.rule, until: until.toISOString() })
-    await reevaluatePages(tx, ctx, id)
-  })
-  return monitorPageDetail(db, ctx, id)
-}
-
-/** Ends an exception now: the rule counts again. */
-export async function removeMonitorException(db: Db, ctx: RequestContext, id: string, rule: string): Promise<void> {
-  await db.transaction(async (tx) => {
-    const r = await tx.query('delete from core.timbre_monitor_exceptions where workspace_id = $1 and page_id = $2 and rule_ref = $3 returning id', [ctx.workspaceId, id, rule])
-    if (!r.rows[0]) throw new TimbreNotFound()
-    await audit(tx, ctx, id, 'counted_again', { rule })
-    await reevaluatePages(tx, ctx, id)
-  })
+  return { ...shape(r), findings: r.findings as Finding[], truncated: r.truncated, dsVersion: r.ds_version ?? null, history: await monitorHistory(db, ctx, id) }
 }
 
 export async function addMonitorPage(db: Db, ctx: RequestContext, input: { name: string; url: string; width: number }): Promise<MonitorPage> {
@@ -194,7 +165,7 @@ export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, 
       if (!(err instanceof CaptureError)) throw err
     }
   }
-  const counts = Object.fromEntries(result.findings.filter((f) => !f.excepted).map((f) => [f.rule, f.count]))
+  const counts = Object.fromEntries(result.findings.map((f) => [f.rule, f.count]))
   await db.transaction(async (tx) => {
     const updated = await tx.query(
       `update core.timbre_monitor_pages set score = $3, errors = $4, warnings = $5, findings = $6::jsonb, truncated = $7, rule_pack = $8, ds_version = $9, checked_at = now(), checked_by = $10,

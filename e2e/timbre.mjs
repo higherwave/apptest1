@@ -700,24 +700,12 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.waitForSelector('[data-testid="check-findings"]', { timeout: 8000 })
   const custom = (await (await api('GET', '/timbre/rules')).json()).custom[0]
   ok('the flawed page now shows the new rule flagged on it with no new check (2 controls under 44)', (await count(`custom:${custom.id}`)) === 2)
-  const errorsBefore = await page.$eval('[data-testid="check-score"]', (e) => e.innerText)
-  // Setting a core rule aside for this one page, with a reason and a date.
-  await click(page, 'set-aside-page-language')
-  await page.waitForSelector('#exception-reason', { timeout: 8000 })
-  await page.type('#exception-reason', 'A prototype that will never ship')
-  ok('the drawer closes for the form, so only one dialog is open', await page.evaluate(() => document.querySelectorAll('.cds--modal.is-visible').length === 1 && !document.querySelector('.cds--modal.is-visible [data-testid="proto-checks"]')))
-  await modalButton(page, 'Set aside')
-  await page.waitForSelector('.cds--modal.is-visible [data-testid="proto-checks"]', { timeout: 8000 })
-  await page.waitForSelector('[data-testid="excepted-reason-page-language"]', { timeout: 8000 })
-  ok('the drawer opens again on saving, and a rule set aside is still listed, with its reason, and no longer counts as an error', (await text(page)).includes('A prototype that will never ship') && errorsBefore.includes('4 errors') && (await page.$eval('[data-testid="check-score"]', (e) => e.innerText)).includes('3 errors'))
+  // A rule cannot be set aside any more (retired 2026-12-18): no button on a finding, no Exceptions list on the Rules page, and the old routes are gone.
+  ok('a finding has no Set aside button', !(await page.$('[data-testid^="set-aside-"]')))
   await page.goto(`${BASE}/timbre/rules`, { waitUntil: 'networkidle0' })
-  await page.waitForSelector('[data-testid^="exception-"]', { timeout: 8000 })
-  ok('the exception is listed on the Rules page with its prototype and end date', (await text(page)).includes('Flawed page') && (await text(page)).includes('Until'))
-  const tooLong = await api('POST', '/timbre/exceptions', { rule: 'image-alt', prototypeId: bad.id, reason: 'Too long', expiresOn: new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10) })
-  ok('an exception longer than a year is refused', tooLong.status === 422)
-  await page.$eval('[data-testid^="exception-end-"]', (b) => b.click())
-  await page.waitForSelector('[data-testid="exceptions-none"]', { timeout: 8000 })
-  ok('ending an exception removes it', true)
+  await page.waitForSelector(`[data-testid="rule-remove-${custom.id}"]`, { timeout: 8000 })
+  ok('the Rules page lists no exceptions', !(await page.$('[data-testid="timbre-exceptions"]')) && !(await text(page)).includes('Exceptions'))
+  ok('the exception routes are gone', (await api('POST', '/timbre/exceptions', { rule: 'image-alt', prototypeId: bad.id, reason: 'Too long', expiresOn: '2099-01-01' })).status === 404)
   await page.$eval(`[data-testid="rule-remove-${custom.id}"]`, (b) => b.click())
   await modalButton(page, 'Remove')
   await page.waitForSelector('[data-testid="rules-none"]', { timeout: 8000 })
@@ -749,7 +737,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('Run check gives a page the same result a prototype check gives it', watched.score === twinCheck.score && watched.errors === twinCheck.errors && watched.warnings === twinCheck.warnings, JSON.stringify([watched.score, twinCheck.score]))
   const missingRow = await page.$eval('[data-testid="monitor-row-Missing page"]', (e) => e.innerText)
   ok('a page that cannot be opened is marked not checked, with no score, and the others are still checked', missingRow.includes('Not checked') && rows.filter((r) => r.score !== null).length >= 2 && rows.find((r) => r.name === 'Missing page').score === null)
-  // Slice 2: the chosen page's findings show beside the table on a wide window, a rule can be set aside there, and on a tablet they open in the right panel.
+  // Slice 2: the chosen page's findings show beside the table on a wide window, and on a tablet they open in the right panel.
   await click(page, 'monitor-open-Monitor twin')
   // The first row already shows beside the table: wait for the chosen one's findings, not just any.
   await page.waitForFunction(() => { const d = document.querySelector('[data-testid="monitor-detail"]'); return d?.querySelector('h2')?.innerText.trim() === 'Monitor twin' && !!d.querySelector('[data-testid^="monitor-finding-"]') }, { timeout: 8000 })
@@ -757,13 +745,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('choosing a page shows its findings beside the table, grouped by rule, and keeps the choice in the address', beside)
   const rule = await page.$eval('[data-testid="monitor-detail"] [data-testid^="monitor-finding-"]', (e) => e.dataset.testid.replace('monitor-finding-', ''))
   await page.click(`[data-testid="monitor-finding-${rule}"] button[aria-expanded]`)
-  await click(page, `monitor-set-aside-${rule}`)
-  await page.waitForSelector('.cds--modal.is-visible #exception-reason', { timeout: 8000 })
-  await page.type('.cds--modal.is-visible #exception-reason', 'Known and accepted for this test')
-  await modalButton(page, 'Ignore')
-  await page.waitForFunction((r) => document.querySelector(`[data-testid="monitor-finding-${r}"]`)?.innerText.includes('Ignored until'), { timeout: 8000 }, rule)
-  const lifted = (await (await api('GET', '/timbre/monitor/pages')).json()).pages.find((r) => r.name === 'Monitor twin')
-  ok('a rule ignored for a watched page no longer counts against it', lifted.errors + lifted.warnings === watched.errors + watched.warnings - 1 && lifted.score > watched.score, JSON.stringify([watched.score, lifted.score]))
+  ok('a watched page\u2019s finding has no way to ignore a rule', !(await page.$(`[data-testid="monitor-set-aside-${rule}"]`)) && !(await page.$('[data-testid^="monitor-count-again-"]')))
   if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT })
   // Slice 3: a second check of the page shows its trend and lists every check, and the figures across all pages show above the table.
   await click(page, 'monitor-check-Monitor twin')

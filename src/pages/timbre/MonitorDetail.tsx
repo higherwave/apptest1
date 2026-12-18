@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { Button, InlineNotification, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
 import { Link } from 'react-router-dom'
 import { friendlyMessage, type MonitorPage, type MonitorPageDetail, type TimbreRule } from '../../api/client'
-import { useMonitorPage, useRemoveMonitorException, useSetMonitorException, useTimbreRules } from '../../api/hooks'
+import { useMonitorPage, useTimbreRules } from '../../api/hooks'
 import { CardAccordion } from '../../components/CardAccordion'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
-import { ExceptionDialog } from './ExceptionForm'
 import { scoreTag } from './scoreTag'
 import { TrendLine } from './TrendLine'
 import styles from './Timbre.module.scss'
@@ -51,28 +50,18 @@ function History({ history }: { history: Totals[] }) {
   )
 }
 const places = (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`
-const rank = (f: Finding) => (f.excepted ? 2 : f.severity === 'error' ? 0 : 1)
+const rank = (f: Finding) => (f.severity === 'error' ? 0 : 1)
 
-function Group({ finding, rule, canSetAside, onSetAside, onCountAgain }: { finding: Finding; rule: TimbreRule | undefined; canSetAside: boolean; onSetAside: (title: string) => void; onCountAgain: () => void }) {
+function Group({ finding, rule }: { finding: Finding; rule: TimbreRule | undefined }) {
   const title = finding.title ?? rule?.title ?? finding.rule
-  const kind = finding.excepted ? `Ignored until ${day(finding.excepted.until)}` : finding.severity === 'error' ? 'Error' : 'Warning'
+  const kind = finding.severity === 'error' ? 'Error' : 'Warning'
   const rest = finding.count - finding.examples.length
   return (
     <CardAccordion title={title} summary={`${kind} · ${places(finding.count)}`} testId={`monitor-finding-${finding.rule}`}>
       <div className={styles.monitorGroup}>
-        {finding.excepted && <p className={styles.itemText} data-testid={`monitor-reason-${finding.rule}`}>Why it is ignored: {finding.excepted.reason}. It does not count against the score.</p>}
         <ul className={styles.examples}>{finding.examples.map((e) => <li key={e}>{e}</li>)}</ul>
         {rest > 0 && <p className={styles.itemText}>And {rest} more.</p>}
         {rule && <p className={styles.itemText}>{rule.reason} <strong>To fix:</strong> {rule.fix}</p>}
-        {canSetAside && (
-          <div>
-            {finding.excepted ? (
-              <Button kind="ghost" size="sm" data-testid={`monitor-count-again-${finding.rule}`} onClick={onCountAgain}>Count it again</Button>
-            ) : (
-              <Button kind="ghost" size="sm" data-testid={`monitor-set-aside-${finding.rule}`} onClick={() => onSetAside(title)}>Ignore for this page</Button>
-            )}
-          </div>
-        )}
       </div>
     </CardAccordion>
   )
@@ -81,11 +70,7 @@ function Group({ finding, rule, canSetAside, onSetAside, onCountAgain }: { findi
 export function MonitorDetail({ page, access, busy, titled, onCheck, onRemove }: { /** Off where the surrounding panel already names the page. */ titled: boolean; page: MonitorPage; access: string; busy: boolean; onCheck: () => void; onRemove: () => void }) {
   const detail = useMonitorPage(page.id)
   const rules = useTimbreRules()
-  const setException = useSetMonitorException()
-  const countAgain = useRemoveMonitorException()
-  const [aside, setAside] = useState<{ rule: string; title: string } | null>(null)
   const canEdit = access === 'owner' || access === 'edit'
-  const isOwner = access === 'owner'
   const d = detail.data
   const findings = d ? [...d.findings].sort((a, b) => rank(a) - rank(b) || b.count - a.count) : []
   return (
@@ -127,33 +112,12 @@ export function MonitorDetail({ page, access, busy, titled, onCheck, onRemove }:
       )}
       {detail.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(detail.error)} />}
       {!d && !detail.isError && <SkeletonRegion label="Loading what was found"><SkeletonCard lines={4} /></SkeletonRegion>}
-      {countAgain.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(countAgain.error)} />}
       {d && d.score !== null && !findings.length && <p className={styles.statusText} data-testid="monitor-clean">No rule found anything on this page. That is evidence, not a promise: Harmonic checks what a browser can measure.</p>}
       {d?.truncated && <p className={styles.itemText}>This page is very large, so only the first part of it was read.</p>}
-      {d && !d.canSetAside && d.score !== null && isOwner && <p className={styles.itemText}>Check this page again to ignore a rule for it.</p>}
       {d && findings.map((f) => (
-        <Group
-          key={f.rule}
-          finding={f}
-          rule={rules.data?.rules.find((r) => r.id === f.rule)}
-          canSetAside={isOwner && d.canSetAside}
-          onSetAside={(title) => setAside({ rule: f.rule, title })}
-          onCountAgain={() => countAgain.mutate({ id: page.id, rule: f.rule })}
-        />
+        <Group key={f.rule} finding={f} rule={rules.data?.rules.find((r) => r.id === f.rule)} />
       ))}
       {d && !!d.history.length && <History history={d.history} />}
-      {aside && (
-        <ExceptionDialog
-          heading="Ignore this rule for this page"
-          confirm="Ignore"
-          ruleTitle={aside.title}
-          against={page.name}
-          pending={setException.isPending}
-          error={setException.error}
-          onSave={(reason, expiresOn) => setException.mutateAsync({ id: page.id, rule: aside.rule, reason, expiresOn })}
-          onClose={() => { setException.reset(); setAside(null) }}
-        />
-      )}
     </div>
   )
 }

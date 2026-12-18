@@ -72,7 +72,7 @@ test('pages are watched, checked and removed; totals are kept for every check', 
   assert.equal((await call(alex, 'POST', `/timbre/monitor/pages/${page.id}/check`)).status, 404)
 })
 
-test('a rule can be set aside for one page by an owner, and hundreds of findings stay a short answer', async () => {
+test('hundreds of findings stay a short answer, and a rule cannot be set aside for a page', async () => {
   const many = Array.from({ length: 500 }, (_, i) => `img.row-${i}`)
   const service: CheckService = async () => ({ snapshot: snapshot(many), image: { type: 'image/jpeg', data: JPEG } })
   const { db } = await createDemoDatabase()
@@ -86,38 +86,15 @@ test('a rule can be set aside for one page by an owner, and hundreds of findings
   const path = `/timbre/monitor/pages/${page.id}`
   const detail = async (app = sam) => (await call(app, 'GET', path)).json()
 
-  assert.deepEqual([(await detail()).findings, (await detail()).canSetAside], [[], false], 'never checked: nothing to show or set aside')
+  assert.deepEqual((await detail()).findings, [], 'never checked: nothing to show')
   await call(alex, 'POST', `${path}/check`)
   const found = await detail()
-  assert.equal(found.canSetAside, true)
   assert.equal(found.findings[0].count, 500)
   assert.ok(found.findings[0].examples.length <= 20, 'a few examples, not every place')
   assert.ok(JSON.stringify(found).length < 5_000)
 
-  const until = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
-  const body = { rule: 'image-alt', reason: 'Decorative row art', expiresOn: until }
-  assert.equal((await call(alex, 'POST', `${path}/exceptions`, body)).status, 403, 'owners only')
-  assert.equal((await call(owner, 'POST', `${path}/exceptions`, { ...body, rule: 'nope' })).status, 422)
-  assert.equal((await call(owner, 'POST', `${path}/exceptions`, { ...body, expiresOn: '2000-01-01' })).status, 422)
-  const set = await call(owner, 'POST', `${path}/exceptions`, body)
-  assert.equal(set.status, 201)
-  const after = await set.json()
-  assert.deepEqual([after.score, after.errors, after.findings[0].excepted.reason], [100, 0, 'Decorative row art'])
-  // The next check keeps it set aside, and leaves it out of the totals the history keeps.
-  assert.equal((await (await call(alex, 'POST', `${path}/check`)).json()).score, 100)
-  const totals = (await db.query('select counts from core.timbre_monitor_checks where page_id = $1 order by checked_at desc limit 1', [page.id])).rows[0]
-  assert.deepEqual(totals.counts, {})
-
-  // It ends by itself: once the date passes, reading the page counts the rule again, with no new check.
-  await db.query(`update core.timbre_monitor_exceptions set expires_at = now() - interval '1 minute'; `)
-  await db.query(`update core.timbre_monitor_pages set evaluated_at = now() - interval '1 hour'`)
-  assert.equal((await detail()).score, found.score)
-
-  await call(owner, 'POST', `${path}/exceptions`, body)
-  assert.equal((await call(alex, 'DELETE', `${path}/exceptions/image-alt`)).status, 403)
-  assert.equal((await call(owner, 'DELETE', `${path}/exceptions/image-alt`)).status, 204)
-  assert.equal((await detail()).score, found.score, 'counted again')
-  assert.equal((await call(owner, 'DELETE', `${path}/exceptions/image-alt`)).status, 404)
+  // Rules are never set aside for one page (retired 2026-12-18): a Block is refused earlier, a Warn simply passes.
+  assert.equal((await call(owner, 'POST', `${path}/exceptions`, { rule: 'image-alt', reason: 'Decorative row art', expiresOn: '2099-01-01' })).status, 404)
 })
 
 test('history: a planted change lowers the score and flags the page, fixing it shows on the trend, and a change of rules is told apart', async () => {

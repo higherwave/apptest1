@@ -2869,40 +2869,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/timbre/monitor/pages/{id}/exceptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sets one rule (core or an owner's) aside for one watched page, with a reason and an end date at most a year away. Owners only; a second for the same rule replaces the first. Audited. */
-        post: operations["setMonitorException"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/timbre/monitor/pages/{id}/exceptions/{rule}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Ends an exception now, so the rule counts again. Owners only. Audited. */
-        delete: operations["removeMonitorException"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/timbre/runs": {
         parameters: {
             query?: never;
@@ -3067,7 +3033,7 @@ export interface paths {
         /** Changes an owner's rule (or switches it off with enabled false). Owners only. The newest check of every prototype is worked out again. */
         put: operations["updateTimbreRule"];
         post?: never;
-        /** Removes an owner's rule and the exceptions made to it. Owners only. */
+        /** Removes an owner's rule. Owners only. */
         delete: operations["deleteTimbreRule"];
         options?: never;
         head?: never;
@@ -3086,40 +3052,6 @@ export interface paths {
         /** What a rule would flag over the snapshot every prototype's newest check kept. Saves nothing and opens no browser. Owners and editors. */
         post: operations["dryRunTimbreRule"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/timbre/exceptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sets one rule (core or an owner's) aside for one prototype, with a reason and an end date at most a year away. Owners only; one per prototype and rule (a second replaces the first). */
-        post: operations["createTimbreException"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/timbre/exceptions/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Ends an exception now. Owners only. */
-        delete: operations["deleteTimbreException"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5046,10 +4978,6 @@ export interface components {
             count: number;
             examples: string[];
             title?: string;
-            excepted?: {
-                reason: string;
-                until: string;
-            };
         };
         TimbreCheck: components["schemas"]["TimbreCheckSummary"] & {
             findings: components["schemas"]["TimbreFinding"][];
@@ -5265,7 +5193,6 @@ export interface components {
             findings: components["schemas"]["TimbreFinding"][];
             truncated: boolean;
             dsVersion: number | null;
-            canSetAside: boolean;
             history: {
                 checkedAt: string;
                 score: number;
@@ -5354,7 +5281,6 @@ export interface components {
             rules: components["schemas"]["TimbreRule"][];
             templates: components["schemas"]["TimbreTemplate"][];
             custom: components["schemas"]["TimbreCustomRule"][];
-            exceptions: components["schemas"]["TimbreException"][];
         };
         TimbreTemplateParam: {
             key: string;
@@ -5395,23 +5321,6 @@ export interface components {
             product: string | null;
             enabled: boolean;
             createdAt: string;
-        };
-        TimbreExceptionInput: {
-            rule: string;
-            prototypeId: string;
-            reason: string;
-            /** @description A date, YYYY-MM-DD, at most a year from today. */
-            expiresOn: string;
-        };
-        TimbreException: {
-            id: string;
-            rule: string;
-            prototypeId: string;
-            prototypeTitle: string;
-            reason: string;
-            expiresAt: string;
-            active: boolean;
-            createdByName: string | null;
         };
         TimbreDryRun: {
             inScope: number;
@@ -13600,64 +13509,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    setMonitorException: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    rule: string;
-                    reason: string;
-                    expiresOn: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The page with its findings worked out again. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MonitorPageDetail"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
-    removeMonitorException: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                rule: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
     listTimbreRuns: {
         parameters: {
             query?: never;
@@ -14015,57 +13866,6 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
-        };
-    };
-    createTimbreException: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimbreExceptionInput"];
-            };
-        };
-        responses: {
-            /** @description The exception. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimbreException"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
-    deleteTimbreException: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
         };
     };
     checkTimbrePrototype: {

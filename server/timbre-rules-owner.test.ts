@@ -1,4 +1,4 @@
-// Harmonic, slice 2b: an owner's rules from templates, exceptions with an expiry, and the dry run. Only owners write; a change re-works the newest check of every prototype from its kept snapshot
+// Harmonic, slice 2b: an owner's rules from templates and the dry run. Only owners write; a change re-works the newest check of every prototype from its kept snapshot
 // with no browser; older checks stay as they were; a dry run counts what a rule WOULD flag, by hand-countable numbers.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -42,12 +42,10 @@ async function fixture() {
 }
 const rule = (over: Record<string, unknown> = {}) => ({ name: 'No inline styles', template: 'max-inline-styles', params: { n: 0 }, severity: 'warning', product: null, ...over })
 
-test('only an owner writes rules and exceptions; everyone reads them; bad parameters are refused with the reason', async () => {
+test('only an owner writes rules; everyone reads them; bad parameters are refused with the reason', async () => {
   const f = await fixture()
-  const p = await f.proto('Renewal', 'Anchor')
   for (const who of [f.alex, f.sam]) {
     assert.equal((await f.call(who, 'POST', '/timbre/rules/custom', rule())).status, 403)
-    assert.equal((await f.call(who, 'POST', '/timbre/exceptions', { rule: 'image-alt', prototypeId: p.id, reason: 'Because', expiresOn: inFuture(30) })).status, 403)
   }
   assert.equal((await f.call(f.sam, 'POST', '/timbre/rules/dry-run', rule())).status, 403, 'a viewer cannot dry run')
   assert.equal((await f.call(f.alex, 'POST', '/timbre/rules/dry-run', rule())).status, 200, 'an editor can')
@@ -132,56 +130,13 @@ test('the dry run counts what a rule would flag, by hand: three prototypes, one 
   assert.equal((await f.call(f.alex, 'POST', '/timbre/rules/dry-run', { template: 'max-inline-styles', params: { n: -1 }, severity: 'warning', product: null })).status, 422)
 })
 
-test('an exception needs a reason and an end date within a year, sets the finding aside with its reason, and ends on its date', async () => {
+test('rules cannot be set aside any more: the exception routes are gone, and the rules list carries no exceptions', async () => {
   const f = await fixture()
   const p = await f.proto('Renewal', null)
+  assert.equal((await f.call(f.owner, 'POST', '/timbre/exceptions', { rule: 'page-language', prototypeId: p.id, reason: 'A prototype', expiresOn: inFuture(30) })).status, 404)
+  assert.equal((await f.call(f.owner, 'DELETE', '/timbre/exceptions/00000000-0000-0000-0000-000000000000')).status, 404)
+  assert.equal('exceptions' in (await (await f.call(f.sam, 'GET', '/timbre/rules')).json()), false)
   f.pages['https://example.com/Renewal'] = { ...base(), page: { ...base().page, lang: false } }
   const checked = await (await f.call(f.alex, 'POST', `/timbre/prototypes/${p.id}/check`)).json()
-  assert.deepEqual([checked.errors, checked.score], [1, 85])
-  const ex = (body: Record<string, unknown>) => f.call(f.owner, 'POST', '/timbre/exceptions', { rule: 'page-language', prototypeId: p.id, reason: 'A prototype, never shipped', expiresOn: inFuture(30), ...body })
-  assert.equal((await ex({ reason: ' ' })).status, 422)
-  assert.equal((await ex({ expiresOn: inFuture(-2) })).status, 422, 'the past')
-  assert.equal((await ex({ expiresOn: inFuture(366) })).status, 422, 'more than a year')
-  assert.equal((await ex({ expiresOn: 'next week' })).status, 422)
-  assert.equal((await ex({ rule: 'not-a-rule' })).status, 422)
-  assert.equal((await f.call(f.owner, 'POST', '/timbre/exceptions', { rule: 'page-language', prototypeId: '00000000-0000-0000-0000-000000000000', reason: 'x y z', expiresOn: inFuture(5) })).status, 404)
-  const made = await ex({})
-  assert.equal(made.status, 201)
-  const body = await made.json()
-  assert.deepEqual([body.rule, body.prototypeTitle, body.active], ['page-language', 'Renewal', true])
-  const now = (await (await f.call(f.sam, 'GET', `/timbre/prototypes/${p.id}/checks`)).json()).checks[0]
-  assert.deepEqual([now.errors, now.score], [0, 100], 'set aside: costs nothing')
-  assert.equal(now.findings[0].excepted.reason, 'A prototype, never shipped', 'but still listed, with its reason')
-  assert.equal((await ex({ reason: 'Renewed for a quarter', expiresOn: inFuture(90) })).status, 201, 'a second one for the same rule and page replaces the first')
-  assert.equal((await (await f.call(f.sam, 'GET', '/timbre/rules')).json()).exceptions.length, 1)
-  // The date passes: reading the page works the check out again, and the finding counts once more.
-  await f.pg.query(`update core.timbre_exceptions set expires_at = now() - interval '1 hour'`)
-  await f.pg.query(`update core.timbre_checks set evaluated_at = now() - interval '2 hours'`)
-  const later = (await (await f.call(f.sam, 'GET', `/timbre/prototypes/${p.id}/checks`)).json()).checks[0]
-  assert.deepEqual([later.errors, later.score, later.findings[0].excepted], [1, 85, undefined])
-  assert.equal((await (await f.call(f.sam, 'GET', '/timbre/rules')).json()).exceptions[0].active, false)
-  // An exception can be ended by an owner; ending it twice is a 404; it is all in the audit log.
-  const id = (await (await f.call(f.sam, 'GET', '/timbre/rules')).json()).exceptions[0].id
-  assert.equal((await f.call(f.alex, 'DELETE', `/timbre/exceptions/${id}`)).status, 403)
-  assert.equal((await f.call(f.owner, 'DELETE', `/timbre/exceptions/${id}`)).status, 204)
-  assert.equal((await f.call(f.owner, 'DELETE', `/timbre/exceptions/${id}`)).status, 404)
-  const verbs = (await f.pg.query<any>(`select verb from core.audit_log where entity = 'core.timbre_exceptions' order by created_at, id`)).rows.map((r: any) => r.verb)
-  assert.deepEqual(verbs, ['added', 'added', 'removed'])
-})
-
-test('removing a rule removes the exceptions made to it, and removing a prototype removes its exceptions', async () => {
-  const f = await fixture()
-  const p = await f.proto('Renewal', null)
-  f.pages['https://example.com/Renewal'] = { ...base(), inlineStyles: 2 }
-  await f.call(f.alex, 'POST', `/timbre/prototypes/${p.id}/check`)
-  const r = await (await f.call(f.owner, 'POST', '/timbre/rules/custom', rule())).json()
-  const count = async () => Number((await f.pg.query<any>('select count(*)::int n from core.timbre_exceptions')).rows[0].n)
-  assert.equal((await f.call(f.owner, 'POST', '/timbre/exceptions', { rule: `custom:${r.id}`, prototypeId: p.id, reason: 'Old page', expiresOn: inFuture(20) })).status, 201)
-  assert.equal(await count(), 1)
-  await f.call(f.owner, 'DELETE', `/timbre/rules/custom/${r.id}`)
-  assert.equal(await count(), 0)
-  await f.call(f.owner, 'POST', '/timbre/exceptions', { rule: 'inline-style', prototypeId: p.id, reason: 'Old page', expiresOn: inFuture(20) })
-  assert.equal(await count(), 1)
-  await f.call(f.alex, 'DELETE', `/timbre/prototypes/${p.id}`)
-  assert.equal(await count(), 0)
+  assert.deepEqual([checked.errors, checked.score], [1, 85], 'a finding always counts')
 })

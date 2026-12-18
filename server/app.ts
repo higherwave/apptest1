@@ -57,7 +57,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, timbreMonitorExceptionSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, mcpClientSchema, mcpAuthorizeSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, timbreExceptionSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreCodeRuleModeSchema, timbreCodeRuleAnswerSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, mcpClientSchema, mcpAuthorizeSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -89,7 +89,7 @@ import { requirementsHtml, storyboardHtml } from './launch-documents.js'
 import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
-import { checkImage, createRule, deleteException, deleteRule, dryRun, listChecks, listRules, refreshExpired, setException, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
+import { checkImage, createRule, deleteRule, dryRun, listChecks, listRules, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
 import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, publishHolder, revokePublishToken, touchPublishToken } from './current-work-publish.js'
 import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, versionPicture, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
@@ -102,7 +102,7 @@ import { figmaTokens, recordFigmaSend } from './current-work-figma.js'
 import { handoffBundle, recordHandoff, setProductionRequired, workSettings } from './current-work-handoff.js'
 import { linkRequirement, listFinals, markFinal, NotFinal, unmarkFinal } from './current-work-final.js'
 import { latestVersionId as latestWorkVersion, postApproval as postWorkApproval, postFinal as postWorkFinal, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
-import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorException, removeMonitorPage, setMonitorException } from './timbre-monitor.js'
+import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorPage } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
@@ -1638,7 +1638,6 @@ export function createApp(options: AppOptions = {}) {
   })
   app.get('/timbre/prototypes', withReadContext, async (c) => {
     await timbreOnly(c)
-    await refreshExpired(getDb(), c.get('ctx'))
     const q = (k: string) => c.req.query(k) || undefined
     c.header('Cache-Control', 'private, no-store')
     return c.json(await listPrototypes(getDb(), c.get('ctx'), { status: q('status'), owner: q('owner'), product: q('product'), pattern: q('pattern'), tag: q('tag'), q: q('q') }))
@@ -1695,7 +1694,6 @@ export function createApp(options: AppOptions = {}) {
   app.get('/timbre/monitor/pages', withReadContext, async (c) => {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
-    await refreshExpired(getDb(), c.get('ctx'))
     return c.json({ pages: await listMonitorPages(getDb(), c.get('ctx')), trend: await monitorTrend(getDb(), c.get('ctx')), weekly: { enabled: await weeklyEnabled(getDb(), c.get('ctx').workspaceId), lastRun: await lastRun(getDb(), c.get('ctx')) } })
   })
   app.put('/timbre/monitor/weekly', withContext, async (c) => {
@@ -1707,19 +1705,7 @@ export function createApp(options: AppOptions = {}) {
   app.get('/timbre/monitor/pages/:id', withReadContext, async (c) => {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
-    await refreshExpired(getDb(), c.get('ctx'))
     return c.json(await timbreErrors(() => monitorPageDetail(getDb(), c.get('ctx'), monitorId(c))))
-  })
-  // Setting a rule aside is an owner's decision, as on a prototype.
-  app.post('/timbre/monitor/pages/:id/exceptions', withContext, async (c) => {
-    await timbreOnly(c, 'owner')
-    const input = parseBody(timbreMonitorExceptionSchema, await readJson(c))
-    return c.json(await timbreErrors(() => setMonitorException(getDb(), c.get('ctx'), monitorId(c), input)), 201)
-  })
-  app.delete('/timbre/monitor/pages/:id/exceptions/:rule', withContext, async (c) => {
-    await timbreOnly(c, 'owner')
-    await timbreErrors(() => removeMonitorException(getDb(), c.get('ctx'), monitorId(c), c.req.param('rule') ?? ''))
-    return c.body(null, 204)
   })
   app.post('/timbre/monitor/pages', withContext, async (c) => {
     await timbreOnly(c, 'edit')
@@ -2078,7 +2064,6 @@ export function createApp(options: AppOptions = {}) {
   }
   app.get('/timbre/prototypes/:id', withReadContext, async (c) => {
     await timbreOnly(c)
-    await refreshExpired(getDb(), c.get('ctx'))
     c.header('Cache-Control', 'private, no-store')
     return c.json(await timbreErrors(() => getPrototype(getDb(), c.get('ctx'), prototypeId(c))))
   })
@@ -2087,7 +2072,7 @@ export function createApp(options: AppOptions = {}) {
     const input = parseBody(timbrePrototypePatchSchema, await readJson(c))
     return c.json(await timbreErrors(() => updatePrototype(getDb(), c.get('ctx'), prototypeId(c), input)))
   })
-  // The rules: the core pack (read only, same for everyone) with its reasons, an owner's own rules built from templates, and the exceptions that set one rule aside for one prototype.
+  // The rules: the core pack (read only, same for everyone) with its reasons, an owner's own rules built from templates.
   app.get('/timbre/rules', withReadContext, async (c) => {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
@@ -2223,19 +2208,7 @@ export function createApp(options: AppOptions = {}) {
   app.post('/timbre/rules/dry-run', withContext, async (c) => {
     await timbreOnly(c, 'edit')
     const input = parseBody(timbreDryRunSchema, await readJson(c))
-    await refreshExpired(getDb(), c.get('ctx'))
     return c.json(await timbreErrors(() => dryRun(getDb(), c.get('ctx'), input)))
-  })
-  app.post('/timbre/exceptions', withContext, async (c) => {
-    await timbreOnly(c, 'owner')
-    const input = parseBody(timbreExceptionSchema, await readJson(c))
-    if (!UUID.test(input.prototypeId)) throw new ApiError(404, 'not_found', 'Not found.')
-    return c.json(await timbreErrors(() => setException(getDb(), c.get('ctx'), input)), 201)
-  })
-  app.delete('/timbre/exceptions/:id', withContext, async (c) => {
-    await timbreOnly(c, 'owner')
-    await timbreErrors(() => deleteException(getDb(), c.get('ctx'), ruleId(c)))
-    return c.body(null, 204)
   })
   // A rendered check: our own browser opens the prototype, the core rules run over what it reads, and the findings, a score and a picture are kept.
   app.post('/timbre/prototypes/:id/check', withContext, limited('timbre-check', 10), async (c) => {
@@ -2250,7 +2223,6 @@ export function createApp(options: AppOptions = {}) {
   })
   app.get('/timbre/prototypes/:id/checks', withReadContext, async (c) => {
     await timbreOnly(c)
-    await refreshExpired(getDb(), c.get('ctx'))
     c.header('Cache-Control', 'private, no-store')
     return c.json({ checks: await timbreErrors(() => listChecks(getDb(), c.get('ctx'), prototypeId(c))) })
   })

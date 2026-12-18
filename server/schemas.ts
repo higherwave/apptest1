@@ -142,7 +142,6 @@ export const workFigmaSchema = z.object({ url: z.string().trim().max(300).regex(
 export const mcpClientSchema = z.object({ label: text(80).nullish() })
 export const mcpAuthorizeSchema = z.object({ clientId: text(100).min(1), redirectUri: text(500).min(1), codeChallenge: text(128), codeChallengeMethod: text(10).optional(), state: text(500).optional(), decision: z.enum(['allow', 'deny']) })
 export const currentWorkLinkSchema = z.object({ kind: z.enum(['permanent', 'expiring']) })
-export const timbreMonitorExceptionSchema = z.object({ rule: text(80).min(1), reason: text(500).min(1, 'Say why the rule is set aside.'), expiresOn: text(10).min(1, 'Choose the date the exception ends.') })
 export const timbrePrototypeSchema = z.object({
   title: text(160).min(1, 'Enter a title.'),
   url: text(2000).regex(/^https?:\/\/\S+$/i, 'Enter a link that starts with http:// or https://.'),
@@ -168,7 +167,6 @@ export const timbreRuleSchema = z.object({
   enabled: z.boolean().optional(),
 })
 export const timbreDryRunSchema = timbreRuleSchema.omit({ enabled: true, name: true }).extend({ name: text(120).optional() })
-export const timbreExceptionSchema = z.object({ rule: text(80).min(1), prototypeId: text(60).min(1), reason: text(500).min(1, 'Say why the rule is set aside.'), expiresOn: text(10).min(1, 'Choose the date the exception ends.') })
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-11-20.').refine((d) => !Number.isNaN(Date.parse(d)), 'That is not a date.')
 const signalKind = z.enum(['complaint', 'request', 'praise', 'question', 'other'])
 const channel = z.enum(['slack', 'call_notes', 'salesforce', 'support_tickets'])

@@ -1,0 +1,310 @@
+@use '../../tokens' as tokens;
+
+// Converted from the Claude Design prototype. Raw px became tokens or rem; type is by role.
+
+.app {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+  background: var(--at-page);
+}
+
+.nav {
+  display: flex;
+  flex: 0 0 14.5rem;
+  flex-direction: column;
+  gap: var(--at-space-lg);
+  padding: var(--at-space-lg) var(--at-space-sm);
+  border-right: 1px solid var(--at-hairline);
+  background: var(--at-canvas);
+
+  :global(.cds--side-nav),
+  :global(.cds--side-nav.cds--side-nav--expanded) {
+    position: static;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: auto;
+    inset: auto;
+    z-index: auto;
+    background: transparent;
+  }
+
+  :global(.cds--side-nav__items) {
+    padding: 0;
+  }
+}
+
+.product {
+  @include tokens.role('label-md');
+  margin: 0;
+  padding: 0 var(--at-space-sm);
+  color: var(--at-ink);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+}
+
+.groupLabel {
+  @include tokens.role('eyebrow-sm');
+  margin: 0;
+  padding: 0 var(--at-space-sm) var(--at-space-xxs);
+  color: var(--at-muted);
+}
+
+.domains {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.domain,
+.domainOn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+  padding: 0 var(--at-space-sm);
+  border-radius: var(--at-radius-sm);
+  color: var(--at-body);
+}
+
+.domainOn {
+  background: var(--at-surface-hover);
+  color: var(--at-ink);
+}
+
+.domainName {
+  @include tokens.role('body-md');
+}
+
+.meta {
+  @include tokens.role('meta');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.main {
+  display: flex;
+  flex: 999 1 35rem;
+  flex-direction: column;
+  gap: var(--at-space-lg);
+  min-width: 0;
+  padding: var(--at-space-xl) var(--at-space-xxl);
+
+  :global(.cds--form-item) {
+    flex: none;
+    align-self: stretch;
+  }
+
+  @media (max-width: 64rem) {
+    padding: var(--at-space-lg);
+  }
+}
+
+.titlebar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-lg);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.titleblock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+}
+
+.title {
+  @include tokens.role('heading-1');
+  margin: 0;
+  color: var(--at-ink);
+  font-weight: 400;
+}
+
+.lede {
+  @include tokens.role('body-md');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.lens {
+  flex: 0 0 24rem;
+  max-width: 100%;
+
+  @media (max-width: 46.4rem) {
+    flex-basis: 100%;
+  }
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+}
+
+.sectionTitle {
+  @include tokens.role('heading-section');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.lensName {
+  color: var(--at-muted);
+  font-weight: 400;
+}
+
+.stepList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step,
+.stepAsk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-md);
+  border-radius: var(--at-radius-md);
+  background: var(--at-canvas);
+  box-shadow: var(--at-ring);
+}
+
+.stepAsk {
+  background: var(--at-tint-cream);
+  box-shadow: 0 0 0 1px var(--at-signature-mustard);
+}
+
+.stepRow {
+  display: flex;
+  gap: var(--at-space-md);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.stepMain {
+  display: flex;
+  gap: var(--at-space-sm);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.stepNum {
+  @include tokens.role('caption');
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--at-radius-full);
+  background: var(--at-surface-dark);
+  color: var(--at-on-dark);
+}
+
+.stepCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+}
+
+.stepText {
+  @include tokens.role('reading-md');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.stepActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-xs);
+  padding-left: 2.25rem;
+}
+
+.aside {
+  display: flex;
+  flex: 1 1 18.75rem;
+  flex-direction: column;
+  gap: var(--at-space-lg);
+  max-width: 100%;
+  padding: var(--at-space-xl) var(--at-space-lg);
+  border-left: 1px solid var(--at-hairline);
+  background: var(--at-canvas);
+
+  @media (max-width: 64rem) {
+    border-top: 1px solid var(--at-hairline);
+    border-left: 0;
+  }
+}
+
+.impact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  padding: var(--at-space-md);
+  border-radius: var(--at-radius-md);
+  background: var(--at-tint-cream);
+  text-decoration: none;
+}
+
+.impactEyebrow {
+  @include tokens.role('eyebrow-sm');
+  margin: 0;
+  color: var(--at-on-tint-cream);
+}
+
+.impactTitle {
+  @include tokens.role('label-md');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.impactBody {
+  @include tokens.role('body-md');
+  margin: 0;
+  color: var(--at-body);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event {
+  display: flex;
+  gap: var(--at-space-sm);
+}
+
+.dot {
+  flex: none;
+  width: var(--at-space-xs);
+  height: var(--at-space-xs);
+  margin-top: var(--at-space-xxs);
+  border-radius: var(--at-radius-full);
+  background: var(--at-border-strong);
+}
+
+.eventWhat {
+  @include tokens.role('body-md');
+  margin: 0;
+}

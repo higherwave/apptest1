@@ -3,6 +3,7 @@ import { AppShell } from './shell/AppShell'
 import { TourProvider } from './tour/TourProvider'
 import { PeekProvider } from './peek/PeekProvider'
 import { AuthGate } from './auth/AuthGate'
+import { ApprovalChain } from './pages/prototype-test/ApprovalChain'
 import { SignInRoute } from './auth/SignInRoute'
 import { AreasPage } from './pages/areas/AreasPage'
 import { MembersEntry } from './pages/people/PeoplePage'
@@ -78,6 +79,8 @@ function TasksRedirect() {
 }
 
 export function App() {
+  // TEMPORARY dev-only route for the prototype conversion test. Not to be committed.
+  if (import.meta.env.DEV && window.location.pathname === '/prototype-test') return <ApprovalChain />
   return (
     <AuthGate>
     <Routes>

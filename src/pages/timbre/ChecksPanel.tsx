@@ -4,14 +4,13 @@ import { ArrowRight, Renew } from '@carbon/icons-react'
 import { friendlyMessage, type TimbreCheck, type TimbreRule } from '../../api/client'
 import { useCheckTimbrePrototype, useTimbreCheckImage, useTimbreCheckState, useTimbreChecks, useTimbreRules } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
-import { ExceptionForm } from './ExceptionForm'
 import { scoreTag } from './scoreTag'
 import styles from './Timbre.module.scss'
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 // What one check found, rule by rule: the places it found them (never the page's words), why the rule exists and how to fix it.
-function Findings({ check, rules, canSetAside, onSetAside }: { check: TimbreCheck; rules: TimbreRule[]; canSetAside: boolean; onSetAside: (rule: string, title: string) => void }) {
+function Findings({ check, rules }: { check: TimbreCheck; rules: TimbreRule[] }) {
   if (!check.findings.length) return <p className={styles.statusText} data-testid="check-clean">No rule found anything on this page. That is evidence, not a promise: Harmonic checks what a browser can measure, and a person still needs to try the page.</p>
   return (
     <ul className={styles.findings} data-testid="check-findings">
@@ -19,15 +18,12 @@ function Findings({ check, rules, canSetAside, onSetAside }: { check: TimbreChec
         const rule = rules.find((r) => r.id === f.rule)
         const title = f.title ?? rule?.title ?? f.rule
         return (
-          <li key={f.rule} className={`${styles.finding} ${f.excepted ? styles.excepted : ''}`} data-testid={`finding-${f.rule}`}>
+          <li key={f.rule} className={styles.finding} data-testid={`finding-${f.rule}`}>
             <div className={styles.itemHead}>
               <h3 className={styles.itemName}>{title}</h3>
               <Tag type={f.severity === 'error' ? 'red' : 'warm-gray'} size="sm">{f.severity === 'error' ? 'Error' : 'Warning'}</Tag>
-              {f.excepted && <Tag type="blue" size="sm">Set aside until {new Date(f.excepted.until).toLocaleDateString(undefined, { dateStyle: 'medium' })}</Tag>}
               <span className={styles.itemText} data-testid={`finding-count-${f.rule}`}>{f.count} found</span>
-              {canSetAside && !f.excepted && <Button kind="ghost" size="sm" data-testid={`set-aside-${f.rule}`} onClick={() => onSetAside(f.rule, title)}>Set aside</Button>}
             </div>
-            {f.excepted && <p className={styles.itemText} data-testid={`excepted-reason-${f.rule}`}>Why: {f.excepted.reason}. It does not count against the score.</p>}
             <ul className={styles.examples}>{f.examples.map((e) => <li key={e}>{e}</li>)}</ul>
             {rule && <p className={styles.itemText}>{rule.reason} <strong>To fix:</strong> {rule.fix}</p>}
           </li>
@@ -48,7 +44,7 @@ export function CheckPicture({ id, enabled }: { id: string; enabled: boolean }) 
   return <img className={styles.checkImage} src={image.data} alt="The first screen of the page when it was last checked" data-testid="check-image" />
 }
 
-// The Rendered checks card: the newest check's totals (a rule set aside does not count) and the link to the drawer with everything else.
+// The Rendered checks card: the newest check's totals and the link to the drawer with everything else.
 export function CheckSummary({ id, enabled, onOpen }: { id: string; enabled: boolean; onOpen: () => void }) {
   const checks = useTimbreChecks(id, enabled)
   const latest = checks.data?.checks[0]
@@ -74,13 +70,11 @@ export function CheckSummary({ id, enabled, onOpen }: { id: string; enabled: boo
 }
 
 // A prototype's rendered checks, the drawer's content: running one (owners and editors), the score and the findings of the newest, and the earlier scores.
-// `onSetAside`, when given, hands Set aside to the caller (the drawer closes, so its form is not a dialog inside a dialog); without it the form opens here.
-export function ChecksPanel({ id, title, canRun, isOwner, enabled, onSetAside }: { id: string; title: string; canRun: boolean; isOwner: boolean; enabled: boolean; onSetAside?: (rule: string, title: string) => void }) {
+export function ChecksPanel({ id, canRun, enabled }: { id: string; canRun: boolean; enabled: boolean }) {
   const checks = useTimbreChecks(id, enabled)
   const rules = useTimbreRules(enabled)
   const run = useCheckTimbrePrototype()
   const state = useTimbreCheckState(id)
-  const [aside, setAside] = useState<{ rule: string; title: string } | null>(null)
   const list = checks.data?.checks ?? []
   const latest = list[0]
   return (
@@ -105,7 +99,7 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled, onSetAside }:
             <span className={styles.itemText}>Checked {when(latest.checkedAt)}{latest.checkedByName ? ` by ${latest.checkedByName}` : ''} against {latest.dsVersion ? `design system version ${latest.dsVersion}` : 'the core colors (nothing released yet)'}, rules {latest.rulePack}.</span>
           </div>
           {latest.truncated && <InlineNotification hideCloseButton lowContrast kind="info" title="A large page" subtitle="This page has more elements than a check reads, so the counts are a minimum." />}
-          <Findings check={latest} rules={rules.data?.rules ?? []} canSetAside={isOwner} onSetAside={(rule, t) => (onSetAside ? onSetAside(rule, t) : setAside({ rule, title: t }))} />
+          <Findings check={latest} rules={rules.data?.rules ?? []} />
           {list.length > 1 && (
             <div data-testid="check-history">
               <h3 className={styles.itemName}>Earlier checks</h3>
@@ -116,7 +110,6 @@ export function ChecksPanel({ id, title, canRun, isOwner, enabled, onSetAside }:
           )}
         </>
       )}
-      {aside && <ExceptionForm rule={aside.rule} ruleTitle={aside.title} prototypeId={id} prototypeTitle={title} onClose={() => setAside(null)} />}
     </section>
   )
 }

@@ -4,7 +4,7 @@ import { Button, InlineNotification, Modal, Tab, TabList, TabPanel, TabPanels, T
 import { useSearchParams } from 'react-router-dom'
 import { CodeRulesPanel } from './CodeRulesPanel'
 import { friendlyMessage, type TimbreCustomRule } from '../../api/client'
-import { useDeleteTimbreException, useDeleteTimbreRule, useMe, useTimbreRules, useUpdateTimbreRule } from '../../api/hooks'
+import { useDeleteTimbreRule, useMe, useTimbreRules, useUpdateTimbreRule } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { DesignSystemHeader } from './DesignSystemHeader'
 import { RuleForm } from './RuleForm'
@@ -15,14 +15,13 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateS
 const sevTag = (s: string) => <StatusTag kind={s === 'error' ? 'error' : 'warning'} size="sm">{s === 'error' ? 'Error' : 'Warning'}</StatusTag>
 const summary = (r: TimbreCustomRule, title: string) => `${title}${Object.values(r.params).length ? ': ' + Object.values(r.params).map((v) => (Array.isArray(v) ? v.join(', ') : String(v))).join('; ') : ''}`
 
-// The rules: the core pack (read only, the same for every team) and an owner's own, built from templates. A rule flags pages; it never stops a release. Exceptions set one rule aside for one prototype until a date.
+// The rules: the core pack (read only, the same for every team) and an owner's own, built from templates. A rule flags pages; it never stops a release.
 export function RulesPage() {
   const me = useMe()
   const access = me.data?.timbre ?? null
   const rules = useTimbreRules(!!access)
   const update = useUpdateTimbreRule()
   const remove = useDeleteTimbreRule()
-  const endException = useDeleteTimbreException()
   const [form, setForm] = useState<{ rule?: TimbreCustomRule } | null>(null)
   const [removing, setRemoving] = useState<TimbreCustomRule | null>(null)
   const [params, setParams] = useSearchParams()
@@ -80,34 +79,7 @@ export function RulesPage() {
                 ))}
               </ul>
             )}
-            {(update.isError || endException.isError) && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(update.error ?? endException.error)} />}
-          </section>
-
-          <section aria-label="Exceptions" className={styles.group} data-testid="timbre-exceptions">
-            <h3 className={styles.groupTitle}>Exceptions</h3>
-            <p className={styles.itemText}>An exception sets one rule aside for one prototype until a date, with a reason. It stays listed on the prototype and ends by itself. An owner adds one from a prototype's checks.</p>
-            {data.exceptions.length === 0 ? (
-              <p className={styles.empty} data-testid="exceptions-none">No exceptions.</p>
-            ) : (
-              <ul className={styles.rules}>
-                {data.exceptions.map((e) => (
-                  <li key={e.id} className={styles.item} data-testid={`exception-${e.id}`}>
-                    <div>
-                      <div className={styles.itemHead}>
-                        <h4 className={styles.itemName}>{titleOf(e.rule)}</h4>
-                        <Tag type={e.active ? 'blue' : 'gray'} size="sm">{e.active ? `Until ${day(e.expiresAt)}` : `Ended ${day(e.expiresAt)}`}</Tag>
-                      </div>
-                      <p className={styles.itemText}>{e.prototypeTitle}: {e.reason}{e.createdByName ? ` (${e.createdByName})` : ''}</p>
-                    </div>
-                    {isOwner && (
-                      <div className={styles.controlActions}>
-                        <Button kind="danger--ghost" size="sm" disabled={endException.isPending} data-testid={`exception-end-${e.id}`} onClick={() => endException.mutate(e.id)}>{e.active ? 'End now' : 'Remove'}</Button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {update.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(update.error)} />}
           </section>
 
           <section aria-label="Core rules" className={styles.group}>
@@ -151,7 +123,7 @@ export function RulesPage() {
               onRequestClose={() => setRemoving(null)}
               onSecondarySubmit={() => setRemoving(null)}
             >
-              <p className={styles.statusText}>“{removing.name}” stops flagging pages and the exceptions made to it are removed. Checks already made are worked out again without it.</p>
+              <p className={styles.statusText}>“{removing.name}” stops flagging pages. Checks already made are worked out again without it.</p>
               {remove.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not removed" subtitle={friendlyMessage(remove.error)} />}
             </Modal>
           )}

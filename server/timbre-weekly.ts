@@ -4,7 +4,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { checkMonitorPage, listMonitorPages } from './timbre-monitor.js'
-import { refreshExpired, type CheckService } from './timbre.js'
+import type { CheckService } from './timbre.js'
 
 export const MONITOR_REPORT = 'timbre.monitor_report'
 /** A call starts no new page after this long, so the one in hand still finishes inside the server's 60 seconds. */
@@ -119,7 +119,6 @@ export async function runWeeklyChecks(db: Db, service: CheckService, opts: { now
     try {
       const own = db.inWorkspace(id)
       const ctx = { workspaceId: id, userId: null, role: 'owner' } as unknown as RequestContext
-      await refreshExpired(own, ctx)
       const done = (await own.query('select 1 from core.timbre_monitor_runs where workspace_id = $1 and week = $2', [id, week])).rows.length > 0
       // At least one page a call, however long the workspaces before this one took.
       while (out.checked + out.failed === 0 || Date.now() - started < budget) {
