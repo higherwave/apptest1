@@ -21,7 +21,7 @@ export function MyNotificationsPage() {
   const period = data ? (data.week ? `The week up to ${day(`${data.week}T00:00:00Z`)}, each item as it stands now.` : 'The last seven days, each item as it stands now.') : ''
   return (
     <div className={styles.page}>
-      <PageHero title="My notifications" description="What concerns you across Signal Flow: what waits on you, how your launches and topics moved, and what is left to do." />
+      <PageHero title="My notifications" description="What concerns you across Signal Flow: what waits on you, how your launches and topics moved, and what is left to do." variant="wave" />
       <div className={styles.body} data-testid="my-notifications">
         {page.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(page.error)} />}
         {!data && !page.isError && <SkeletonRegion label="Loading your notifications"><SkeletonList rows={6} /></SkeletonRegion>}
