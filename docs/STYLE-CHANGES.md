@@ -196,3 +196,17 @@ To undo: restore the previous `--at-panel-aurora` (two radial glows over a 115de
 - **Change mode:** a small dialog with three radio buttons under a "Mode" legend and a reason box; moving to enforce says it needs one Engineering approver and the button reads "Ask for approval".
 - **Settings, User Access, Approvals:** a second card, "Rules moved to enforce", with one Engineering stage.
 - **Where:** `src/pages/timbre/CodeRulesPanel.tsx`, `RulesPage.tsx`, `Timbre.module.scss` (`.codeRules`, `.ruleTabs`, `.modeChoices`, `.modeLegend`, `.modeNote`), `src/pages/approvals/DesignSystemApprovals.tsx`.
+
+## 2026-12-17: One title picture for every app (edge rings)
+- **What:** every title region and the slim project bar show quiet rings centred on the right edge, fading as they grow. It replaces the signal bars, Pulse's heartbeat strands, Harmonic's staggered bars and Resonance's ripple. My notifications, which had a plain wash, has it too.
+- **Why:** less visual distraction matters more than a picture for each app (David). The header icon and name say which app you are in.
+- **Where:** `src/shell/RingsGraphic.tsx`, `PageHero.module.scss` (`.art`, `.rings`). The strength (0.22 at the centre), spacing (44) and colours are set there.
+- **To undo:** revert commit 3fa27f6; the four earlier pictures are in git history.
+
+## 2026-12-17: Harmonic clean-up
+- **Menu:** Monitoring became **Logs and monitors**, with the tabs Monitor production pages, Design system versions (was Design system's Version history tab) and Current work log (was the Log button on Current work).
+- **Current work log:** filters for design name, person, kind of action and a date range, with Clear filters; phrases read "checked version 2 of Name".
+- **A design's page:** laid out like a prototype's page (three cards, picture, a Checks card with details in a side panel, versions); icon buttons for edit and copy link; delete is the last item of the "..." menu, in red, for workspace owners.
+- **Statuses:** a version reads In review or Final; an icon beside Final takes it back.
+- **Page-level patterns:** picture cards, each with its own page and a "When to use it" card.
+- **Settings:** the handoff switch is under Apps; design storage is under Usage and Costs, System.

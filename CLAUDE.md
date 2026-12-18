@@ -106,6 +106,10 @@ Launch (release readiness) is built in slices; the plan is the "Launch: build pl
 
 ## Harmonic Current work
 
+The Current work log words each audit verb itself (`PHRASE`, `ENTITY_PHRASE` and the filter's `ACTIONS` in `server/current-work-manage.ts`): a new verb
+in Current work needs a phrase and a kind of action there, or it shows as the raw verb and no filter finds it. Title regions share one picture
+(`src/shell/RingsGraphic.tsx`): do not add one for a single app.
+
 The check's palette and the colour values the hosted connector serves are one list (`server/design-colors.ts`: the released core colours plus the theme's `--at-*` values from the generated `server/generated/theme-colors.ts`; `npm run theme:sync` writes it): change both through it, never one alone, and never serve the old `fromPrototype` hexes.
 
 Uploaded design versions are other people's code. They are only ever served by the preview host (`server/current-work-serve.ts`), never by the app:

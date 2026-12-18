@@ -344,12 +344,15 @@ permanent links and revoke them (audited).
   (`designSystem`: released, in review, draft changed), and the page warns a version pinned to an older one (`src/pages/timbre/workPin.ts`).
   Migration 0109 adds both columns. Owners and editors download a version as a zip (`GET /current-work/versions/{id}/download`, audited as
   `exported`; `server/current-work-zip.ts`, stored entries, no dependency).
-- **The page:** `/timbre/work/{id}` (`src/pages/timbre/WorkDesignPage.tsx`): the version switcher (`?v=`), side by side compare (`?compare=`),
-  the pin warning, download, open in a new tab, and the version history. Each version is drawn in a frame sandboxed with `allow-scripts` only,
-  from its own expiring link.
+- **The page (laid out like a prototype's page since 2026-12-17):** `/timbre/work/{id}` (`src/pages/timbre/WorkDesignPage.tsx`): the title with
+  icon buttons for Change details and Copy link, Open in a new tab, and a "..." menu (gallery approval, download, set aside, and, for workspace
+  owners, delete); three cards (This version, Sign-off, Where it's used); the version's picture; a Checks card whose details open in a side panel;
+  and the versions, with a switcher (`?v=`) and side by side compare (`?compare=`). The screens show a version as **In review** or **Final**
+  (with an icon beside Final to take it back); Set aside is the one status left to choose, and the list filters by All, In review, Final and Set
+  aside. Marking final asks again when the check has errors or was never run. The design is never run inside the app.
 - **The list (slice 3):** the Current work tab of Patterns and prototypes (`/timbre/work`, `WorkListPage.tsx`), shown only where the deployment
-  has Current work (`currentWork` in `/me`). Each design has an owner (the uploader, until someone takes it over), a status (exploring, in review,
-  set aside; final is a separate flag in slice 6) and up to 12 tags (migration 0110). Search covers names, owners, tags and version notes;
+  has Current work (`currentWork` in `/me`). Each design has an owner (the uploader, until someone takes it over), a stored status (exploring, in review,
+  set aside; final is a separate flag in slice 6; see The page for what the screens show) and up to 12 tags (migration 0110). Search covers names, owners, tags and version notes;
   status, owner and tag filter it; set-aside designs stay out unless asked for. Owners and editors change these with Change details
   (`PATCH /current-work/designs/{id}`, audited as `changed`).
 - **Locally:** `CURRENT_WORK=true npm run dev:api:memory` turns it on with files in memory and starts the preview host on `http://127.0.0.1:8788`
@@ -410,8 +413,8 @@ permanent links and revoke them (audited).
     design page names the requirements each version serves (in teams the caller can see; others are counted only).
   - *Monitoring:* a design's first final adds one watched page (`timbre_monitor_pages.work_design_id`, 1280 wide) that follows its newest final,
     opened through a fresh expiring link on each check (no link is stored); with no final left, the check says so.
-  - *View modes:* Desktop or Tablet (the frame's own 1024 width attribute) and Light or Dark (the frame's `color-scheme`, which the page reads as
-    `prefers-color-scheme`). The Harmonic starter's `main.tsx` follows that preference, so starter pages switch; other pages may stay light.
+  - *View modes:* the Desktop/Tablet and Light/Dark switches were dropped on 2026-12-17 with the frame (they may return). The Harmonic starter's
+    `main.tsx` still follows `prefers-color-scheme`.
 - **Approvals and the gallery (slice 7):** `server/current-work-approvals.ts`, migration 0115 (David's decisions 2026-12-16; the answers stay in the app for now).
   - *Two requests,* both from a final version and independent of each other: production approval ("approved for this release?", one Product stage)
     and gallery approval ("a team-wide, reusable pattern?", one Design leadership stage). They run on the shared approvals service (kinds
@@ -427,7 +430,7 @@ permanent links and revoke them (audited).
 - **Storage, delete and the log (slice 8):** `server/current-work-manage.ts`, migration 0116 (David's decisions 2026-12-16).
   - *Storage:* one allowance per workspace (designs have no team yet): `core.workspaces.work_storage_mb`, set with `node db/set-work-storage.mjs --workspace <slug> --mb <n>|default [--yes]` (audited `quota_changed`), else `CURRENT_WORK_STORAGE_MB`, else 1024. Used = files of live versions (the Trash is not counted). An upload that would pass it answers 409 `storage_full` before anything is stored. `GET /current-work/storage`; shown on the list.
   - *Delete:* a workspace owner deletes a whole design (`DELETE /current-work/designs/{id}`); it goes to the Trash (kind `design`, 90 days) with its versions, links, approvals and monitor page, and restores whole. Files stay in the store until the entry is removed for good (owner's "delete now", or the daily cleanup), then `purgeWorkFiles` removes them. Refused (409 `design_protected`, with the versions and reasons) while any version is final, waiting for or holding an approval, shown in the gallery or used by a requirement. Deleting a single version is not built (its number would be reused).
-  - *Log:* `GET /current-work/audit` (owners): the newest 200 audit rows for Current work, filtered by design name, person, kind of action and dates, at `/timbre/work/log` (a tab of Logs and monitors).
+  - *Log:* `GET /current-work/audit` (owners): the newest 200 audit rows for Current work, filtered by design name, person, kind of action and dates (`from`, `to`, `person`, `action`, `q`; the filters search the whole 12 months, not only the 200 shown), at `/timbre/work/log` (a tab of Logs and monitors). Approval decisions and withdrawals are listed too.
   - *Not built:* cold-storage archive (saves cents at this size), team limits.
 - **Source upload (slice 9a):** migration 0117 (`work_versions.source`, `source_bytes`). `design-rules publish --source <folder>` (or `source:<path>` form fields) sends the page's React source: text files only, up to 300 files and 1 MB, hidden files and `node_modules` skipped. It is stored under its own prefix (`sourceKey`), scanned for personal data with the built files, counted in the storage allowance, shown on the design page, included in the editors' zip under `source/`, and never served by a link.
 - **Handoff to engineering (slice 9b):** `server/current-work-handoff.ts`, migration 0118 (`core.work_settings`). `design-rules handoff <version id>`, run in the customer's repo, pulls the version (`GET /current-work/versions/{id}/handoff`: built files and source as base64, plus the facts for a README), writes `design/<name>-v<n>/` on a new branch, pushes and opens the pull request with `gh`, all with the person's own git and GitHub login; Harmonic holds no GitHub credential. It then reports the branch and pull request (`POST .../handoffs`, audited `handed_off`; the design page lists them). Only a final version can be handed off (409 `not_final`); the workspace setting `production_required` (owners, `PATCH /current-work/settings`, off by default) also needs an approved production request on that exact version (409 `production_not_approved`). Pulling the files is audited (`handoff_pulled`). The **Hand off** button (final versions only) shows the command; the setting is a toggle on the Current work list for owners.
@@ -494,6 +497,17 @@ For a launch that came from Pulse topics, Signal Flow watches what customers say
 ## Stories: the hand-off to Jira
 
 The Stories step is not a board. **Prepare for Jira** lists the requirements still to send (open questions are apart, under *Needs a decision*, and are never ticketed) and shows the selected one in full and read-only, with its Evidence (participants, theme, and the link that goes into the ticket) and, in a strip at the bottom, the Readiness checks, Create Jira ticket and Copy as Markdown. A sent requirement leaves that list; with none left to prepare the page opens on **Sent to Jira** (a tab chosen by hand is kept in the address, `?tab=`). **Create Jira ticket** opens the one dialog where anything is edited, pre-filled from the story; what is sent is kept in `delivery.story_tickets` (migration 0032: key, project, type, summary, description, priority, assignee, labels, points, who, when) and listed on **Sent to Jira**. The Jira connection is **real when `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` and `JIRA_PROJECT_KEY` are all set** (Jira Cloud, API token, one site and one project; `server/jira.ts`): Create ticket makes the issue in that project, with the description as Atlassian Document Format, and keeps Jira's own key and link (KAN-1; migration 0038 adds `story_tickets.jira_url`; `simulated: false`). Jira is called before the database transaction, outside it, and its refusal is passed to the dialog (502 `jira_rejected` / `jira_refused` / `jira_unreachable`; `ticket_not_recorded` if the issue was made but the record failed, naming the key). The dialog offers the project's own issue types (Story first), priorities and assignable people from `GET /integrations/jira` (owners and editors; cached five minutes). Only fields Jira has are sent: no story points. Without the settings the hand-off is **simulated** as before: the key (PLAT-215 ...) follows a project sequence here, nothing reaches Jira, `simulated: true`. Sent to Jira links a real key to its issue. `GET /projects/{id}/tickets` (anyone) and `POST /stories/{id}/tickets` (owners and editors, once per story). A per-person "Connect to Jira" (Atlassian OAuth) is a later step; tests use a stand-in Jira passed as `jiraFetch`. The ticket's description ends with a link back to the story. Stories are never created by hand: they come from the requirements document, and Update board never removes one that has a ticket. The prototype this came from is in `design-handoff/stories/`.
+
+## Harmonic's menu and the title regions (2026-12-17)
+
+Harmonic's header: Home, Design system (Latest version, Rules, Checks, Source), Patterns and prototypes (Page-level patterns, Prototypes, Current
+work) and **Logs and monitors** (Monitor production pages, Design system versions, Current work log; the log is for workspace owners). The tabs are
+listed in `src/pages/timbre/DesignSystemHeader.tsx`. Page-level patterns are picture cards, each with its own page (`/timbre/patterns/{id}`; the
+"When to use it" text is in `patternGuidance.ts`). The switch that lets final versions be handed off is in Settings, Apps; design storage is in
+Settings, Usage and Costs, System.
+
+Every title region, in every app, and the slim project bar draw one picture: quiet rings from the right edge (`src/shell/RingsGraphic.tsx`). It
+replaced a picture for each app, to take less attention from the page.
 
 ## The shell
 
