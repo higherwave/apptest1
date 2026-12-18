@@ -35,7 +35,7 @@ const ROUND_MS = 60 * 60 * 1000
 type Against = { rule_pack: string; ds_version: number | null; basis: string | null }
 /** Whether two checks were held to the same rules. An earlier check without a fingerprint is compared on the pack and version alone. */
 const sameRules = (a: Against, b: Against) => a.rule_pack === b.rule_pack && a.ds_version === b.ds_version && (a.basis === null || b.basis === null || a.basis === b.basis)
-const fingerprint = (custom: unknown[]) => createHash('sha1').update(JSON.stringify((custom as { template: string; params: unknown; severity: string }[]).map((r) => [r.template, r.params, r.severity]))).digest('hex').slice(0, 16)
+const fingerprint = (custom: unknown[], flags: Record<string, string> = {}) => createHash('sha1').update(JSON.stringify([(custom as { template: string; params: unknown; severity: string }[]).map((r) => [r.template, r.params, r.severity]), Object.entries(flags).sort()])).digest('hex').slice(0, 16)
 
 export type MonitorPageDetail = MonitorPage & {
   findings: Finding[]; truncated: boolean; dsVersion: number | null
@@ -174,7 +174,7 @@ export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, 
     )
     if (!updated.rows[0]) throw new TimbreNotFound() // removed while it was being checked
     await insertMany(tx, 'core.timbre_monitor_checks', [{
-      workspace_id: ctx.workspaceId, page_id: id, score: result.score, errors: result.errors, warnings: result.warnings, counts: JSON.stringify(counts), basis: fingerprint(rules.custom ?? []), ignored: result.findings.filter((f) => f.excepted).length, rule_pack: RULE_PACK, ds_version: pal.version, checked_by: ctx.userId, scheduled_week: run.week ?? null,
+      workspace_id: ctx.workspaceId, page_id: id, score: result.score, errors: result.errors, warnings: result.warnings, counts: JSON.stringify(counts), basis: fingerprint(rules.custom ?? [], rules.flags), ignored: 0, rule_pack: RULE_PACK, ds_version: pal.version, checked_by: ctx.userId, scheduled_week: run.week ?? null,
     }])
     await audit(tx, ctx, id, 'checked', { score: result.score, errors: result.errors, warnings: result.warnings })
   })

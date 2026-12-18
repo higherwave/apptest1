@@ -210,3 +210,7 @@ To undo: restore the previous `--at-panel-aurora` (two radial glows over a 115de
 - **Statuses:** a version reads In review or Final; an icon beside Final takes it back.
 - **Page-level patterns:** picture cards, each with its own page and a "When to use it" card.
 - **Settings:** the handoff switch is under Apps; design storage is under Usage and Costs, System.
+
+## 2026-12-18: Rules is one list with one flag per rule
+- **What:** The Rules page no longer has Prototype checks and Code checks tabs. It has category tabs (All rules, Accessibility, Colors and type, Spacing and layout, Components, Charts, Your rules). Each rule shows a Block (red) or Warn (amber) tag, Harmonic's own flag, where it is checked, why and how to fix. Owners get "Make this rule block" or "Back to Harmonic's default". Custom rules say Block or Warn instead of Error or Warning.
+- **Why:** One set of flags for pages and code, no Off, no approval to tighten.

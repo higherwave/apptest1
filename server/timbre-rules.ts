@@ -7,6 +7,13 @@
 export {
   RULE_PACK,
   CORE_RULES,
+  RULE_SET,
+  RULE_GROUPS,
+  flagFor,
+  ruleFor,
+  unifiedIdOf,
+  type Flag,
+  type UnifiedRule,
   TEMPLATES,
   evaluate,
   checkRuleParams,

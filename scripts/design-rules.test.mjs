@@ -34,7 +34,8 @@ test('the validator passes a clean page and flags raw colors, inline styles, raw
   const clean = `import { Button } from '@carbon/react'\nexport const A = () => <Button kind="ghost">Go</Button>\n`
   assert.deepEqual(validatePage(clean, { allowedComponents: allowed }).violations, [])
   const bad = `import { Button } from '@carbon/react'\nexport const A = () => <div style={{ color: '#aa2d00', width: '12px' }}><button>Go</button></div>\n`
-  const r = validatePage(bad, { allowedComponents: allowed })
+  assert.equal(validatePage(bad, { allowedComponents: allowed }).pass, true, 'these rules warn by default; a team tightens them')
+  const r = validatePage(bad, { allowedComponents: allowed, defaultMode: 'enforce' })
   assert.equal(r.pass, false)
   const rules = new Set(r.violations.map((v) => v.rule))
   assert.ok(rules.size >= 3, `several rules fire: ${[...rules].join(', ')}`)

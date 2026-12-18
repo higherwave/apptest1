@@ -72,7 +72,7 @@ test('colors and fonts are held to the design system, generic families are fine,
   assert.deepEqual(r.findings.find((f) => f.rule === 'off-palette-font')!.examples, ['comic sans ms (2 uses)'])
 })
 
-test('inline styles, fake controls, small targets (but not links inside a line of text), heading jumps and the page structure are warnings', () => {
+test('inline styles, fake controls, small targets (but not links inside a line of text), heading jumps and the page structure: inline styles warn, the rest block', () => {
   const s = clean()
   s.inlineStyles = 7
   s.fakeControls = ['div.card', 'span.close']
@@ -87,8 +87,8 @@ test('inline styles, fake controls, small targets (but not links inside a line o
   const by = Object.fromEntries(r.findings.map((f) => [f.rule, f.count]))
   assert.deepEqual(by, { 'inline-style': 7, 'real-controls': 2, 'target-size': 1, 'heading-order': 3, 'page-structure': 3 })
   assert.deepEqual(r.findings.find((f) => f.rule === 'heading-order')!.examples, ['starts at heading 2', 'heading 2 to heading 4', 'heading 1 to heading 3'])
-  assert.equal(r.errors, 0)
-  assert.equal(r.warnings, 5)
+  assert.equal(r.errors, 4)
+  assert.equal(r.warnings, 1)
 })
 
 test('the score never goes below 0 and always counts a failing rule, however often it fails', () => {

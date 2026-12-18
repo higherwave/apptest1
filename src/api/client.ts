@@ -246,13 +246,9 @@ export type TimbreRuleInput = components['schemas']['TimbreRuleInput']
 export type TimbreTemplate = components['schemas']['TimbreTemplate']
 export type TimbreDryRun = components['schemas']['TimbreDryRun']
 export const getTimbreRules = () => request<TimbreRules>('/timbre/rules')
-export type TimbreCodeRules = components['schemas']['TimbreCodeRules']
-export type TimbreCodeRule = components['schemas']['TimbreCodeRule']
-export type RuleMode = TimbreCodeRule['mode']
-export const getTimbreCodeRules = () => request<TimbreCodeRules>('/timbre/rules/code')
-export const setTimbreCodeRuleMode = (rule: string, body: { mode: RuleMode; reason: string | null }) => request<TimbreCodeRules & { result: 'set' | 'asked' | 'unchanged' }>(`/timbre/rules/code/${rule}`, { method: 'PUT', body })
-export const answerTimbreCodeRule = (rule: string, body: { outcome: 'approve' | 'reject'; reason: string | null }) => request<TimbreCodeRules>(`/timbre/rules/code/${rule}/answers`, { method: 'POST', body })
-export const withdrawTimbreCodeRule = (rule: string) => request<TimbreCodeRules>(`/timbre/rules/code/${rule}/withdraw`, { method: 'POST' })
+export type RuleFlag = 'warn' | 'block'
+export type RuleSetRow = TimbreRules['ruleSet'][number]
+export const setTimbreRuleFlag = (rule: string, flag: RuleFlag) => request<TimbreRules & { result: 'set' | 'unchanged' }>(`/timbre/rules/flags/${rule}`, { method: 'PUT', body: { flag } })
 export type TimbreRepoToken = components['schemas']['TimbreRepoToken']
 export type TimbreCiRun = components['schemas']['TimbreCiRun']
 export type TimbreRunDetail = TimbreCiRun & { truncated: boolean; rules: { rule: string; title: string; mode: 'warn' | 'enforce'; count: number; files: { file: string; lines: number[]; count: number }[] }[] }

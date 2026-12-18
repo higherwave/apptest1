@@ -67,9 +67,9 @@ export function RuleForm({ templates, rule, onClose }: { templates: TimbreTempla
             <TextInput key={p.key} id={`rule-param-${p.key}`} data-testid={`rule-param-${p.key}`} labelText={p.label} helperText={p.help} inputMode="decimal" value={values[p.key] ?? ''} onChange={(e) => { setValues({ ...values, [p.key]: e.target.value }); dry.reset() }} />
           ),
         )}
-        <Select id="rule-severity" labelText="When a page fails it" helperText="An error costs more than a warning. Neither stops a release." value={severity} onChange={(e) => { setSeverity(e.target.value as 'error' | 'warning'); dry.reset() }}>
-          <SelectItem value="warning" text="Warning" />
-          <SelectItem value="error" text="Error" />
+        <Select id="rule-severity" labelText="Flag" helperText="Warn shows the problem. Block refuses it." value={severity} onChange={(e) => { setSeverity(e.target.value as 'error' | 'warning'); dry.reset() }}>
+          <SelectItem value="warning" text="Warn" />
+          <SelectItem value="error" text="Block" />
         </Select>
         <Select id="rule-product" data-testid="rule-product" labelText="Which prototypes" value={product} onChange={(e) => { setProduct(e.target.value); dry.reset() }}>
           <SelectItem value="" text="All prototypes" />

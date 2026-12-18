@@ -8,7 +8,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { chartBlockers, checkChartColours, type ChartCheck } from '@higherwave/design-rules'
-import { CORE_RULES, checkRuleParams, evaluate, RULE_PACK, runCustom, TEMPLATES, type CustomRule, type Extra, type Finding, type Severity, type Snapshot } from './timbre-rules.js'
+import { CORE_RULES, RULE_GROUPS, RULE_SET, checkRuleParams, evaluate, flagFor, RULE_PACK, runCustom, TEMPLATES, type Flag, type CustomRule, type Extra, type Finding, type Severity, type Snapshot } from './timbre-rules.js'
 import { ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
 
 export type TimbreAccess = 'owner' | 'edit' | 'view'
@@ -351,10 +351,16 @@ export async function palette(db: Queryable, ctx: RequestContext, version?: numb
   return { ...design, colors: design.colors.flatMap((c) => (c.dark ? [c.value, c.dark] : [c.value])) }
 }
 
-/** What the owner's rules add to a check of this prototype. */
+/** A team's own flags: the rules it has tightened to block (core.timbre_rule_modes rows in enforce). A team can only tighten, so nothing else is read. Keys are rule ids, as written. */
+export async function teamFlags(db: Queryable, workspaceId: string): Promise<Record<string, string>> {
+  const rows = (await db.query(`select rule from core.timbre_rule_modes where workspace_id = $1 and mode = 'enforce'`, [workspaceId])).rows
+  return Object.fromEntries(rows.map((r) => [r.rule as string, 'block']))
+}
+
+/** What the owner's rules and flags add to a check of this prototype. */
 export async function rulesFor(db: Queryable, ctx: RequestContext, prototypeId: string, product: string | null): Promise<Extra> {
   const custom = (await db.query('select * from core.timbre_rules where workspace_id = $1 and enabled order by created_at', [ctx.workspaceId])).rows.map(ruleShape)
-  return { custom, product }
+  return { custom, product, flags: await teamFlags(db, ctx.workspaceId) }
 }
 
 /**
@@ -429,9 +435,30 @@ export type RuleInput = { name: string; template: string; params: unknown; sever
 
 export const ruleShape = (r: Record<string, any>): RuleRow => ({ id: r.id, name: r.name, template: r.template, params: r.params ?? {}, severity: r.severity, product: r.product ?? null, enabled: !!r.enabled, createdAt: new Date(r.created_at).toISOString() })
 
-export async function listRules(db: Queryable, ctx: RequestContext): Promise<{ pack: string; rules: typeof CORE_RULES; templates: typeof TEMPLATES; custom: RuleRow[] }> {
+/** One rule in the one rule set, as the Rules screen shows it: Harmonic's flag, the team's, and who tightened it. */
+export type RuleSetRow = {
+  id: string; title: string; reason: string; fix: string; group: string; appliesTo: 'page' | 'code' | 'both'
+  /** Harmonic's own flag for the rule. */
+  defaultFlag: Flag
+  /** The flag in force here: Harmonic's, or block if this team tightened it. */
+  flag: Flag
+  tightenedBy: string | null; tightenedAt: string | null
+}
+
+export async function listRules(db: Queryable, ctx: RequestContext): Promise<{ pack: string; rules: typeof CORE_RULES; templates: typeof TEMPLATES; custom: RuleRow[]; groups: typeof RULE_GROUPS; ruleSet: RuleSetRow[] }> {
   const custom = (await db.query('select * from core.timbre_rules where workspace_id = $1 order by created_at, id', [ctx.workspaceId])).rows.map(ruleShape)
-  return { pack: RULE_PACK, rules: CORE_RULES, templates: TEMPLATES, custom }
+  const flags = await teamFlags(db, ctx.workspaceId)
+  const who = new Map(
+    (await db.query(`select m.rule, m.updated_at, u.display_name from core.timbre_rule_modes m left join core.users u on u.id = m.updated_by where m.workspace_id = $1 and m.mode = 'enforce'`, [ctx.workspaceId])).rows.map((r) => [r.rule as string, r]),
+  )
+  const ruleSet = RULE_SET.map((r): RuleSetRow => {
+    const row = [r.id, ...r.source].map((k) => who.get(k)).find((x) => x)
+    const flag = flagFor(r.id, flags)
+    return { id: r.id, title: r.title, reason: r.reason, fix: r.fix, group: r.group, appliesTo: r.appliesTo, defaultFlag: r.flag, flag, tightenedBy: flag !== r.flag ? (row?.display_name ?? 'Someone') : null, tightenedAt: flag !== r.flag && row ? new Date(row.updated_at).toISOString() : null }
+  })
+  // The core rules a check reads, with the severity this team's flags give them (block is an error, warn a warning).
+  const rules = CORE_RULES.map((r) => ({ ...r, severity: (flagFor(r.id, flags) === 'block' ? 'error' : 'warning') as Severity }))
+  return { pack: RULE_PACK, rules, templates: TEMPLATES, custom, groups: RULE_GROUPS, ruleSet }
 }
 
 function checkedRule(input: RuleInput): { params: Record<string, number | string[]> } {

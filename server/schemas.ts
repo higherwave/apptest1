@@ -114,8 +114,7 @@ export const timbreStorybookSchema = z.object({
   url: text(2000).regex(/^https:\/\/\S+$/i, 'Enter a link that starts with https://.'),
 })
 // An answer to one stage of a design system version's approval (slice A5): the reason is required except for Approve (the service checks it).
-export const timbreCodeRuleModeSchema = z.object({ mode: z.enum(['off', 'warn', 'enforce']), reason: optionalText(1000) })
-export const timbreCodeRuleAnswerSchema = z.object({ outcome: z.enum(['approve', 'reject']), reason: optionalText(1000) })
+export const timbreRuleFlagSchema = z.object({ flag: z.enum(['warn', 'block']) })
 export const timbreRepoSchema = z.object({ repo: z.string().trim().min(1, 'Name the repo.').max(201), system: z.enum(['carbon', 'shadcn']).nullish() })
 export const workApprovalAnswerSchema = z.object({ outcome: z.enum(['approve', 'request_changes', 'reject']), reason: optionalText(1000) })
 export const timbreAnswerSchema = z.object({ stage: z.enum(['design', 'engineering', 'accessibility']), outcome: z.enum(['approve', 'request_changes', 'reject']), reason: optionalText(1000) })

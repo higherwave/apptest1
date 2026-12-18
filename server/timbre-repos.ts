@@ -9,7 +9,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { BASE_PACKS, type BasePack } from './generated/base-packs.js'
-import { CODE_RULES, profileModes, DEFAULT_RULE_MODE } from './timbre-rule-modes.js'
+import { ruleTitle, profileModes, DEFAULT_RULE_MODE } from './timbre-rule-modes.js'
 import { TimbreNotFound, TimbreRefused } from './timbre.js'
 
 export const TOKEN_PREFIX = 'hrm_'
@@ -176,7 +176,7 @@ export async function getRun(db: Queryable, ctx: RequestContext, id: string): Pr
   if (!row) throw new TimbreNotFound()
   const by = new Map<string, RunFindings>()
   for (const f of row.findings as { rule: string; mode: 'warn' | 'enforce'; file: string; lines: number[]; count: number }[]) {
-    const r = by.get(f.rule) ?? { rule: f.rule, title: (CODE_RULES as Record<string, { title: string }>)[f.rule]?.title ?? f.rule, mode: f.mode, count: 0, files: [] }
+    const r = by.get(f.rule) ?? { rule: f.rule, title: ruleTitle(f.rule), mode: f.mode, count: 0, files: [] }
     r.count += f.count
     r.files.push({ file: f.file, lines: f.lines, count: f.count })
     by.set(f.rule, r)

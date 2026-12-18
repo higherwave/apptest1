@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import { StatusTag } from '../../components/StatusTag'
-import { Button, InlineNotification, Modal, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, Toggle } from '@carbon/react'
-import { useSearchParams } from 'react-router-dom'
-import { CodeRulesPanel } from './CodeRulesPanel'
-import { friendlyMessage, type TimbreCustomRule } from '../../api/client'
-import { useDeleteTimbreRule, useMe, useTimbreRules, useUpdateTimbreRule } from '../../api/hooks'
+import { Button, InlineNotification, Modal, Tab, TabList, Tabs, Tag, Toggle } from '@carbon/react'
+import { friendlyMessage, type RuleSetRow, type TimbreCustomRule } from '../../api/client'
+import { useDeleteTimbreRule, useMe, useSetTimbreRuleFlag, useTimbreRules, useUpdateTimbreRule } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { DesignSystemHeader } from './DesignSystemHeader'
 import { RuleForm } from './RuleForm'
@@ -12,40 +10,73 @@ import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
-const sevTag = (s: string) => <StatusTag kind={s === 'error' ? 'error' : 'warning'} size="sm">{s === 'error' ? 'Error' : 'Warning'}</StatusTag>
+const flagTag = (flag: string) => <StatusTag kind={flag === 'block' ? 'error' : 'warning'} size="sm">{flag === 'block' ? 'Block' : 'Warn'}</StatusTag>
+const sevTag = (s: string) => flagTag(s === 'error' ? 'block' : 'warn')
+const WHERE = { page: 'Rendered pages', code: 'Code in your repo', both: 'Pages and code' } as const
 const summary = (r: TimbreCustomRule, title: string) => `${title}${Object.values(r.params).length ? ': ' + Object.values(r.params).map((v) => (Array.isArray(v) ? v.join(', ') : String(v))).join('; ') : ''}`
 
-// The rules: the core pack (read only, the same for every team) and an owner's own, built from templates. A rule flags pages; it never stops a release.
+// One rule set (2026-12-18): every rule has one flag, Warn or Block, whether it runs on a rendered page or on code. Harmonic sets the flag; a team may only tighten it, with no approval.
 export function RulesPage() {
   const me = useMe()
   const access = me.data?.timbre ?? null
   const rules = useTimbreRules(!!access)
   const update = useUpdateTimbreRule()
   const remove = useDeleteTimbreRule()
+  const setFlag = useSetTimbreRuleFlag()
+  const [cat, setCat] = useState(0)
   const [form, setForm] = useState<{ rule?: TimbreCustomRule } | null>(null)
   const [removing, setRemoving] = useState<TimbreCustomRule | null>(null)
-  const [params, setParams] = useSearchParams()
   if (!me.data) return null
   if (!access) return <TimbreNotFound />
   const isOwner = access === 'owner'
   const data = rules.data
-  const titleOf = (ref: string) => data?.rules.find((r) => r.id === ref)?.title ?? data?.custom.find((c) => `custom:${c.id}` === ref)?.name ?? ref
+  const groups = data?.groups ?? []
+  const shown: RuleSetRow[] = (data?.ruleSet ?? []).filter((r) => cat === 0 || r.group === groups[cat - 1]?.id)
+  const count = (g: string) => (data?.ruleSet ?? []).filter((r) => r.group === g).length
   return (
     <div className={styles.page}>
       <DesignSystemHeader />
-      {/* Two kinds of rules (step 3, 2026-12-11): prototype checks flag a rendered page and never stop a release; code checks run in a team's CI, each in a mode. */}
-      <Tabs selectedIndex={params.get('tab') === 'code' ? 1 : 0} onChange={({ selectedIndex }) => setParams(selectedIndex === 1 ? { tab: 'code' } : {}, { replace: true })}>
-        <TabList aria-label="Kinds of rules" className={styles.ruleTabs}>
-          <Tab data-testid="rules-tab-prototype">Prototype checks</Tab>
-          <Tab data-testid="rules-tab-code">Code checks</Tab>
-        </TabList>
-        <TabPanels>
-          <TabPanel className={styles.rulePanel}>
-      <p className={styles.intro}>What every prototype is checked against: Harmonic's core rules, which cannot be switched off, and your own. A rule flags a page; it never stops a release.</p>
+      <p className={styles.intro}>One set of rules for pages and code. Each has one flag: Warn shows the problem, Block refuses it. Harmonic sets each flag and leans toward Block, accessibility always. You can make a rule stricter; you cannot loosen one.</p>
+      {data && (
+        <Tabs selectedIndex={cat} onChange={({ selectedIndex }) => setCat(selectedIndex)}>
+          <TabList aria-label="Kinds of rules" className={styles.ruleTabs}>
+            <Tab data-testid="rules-cat-all">{`All rules (${data.ruleSet.length})`}</Tab>
+            {groups.map((g) => <Tab key={g.id} data-testid={`rules-cat-${g.id}`}>{`${g.title} (${count(g.id)})`}</Tab>)}
+            <Tab data-testid="rules-cat-yours">{`Your rules (${data.custom.length})`}</Tab>
+          </TabList>
+        </Tabs>
+      )}
       {rules.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(rules.error)} />}
       {!data && !rules.isError && <SkeletonRegion label="Loading the rules"><SkeletonCard lines={3} /><SkeletonCard lines={3} /></SkeletonRegion>}
       {data && (
         <>
+          {cat !== groups.length + 1 && (
+          <section aria-label="Rules" className={styles.group}>
+            <p className={styles.itemText}>Rule set version {data.pack}. Passing is evidence, never a claim that a page is compliant.</p>
+            <ul className={styles.rules} data-testid="timbre-rules">
+              {shown.map((r) => (
+                <li key={r.id} className={styles.item} data-testid={`rule-${r.id}`} data-flag={r.flag}>
+                  <div>
+                    <div className={styles.itemHead}>
+                      <h4 className={styles.itemName}>{r.title}</h4>
+                      {flagTag(r.flag)}
+                    </div>
+                    <p className={styles.itemText}>Harmonic's flag: {r.defaultFlag === 'block' ? 'Block' : 'Warn'}{r.flag !== r.defaultFlag ? '. Your team has made it Block.' : ''} Checked on: {WHERE[r.appliesTo as keyof typeof WHERE]}.</p>
+                    <p className={styles.itemText}><strong>Why:</strong> {r.reason}</p>
+                    <p className={styles.itemText}><strong>To fix:</strong> {r.fix}</p>
+                  </div>
+                  {isOwner && r.defaultFlag === 'warn' && (
+                    <div className={styles.control}>
+                      <Button kind="tertiary" size="sm" data-testid={`rule-flag-${r.id}`} disabled={setFlag.isPending} onClick={() => setFlag.mutate({ rule: r.id, flag: r.flag === 'block' ? 'warn' : 'block' })}>{r.flag === 'block' ? "Back to Harmonic's default" : 'Make this rule block'}</Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {setFlag.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(setFlag.error)} />}
+          </section>
+          )}
+          {cat === groups.length + 1 && (
           <section aria-label="Your rules" className={styles.group} data-testid="timbre-custom-rules">
             <div className={styles.filterBar}>
               <h3 className={styles.groupTitle}>Your rules</h3>
@@ -82,25 +113,7 @@ export function RulesPage() {
             {update.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(update.error)} />}
           </section>
 
-          <section aria-label="Core rules" className={styles.group}>
-            <h3 className={styles.groupTitle}>Core rules, version {data.pack}</h3>
-            <p className={styles.itemText}>They help find problems that matter for accessibility and consistency. Passing them is evidence, never a claim that a page is compliant.</p>
-            <ul className={styles.rules} data-testid="timbre-rules">
-              {data.rules.map((r) => (
-                <li key={r.id} className={styles.item} data-testid={`rule-${r.id}`}>
-                  <div>
-                    <div className={styles.itemHead}>
-                      <h4 className={styles.itemName}>{r.title}</h4>
-                      {sevTag(r.severity)}
-                    </div>
-                    <p className={styles.itemText}><strong>Why:</strong> {r.reason}</p>
-                    <p className={styles.itemText}><strong>To fix:</strong> {r.fix}</p>
-                  </div>
-                  <p className={styles.itemText}>Applies to: {r.appliesTo}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
+          )}
           {form && <RuleForm key={form.rule?.id ?? 'new'} templates={data.templates} rule={form.rule} onClose={() => setForm(null)} />}
           {removing && (
             <Modal
@@ -129,10 +142,6 @@ export function RulesPage() {
           )}
         </>
       )}
-          </TabPanel>
-          <TabPanel className={styles.rulePanel}>{params.get('tab') === 'code' && <CodeRulesPanel isOwner={isOwner} />}</TabPanel>
-        </TabPanels>
-      </Tabs>
     </div>
   )
 }

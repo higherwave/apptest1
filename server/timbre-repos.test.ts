@@ -82,14 +82,15 @@ test('the pack a repo downloads is sound and carries the modes set in Harmonic',
   const { token } = (await f.call('owner', 'POST', '/timbre/repos', { repo: 'acme/storefront' })).body
   assert.equal((await f.repo('hrm_not-a-real-token', 'GET', '/timbre/ci/pack')).status, 401)
   assert.equal((await f.repo('s3cret', 'GET', '/timbre/ci/pack')).status, 401, 'a person’s token is not a repo token')
-  await f.call('owner', 'PUT', '/timbre/rules/code/no-raw-px', { mode: 'off', reason: 'Legacy pages use px' })
+  await f.call('owner', 'PUT', '/timbre/rules/flags/no-inline-style', { flag: 'block' })
   const got = await f.repo(token, 'GET', '/timbre/ci/pack')
   assert.equal(got.status, 200)
   assert.deepEqual(verifyPack(got.body.manifest, got.body.files), [], 'the checker accepts it as it is')
   const profile = JSON.parse(got.body.files['profile.json'])
   assert.deepEqual(Object.keys(profile.rules).sort(), [...SOURCE_RULE_IDS].sort(), 'every rule is named')
-  assert.equal(profile.rules['no-raw-px'], 'off')
-  assert.equal(profile.rules['no-inline-style'], 'warn')
+  assert.equal(profile.rules['no-raw-px'], 'warn')
+  assert.equal(profile.rules['no-inline-style'], 'enforce', 'a team may tighten a rule')
+  assert.equal(profile.rules['a11y-missing-alt'], 'enforce', 'accessibility blocks by default')
   assert.equal(profile.defaultMode, 'warn')
   assert.match(got.body.manifest.version, /^harmonic-(v\d+|unreleased)$/)
   assert.ok((await f.root.query(`select last_used_at from core.timbre_repo_tokens`)).rows[0].last_used_at, 'use is recorded')
@@ -133,7 +134,7 @@ test('the Checks tab reads the runs: newest first, findings by rule with enforce
   assert.deepEqual(list.body.runs.map((r: any) => r.pullRequest), [42, null], 'newest first')
   const one = await f.call('ed', 'GET', `/timbre/runs/${second.id}`)
   assert.deepEqual(one.body.rules.map((r: any) => [r.rule, r.title, r.mode, r.count]), [
-    ['a11y-missing-alt', 'Images have alt text', 'enforce', 1],
+    ['a11y-missing-alt', 'Images have a text alternative', 'enforce', 1],
     ['no-raw-px', 'Spacing and sizes use tokens, not px', 'warn', 2],
   ])
   assert.deepEqual(one.body.rules[1].files, [{ file: 'src/Cart.tsx', lines: [4, 9], count: 2 }])

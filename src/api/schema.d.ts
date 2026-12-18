@@ -2937,68 +2937,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/timbre/rules/code": {
+    "/timbre/rules/flags/{rule}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The code rules a team's repo is checked against in CI, each in its mode (off, warn, enforce; warn until someone chooses), who set it and why, and any open request to move it to enforce. engineeringCovered is false while nobody approves rules moved to enforce. */
-        get: operations["getTimbreCodeRules"];
-        put?: never;
+        get?: never;
+        /** One flag per rule (warn or block; there is no off). Owners only. `block` tightens the rule at once, with no approval; `warn` returns it to Harmonic's own flag. A rule Harmonic already blocks cannot be changed (422). A team can only tighten. The checks made so far are worked out again with the new flag. 404 for a rule that does not exist. */
+        put: operations["setTimbreRuleFlag"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/timbre/rules/code/{rule}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Owners only. To enforce: asks one Engineering approver (result `asked`; 409 `already_asked`, 409 `reviewers_missing` while nobody approves). To warn or off: set at once, with a reason (422 when missing), which is logged; it also withdraws an open request to enforce the rule. 404 for a rule that does not exist. */
-        put: operations["setTimbreCodeRuleMode"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/timbre/rules/code/{rule}/answers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Answers the request to move a rule to enforce, as its Engineering approver or backup (403 `not_reviewer` otherwise). Reject needs a reason (422 `reason_needed`). The person who asked may not answer while another approver or backup could (403 `own_request`). Approving sets the rule to enforce. 409 `not_open` when nothing is waiting for the rule. */
-        post: operations["answerTimbreCodeRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/timbre/rules/code/{rule}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Withdraws the open request to move a rule to enforce. Owners, or the person who asked. 409 `not_open` when nothing is waiting. */
-        post: operations["withdrawTimbreCodeRule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3014,7 +2963,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Adds an owner's own rule, built from a template. Owners only. It can flag a page; it does not stop a release. */
+        /** Adds an owner's own rule, built from a template. Owners only. Its severity is its flag, so an error blocks and a warning warns. */
         post: operations["createTimbreRule"];
         delete?: never;
         options?: never;
@@ -5215,29 +5164,6 @@ export interface components {
             fix: string;
             appliesTo: string;
         };
-        TimbreCodeRule: {
-            id: string;
-            title: string;
-            reason: string;
-            /** @enum {string} */
-            group: "tokens" | "components" | "accessibility";
-            /** @enum {string} */
-            mode: "off" | "warn" | "enforce";
-            setBy: string | null;
-            /** Format: date-time */
-            setAt: string | null;
-            why: string | null;
-            asking: null | {
-                requestId: string;
-                askedBy: string | null;
-                /** Format: date-time */
-                askedAt: string;
-                why: string | null;
-                approvers: string[];
-                canAnswer: boolean;
-                canWithdraw: boolean;
-            };
-        };
         TimbreRepoToken: {
             id: string;
             repo: string;
@@ -5270,15 +5196,33 @@ export interface components {
             /** Format: date-time */
             receivedAt: string;
         };
-        TimbreCodeRules: {
-            rules: components["schemas"]["TimbreCodeRule"][];
-            /** @enum {string} */
-            defaultMode: "off" | "warn" | "enforce";
-            engineeringCovered: boolean;
-        };
         TimbreRules: {
             pack: string;
             rules: components["schemas"]["TimbreRule"][];
+            groups: {
+                /** @enum {string} */
+                id: "accessibility" | "colors-and-type" | "spacing-and-layout" | "components" | "charts";
+                title: string;
+                says: string;
+            }[];
+            /** @description The one rule set, each rule with Harmonic's flag and the flag in force here (a team may only tighten). */
+            ruleSet: {
+                id: string;
+                title: string;
+                reason: string;
+                fix: string;
+                /** @enum {string} */
+                group: "accessibility" | "colors-and-type" | "spacing-and-layout" | "components" | "charts";
+                /** @enum {string} */
+                appliesTo: "page" | "code" | "both";
+                /** @enum {string} */
+                defaultFlag: "warn" | "block";
+                /** @enum {string} */
+                flag: "warn" | "block";
+                tightenedBy: string | null;
+                /** Format: date-time */
+                tightenedAt: string | null;
+            }[];
             templates: components["schemas"]["TimbreTemplate"][];
             custom: components["schemas"]["TimbreCustomRule"][];
         };
@@ -13638,29 +13582,7 @@ export interface operations {
             429: components["responses"]["Error"];
         };
     };
-    getTimbreCodeRules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The code rules. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimbreCodeRules"];
-                };
-            };
-            401: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    setTimbreCodeRuleMode: {
+    setTimbreRuleFlag: {
         parameters: {
             query?: never;
             header?: never;
@@ -13673,90 +13595,27 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    mode: "off" | "warn" | "enforce";
-                    reason?: string | null;
+                    flag: "warn" | "block";
                 };
             };
         };
         responses: {
-            /** @description What happened, and the code rules after it. */
+            /** @description What happened, and the rules after it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimbreCodeRules"] & {
+                    "application/json": components["schemas"]["TimbreRules"] & {
                         /** @enum {string} */
-                        result: "set" | "asked" | "unchanged";
+                        result: "set" | "unchanged";
                     };
                 };
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
-        };
-    };
-    answerTimbreCodeRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                rule: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    outcome: "approve" | "reject";
-                    reason?: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description The code rules after the answer. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimbreCodeRules"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
-    withdrawTimbreCodeRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                rule: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The code rules after it. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimbreCodeRules"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
         };
     };
     createTimbreRule: {
