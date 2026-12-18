@@ -856,6 +856,10 @@ test('slice 7: a gallery approval adds the design to the gallery at that version
   assert.deepEqual(latest.map((v: any) => [v.number, v.approvals.gallery?.status ?? null]), [[4, 'open'], [3, 'withdrawn'], [2, 'approved'], [1, 'approved']])
   const place = await (await call(alex, 'GET', `/current-work/versions/${v4.id}`)).json()
   assert.deepEqual(place, { designId: design.id, number: 4 })
+
+  // The log tells the decisions and the withdrawal too, each naming the design.
+  const told = (await (await call(owner, 'GET', '/current-work/audit?action=approvals')).json()).entries.map((e: any) => `${e.what} ${e.subject}`)
+  for (const want of ['approved Approval chain', 'withdrew the request for Approval chain', 'sent for approval version 1 of Approval chain']) assert.ok(told.includes(want), `${want}: ${told.join(' | ')}`)
 })
 
 // ---- Slice 8: storage allowance, deleting a design (owners, through the Trash) and the log ----
@@ -924,8 +928,25 @@ test('slice 8: only an owner deletes a design, never while a version is protecte
   const log = (await (await call(owner, 'GET', '/current-work/audit')).json()).entries
   const lines = log.map((e: any) => `${e.what} ${e.subject ?? ''}`.trim())
   for (const want of ['deleted the design Approval chain', 'restored the design Approval chain', 'removed for good the design Approval chain']) assert.ok(lines.includes(want), want)
-  assert.ok(lines.some((l: string) => l.startsWith('uploaded a version')))
-  assert.ok(lines.some((l: string) => l.startsWith('marked a version final')))
+  assert.ok(lines.some((l: string) => l.startsWith('uploaded version 1 of')))
+  assert.ok(lines.some((l: string) => l.startsWith('marked as final version 1 of')))
+
+  // Narrowed by kind of action, person, design name and time; each answer still names who appears anywhere in the log.
+  const read = async (query: string) => (await call(owner, 'GET', `/current-work/audit?${query}`)).json()
+  const all = await read('')
+  assert.equal(all.more, false)
+  assert.deepEqual([...new Set((await read('action=deletions')).entries.map((e: any) => e.what))].sort(), ['deleted the design', 'removed for good the design', 'restored the design'])
+  assert.ok((await read('action=final')).entries.every((e: any) => e.what.includes('final')))
+  assert.equal((await read('q=approval%20CHAIN')).entries.length, all.entries.filter((e: any) => e.subject === 'Approval chain').length)
+  assert.equal((await read('q=nothing%20like%20it')).entries.length, 0)
+  const someone = all.people.find((p: any) => p.id !== 'system')
+  const theirs = await read(`person=${someone.id}`)
+  assert.ok(theirs.entries.length && theirs.entries.every((e: any) => e.by === someone.name))
+  assert.deepEqual(theirs.people, all.people)
+  assert.equal((await read('from=2100-01-01T00:00:00Z')).entries.length, 0)
+  assert.equal((await read('to=2100-01-01T00:00:00Z')).entries.length, all.entries.length)
+  assert.equal((await call(owner, 'GET', '/current-work/audit?from=soon')).status, 422)
+  assert.equal((await call(owner, 'GET', '/current-work/audit?action=everything')).status, 422)
 })
 
 test('slice 8: the daily cleanup removes a design\'s files after its 90 days in the Trash', async () => {
@@ -1035,7 +1056,7 @@ test('slice 9b: only a final version is handed off; the command pulls its files 
   assert.equal(again.done.length, 1)
 
   const log = (await (await call(owner, 'GET', '/current-work/audit')).json()).entries.map((e: any) => e.what)
-  assert.ok(log.some((w: string) => /pulled for handoff a version of/.test(w)) && log.some((w: string) => /handed off a version of/.test(w)))
+  assert.ok(log.some((w: string) => /pulled for handoff version 1 of/.test(w)) && log.some((w: string) => /handed off version 1 of/.test(w)))
 })
 
 test('slice 9b: a workspace can require an approved production request on that exact version; only an owner changes it', async () => {
@@ -1109,7 +1130,7 @@ test('slice 10: a released version\'s tokens download in the design tokens forma
   const listed = (await sent.json()).versions[0].figma
   assert.deepEqual([listed.length, listed[0].url, listed[0].by], [1, 'https://www.figma.com/design/abc/Approval-chain', 'Alex Rivera'])
   const log = (await (await call(owner, 'GET', '/current-work/audit')).json()).entries.map((e: any) => e.what)
-  assert.ok(log.some((w: string) => /sent to Figma a version of/.test(w)))
+  assert.ok(log.some((w: string) => /sent to Figma version 1 of/.test(w)))
 })
 
 test('a name belongs to one design, capitals and spacing aside: publishing or renaming to a taken name is refused', async () => {

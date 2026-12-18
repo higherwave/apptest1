@@ -3763,7 +3763,13 @@ paths:
   /current-work/audit:
     get:
       operationId: getWorkLog
-      summary: The newest 200 things Current work recorded (uploads, links, final flags, approvals, gallery changes, exports, deletions and restores, allowance changes). Owners only.
+      summary: The newest 200 things Current work recorded (uploads, links, final flags, approvals, gallery changes, exports, deletions and restores, allowance changes) that match the filters, from the 12 months kept. Owners only.
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string }, description: Only entries at or after this instant. }
+        - { name: to, in: query, required: false, schema: { type: string }, description: Only entries at or before this instant. }
+        - { name: person, in: query, required: false, schema: { type: string }, description: A user id, or `system` for what no person did. }
+        - { name: action, in: query, required: false, schema: { type: string, enum: [uploads, checks, final, approvals, links, handoff, gallery, deletions, settings] } }
+        - { name: q, in: query, required: false, schema: { type: string }, description: Part of a design's name, any capitals. }
       responses:
         '200':
           description: The entries, newest first.
@@ -3771,8 +3777,18 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [entries]
+                required: [entries, people, more]
                 properties:
+                  more: { type: boolean, description: Older entries matched too. }
+                  people:
+                    type: array
+                    description: Everyone who appears anywhere in the log.
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
                   entries:
                     type: array
                     items:
@@ -3788,6 +3804,7 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /current-work/finals:
     get:
       operationId: listWorkFinals

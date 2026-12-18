@@ -31,6 +31,11 @@
 }
 
 // -- The list (slice 3) ----------------------------------------------------------------------------------------------------------------
+.logFilters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-md); }
+.logFilters > :first-child { flex: 1 1 16rem; }
+.logFilters > :nth-child(2), .logFilters > :nth-child(3) { flex: 0 1 15rem; }
+.logCount { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-sm); }
+
 .listFilters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: var(--at-space-md); align-items: end; }
 
 @media (max-width: 48rem) {

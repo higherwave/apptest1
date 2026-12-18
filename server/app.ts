@@ -95,7 +95,7 @@ import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, pu
 import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, versionPicture, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
 import { storeFor, type FileStore } from './current-work-store.js'
 import { answerApproval as answerWorkApproval, askApproval as askWorkApproval, isWorkKind, versionPlace as workVersionPlace, withdrawApproval as withdrawWorkApproval } from './current-work-approvals.js'
-import { assertRoom, deleteDesign as deleteWorkDesign, purgeWorkFiles, storageState, trashedVersionIds, workLog } from './current-work-manage.js'
+import { assertRoom, deleteDesign as deleteWorkDesign, purgeWorkFiles, storageState, trashedVersionIds, isLogAction, workLog } from './current-work-manage.js'
 import { registerPublishTool } from './mcp-publish.js'
 import { allowedRedirects, authorize as mcpAuthorize, authorizationServerMetadata, createClient as createMcpClient, describeAuthorization, exchange as mcpExchange, holderOf as mcpHolderOf, listClients as listMcpClients, McpRefused, protectedResourceMetadata, resourcePath, revokeClient as revokeMcpClient, touchToken as touchMcpToken } from './mcp-hosted.js'
 import { figmaTokens, recordFigmaSend } from './current-work-figma.js'
@@ -1880,7 +1880,18 @@ export function createApp(options: AppOptions = {}) {
   app.get('/current-work/audit', withReadContext, async (c) => {
     await workOnly(c, 'owner')
     c.header('Cache-Control', 'private, no-store')
-    return c.json({ entries: await workErrors(() => workLog(getDb(), c.get('ctx'))) })
+    const bad = (message: string) => new ApiError(422, 'validation_failed', message)
+    const instant = (name: 'from' | 'to') => {
+      const raw = c.req.query(name)
+      if (!raw) return undefined
+      const at = new Date(raw)
+      if (Number.isNaN(at.getTime())) throw bad(`${name} is not a date.`)
+      return at
+    }
+    const action = c.req.query('action')
+    if (action && !isLogAction(action)) throw bad('action is not one of the kinds of action.')
+    const filter = { from: instant('from'), to: instant('to'), person: c.req.query('person') || undefined, action: action && isLogAction(action) ? action : undefined, q: c.req.query('q')?.trim().slice(0, 100) || undefined }
+    return c.json(await workErrors(() => workLog(getDb(), c.get('ctx'), filter)))
   })
   app.delete('/current-work/designs/:id', withContext, async (c) => {
     await workOnly(c, 'owner')

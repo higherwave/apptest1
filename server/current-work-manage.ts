@@ -113,45 +113,102 @@ export function trashedVersionIds(e: { root_table: string; payload: unknown }): 
 // ---- the log ----------------------------------------------------------------------------------------------------------------
 
 export type LogEntry = { id: string; at: string; by: string | null; what: string; subject: string | null; designId: string | null }
+export type LogPerson = { id: string; name: string }
+/** What a reader can narrow the log to. `from` and `to` are instants; `person` is a user id, or `system` for what no person did. */
+export type LogFilter = { from?: Date; to?: Date; person?: string; action?: LogAction; q?: string }
+
+// The kinds of action a reader picks from. Each entry belongs to one, by its verb; what happens to the gallery and to monitoring is a kind of its own.
+const ACTIONS = {
+  uploads: ['uploaded', 'changed'],
+  checks: ['checked', 'set_aside', 'counted_again'],
+  final: ['marked_final', 'unmarked_final'],
+  approvals: ['approval_asked', 'approved', 'rejected', 'changes_requested', 'withdrawn', 'new version'],
+  links: ['link_created', 'link_revoked', 'token_created', 'token_revoked'],
+  handoff: ['exported', 'sent_to_figma', 'handoff_pulled', 'handed_off', 'design_chosen', 'design_cleared'],
+  gallery: ['added', 'moved', 'removed'],
+  deletions: ['deleted', 'restored', 'deleted permanently', 'removed after 90 days'],
+  settings: ['quota_changed', 'handoff_rule_on', 'handoff_rule_off'],
+}
+export type LogAction = keyof typeof ACTIONS
+export const isLogAction = (v: string): v is LogAction => Object.hasOwn(ACTIONS, v)
+
+// `{v}` is "version 2" where the record says which, else "a version". A phrase reads on into the design's name.
 const PHRASE: Record<string, string> = {
-  uploaded: 'uploaded a version', added: 'added', changed: 'changed the details of', checked: 'checked a version of',
-  marked_final: 'marked a version final', unmarked_final: 'cleared the final flag of a version of', link_created: 'made a link to a version of', link_revoked: 'revoked a link to a version of',
-  token_created: 'made a publish token', token_revoked: 'revoked a publish token', exported: 'downloaded a version of', approval_asked: 'sent a version for approval of',
-  design_chosen: 'chose a version as the design of a requirement:', design_cleared: 'cleared the design of a requirement:', moved: 'moved the gallery entry for', removed: 'removed',
+  uploaded: 'uploaded {v} of', added: 'added', changed: 'changed the details of', checked: 'checked {v} of',
+  marked_final: 'marked as final {v} of', unmarked_final: 'cleared the final flag from {v} of', link_created: 'made a link to {v} of', link_revoked: 'revoked a link to {v} of',
+  token_created: 'made a publish token', token_revoked: 'revoked a publish token', exported: 'downloaded {v} of', approval_asked: 'sent for approval {v} of',
+  design_chosen: 'chose for a requirement {v} of', design_cleared: 'cleared the design of a requirement', removed: 'removed',
   deleted: 'deleted the design', restored: 'restored the design', 'deleted permanently': 'removed for good the design', 'removed after 90 days': 'removed after 90 days the design', quota_changed: 'changed the storage allowance',
-  sent_to_figma: 'sent to Figma a version of', handoff_pulled: 'pulled for handoff a version of', handed_off: 'handed off a version of', handoff_rule_on: 'required production approval before handoff', handoff_rule_off: 'stopped requiring production approval before handoff',
-  requested: 'asked for approval of', approved: 'approved', rejected: 'rejected', withdrawn: 'withdrew the request for',
+  sent_to_figma: 'sent to Figma {v} of', handoff_pulled: 'pulled for handoff {v} of', handed_off: 'handed off {v} of', handoff_rule_on: 'required production approval before handoff', handoff_rule_off: 'stopped requiring production approval before handoff',
+  approved: 'approved', rejected: 'rejected', changes_requested: 'asked for changes to', withdrawn: 'withdrew the request for', 'new version': 'moved the approval request to a newer version of',
+}
+// The gallery and monitoring use some of the same verbs for their own entries.
+const ENTITY_PHRASE: Record<string, Record<string, string>> = {
+  'core.timbre_prototypes': { added: 'added to the gallery', moved: 'moved the gallery entry for', removed: 'removed from the gallery', changed: 'changed the gallery entry', checked: 'checked the gallery entry' },
+  'core.timbre_monitor_pages': { added: 'added to monitoring', removed: 'stopped monitoring', checked: 'checked the production page', set_aside: 'set a rule aside on', counted_again: 'counted a rule again on' },
 }
 const WORK_ENTITIES = ['core.work_designs', 'core.work_links', 'core.work_publish_tokens', 'core.timbre_prototypes', 'core.timbre_monitor_pages', 'core.work_settings']
 
-/** The newest `limit` entries of what Current work records, newest first. Owners only. */
-export async function workLog(db: Queryable, ctx: RequestContext, limit = 200): Promise<LogEntry[]> {
+/** The newest `limit` entries of what Current work records that match the filter, newest first, the people who appear anywhere in the log, and whether older ones matched too. Owners only. */
+export async function workLog(db: Queryable, ctx: RequestContext, filter: LogFilter = {}, limit = 200): Promise<{ entries: LogEntry[]; people: LogPerson[]; more: boolean }> {
   if (ctx.anonymous || ctx.external || ctx.role !== 'owner') throw new CurrentWorkRefused('Only a workspace owner can read the log.', 'owner_only', undefined, 409)
+  // The records that are Current work's. An approval decision names its request, so the request says what kind of thing it was about.
+  const from = `from core.audit_log a
+       left join core.users u on u.id = a.actor_id
+       left join core.approval_requests ar on a.entity = 'core.approval_requests' and ar.id::text = a.entity_id::text
+       left join core.work_links l on a.entity = 'core.work_links' and l.id::text = a.entity_id::text
+       left join core.work_versions v on v.id::text = coalesce(l.version_id::text, ar.subject_id, case when a.entity = 'core.work_links' then a.after->>'version' end)`
+  const mine = `a.workspace_id = $1
+        and (a.entity = any($2::text[])
+             or (a.entity = 'delivery.design_items' and a.verb in ('design_chosen', 'design_cleared'))
+             or (a.entity = 'core.approval_requests' and ar.subject_type = any($3::text[]) and a.verb <> 'requested'))`
+  const base: unknown[] = [ctx.workspaceId, WORK_ENTITIES, Object.values(WORK_SUBJECT)]
+  const params = [...base]
+  const arg = (value: unknown) => `$${params.push(value)}`
+  const where: string[] = []
+  if (filter.from) where.push(`at >= ${arg(filter.from.toISOString())}::timestamptz`)
+  if (filter.to) where.push(`at <= ${arg(filter.to.toISOString())}::timestamptz`)
+  if (filter.person === 'system') where.push('actor_id is null')
+  else if (filter.person) where.push(`actor_id::text = ${arg(filter.person)}`)
+  if (filter.action) where.push(`verb = any(${arg(ACTIONS[filter.action])}::text[])`)
+  if (filter.q) where.push(`position(lower(${arg(filter.q)}) in lower(coalesce(subject, ''))) > 0`)
+  const size = Math.min(Math.max(limit, 1), 500)
   const rows = (
     await db.query(
-      `select a.id, a.created_at, a.entity, a.entity_id, a.verb, a.before, a.after, coalesce(u.display_name, u.email) as who, d.id as design_id, d.name as design_name
-         from core.audit_log a left join core.users u on u.id = a.actor_id left join core.work_designs d on a.entity = 'core.work_designs' and d.id = a.entity_id
-        where a.workspace_id = $1
-          and (a.entity = any($2::text[])
-               or (a.entity = 'delivery.design_items' and a.verb in ('design_chosen', 'design_cleared'))
-               or (a.entity = 'core.approval_requests' and a.after->>'subjectType' = any($3::text[])))
-        order by a.created_at desc, a.id limit $4`,
-      [ctx.workspaceId, WORK_ENTITIES, Object.values(WORK_SUBJECT), Math.min(Math.max(limit, 1), 500)],
+      `with log as (
+         select a.id, a.created_at as at, a.actor_id, a.entity, a.verb, a.after, coalesce(u.display_name, u.email) as who, v.number as version_number, d.id as design_id,
+                coalesce(d.name, gone.name, a.after->>'name', a.after->>'title', a.before->>'name') as subject
+           ${from}
+           left join core.work_designs d on d.id::text = coalesce(v.design_id::text, case a.entity when 'core.work_designs' then a.entity_id::text when 'delivery.design_items' then a.after->>'design' end)
+           left join lateral (select x.after->>'name' as name from core.audit_log x
+                               where d.id is null and x.workspace_id = a.workspace_id and x.entity = 'core.work_designs' and x.verb = 'deleted' and x.entity_id = a.entity_id limit 1) gone on a.entity = 'core.work_designs'
+          where ${mine})
+       select * from log ${where.length ? `where ${where.join(' and ')}` : ''} order by at desc, id limit ${arg(size + 1)}`,
+      params,
     )
   ).rows
-  const obj = (v: unknown) => (typeof v === 'string' ? JSON.parse(v) : v) as Record<string, any> | null
-  return rows.map((r) => {
+  const people = (
+    await db.query(`select distinct a.actor_id::text as id, coalesce(u.display_name, u.email) as name ${from} where ${mine}`, base)
+  ).rows
+  const obj = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : value) as Record<string, any> | null
+  const entries = rows.slice(0, size).map((r) => {
     const after = obj(r.after) ?? {}
-    const before = obj(r.before) ?? {}
-    const subject = (r.design_name as string | null) ?? after.name ?? after.title ?? before.name ?? null
-    const version = typeof after.version === 'number' ? ` (version ${after.version})` : ''
+    const number = (r.version_number as number | null) ?? (typeof after.version === 'number' ? after.version : null)
+    const phrase = ENTITY_PHRASE[r.entity as string]?.[r.verb as string] ?? PHRASE[r.verb as string] ?? (r.verb as string)
+    const subject = (r.subject as string | null) ?? null
     return {
       id: r.id as string,
-      at: new Date(r.created_at as string).toISOString(),
+      at: new Date(r.at as string).toISOString(),
       by: (r.who as string | null) ?? null,
-      what: `${PHRASE[r.verb as string] ?? r.verb}${version}`,
-      subject,
+      what: phrase.replace('{v}', number === null ? 'a version' : `version ${number}`),
+      // A phrase that ends in "of" needs something after it, even when the design and its name are long gone.
+      subject: subject ?? (phrase.endsWith(' of') ? 'a design that was removed' : null),
       designId: (r.design_id as string | null) ?? null,
     }
   })
+  return {
+    entries,
+    people: people.map((p) => ({ id: (p.id as string | null) ?? 'system', name: (p.name as string | null) ?? 'The system' })).sort((a, b) => a.name.localeCompare(b.name)),
+    more: rows.length > size,
+  }
 }

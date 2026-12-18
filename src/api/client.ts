@@ -308,7 +308,11 @@ export const unmarkWorkFinal = (versionId: string) => request<WorkDesign>(`/curr
 export type WorkStorage = { usedBytes: number; limitBytes: number }
 export const getWorkStorage = () => request<WorkStorage>('/current-work/storage')
 export type WorkLogEntry = operations['getWorkLog']['responses']['200']['content']['application/json']['entries'][number]
-export const getWorkLog = () => request<{ entries: WorkLogEntry[] }>('/current-work/audit')
+export type WorkLogFilter = NonNullable<operations['getWorkLog']['parameters']['query']>
+export const getWorkLog = (filter: WorkLogFilter = {}) => {
+  const query = new URLSearchParams(Object.entries(filter).filter((e): e is [string, string] => !!e[1])).toString()
+  return request<operations['getWorkLog']['responses']['200']['content']['application/json']>(`/current-work/audit${query ? `?${query}` : ''}`)
+}
 export const deleteWorkDesign = (id: string) => request<void>(`/current-work/designs/${id}`, { method: 'DELETE' })
 // Slice 9b: handing a final version off to engineering (the command opens the pull request from the customer's machine) and the workspace's one setting.
 export type WorkSettings = components['schemas']['WorkSettings']

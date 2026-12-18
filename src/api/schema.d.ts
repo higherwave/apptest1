@@ -2720,7 +2720,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The newest 200 things Current work recorded (uploads, links, final flags, approvals, gallery changes, exports, deletions and restores, allowance changes). Owners only. */
+        /** The newest 200 things Current work recorded (uploads, links, final flags, approvals, gallery changes, exports, deletions and restores, allowance changes) that match the filters, from the 12 months kept. Owners only. */
         get: operations["getWorkLog"];
         put?: never;
         post?: never;
@@ -13226,7 +13226,17 @@ export interface operations {
     };
     getWorkLog: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only entries at or after this instant. */
+                from?: string;
+                /** @description Only entries at or before this instant. */
+                to?: string;
+                /** @description A user id */
+                person?: string;
+                action?: "uploads" | "checks" | "final" | "approvals" | "links" | "handoff" | "gallery" | "deletions" | "settings";
+                /** @description Part of a design's name */
+                q?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13240,6 +13250,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Older entries matched too. */
+                        more: boolean;
+                        /** @description Everyone who appears anywhere in the log. */
+                        people: {
+                            id: string;
+                            name: string;
+                        }[];
                         entries: {
                             id: string;
                             at: string;
@@ -13254,6 +13271,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     listWorkFinals: {
