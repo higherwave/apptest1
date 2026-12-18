@@ -2295,6 +2295,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is out of compliance now: one gap for each rule that the newest check of a gallery prototype, a watched page, a Current work design or a connected repo found, with the flag the rule has in this workspace (block or warn). Read from the checks themselves, so a gap leaves the list when the next check no longer finds it. Places, rules and counts only, never page text or code. */
+        get: operations["getTimbreGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/repos": {
         parameters: {
             query?: never;
@@ -5195,6 +5212,35 @@ export interface components {
             warned: number;
             /** Format: date-time */
             receivedAt: string;
+        };
+        TimbreGaps: {
+            gaps: {
+                key: string;
+                rule: string;
+                title: string;
+                group: string;
+                /** @enum {string} */
+                flag: "warn" | "block";
+                /** @enum {string} */
+                where: "prototype" | "page" | "design" | "repo";
+                itemId: string;
+                itemName: string;
+                href: string;
+                count: number;
+                examples: string[];
+                /** Format: date-time */
+                checkedAt: string;
+            }[];
+            groups: {
+                id: string;
+                title: string;
+            }[];
+            checked: {
+                prototype: number;
+                page: number;
+                design: number;
+                repo: number;
+            };
         };
         TimbreRules: {
             pack: string;
@@ -12046,6 +12092,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimbreRules"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getTimbreGaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gaps, blocks first, and how many things were looked at. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimbreGaps"];
                 };
             };
             401: components["responses"]["Error"];

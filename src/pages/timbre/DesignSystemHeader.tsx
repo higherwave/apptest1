@@ -37,6 +37,7 @@ export function PatternsHeader() {
 
 export const LOG_TABS = [
   { key: 'monitor', label: 'Monitor production pages', to: '/timbre/monitoring', match: (p: string) => p.startsWith('/timbre/monitoring') },
+  { key: 'gaps', label: 'Gaps', to: '/timbre/gaps', match: (p: string) => p.startsWith('/timbre/gaps') },
   { key: 'versions', label: 'Design system versions', to: '/timbre/versions', match: (p: string) => p.startsWith('/timbre/versions') },
   // Owners only, and only where the deployment has Current work.
   { key: 'log', label: 'Current work log', to: '/timbre/work/log', match: (p: string) => p.startsWith('/timbre/work/log') },

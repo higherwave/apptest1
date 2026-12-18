@@ -29,6 +29,7 @@ import { PatternDetailPage } from './pages/timbre/PatternDetailPage'
 import { MyNotificationsPage } from './pages/notifications/MyNotificationsPage'
 import { GalleryPage } from './pages/timbre/GalleryPage'
 import { MonitoringPage } from './pages/timbre/MonitoringPage'
+import { GapsPage } from './pages/timbre/GapsPage'
 import { HomePage } from './pages/timbre/HomePage'
 import { RulesPage } from './pages/timbre/RulesPage'
 import { ChecksPage } from './pages/timbre/ChecksPage'
@@ -128,6 +129,7 @@ export function App() {
         <Route path="timbre/import" element={<ImportPage />} />
         <Route path="timbre/import/:id" element={<ImportPage />} />
         <Route path="timbre/monitoring" element={<MonitoringPage />} />
+        <Route path="timbre/gaps" element={<GapsPage />} />
         <Route path="timbre/gallery" element={<GalleryPage />} />
         <Route path="timbre/gallery/:id" element={<PrototypeDetailPage />} />
         <Route path="timbre/work" element={<WorkListPage />} />

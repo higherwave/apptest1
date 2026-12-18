@@ -89,6 +89,7 @@ import { requirementsHtml, storyboardHtml } from './launch-documents.js'
 import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
+import { listGaps } from './timbre-gaps.js'
 import { checkImage, createRule, deleteRule, dryRun, listChecks, listRules, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
 import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, publishHolder, revokePublishToken, touchPublishToken } from './current-work-publish.js'
@@ -2077,6 +2078,12 @@ export function createApp(options: AppOptions = {}) {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
     return c.json(await listRules(getDb(), c.get('ctx')))
+  })
+  // Gaps (slice C): what is out of compliance now, read from each thing's newest check; the whole workspace may read it.
+  app.get('/timbre/gaps', withReadContext, async (c) => {
+    await timbreOnly(c)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json(await listGaps(getDb(), c.get('ctx')))
   })
   // One flag per rule (2026-12-18): an owner tightens a rule to block at once, or returns it to Harmonic's own flag. No approval; the rules list answers.
   app.put('/timbre/rules/flags/:rule', withContext, async (c) => {

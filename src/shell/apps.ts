@@ -25,7 +25,7 @@ export type AppDef = {
 
 const startsWith = (prefix: string) => (path: string) => path === prefix || path.startsWith(prefix + '/')
 
-const inLogs = (p: string) => ['/timbre/monitoring', '/timbre/versions', '/timbre/work/log'].some((start) => startsWith(start)(p))
+const inLogs = (p: string) => ['/timbre/monitoring', '/timbre/gaps', '/timbre/versions', '/timbre/work/log'].some((start) => startsWith(start)(p))
 
 export const APPS: Record<AppKey, AppDef> = {
   pulse: {

@@ -3060,6 +3060,21 @@ paths:
               schema: { $ref: '#/components/schemas/TimbreRules' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /timbre/gaps:
+    get:
+      operationId: getTimbreGaps
+      summary: >
+        What is out of compliance now: one gap for each rule that the newest check of a gallery prototype, a watched page, a Current work design or a connected repo found,
+        with the flag the rule has in this workspace (block or warn). Read from the checks themselves, so a gap leaves the list when the next check no longer finds it.
+        Places, rules and counts only, never page text or code.
+      responses:
+        '200':
+          description: The gaps, blocks first, and how many things were looked at.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TimbreGaps' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /timbre/repos:
     get:
       operationId: listTimbreRepos
@@ -7053,6 +7068,44 @@ components:
         enforced: { type: integer }
         warned: { type: integer }
         receivedAt: { type: string, format: date-time }
+    TimbreGaps:
+      type: object
+      required: [gaps, groups, checked]
+      properties:
+        gaps:
+          type: array
+          items:
+            type: object
+            required: [key, rule, title, group, flag, where, itemId, itemName, href, count, examples, checkedAt]
+            properties:
+              key: { type: string }
+              rule: { type: string }
+              title: { type: string }
+              group: { type: string }
+              flag: { type: string, enum: [warn, block] }
+              where: { type: string, enum: [prototype, page, design, repo] }
+              itemId: { type: string }
+              itemName: { type: string }
+              href: { type: string }
+              count: { type: integer }
+              examples: { type: array, items: { type: string } }
+              checkedAt: { type: string, format: date-time }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: { type: string }
+              title: { type: string }
+        checked:
+          type: object
+          required: [prototype, page, design, repo]
+          properties:
+            prototype: { type: integer }
+            page: { type: integer }
+            design: { type: integer }
+            repo: { type: integer }
     TimbreRules:
       type: object
       required: [pack, rules, templates, custom, groups, ruleSet]

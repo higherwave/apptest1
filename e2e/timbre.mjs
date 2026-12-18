@@ -881,6 +881,13 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.waitForSelector('[data-testid^="run-findings-"]', { timeout: 8000 })
   const findingsText = await page.$eval('[data-testid^="run-findings-"]', (e) => e.innerText)
   ok('the failed run shows its finding by rule, with the file and line', findingsText.includes('Images have a text alternative') && findingsText.includes('src/Hero.tsx, line 12'))
+  // Gaps (slice C): the repo's newest run is a gap, Blocks first, and the filters narrow the list.
+  await page.goto(`${BASE}/timbre/gaps`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="gaps-table"]', { timeout: 8000 })
+  ok('Gaps is a tab of Logs and monitors and lists the repo\'s missing alt text as a Block, before any Warn', (await text(page)).includes('Logs and monitors') && await page.$$eval('[data-testid="gaps-table"] tbody tr', (rows) => rows.length > 0 && rows[0].dataset.flag === 'block' && rows.some((r) => r.getAttribute('data-testid') === 'gap-repo-image-alt')))
+  await page.type('[data-testid="gaps-search"]', 'zzz-nothing')
+  await page.waitForSelector('[data-testid="gaps-no-match"]', { timeout: 5000 })
+  ok('a search that matches nothing says so', true)
   await click(page, 'repo-revoke-acme/storefront')
   await page.waitForSelector('.cds--modal.is-visible.cds--modal--danger', { timeout: 5000 })
   await page.evaluate(() => document.querySelector('.cds--modal.is-visible .cds--modal-footer .cds--btn--danger').click())

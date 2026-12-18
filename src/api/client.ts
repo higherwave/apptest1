@@ -246,6 +246,9 @@ export type TimbreRuleInput = components['schemas']['TimbreRuleInput']
 export type TimbreTemplate = components['schemas']['TimbreTemplate']
 export type TimbreDryRun = components['schemas']['TimbreDryRun']
 export const getTimbreRules = () => request<TimbreRules>('/timbre/rules')
+export type TimbreGaps = components['schemas']['TimbreGaps']
+export type TimbreGap = TimbreGaps['gaps'][number]
+export const getTimbreGaps = () => request<TimbreGaps>('/timbre/gaps')
 export type RuleFlag = 'warn' | 'block'
 export type RuleSetRow = TimbreRules['ruleSet'][number]
 export const setTimbreRuleFlag = (rule: string, flag: RuleFlag) => request<TimbreRules & { result: 'set' | 'unchanged' }>(`/timbre/rules/flags/${rule}`, { method: 'PUT', body: { flag } })
