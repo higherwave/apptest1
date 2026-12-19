@@ -311,3 +311,27 @@ test('chart colours: every check is in the read model; an edit that breaks an er
   assert.equal(blocked.status, 409)
   assert.equal((await blocked.json()).error.code, 'release_blocked')
 })
+
+test('the read-only demo visitor sees Harmonic only when an owner chooses to show it, and can only look', async () => {
+  const f = await fixture()
+  const slug = ((await f.pg.query<any>('select slug from core.workspaces limit 1')).rows[0] as { slug: string }).slug
+  const visitor = createApp({ env: { DEV_TOKEN: 's3cret', PUBLIC_VIEW: 'true', WORKSPACE_SLUG: slug }, getDb: () => f.db })
+  const look = (path: string) => visitor.request(`/api/v1${path}`)
+  await on(f)
+  assert.equal((await look('/timbre/design-system')).status, 404, 'Harmonic is on, but the demo switch is off: the visitor sees nothing')
+  assert.equal((await (await look('/me')).json()).timbre, null)
+  assert.equal((await f.call(f.alex, 'PUT', '/timbre/demo', { enabled: true })).status, 403, 'only an owner chooses')
+  assert.deepEqual(await (await f.call(f.owner, 'GET', '/timbre/demo')).json(), { enabled: false })
+  assert.equal((await f.call(f.owner, 'PUT', '/timbre/demo', { enabled: 'yes' })).status, 422)
+
+  assert.deepEqual(await (await f.call(f.owner, 'PUT', '/timbre/demo', { enabled: true })).json(), { enabled: true })
+  assert.equal((await look('/timbre/design-system')).status, 200, 'with the switch on, the visitor can look')
+  assert.equal((await (await look('/me')).json()).timbre, 'view', 'to look, not to change')
+  const write = (method: string, path: string, body: unknown = {}) => visitor.request(`/api/v1${path}`, { method, headers: { 'content-type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body) })
+  for (const [m, path, body] of [['PUT', '/timbre/design-system/items/primary', { value: '#111111' }], ['POST', '/timbre/design-system/discard', {}], ['POST', '/timbre/prototypes', { title: 'x', url: 'https://example.com' }], ['PUT', '/timbre/preview', { enabled: false }], ['GET', '/timbre/demo', undefined]] as const) {
+    const r = await write(m, path, body)
+    assert.ok([401, 403, 404].includes(r.status), `${m} ${path}: the visitor cannot (${r.status})`)
+  }
+  await f.call(f.owner, 'PUT', '/timbre/preview', { enabled: false })
+  assert.equal((await look('/timbre/design-system')).status, 404, 'with Harmonic itself off, the demo switch shows nothing')
+})

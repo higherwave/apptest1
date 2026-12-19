@@ -90,7 +90,7 @@ import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
 import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
 import { listGaps } from './timbre-gaps.js'
-import { checkImage, createRule, deleteRule, dryRun, listChecks, listRules, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
+import { checkImage, createRule, deleteRule, dryRun, listChecks, listRules, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, setTimbreDemo, timbreDemoEnabled, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
 import { checkVersion, createPublishToken, isPublishToken, listPublishTokens, publishHolder, revokePublishToken, touchPublishToken } from './current-work-publish.js'
 import { addVersion, createDesign, createLink, CurrentWorkNotFound, CurrentWorkRefused, getDesign as getWorkDesign, listDesigns, readUpload, revokeLink, versionPicture, updateDesign as updateWorkDesign, versionZip } from './current-work.js'
@@ -1497,6 +1497,19 @@ export function createApp(options: AppOptions = {}) {
     if (c.get('ctx').role !== 'owner') throw new ApiError(403, 'forbidden', 'Only an owner can change previews.')
     const input = parseBody(pulsePreviewSchema, await readJson(c))
     await setTimbrePreview(getDb(), c.get('ctx'), input.enabled)
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ enabled: input.enabled })
+  })
+  // Whether the read-only demo visitor may see Harmonic (look only). An owner's setting, off unless chosen.
+  app.get('/timbre/demo', withContext, async (c) => {
+    if (c.get('ctx').role !== 'owner') throw new ApiError(403, 'forbidden', 'Only an owner can change this.')
+    c.header('Cache-Control', 'private, no-store')
+    return c.json({ enabled: await timbreDemoEnabled(getDb(), c.get('ctx').workspaceId) })
+  })
+  app.put('/timbre/demo', withContext, async (c) => {
+    if (c.get('ctx').role !== 'owner') throw new ApiError(403, 'forbidden', 'Only an owner can change this.')
+    const input = parseBody(pulsePreviewSchema, await readJson(c))
+    await setTimbreDemo(getDb(), c.get('ctx'), input.enabled)
     c.header('Cache-Control', 'private, no-store')
     return c.json({ enabled: input.enabled })
   })

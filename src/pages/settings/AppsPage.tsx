@@ -1,7 +1,7 @@
 import { Button, InlineNotification, Toggle } from '@carbon/react'
 import { useNavigate } from 'react-router-dom'
 import { friendlyMessage } from '../../api/client'
-import { useMe, usePulseDemo, usePulsePreview, useSetPulseDemo, useSetPulsePreview, useSetTimbrePreview, useSetup, useTimbrePreview } from '../../api/hooks'
+import { useMe, usePulseDemo, usePulsePreview, useSetPulseDemo, useSetPulsePreview, useSetTimbreDemo, useSetTimbrePreview, useSetup, useTimbreDemo, useTimbrePreview } from '../../api/hooks'
 import { T } from '../../../shared/terms.mjs'
 import { HandoffSetting } from '../timbre/WorkHandoff'
 import { ConnectionsSection } from './ConnectionsSection'
@@ -21,6 +21,8 @@ export function AppsPage() {
   const isOwner = me.data?.role === 'owner' && me.data.via !== 'anonymous'
   const timbre = useTimbrePreview(isOwner)
   const setTimbre = useSetTimbrePreview()
+  const timbreDemo = useTimbreDemo(isOwner)
+  const setTimbreDemo = useSetTimbreDemo()
   const navigate = useNavigate()
   return (
     <div className={styles.page}>
@@ -77,6 +79,20 @@ export function AppsPage() {
             onToggle={(on: boolean) => setTimbre.mutate(on)}
           />
           {(timbre.isError || setTimbre.isError) && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(setTimbre.error ?? timbre.error)} />}
+          <p className={styles.text}>
+            Show Harmonic in the read-only demo and people who look at Signal Flow without signing in can browse the design system, patterns, prototypes and checks, but cannot change anything. Turn this on only when what Harmonic holds is fine for anyone to see.
+          </p>
+          <Toggle
+            id="app-timbre-demo"
+            data-testid="app-timbre-demo"
+            labelText="Show Harmonic in the read-only demo"
+            labelA="Off"
+            labelB="On"
+            toggled={!!timbreDemo.data?.enabled}
+            disabled={!timbreDemo.data || !timbre.data?.enabled || setTimbreDemo.isPending}
+            onToggle={(on: boolean) => setTimbreDemo.mutate(on)}
+          />
+          {(timbreDemo.isError || setTimbreDemo.isError) && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(setTimbreDemo.error ?? timbreDemo.error)} />}
           {!!timbre.data?.enabled && !!me.data?.currentWork && <HandoffSetting />}
         </section>
       )}

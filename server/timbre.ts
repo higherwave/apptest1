@@ -1,8 +1,8 @@
 // Harmonic, slice 1: a team's version of the core design system (draft overrides, immutable numbered versions, a diff and a restore) and a stand-alone gallery of prototypes.
 //
 // Who can do what is decided in ONE place, `timbreAccess`: nobody while an owner has not switched Harmonic on (the answer is the one a page that does not exist gives); then every
-// signed-in member can read; owners and editors change the draft and the gallery; only an owner releases or restores a version. The read-only demo visitor and external members
-// see nothing yet. A release never touches any running page: it only writes a new version. (The approval flow that lets someone other than an owner release arrives in slice 3.)
+// signed-in member can read; owners and editors change the draft and the gallery; only an owner releases or restores a version. The read-only demo visitor sees it (look only) when an owner has switched that on; external members
+// see nothing. A release never touches any running page: it only writes a new version. (The approval flow that lets someone other than an owner release arrives in slice 3.)
 import { designColors } from './design-colors.js'
 import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
@@ -24,13 +24,32 @@ export async function timbreEnabled(db: Queryable, workspaceId: string): Promise
   return !!row?.enabled
 }
 
+export async function timbreDemoEnabled(db: Queryable, workspaceId: string): Promise<boolean> {
+  const row = (await db.query(`select enabled from core.workspace_features where workspace_id = $1 and feature = 'timbre_demo'`, [workspaceId])).rows[0]
+  return !!row?.enabled
+}
+
 /** What this caller may do in Harmonic: nothing (null), read, edit the draft and the gallery, or also release. ONE place decides; every /timbre route and the menu (through /me) ask it. */
 export async function timbreAccess(db: Queryable, ctx: RequestContext): Promise<TimbreAccess | null> {
-  if (ctx.external || ctx.anonymous) return null
+  if (ctx.external) return null
   if (!(await timbreEnabled(db, ctx.workspaceId))) return null
+  // The read-only demo visitor sees Harmonic only when an owner has chosen to show it, and can only look.
+  if (ctx.anonymous) return (await timbreDemoEnabled(db, ctx.workspaceId)) ? 'view' : null
   if (ctx.role === 'owner') return 'owner'
   if (ctx.role === 'editor') return 'edit'
   return 'view'
+}
+
+export async function setTimbreDemo(db: Db, ctx: RequestContext, enabled: boolean): Promise<void> {
+  await db.transaction(async (tx) => {
+    const was = await timbreDemoEnabled(tx, ctx.workspaceId)
+    await tx.query(
+      `insert into core.workspace_features (workspace_id, feature, enabled, updated_by) values ($1, 'timbre_demo', $2, $3)
+       on conflict (workspace_id, feature) do update set enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`,
+      [ctx.workspaceId, enabled, ctx.userId],
+    )
+    if (was !== enabled) await insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity: 'core.workspace_features', entity_id: null, verb: enabled ? 'turned on' : 'turned off', after: { feature: 'harmonic in the read-only demo' } }])
+  })
 }
 
 export async function setTimbrePreview(db: Db, ctx: RequestContext, enabled: boolean): Promise<void> {

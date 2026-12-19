@@ -203,6 +203,8 @@ export const removeTimbreSource = (id: string) => request<void>(`/timbre/sources
 export const uploadTimbreImport = (file: unknown) => request<TimbreImport>('/timbre/imports', { method: 'POST', body: file })
 export const getTimbreImport = (id: string) => request<TimbreImport>(`/timbre/imports/${id}`)
 export const submitTimbreImport = (id: string) => request<TimbreImport>(`/timbre/imports/${id}/submit`, { method: 'POST' })
+export const getTimbreDemo = () => request<PulsePreview>('/timbre/demo')
+export const setTimbreDemo = (enabled: boolean) => request<PulsePreview>('/timbre/demo', { method: 'PUT', body: { enabled } })
 export const getTimbrePreview = () => request<PulsePreview>('/timbre/preview')
 export const setTimbrePreview = (enabled: boolean) => request<PulsePreview>('/timbre/preview', { method: 'PUT', body: { enabled } })
 export const checkTimbreChanges = (changes: Record<string, string>) => request<{ errors: Record<string, string> }>('/timbre/design-system/check', { method: 'POST', body: { changes } })
