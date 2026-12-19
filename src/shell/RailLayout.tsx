@@ -65,7 +65,7 @@ export function RailLayout({ children }: { children: ReactNode }) {
   ]
   const group = app?.key === 'timbre' ? (groups.find((g) => g.tabs.some((t) => t.match(pathname))) ?? null) : null
 
-  // Settings: one level; each group is an eyebrow over its views.
+  // Settings: one level; the panel lists the groups, and a group's views are tabs along the bottom of the page's title region (AppShell).
   const proposals = useAreaProposals(settings && !!me.data)
   const section = pathname.match(/^\/settings\/([^/]+)/)?.[1]
   const asked = new URLSearchParams(search).get('tab')
@@ -163,16 +163,14 @@ export function RailLayout({ children }: { children: ReactNode }) {
             </div>
             <p className={styles.about}>{app ? app.description : 'Categories, usage, notifications and who can do what in your workspace.'}</p>
             <div className={styles.pages}>
-              {settings && settingsGroups.map((g) => (
-                <div key={g.label} className={styles.group}>
-                  <p className={styles.eyebrow}>{g.label}</p>
-                  {g.items.map((i) => (
-                    <a key={i.key} href={i.to} data-label={i.label} aria-current={i.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(i.to)}>
-                      {i.label}
-                    </a>
-                  ))}
-                </div>
-              ))}
+              {settings && settingsGroups.map((g) => {
+                const active = g.items.some((i) => i.match(pathname))
+                return (
+                  <a key={g.label} href={g.items[0].to} data-label={g.label} aria-current={active ? 'page' : undefined} className={styles.page} onClick={go(g.items[0].to)}>
+                    {g.label}
+                  </a>
+                )
+              })}
               {pages.map((p) => (
                 <a key={p.to} href={p.to} data-label={p.label} aria-current={p.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(p.to)}>
                   {p.label}

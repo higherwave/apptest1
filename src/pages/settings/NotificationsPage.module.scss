@@ -1,6 +1,12 @@
 @use '../../tokens' as tokens;
 @use '../insights/body';
 
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-lg);
+}
+
 .page {
   display: flex;
   flex-direction: column;

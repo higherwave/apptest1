@@ -16,7 +16,7 @@ const click = async (page, testid) => {
 const navItems = (page) => page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].map((a) => a.getAttribute('data-label')))
 // Switches an app on or off in Settings, Apps.
 const flip = async (page, id, on) => {
-  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/settings/apps?tab=${id === 'app-timbre' ? 'timbre' : 'pulse'}`, { waitUntil: 'networkidle0' })
   const state = (v) => page.waitForFunction((i, x) => { const el = document.querySelector(`[data-testid="${i}"]`); return !!el && !el.disabled && (x === null || el.getAttribute('aria-checked') === String(x)) }, { timeout: 8000 }, id, v)
   await state(null)
   if ((await page.evaluate((i) => document.querySelector(`[data-testid="${i}"]`).getAttribute('aria-checked') === 'true', id)) !== on) {

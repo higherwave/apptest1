@@ -132,10 +132,6 @@ $drawer: 64rem;
   &:focus-visible { outline: 0.125rem solid var(--at-link); outline-offset: -0.125rem; }
 }
 .deepName { @include tokens.role('body-md'); font-weight: 600; margin: 0; padding-inline: var(--at-space-sm); color: var(--at-ink); overflow-wrap: anywhere; }
-.group { display: flex; flex-direction: column; gap: var(--at-space-xxs); }
-// Settings rows, tried tighter (2026-12-19): 2.25rem tall (36px, above the 24px minimum for a target), the test bed for the projects menu.
-.group .page { min-block-size: 2.25rem; }
-.eyebrow { @include tokens.role('caption'); margin: var(--at-space-lg) 0 0; padding-inline: var(--at-space-sm); color: var(--at-muted); }
 .tags { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); padding-inline: var(--at-space-sm); }
 
 .page_ { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }

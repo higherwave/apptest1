@@ -26,7 +26,7 @@ const click = async (page, testid) => {
 }
 // Pulse's settings are on Settings, Apps, each in a closed card: open the page and every one of them (the tests then reach the fields as before).
 const ciSettings = async (page) => {
-  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/settings/apps?tab=pulse`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="pulse-weights-card"]', { timeout: 8000 })
   await page.evaluate(() => document.querySelectorAll('[data-testid^="pulse-"][data-open="false"] button[aria-expanded="false"]').forEach((b) => b.click()))
   await new Promise((r) => setTimeout(r, 300))
@@ -63,10 +63,10 @@ try {
   ok('and /pulse is a page that does not exist', (await text(page)).includes('Page not found'))
 
   // An owner switches it on in Settings, Apps.
-  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/settings/apps?tab=pulse`, { waitUntil: 'networkidle0' })
   await waitText(page, 'Use Pulse in this workspace')
   ok('Settings has an Apps tab with the Pulse switch, off', await page.evaluate(() => document.querySelector('[data-testid="app-pulse"]').getAttribute('aria-checked') === 'false' && !!document.querySelector('[aria-label="Settings sections"]').innerText.includes('Apps')))
-  ok('under the Pulse card the Apps tab has a Workspace setup card that opens the setup', await (async () => { const order = await page.evaluate(() => { const a = document.querySelector('[data-testid="app-pulse-card"]').getBoundingClientRect(), b = document.querySelector('[data-testid="apps-setup-card"]').getBoundingClientRect(); return b.top >= a.bottom - 1 }); await click(page, 'apps-setup-open'); await page.waitForFunction(() => location.pathname === '/setup' && !!document.querySelector('[data-testid="setup-progress"]'), { timeout: 8000 }); await page.goBack(); await page.waitForSelector('[data-testid="app-pulse"]'); return order })())
+  ok('the General tab of Apps has a Workspace setup card that opens the setup', await (async () => { await page.goto(`${BASE}/settings/apps?tab=general`, { waitUntil: 'networkidle0' }); await page.waitForSelector('[data-testid="apps-setup-card"]'); await click(page, 'apps-setup-open'); await page.waitForFunction(() => location.pathname === '/setup' && !!document.querySelector('[data-testid="setup-progress"]'), { timeout: 8000 }); await page.goto(`${BASE}/settings/apps?tab=pulse`, { waitUntil: 'networkidle0' }); await page.waitForSelector('[data-testid="app-pulse"]'); return true })())
   await click(page, 'app-pulse')
   await page.waitForFunction(() => document.querySelector('[data-testid="app-pulse"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
@@ -248,7 +248,7 @@ try {
   // Weights live in Settings, Apps, under Pulse (owners): a change re-ranks at once.
   await ciSettings(page)
   await page.waitForSelector('#weight-call_notes', { timeout: 8000 })
-  ok('Settings, Apps has the Pulse settings in their own cards, with a weight for each channel, and the Settings menu has no separate tab for them', await page.evaluate(() => ![...document.querySelectorAll('nav[aria-label="Settings sections"] a')].some((b) => b.innerText.trim() === 'Pulse') && ['call_notes', 'slack', 'salesforce'].every((k) => !!document.querySelector(`#weight-${k}`)) && document.querySelectorAll('[data-testid^="pulse-"][data-open="true"]').length >= 5))
+  ok('Settings, Apps has the Pulse settings in their own cards, with a weight for each channel, and the Settings menu has Pulse only as a tab of Apps', await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Settings sections"] [role="group"][aria-label="Apps"] a')].some((b) => b.innerText.trim() === 'Pulse') && ['call_notes', 'slack', 'salesforce'].every((k) => !!document.querySelector(`#weight-${k}`)) && document.querySelectorAll('[data-testid^="pulse-"][data-open="true"]').length >= 5))
   await page.$eval('#weight-slack', (el) => el.select())
   await page.keyboard.type('5')
   await click(page, 'weights-save')
@@ -299,7 +299,7 @@ try {
 
   // Connecting from the app: Slack and Jira (Settings, Apps), then Salesforce (Settings, Pulse). The secret is tried first, stored encrypted and never shown again.
   const type = async (sel, text) => { await page.$eval(sel, (el) => { el.value = '' }); await page.type(sel, text) }
-  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/settings/apps?tab=general`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="connect-slack-form"]', { timeout: 8000 })
   ok('Settings, Apps has a Slack card and a Jira card, each with a form that hides the secret', await page.evaluate(() => !!document.querySelector('[data-testid="connect-jira-card"]') && document.querySelector('#conn-slack-token').type === 'password' && document.querySelector('#conn-jira-token').type === 'password'))
   ok('and a Confluence card that says Jira comes first when Jira is not connected', await page.evaluate(() => { const c = document.querySelector('[data-testid="connect-confluence-card"]'); return !!c && /Connect Jira first/.test(c.innerText) && !c.querySelector('[data-testid="connect-confluence-form"]') }))
@@ -533,7 +533,7 @@ try {
   ok('and the address is a page that does not exist for them', (await text(visitor)).includes('Page not found'))
 
   // An owner chooses to show Pulse in the read-only demo: the visitor can look and pick topics, never create a project.
-  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/settings/apps?tab=pulse`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="app-pulse-demo"]', { timeout: 8000 })
   ok('Settings, Apps has a switch for showing Pulse in the read-only demo, off to start with', await page.evaluate(() => document.querySelector('[data-testid="app-pulse-demo"]').getAttribute('aria-checked') === 'false'))
   await click(page, 'app-pulse-demo')
@@ -595,7 +595,7 @@ try {
   await page.waitForSelector('[data-testid="bell-see-all"]', { timeout: 8000 })
   ok('the bell panel ends with See all', await page.$eval('[data-testid="bell-see-all"]', (e) => e.innerText.trim() === 'See all'))
   // How a launch is judged: the closed loop's numbers, with their defaults, limits, and a way back.
-  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/settings/apps?tab=pulse`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="watch-rules-card"]', { timeout: 8000 })
   ok('Apps has a card for how a launch is judged, showing the defaults', await page.evaluate(() => document.querySelector('[data-testid="watch-rule-MIN_DAYS"]')?.value === '14' && document.querySelector('[data-testid="watch-rule-IMPROVING_RATIO"]')?.value === '0.6' && document.querySelector('[data-testid="watch-rules-save"]')?.disabled === true && document.querySelector('[data-testid="watch-rules-reset"]')?.disabled === true))
   await page.click('[data-testid="watch-rule-MIN_DAYS"]'); await page.$eval('[data-testid="watch-rule-MIN_DAYS"]', (el) => el.select()); await page.keyboard.type('3')
@@ -610,7 +610,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="watch-rule-MIN_DAYS"]')?.value === '14', { timeout: 8000 })
   ok('back to the defaults puts it right', true)
   // Switched off again: gone for the owner too.
-  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/settings/apps?tab=pulse`, { waitUntil: 'networkidle0' })
   await page.waitForFunction(() => document.querySelector('[data-testid="app-pulse"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })
   await click(page, 'app-pulse')
   await page.waitForFunction(() => document.querySelector('[data-testid="app-pulse"]')?.getAttribute('aria-checked') === 'false', { timeout: 8000 })

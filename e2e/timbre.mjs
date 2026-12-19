@@ -902,7 +902,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('the read-only visitor does not see Harmonic', (await text(viewer)).includes('Page not found') || !(await menu(viewer)).includes('Harmonic'))
 
   // Switched off again: gone for the owner too.
-  await page.goto(`${BASE}/settings/apps`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/settings/apps?tab=timbre`, { waitUntil: 'networkidle0' })
   await page.waitForFunction(() => document.querySelector('[data-testid="app-timbre"]')?.getAttribute('aria-checked') === 'true', { timeout: 8000 })
   await click(page, 'app-timbre')
   await page.waitForFunction(() => document.querySelector('[data-testid="app-timbre"]')?.getAttribute('aria-checked') === 'false', { timeout: 8000 })

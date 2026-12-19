@@ -87,6 +87,7 @@ function ShellBody({ rail = false }: { rail?: boolean }) {
   const proposals = useAreaProposals(admin && !!me.data)
   const section = pathname.match(/^\/settings\/([^/]+)/)?.[1]
   const asked = new URLSearchParams(search).get('tab')
+  // Rail mode: the open group's views are tabs along the bottom of the title region (a group with one view has none).
   const adminGroups: NavGroup[] = ADMIN_GROUPS.filter((g) => (!g.ownerOnly || owner) && (!g.needsPulse || !!me.data?.features.pulse)).map((g) => ({
     label: g.label,
     items: g.items.map((i) => {
@@ -97,6 +98,8 @@ function ShellBody({ rail = false }: { rail?: boolean }) {
       return { key: i.key, label: `${i.label}${matches}`, to: `/settings/${i.section}${i.tab ? `?tab=${i.tab}` : ''}`, active: section === i.section && (!i.tab || i.tab === openTab), testId: i.testId }
     }),
   }))
+  const openGroup = adminGroups.find((g) => g.items.some((i) => i.active))
+  const settingsTabs = rail && openGroup && openGroup.items.length > 1 ? openGroup.items.map((i) => ({ label: i.label, to: i.to, active: i.active, testId: i.testId })) : undefined
 
   return (
     <div className={styles.shell} ref={shell} data-rail={rail || undefined}>
@@ -119,7 +122,7 @@ function ShellBody({ rail = false }: { rail?: boolean }) {
         )}
         {admin && (
           <>
-            <PageHero title="Settings" description="Categories, usage, notifications and who can do what in your workspace" variant="wave" flush>
+            <PageHero title="Settings" description="Categories, usage, notifications and who can do what in your workspace" variant="wave" flush tabsLabel="Settings sections" tabs={settingsTabs} onTab={(to) => navigate(to)}>
               {owner && setup.data && !setup.data.complete && (
                 <Button kind="tertiary" size="sm" className={styles.setup} onClick={() => navigate('/setup')} data-testid="open-setup">
                   Set up your workspace · {setup.data.done} of {setup.data.total}

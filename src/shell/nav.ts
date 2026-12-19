@@ -42,7 +42,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   { label: 'Communication', items: [{ key: 'notifications', label: 'Notifications', section: 'notifications' }] },
   { label: 'User Access', ownerOnly: true, items: [{ key: 'people', label: 'People', section: 'access', tab: 'people', testId: 'tab-people' }, { key: 'teams', label: 'Teams', section: 'access', tab: 'teams', testId: 'tab-teams' }, { key: 'approvals', label: T.Approvals, section: 'access', tab: 'approvals', testId: 'tab-approvals' }] },
   { label: 'Data and Compliance', ownerOnly: true, items: [{ key: 'data', label: 'Data', section: 'data' }, { key: 'audit', label: 'Audit log', section: 'audit' }] },
-  { label: 'Apps', ownerOnly: true, items: [{ key: 'apps', label: 'Apps', section: 'apps' }] },
+  { label: 'Apps', ownerOnly: true, items: [{ key: 'apps-general', label: 'General', section: 'apps', tab: 'general', testId: 'tab-apps-general' }, { key: 'apps-pulse', label: 'Pulse', section: 'apps', tab: 'pulse', testId: 'tab-apps-pulse' }, { key: 'apps-timbre', label: 'Harmonic', section: 'apps', tab: 'timbre', testId: 'tab-apps-timbre' }] },
 ]
 
 export const SECTION_TITLES: Record<string, string> = Object.fromEntries([
