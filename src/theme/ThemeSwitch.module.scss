@@ -25,3 +25,11 @@
   &[aria-pressed='true'] { background: var(--at-rail-active); color: var(--at-on-dark); }
   &:focus-visible { outline: 0.125rem solid var(--at-on-dark); outline-offset: 0.125rem; box-shadow: none; }
 }
+
+// In the account panel (the rail experiment), on a light surface: the same switch in the page's colours.
+.switch.onLight {
+  margin-inline-start: 0;
+  border-color: var(--at-hairline);
+
+  button.option { color: var(--at-ink); &:hover { background: var(--at-surface-hover); color: var(--at-ink); } &[aria-pressed='true'] { background: var(--at-primary); color: var(--at-on-dark); } &:focus-visible { outline-color: var(--at-link); } }
+}

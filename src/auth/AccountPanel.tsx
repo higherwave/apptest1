@@ -3,6 +3,8 @@ import { Button, Popover, PopoverContent, Tag } from '@carbon/react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMySlack, useTrash } from '../api/hooks'
+import { useRailMode } from '../shell/railMode'
+import { ThemeSwitch } from '../theme/ThemeSwitch'
 import { AiBadge } from './AiBadge'
 import { Avatar } from './Avatar'
 import { SlackConnectModal } from './SlackConnectModal'
@@ -18,9 +20,11 @@ export function AccountPanel({ name, email, role, avatarUrl }: Props) {
   const navigate = useNavigate()
   const slack = useMySlack()
   const trash = useTrash()
+  // rail experiment (railMode.ts): the account sits at the foot of the left rail and holds the colour mode, which the header would otherwise show.
+  const rail = useRailMode()
   return (
     <>
-    <Popover open={open} align="bottom-end" dropShadow onRequestClose={() => setOpen(false)}>
+    <Popover open={open} align={rail ? 'right-end' : 'bottom-end'} dropShadow onRequestClose={() => setOpen(false)}>
       <Button kind="ghost" size="sm" className={styles.trigger} aria-label="Account" aria-haspopup="true" aria-expanded={open} data-testid="account-button" onClick={() => setOpen((o) => !o)}>
         <Avatar url={avatarUrl} name={name} />
       </Button>
@@ -37,6 +41,7 @@ export function AccountPanel({ name, email, role, avatarUrl }: Props) {
           </div>
         </div>
         <div className={styles.links}>
+          {rail && <ThemeSwitch onLight />}
           <Button kind="ghost" size="md" className={styles.link} renderIcon={TaskView} data-testid="my-notifications-link" onClick={() => {
               setOpen(false)
               navigate('/my-notifications')

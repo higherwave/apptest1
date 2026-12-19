@@ -1,6 +1,8 @@
 import { ChevronLeft } from '@carbon/icons-react'
 import { Button } from '@carbon/react'
 import { useCallback, useEffect, useRef, type MouseEvent } from 'react'
+import { RailLayout } from './RailLayout'
+import { applyNavParam, useRailMode } from './railMode'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAreaProposals, useMe, useProject, useProjectStage, useSetup } from '../api/hooks'
 import type { StepKey } from '../api/client'
@@ -20,6 +22,14 @@ import styles from './AppShell.module.scss'
 // Two navigation levels: the dark app header (AppHeader), and inside a project or Settings a title bar (what you are in, with the ribbons) and under it a row of that place's menu
 // (SectionNav: the steps of a project, the views of Settings; one button on a phone). Links carry data-label so tests and scripts find them by name, not by their markup.
 export function AppShell() {
+  // rail experiment (railMode.ts): the same shell inside a left rail and panel, with the header and the project bars left out.
+  const rail = useRailMode()
+  const { search } = useLocation()
+  useEffect(() => applyNavParam(search), [search])
+  return rail ? <RailLayout><ShellBody rail /></RailLayout> : <ShellBody />
+}
+
+function ShellBody({ rail = false }: { rail?: boolean }) {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const me = useMe()
@@ -89,12 +99,12 @@ export function AppShell() {
   }))
 
   return (
-    <div className={styles.shell} ref={shell}>
+    <div className={styles.shell} ref={shell} data-rail={rail || undefined}>
       <SpendBanner onHeight={onBanner} />
-      <AppHeader />
+      {!rail && <AppHeader />}
 
       <div className={styles.stage} data-column={hasPanel || admin || undefined}>
-        {hasPanel && (
+        {hasPanel && !rail && (
           <>
             <TitleBar data-context>
               <a href="/projects" data-label="All projects" aria-label="All projects" title="All projects" className={styles.back} onClick={go('/projects')}>

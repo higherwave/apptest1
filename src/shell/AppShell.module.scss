@@ -30,6 +30,8 @@ $narrow: 40rem;
   &[data-column] { --at-bar-inset: max(var(--at-content-pad), calc((100% - #{$column-width}) / 2)); }
 }
 
+.shell[data-rail] .stage { margin-block-start: calc(var(--at-banner, 0rem) + var(--at-error-banner, 0rem)); } // rail experiment: no header above the page
+
 .content {
   display: flex;
   flex: 1;

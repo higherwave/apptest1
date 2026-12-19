@@ -1,0 +1,151 @@
+@use '../tokens' as tokens;
+
+// The rail experiment's frame (see railMode.ts): a dark rail of apps, a white two-level panel, and the page. Below the tablet width the panel becomes a drawer.
+$rail: 5.5rem;
+$panel: 16rem;
+$drawer: 64rem;
+
+.layout { display: flex; min-block-size: 100vh; }
+
+.rail {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--at-z-header);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+  box-sizing: border-box;
+  inline-size: $rail;
+  block-size: 100vh;
+  padding: var(--at-space-md) var(--at-space-xs);
+  background: var(--at-rail);
+  color: var(--at-rail-text);
+
+  // The library's quiet buttons, on the dark rail.
+  :global(.cds--btn--ghost) {
+    color: var(--at-rail-text);
+
+    &:hover { background: var(--at-rail-hover); color: var(--at-on-dark); }
+    &:focus-visible { outline: 0.125rem solid var(--at-on-dark); outline-offset: -0.125rem; box-shadow: none; border-color: transparent; }
+    svg { fill: currentColor; }
+  }
+}
+
+.app {
+  @include tokens.role('caption');
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--at-space-xs);
+  min-block-size: 4.25rem;
+  padding: var(--at-space-xs);
+  border-radius: var(--at-radius-lg);
+  color: var(--at-rail-text);
+  text-align: center;
+  text-decoration: none;
+
+  &:hover { background: var(--at-rail-hover); color: var(--at-on-dark); text-decoration: none; }
+  &:focus-visible { outline: 0.125rem solid var(--at-on-dark); outline-offset: -0.125rem; }
+}
+.appOn { background: var(--at-rail-active); color: var(--at-on-dark); }
+
+.util {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--at-space-sm);
+  margin-block-start: auto;
+  padding-block-start: var(--at-space-md);
+}
+.help { min-inline-size: 0; }
+.menuButton { display: none; min-inline-size: 0; align-self: center; }
+
+.panel {
+  position: sticky;
+  inset-block-start: 0;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: $panel;
+  block-size: 100vh;
+  overflow: hidden;
+  background: var(--at-canvas);
+  box-shadow: inset -1px 0 0 var(--at-hairline);
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  box-sizing: border-box;
+  padding: var(--at-space-lg) var(--at-space-md);
+  overflow: auto;
+  transition: transform 0.2s ease, visibility 0s linear 0s;
+}
+.viewOff { visibility: hidden; transform: translateX(-100%); transition: transform 0.2s ease, visibility 0s linear 0.2s; }
+.viewOffRight { visibility: hidden; transform: translateX(100%); transition: transform 0.2s ease, visibility 0s linear 0.2s; }
+.viewIn { background: var(--at-canvas); }
+@media (prefers-reduced-motion: reduce) { .view, .viewOff, .viewOffRight { transition: none; } }
+
+.head {
+  // not-a-heading: the open app's name at the top of the panel
+  @include tokens.role('title-sm'); display: flex; align-items: center; gap: var(--at-space-sm); min-block-size: 2.75rem; padding-inline: var(--at-space-sm); color: var(--at-ink); }
+// The app's mark is white-centred for the dark rail; on the white panel it keeps its colours and the centre shows as a gap.
+.headMark { flex: none; filter: invert(0.85) hue-rotate(180deg); }
+.about { @include tokens.role('body-md'); margin: 0; padding-inline: var(--at-space-sm); color: var(--at-muted); }
+.pages { display: flex; flex-direction: column; gap: var(--at-space-xxs); margin-block-start: var(--at-space-xs); }
+
+.page {
+  @include tokens.role('body-md');
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--at-space-sm);
+  min-block-size: 2.75rem;
+  padding-inline: var(--at-space-sm);
+  border-radius: var(--at-radius-sm);
+  color: var(--at-ink);
+  text-decoration: none;
+
+  &:hover, &[aria-current='page'] { background: var(--at-surface-hover); text-decoration: none; }
+  &[aria-current='page'] { font-weight: 600; }
+  &:focus-visible { outline: 0.125rem solid var(--at-link); outline-offset: -0.125rem; }
+}
+.locked { color: var(--at-muted); cursor: not-allowed; &:hover { background: transparent; } }
+
+.back {
+  // not-a-heading: the way back, named for where it leads
+  @include tokens.role('title-sm');
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-xs);
+  min-block-size: 2.75rem;
+  padding: var(--at-space-xs) var(--at-space-sm) var(--at-space-xs) var(--at-space-xs);
+  border-radius: var(--at-radius-sm);
+  color: var(--at-ink);
+  text-decoration: none;
+
+  &:hover { background: var(--at-surface-hover); text-decoration: none; }
+  &:focus-visible { outline: 0.125rem solid var(--at-link); outline-offset: -0.125rem; }
+}
+.deepName { @include tokens.role('body-md'); margin: 0; padding-inline: var(--at-space-sm); color: var(--at-ink); overflow-wrap: anywhere; }
+.tags { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); padding-inline: var(--at-space-sm); }
+
+.page_ { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
+
+@media (max-width: $drawer) {
+  .menuButton { display: inline-flex; }
+  .panel {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline-start: $rail;
+    z-index: var(--at-z-header);
+    transform: translateX(calc(-100% - #{$rail}));
+    transition: transform 0.2s ease;
+    box-shadow: 0 0 0 1px var(--at-hairline);
+  }
+  .panelOpen { transform: none; }
+}
