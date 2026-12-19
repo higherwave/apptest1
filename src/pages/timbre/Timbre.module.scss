@@ -129,6 +129,7 @@
 
 // A Design system tab's own line under the shared title region: what this tab is for.
 .intro { @include tokens.role('body-md'); margin: 0; color: var(--at-body); max-inline-size: 75rem; }
+.sourceNote { @include tokens.role('body-md'); margin: 0; color: var(--at-muted); }
 
 // -- A prototype's page (the reference layout of 2026-12-10) ------------------------------------------------------------------------
 .protoBack { @include tokens.role('body-md'); display: inline-flex; align-items: center; gap: var(--at-space-xxs); color: var(--at-link); fill: currentColor; }

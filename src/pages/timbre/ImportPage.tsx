@@ -5,7 +5,6 @@ import { STARTER_SLOTS, type ImportFile } from '@higherwave/design-rules'
 import { ApiRequestError, friendlyMessage, type TimbreImport } from '../../api/client'
 import { useMe, useSubmitTimbreImport, useTimbreImport, useTimbreRules, useUploadTimbreImport } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
-import { DesignSystemHeader } from './DesignSystemHeader'
 import { COMMANDS, contrastNote, howFound, SYSTEM_NAME } from './importText'
 import { GROUP_LABEL, MAPPINGS, SLOTS, slotName } from './slotData'
 import { TimbreNotFound } from './TimbreNotFound'
@@ -13,7 +12,7 @@ import styles from './Import.module.scss'
 
 // The import wizard (Harmonic step 2b): pick sources -> review tokens -> component inventory -> slot mapping -> rule modes -> submit version 1 for approval.
 // Its first step takes the results file `design-rules import` wrote on the team's machine; the server reads it strictly and keeps it, and every later step
-// reviews that import (/timbre/import/<id>?step=...). Submitting makes its token values the draft and asks for version approval, owners only.
+// reviews that import (/settings/apps/import/<id>?step=...). Submitting makes its token values the draft and asks for version approval, owners only.
 
 const STEPS = [
   { key: 'sources', label: 'Sources' },
@@ -52,7 +51,7 @@ export function ImportPage() {
   const data = imp.data
   return (
     <div className={styles.page}>
-      <DesignSystemHeader />
+      <Link to="/settings/apps?tab=timbre" data-testid="import-back">Back to Harmonic settings</Link>
       <div>
         <h2 className={styles.heading}>Import your design system</h2>
         <p className={styles.intro}>Read your tokens and components where your code lives, upload the results, check what Harmonic found, and ask for it to be released as your design system.</p>
@@ -63,7 +62,7 @@ export function ImportPage() {
         ))}
       </ProgressIndicator>
       {imp.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load this import" subtitle={friendlyMessage(imp.error)} />}
-      {step === 'sources' && <SourcesStep data={data ?? null} canEdit={canEdit} onUploaded={(next) => navigate(`/timbre/import/${next.id}?step=sources`)} />}
+      {step === 'sources' && <SourcesStep data={data ?? null} canEdit={canEdit} onUploaded={(next) => navigate(`/settings/apps/import/${next.id}?step=sources`)} />}
       {id && !data && !imp.isError && <SkeletonRegion label="Loading the import"><SkeletonList rows={6} /></SkeletonRegion>}
       {data && step === 'tokens' && <TokensStep data={data} />}
       {data && step === 'components' && <ComponentsStep data={data} />}

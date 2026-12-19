@@ -9,7 +9,7 @@ import { DESIGN_SYSTEM_TABS, LOG_TABS, PATTERN_TABS } from '../pages/timbre/Desi
 import { useTour } from '../tour/tourContext'
 import { appFor } from './apps'
 import { LockTag } from './LockTag'
-import { ADMIN_GROUPS, STEPS } from './nav'
+import { ADMIN_GROUPS, settingsTabAsked, STEPS } from './nav'
 import { NotificationBell } from './NotificationBell'
 import { RAIL_APPS, railAppFor } from './railNav'
 import { StatusTag } from './StatusTag'
@@ -68,7 +68,7 @@ export function RailLayout({ children }: { children: ReactNode }) {
   // Settings: one level; the panel lists the groups, and a group's views are tabs along the bottom of the page's title region (AppShell).
   const proposals = useAreaProposals(settings && !!me.data)
   const section = pathname.match(/^\/settings\/([^/]+)/)?.[1]
-  const asked = new URLSearchParams(search).get('tab')
+  const asked = settingsTabAsked(pathname, search)
   const settingsGroups = ADMIN_GROUPS.filter((g) => (!g.ownerOnly || owner) && (!g.needsPulse || !!me.data?.features.pulse)).map((g) => ({
     label: g.label,
     items: g.items.map((i) => {

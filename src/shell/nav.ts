@@ -45,6 +45,9 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   { label: 'Apps', ownerOnly: true, items: [{ key: 'apps-general', label: 'General', section: 'apps', tab: 'general', testId: 'tab-apps-general' }, { key: 'apps-pulse', label: 'Pulse', section: 'apps', tab: 'pulse', testId: 'tab-apps-pulse' }, { key: 'apps-timbre', label: 'Harmonic', section: 'apps', tab: 'timbre', testId: 'tab-apps-timbre' }] },
 ]
 
+/** Which view of a Settings section the address asks for: ?tab=, or the Harmonic tab of Apps while its import is open (/settings/apps/import). */
+export const settingsTabAsked = (pathname: string, search: string): string | null => new URLSearchParams(search).get('tab') ?? (pathname.startsWith('/settings/apps/import') ? 'timbre' : null)
+
 export const SECTION_TITLES: Record<string, string> = Object.fromEntries([
   ...STEPS.map((s) => [s.key, s.label]),
   ...INSIGHT_SECTIONS.map((s) => [s.key, s.label]),

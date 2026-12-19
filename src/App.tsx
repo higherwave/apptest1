@@ -33,7 +33,6 @@ import { GapsPage } from './pages/timbre/GapsPage'
 import { HomePage } from './pages/timbre/HomePage'
 import { RulesPage } from './pages/timbre/RulesPage'
 import { ChecksPage } from './pages/timbre/ChecksPage'
-import { SourcesPage } from './pages/timbre/SourcesPage'
 import { ImportPage } from './pages/timbre/ImportPage'
 import { PrototypeDetailPage } from './pages/timbre/PrototypeDetailPage'
 import { WorkDesignPage } from './pages/timbre/WorkDesignPage'
@@ -84,6 +83,13 @@ function TasksRedirect() {
   return <Navigate to={`/projects/${projectId}/plan`} replace />
 }
 
+// An import's old address (/timbre/import/<id>) now lives under Settings, Apps; the step in the address goes with it.
+function ImportRedirect() {
+  const { id = '' } = useParams()
+  const { search } = useLocation()
+  return <Navigate to={`/settings/apps/import/${id}${search}`} replace />
+}
+
 export function App() {
   // TEMPORARY dev-only route for the prototype conversion test. Not to be committed.
   if (import.meta.env.DEV && window.location.pathname === '/prototype-test') return <ApprovalChain />
@@ -130,9 +136,9 @@ export function App() {
         <Route path="timbre/versions" element={<DesignSystemPage />} />
         <Route path="timbre/rules" element={<RulesPage />} />
         <Route path="timbre/checks" element={<ChecksPage />} />
-        <Route path="timbre/sources" element={<SourcesPage />} />
-        <Route path="timbre/import" element={<ImportPage />} />
-        <Route path="timbre/import/:id" element={<ImportPage />} />
+        <Route path="timbre/sources" element={<Navigate to="/settings/apps?tab=timbre" replace />} />
+        <Route path="timbre/import" element={<Navigate to="/settings/apps/import" replace />} />
+        <Route path="timbre/import/:id" element={<ImportRedirect />} />
         <Route path="timbre/monitoring" element={<MonitoringPage />} />
         <Route path="timbre/gaps" element={<GapsPage />} />
         <Route path="timbre/gallery" element={<GalleryPage />} />
@@ -161,6 +167,8 @@ export function App() {
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="pulse" element={<Navigate to="/settings/apps" replace />} />
           <Route path="apps" element={<AppsPage />} />
+          <Route path="apps/import" element={<ImportPage />} />
+          <Route path="apps/import/:id" element={<ImportPage />} />
           <Route path="preview" element={<Navigate to="/settings/apps" replace />} />
           <Route path="usage" element={<UsageAndCostsPage />} />
           <Route path="status" element={<Navigate to="/settings/usage?tab=ai" replace />} />

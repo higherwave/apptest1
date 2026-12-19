@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, InlineNotification, Modal, TextInput } from '@carbon/react'
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { ApiRequestError, checkTimbreChanges, friendlyMessage } from '../../api/client'
-import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreApproval, useTimbreCompare, useTimbreDesignSystem } from '../../api/hooks'
+import { useClearTimbreItem, useDiscardTimbreDraft, useMe, useReleaseTimbre, useSetTimbreItems, useTimbreApproval, useTimbreCompare, useTimbreDesignSystem, useTimbreSources } from '../../api/hooks'
 import { ApprovalPanel, ApproverSettingsLink } from './ApprovalPanel'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { DesignSystemHeader, LogsHeader } from './DesignSystemHeader'
+import { SYSTEM_NAME, when } from './importText'
 import { SystemBrowser } from './SystemBrowser'
 import { SYSTEMS, type SystemId } from '../../previews/protocol'
 import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
@@ -17,6 +18,7 @@ import styles from './Timbre.module.scss'
 // owner asks and Design, Engineering and Accessibility approve (slice A5). A release never touches a page that is already in use.
 export function DesignSystemPage() {
   const me = useMe()
+  const sources = useTimbreSources(!!me.data?.timbre)
   const access = me.data?.timbre ?? null
   const system = useTimbreDesignSystem(!!access)
   const setItems = useSetTimbreItems()
@@ -144,6 +146,12 @@ export function DesignSystemPage() {
       {section === 'versions' ? <LogsHeader /> : <DesignSystemHeader />}
       {section !== 'versions' ? (
         <>
+            {sources.data?.current && (
+              <p className={styles.sourceNote} data-testid="built-on">
+                Built on {SYSTEM_NAME(sources.data.current.system)}, imported {when(sources.data.current.submittedAt ?? sources.data.current.uploadedAt)}.
+                {me.data?.role === 'owner' && <> <Link to="/settings/apps?tab=timbre">Source and import, in Settings</Link></>}
+              </p>
+            )}
             {system.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(system.error)} />}
             {!sys && !system.isError && (
               <SkeletonRegion label="Loading the design system">

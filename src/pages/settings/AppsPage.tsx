@@ -4,6 +4,7 @@ import { friendlyMessage } from '../../api/client'
 import { useMe, usePulseDemo, usePulsePreview, useSetPulseDemo, useSetPulsePreview, useSetTimbreDemo, useSetTimbrePreview, useSetup, useTimbreDemo, useTimbrePreview } from '../../api/hooks'
 import { T } from '../../../shared/terms.mjs'
 import { HandoffSetting } from '../timbre/WorkHandoff'
+import { SourcesSection } from '../timbre/SourcesPage'
 import { ConnectionsSection } from './ConnectionsSection'
 import { PulseSettings } from './PulseSettings'
 import { SettingsTabs } from './SettingsTabs'
@@ -99,6 +100,12 @@ export function AppsPage() {
             />
             {(timbreDemo.isError || setTimbreDemo.isError) && <InlineNotification hideCloseButton lowContrast kind="error" title="Not saved" subtitle={friendlyMessage(setTimbreDemo.error ?? timbreDemo.error)} />}
             {!!timbre.data?.enabled && !!me.data?.currentWork && <HandoffSetting />}
+          </section>
+        )}
+        {isOwner && !!timbre.data?.enabled && (
+          <section className={styles.card} aria-label="Design system source" data-testid="app-timbre-source">
+            <h2 className={styles.head}>Design system source</h2>
+            <SourcesSection />
           </section>
         )}
     </div>

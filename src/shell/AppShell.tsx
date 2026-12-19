@@ -6,7 +6,7 @@ import { applyNavParam, useRailMode } from './railMode'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAreaProposals, useMe, useProject, useProjectStage, useSetup } from '../api/hooks'
 import type { StepKey } from '../api/client'
-import { ADMIN_GROUPS, STEP_GROUPS, STEPS, stepStates } from './nav'
+import { ADMIN_GROUPS, settingsTabAsked, STEP_GROUPS, STEPS, stepStates } from './nav'
 import { SectionNav, type NavGroup } from './SectionNav'
 import { PageHero } from './PageHero'
 import { TitleBar } from './TitleBar'
@@ -86,7 +86,7 @@ function ShellBody({ rail = false }: { rail?: boolean }) {
   const setup = useSetup(admin && owner)
   const proposals = useAreaProposals(admin && !!me.data)
   const section = pathname.match(/^\/settings\/([^/]+)/)?.[1]
-  const asked = new URLSearchParams(search).get('tab')
+  const asked = settingsTabAsked(pathname, search)
   // Rail mode: the open group's views are tabs along the bottom of the title region (a group with one view has none).
   const adminGroups: NavGroup[] = ADMIN_GROUPS.filter((g) => (!g.ownerOnly || owner) && (!g.needsPulse || !!me.data?.features.pulse)).map((g) => ({
     label: g.label,

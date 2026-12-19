@@ -4,9 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { friendlyMessage, type TimbreSource } from '../../api/client'
 import { useAddTimbreStorybook, useMe, useRemoveTimbreSource, useTimbreSources } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
-import { DesignSystemHeader } from './DesignSystemHeader'
 import { SYSTEM_NAME, when } from './importText'
-import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Import.module.scss'
 
 // Connect sources (Harmonic step 2b): what a team's design system is read from, and how each source was last found. Token files, packages and component folders
@@ -23,7 +21,8 @@ function health(s: TimbreSource): { text: string; tag: { type: 'green' | 'red' |
   return { text: `${s.summary.components ?? 0} components${s.summary.version ? `, version ${s.summary.version}` : ''}`, tag }
 }
 
-export function SourcesPage() {
+// Settings, Apps, Harmonic: the section for where the design system comes from. Imports are rare (once at setup, then tweaked in releases), so they live here and not among the design system's tabs.
+export function SourcesSection() {
   const me = useMe()
   const access = me.data?.timbre ?? null
   const navigate = useNavigate()
@@ -33,13 +32,12 @@ export function SourcesPage() {
   const [name, setName] = useState('Storybook')
   const [url, setUrl] = useState('')
   if (!me.data) return null
-  if (!access) return <TimbreNotFound />
+  if (!access) return null
   const canEdit = access === 'owner' || access === 'edit'
   const data = sources.data
   const current = data?.current ?? null
   return (
-    <div className={styles.page}>
-      <DesignSystemHeader />
+    <>
       <p className={styles.intro}>Where your design system comes from: the token files, packages and component folders an import read, and links people use. Your code stays on your machines; only the results of reading it come here.</p>
       {sources.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(sources.error)} />}
       {!data ? (
@@ -50,12 +48,12 @@ export function SourcesPage() {
             <div className={styles.bandText}>
               <h2 id="sources-current" className={styles.heading}>In use</h2>
               {current ? (
-                <p className={styles.body}>{SYSTEM_NAME(current.system)}, imported {when(current.submittedAt ?? current.uploadedAt)}: {current.tokenCount} tokens and {current.componentCount} components. <Link to={`/timbre/import/${current.id}?step=tokens`}>See what was imported</Link></p>
+                <p className={styles.body}>{SYSTEM_NAME(current.system)}, imported {when(current.submittedAt ?? current.uploadedAt)}: {current.tokenCount} tokens and {current.componentCount} components. <Link to={`/settings/apps/import/${current.id}?step=tokens`}>See what was imported</Link></p>
               ) : (
                 <p className={styles.body}>Nothing is imported yet: the design system is Harmonic’s core, with any changes made on the Design system page.</p>
               )}
             </div>
-            {canEdit && <Button kind="primary" size="md" data-testid="sources-import" onClick={() => navigate('/timbre/import')}>{current ? 'Import again' : 'Import your design system'}</Button>}
+            {canEdit && <Button kind="primary" size="md" data-testid="sources-import" onClick={() => navigate('/settings/apps/import')}>{current ? 'Import again' : 'Import your design system'}</Button>}
           </section>
 
           <section className={styles.section} aria-labelledby="sources-list">
@@ -103,7 +101,7 @@ export function SourcesPage() {
               <Tile className={styles.card}>
                 <h3 className={styles.cardTitle}>Tokens and components</h3>
                 <p className={styles.body}>Read on your machine by <span className={styles.code}>design-rules import</span>: DTCG JSON, CSS variables or a Tailwind v4 theme, an installed package and a folder of components. Upload what it writes.</p>
-                {canEdit && <Button kind="tertiary" size="md" onClick={() => navigate('/timbre/import')}>Import</Button>}
+                {canEdit && <Button kind="tertiary" size="md" onClick={() => navigate('/settings/apps/import')}>Import</Button>}
               </Tile>
               <Tile className={styles.card}>
                 <h3 className={styles.cardTitle}>Storybook</h3>
@@ -129,7 +127,7 @@ export function SourcesPage() {
               <ul className={styles.list} data-testid="sources-imports">
                 {data.imports.map((i) => (
                   <li key={i.id} className={styles.listItem}>
-                    <Link to={`/timbre/import/${i.id}?step=tokens`}>{SYSTEM_NAME(i.system)}, {when(i.uploadedAt)}</Link>
+                    <Link to={`/settings/apps/import/${i.id}?step=tokens`}>{SYSTEM_NAME(i.system)}, {when(i.uploadedAt)}</Link>
                     <span className={styles.meta}>{i.tokenCount} tokens, {i.componentCount} components{i.uploadedBy ? `, uploaded by ${i.uploadedBy}` : ''}</span>
                     {i.status === 'submitted' ? <Tag type="green" size="sm">Submitted</Tag> : i.problems ? <Tag type="red" size="sm">{i.problems === 1 ? '1 problem' : `${i.problems} problems`}</Tag> : <Tag type="cool-gray" size="sm">Not submitted</Tag>}
                   </li>
@@ -139,6 +137,6 @@ export function SourcesPage() {
           )}
         </>
       )}
-    </div>
+    </>
   )
 }
