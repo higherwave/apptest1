@@ -65,7 +65,7 @@ export function RailLayout({ children }: { children: ReactNode }) {
   ]
   const group = app?.key === 'timbre' ? (groups.find((g) => g.tabs.some((t) => t.match(pathname))) ?? null) : null
 
-  // Settings: the groups of views that were a row under its title are the panel's pages; a group with more than one view opens as the second level.
+  // Settings: one level; each group is an eyebrow over its views.
   const proposals = useAreaProposals(settings && !!me.data)
   const section = pathname.match(/^\/settings\/([^/]+)/)?.[1]
   const asked = new URLSearchParams(search).get('tab')
@@ -78,9 +78,7 @@ export function RailLayout({ children }: { children: ReactNode }) {
       return { key: i.key, label: `${i.label}${count}`, to: `/settings/${i.section}${i.tab ? `?tab=${i.tab}` : ''}`, match: (_path?: string) => section === i.section && (!i.tab || i.tab === openTab) }
     }),
   }))
-  const settingsGroup = settings ? (settingsGroups.find((g) => g.items.some((i) => i.match(pathname))) ?? null) : null
-  const settingsDeep = settingsGroup && settingsGroup.items.length > 1 ? settingsGroup : null
-  const deeper = inProject || inTopic || !!group || !!settingsDeep
+  const deeper = inProject || inTopic || !!group
 
   const projectDetail = useProject(projectId ?? undefined)
   const stage = useProjectStage(projectId ?? undefined)
@@ -122,8 +120,8 @@ export function RailLayout({ children }: { children: ReactNode }) {
     } else go(a.to)(event)
   }
 
-  const back = settingsDeep ? { label: 'Settings', to: '/settings/categories' } : inTopic ? { label: 'Topics', to: '/pulse' } : inProject ? { label: 'Projects', to: '/projects' } : { label: 'Harmonic', to: '/timbre' }
-  const deepTitle = settingsDeep ? settingsDeep.label : inTopic ? (topic.data?.title ?? '') : inProject ? (creating ? 'New project' : (projectDetail.data?.name ?? '')) : (group?.label ?? '')
+  const back = inTopic ? { label: 'Topics', to: '/pulse' } : inProject ? { label: 'Projects', to: '/projects' } : { label: 'Harmonic', to: '/timbre' }
+  const deepTitle = inTopic ? (topic.data?.title ?? '') : inProject ? (creating ? 'New project' : (projectDetail.data?.name ?? '')) : (group?.label ?? '')
 
   return (
     <div className={styles.layout}>
@@ -166,9 +164,14 @@ export function RailLayout({ children }: { children: ReactNode }) {
             <p className={styles.about}>{app ? app.description : 'Categories, usage, notifications and who can do what in your workspace.'}</p>
             <div className={styles.pages}>
               {settings && settingsGroups.map((g) => (
-                <a key={g.label} href={g.items[0].to} data-label={g.label} aria-current={g === settingsGroup ? 'page' : undefined} className={styles.page} onClick={go(g.items[0].to)}>
-                  {g.label}
-                </a>
+                <div key={g.label} className={styles.group}>
+                  <p className={styles.eyebrow}>{g.label}</p>
+                  {g.items.map((i) => (
+                    <a key={i.key} href={i.to} data-label={i.label} aria-current={i.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(i.to)}>
+                      {i.label}
+                    </a>
+                  ))}
+                </div>
               ))}
               {pages.map((p) => (
                 <a key={p.to} href={p.to} data-label={p.label} aria-current={p.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(p.to)}>
@@ -190,15 +193,6 @@ export function RailLayout({ children }: { children: ReactNode }) {
               </div>
             )}
             {inTopic && <p className={styles.about}>The customer words behind this topic, who raised it, and why it ranks where it does.</p>}
-            {settingsDeep && (
-              <div className={styles.pages}>
-                {settingsDeep.items.map((i) => (
-                  <a key={i.key} href={i.to} data-label={i.label} aria-current={i.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(i.to)}>
-                    {i.label}
-                  </a>
-                ))}
-              </div>
-            )}
             {group && (
               <div className={styles.pages}>
                 {group.tabs.map((t) => (
