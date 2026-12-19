@@ -1,10 +1,11 @@
-import { ChevronLeft, Help, Locked, Menu } from '@carbon/icons-react'
+import { ChevronLeft, Help, Locked } from '@carbon/icons-react'
 import { Button } from '@carbon/react'
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMe, useProject, useProjectStage, usePulseTopic } from '../api/hooks'
 import type { StepKey } from '../api/client'
 import { AccessBar } from '../auth/AccessBar'
+import { DESIGN_SYSTEM_TABS, LOG_TABS, PATTERN_TABS } from '../pages/timbre/DesignSystemHeader'
 import { useTour } from '../tour/tourContext'
 import { appFor } from './apps'
 import { LockTag } from './LockTag'
@@ -14,6 +15,22 @@ import { RAIL_APPS, railAppFor } from './railNav'
 import { StatusTag } from './StatusTag'
 import styles from './RailLayout.module.scss'
 
+// Below this width the panel is not beside the page but over it (tablet portrait): hidden until the open app's button in the rail is tapped again.
+const NARROW = '(max-width: 63.9375rem)'
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(NARROW).matches)
+  useEffect(() => {
+    if (!window.matchMedia) return
+    const q = window.matchMedia(NARROW)
+    const on = () => setNarrow(q.matches)
+    on()
+    q.addEventListener('change', on)
+    return () => q.removeEventListener('change', on)
+  }, [])
+  return narrow
+}
+
+type Tab = { key: string; label: string; to: string; match: (p: string) => boolean }
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
 // The rail experiment's frame: a dark rail of apps, a white panel of the open app's pages, and the page beside them. The panel has two levels, as on a phone: the app's
@@ -24,9 +41,12 @@ export function RailLayout({ children }: { children: ReactNode }) {
   const me = useMe()
   const tour = useTour()
   const [drawer, setDrawer] = useState(false)
+  const narrow = useNarrow()
+  const panelRef = useRef<HTMLElement>(null)
 
   const app = railAppFor(pathname)
   const hasPanel = !!app && app.pages.length > 0
+  const open = narrow && drawer
 
   const project = pathname.match(/^\/projects\/([^/]+)\/([^/]+)/)
   const projectId = project && project[1] !== 'new' ? project[1] : null
@@ -34,7 +54,16 @@ export function RailLayout({ children }: { children: ReactNode }) {
   const topicId = pathname.match(/^\/pulse\/topics\/([^/]+)/)?.[1] ?? null
   const inProject = app?.key === 'pulse' && (!!projectId || creating)
   const inTopic = app?.key === 'pulse' && !!topicId
-  const deeper = inProject || inTopic
+
+  // Harmonic's pages that have sections: the sections that were tabs under the title are the panel's second level.
+  const owner = me.data?.role === 'owner'
+  const groups: { label: string; tabs: Tab[] }[] = [
+    { label: 'Design system', tabs: [...DESIGN_SYSTEM_TABS] },
+    { label: 'Patterns and prototypes', tabs: PATTERN_TABS.filter((t) => t.key !== 'work' || !!me.data?.currentWork) },
+    { label: 'Logs and monitors', tabs: LOG_TABS.filter((t) => t.key !== 'log' || (owner && !!me.data?.currentWork)) },
+  ]
+  const group = app?.key === 'timbre' ? (groups.find((g) => g.tabs.some((t) => t.match(pathname))) ?? null) : null
+  const deeper = inProject || inTopic || !!group
 
   const projectDetail = useProject(projectId ?? undefined)
   const stage = useProjectStage(projectId ?? undefined)
@@ -44,18 +73,46 @@ export function RailLayout({ children }: { children: ReactNode }) {
   const pages = (app?.pages ?? []).filter((p) => !(app?.key === 'pulse' && p.label === 'Topics' && !me.data?.features.pulse))
   const rail = RAIL_APPS.filter((a) => (a.key === 'timbre' ? !!me.data?.timbre : true))
 
+  // On a narrow window the overlay closes on Escape, and goes with the page it was opened over.
+  useEffect(() => setDrawer(false), [pathname])
+  useEffect(() => {
+    if (!open) return
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setDrawer(false)
+    document.addEventListener('keydown', escape)
+    panelRef.current?.querySelector<HTMLElement>('a[href]:not([inert] *)')?.focus()
+    return () => document.removeEventListener('keydown', escape)
+  }, [open])
+
   const go = (to: string) => (event: MouseEvent) => {
     event.preventDefault()
     setDrawer(false)
     navigate(to)
   }
+  // The open app's button: on a wide window it goes to the app's first page; on a narrow one it shows and hides the panel, which is over the page there.
+  const onApp = (a: (typeof RAIL_APPS)[number]) => (event: MouseEvent) => {
+    if (narrow && a.key === app?.key && hasPanel) {
+      event.preventDefault()
+      setDrawer((o) => !o)
+    } else go(a.to)(event)
+  }
+
+  const back = inTopic ? { label: 'Topics', to: '/pulse' } : inProject ? { label: 'Projects', to: '/projects' } : { label: 'Harmonic', to: '/timbre' }
+  const deepTitle = inTopic ? (topic.data?.title ?? '') : inProject ? (creating ? 'New project' : (projectDetail.data?.name ?? '')) : (group?.label ?? '')
 
   return (
     <div className={styles.layout}>
       <nav className={styles.rail} aria-label="Apps" data-testid="rail">
-        <Button kind="ghost" size="md" className={styles.menuButton} renderIcon={Menu} iconDescription="Pages" hasIconOnly aria-expanded={drawer} data-testid="rail-menu" onClick={() => setDrawer((o) => !o)} />
         {rail.map((a) => (
-          <a key={a.key} href={a.to} data-label={a.name} aria-current={a.key === app?.key ? 'true' : undefined} className={cx(styles.app, a.key === app?.key && styles.appOn)} onClick={go(a.to)}>
+          <a
+            key={a.key}
+            href={a.to}
+            data-label={a.name}
+            aria-current={a.key === app?.key ? 'true' : undefined}
+            aria-expanded={narrow && a.key === app?.key && hasPanel ? open : undefined}
+            aria-controls={narrow && a.key === app?.key && hasPanel ? 'rail-panel' : undefined}
+            className={cx(styles.app, a.key === app?.key && styles.appOn)}
+            onClick={onApp(a)}
+          >
             <img src={a.mark} alt="" width={28} height={28} />
             <span>{a.name}</span>
           </a>
@@ -69,8 +126,9 @@ export function RailLayout({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
+      {open && <Button kind="ghost" className={styles.scrim} aria-label="Close the menu" data-testid="rail-scrim" onClick={() => setDrawer(false)} tabIndex={-1} />}
       {hasPanel && app && (
-        <nav className={cx(styles.panel, drawer && styles.panelOpen)} aria-label="Pages" data-testid="rail-panel">
+        <nav id="rail-panel" ref={panelRef} className={cx(styles.panel, open && styles.panelOpen)} aria-label="Pages" data-testid="rail-panel" inert={narrow && !open}>
           <div className={cx(styles.view, deeper && styles.viewOff)} inert={deeper}>
             <div className={styles.head}>
               <img src={app.mark} alt="" width={24} height={24} className={styles.headMark} />
@@ -86,11 +144,11 @@ export function RailLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className={cx(styles.view, styles.viewIn, !deeper && styles.viewOffRight)} inert={!deeper}>
-            <a href={inTopic ? '/pulse' : '/projects'} className={styles.back} data-label={inTopic ? 'Topics' : 'Projects'} aria-label={inTopic ? 'Back to topics' : 'Back to projects'} onClick={go(inTopic ? '/pulse' : '/projects')}>
+            <a href={back.to} className={styles.back} data-label={back.label} aria-label={`Back to ${back.label.toLowerCase()}`} onClick={go(back.to)}>
               <ChevronLeft size={20} aria-hidden />
-              <span>{inTopic ? 'Topics' : 'Projects'}</span>
+              <span>{back.label}</span>
             </a>
-            <p className={styles.deepName}>{inTopic ? (topic.data?.title ?? '') : creating ? 'New project' : (projectDetail.data?.name ?? '')}</p>
+            <p className={styles.deepName}>{deepTitle}</p>
             {inProject && projectDetail.data && !creating && (
               <div className={styles.tags}>
                 <StatusTag status={projectDetail.data.status} />
@@ -98,6 +156,15 @@ export function RailLayout({ children }: { children: ReactNode }) {
               </div>
             )}
             {inTopic && <p className={styles.about}>The customer words behind this topic, who raised it, and why it ranks where it does.</p>}
+            {group && (
+              <div className={styles.pages}>
+                {group.tabs.map((t) => (
+                  <a key={t.key} href={t.to} data-label={t.label} aria-current={t.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(t.to)}>
+                    {t.label}
+                  </a>
+                ))}
+              </div>
+            )}
             {inProject && (
               <div className={styles.pages} data-nav>
                 {STEPS.map((s) => {

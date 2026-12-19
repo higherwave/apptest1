@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMe } from '../../api/hooks'
 import { PageHero } from '../../shell/PageHero'
+import { useRailMode } from '../../shell/railMode'
 
 // Harmonic's header has Home (2026-12-11), Design system, Patterns and prototypes (2026-12-12), and Logs and monitors (2026-12-17). Each of the last three has its
 // sections as tabs along the bottom of one shared title region.
@@ -19,6 +20,7 @@ export const PATTERN_TABS = [
 ] as const
 
 export function PatternsHeader() {
+  const rail = useRailMode() // rail experiment: the sections are the panel's second level, so no tab strip
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const work = !!useMe().data?.currentWork
@@ -29,7 +31,7 @@ export function PatternsHeader() {
       variant="wave"
      
       tabsLabel="Patterns and prototypes sections"
-      tabs={PATTERN_TABS.filter((t) => t.key !== 'work' || work).map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
+      tabs={rail ? undefined : PATTERN_TABS.filter((t) => t.key !== 'work' || work).map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
       onTab={(to) => navigate(to)}
     />
   )
@@ -44,6 +46,7 @@ export const LOG_TABS = [
 ] as const
 
 export function LogsHeader() {
+  const rail = useRailMode() // rail experiment: the sections are the panel's second level, so no tab strip
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const me = useMe().data
@@ -55,13 +58,14 @@ export function LogsHeader() {
       variant="wave"
      
       tabsLabel="Logs and monitors sections"
-      tabs={LOG_TABS.filter((t) => t.key !== 'log' || log).map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
+      tabs={rail ? undefined : LOG_TABS.filter((t) => t.key !== 'log' || log).map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
       onTab={(to) => navigate(to)}
     />
   )
 }
 
 export function DesignSystemHeader() {
+  const rail = useRailMode() // rail experiment: the sections are the panel's second level, so no tab strip
   const { pathname } = useLocation()
   const navigate = useNavigate()
   return (
@@ -71,7 +75,7 @@ export function DesignSystemHeader() {
       variant="wave"
      
       tabsLabel="Design system sections"
-      tabs={DESIGN_SYSTEM_TABS.map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
+      tabs={rail ? undefined : DESIGN_SYSTEM_TABS.map((t) => ({ label: t.label, to: t.to, active: t.match(pathname), testId: `timbre-tab-${t.key}` }))}
       onTab={(to) => navigate(to)}
     />
   )

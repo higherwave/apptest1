@@ -60,7 +60,6 @@ $drawer: 64rem;
   padding-block-start: var(--at-space-md);
 }
 .help { min-inline-size: 0; }
-.menuButton { display: none; min-inline-size: 0; align-self: center; }
 
 .panel {
   position: sticky;
@@ -131,21 +130,39 @@ $drawer: 64rem;
   &:hover { background: var(--at-surface-hover); text-decoration: none; }
   &:focus-visible { outline: 0.125rem solid var(--at-link); outline-offset: -0.125rem; }
 }
-.deepName { @include tokens.role('body-md'); margin: 0; padding-inline: var(--at-space-sm); color: var(--at-ink); overflow-wrap: anywhere; }
+.deepName { @include tokens.role('body-md'); font-weight: 600; margin: 0; padding-inline: var(--at-space-sm); color: var(--at-ink); overflow-wrap: anywhere; }
 .tags { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); padding-inline: var(--at-space-sm); }
 
 .page_ { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
 
+// Narrow (tablet portrait): the panel is over the page, hidden until the open app's button in the rail is tapped again, with a scrim behind it.
+.scrim { display: none; }
 @media (max-width: $drawer) {
-  .menuButton { display: inline-flex; }
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--at-z-bar);
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100%;
+    min-block-size: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: color-mix(in srgb, var(--at-surface-dark) 40%, transparent);
+    &:hover { background: color-mix(in srgb, var(--at-surface-dark) 40%, transparent); }
+  }
   .panel {
     position: fixed;
     inset-block-start: 0;
     inset-inline-start: $rail;
     z-index: var(--at-z-header);
     transform: translateX(calc(-100% - #{$rail}));
-    transition: transform 0.2s ease;
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
     box-shadow: 0 0 0 1px var(--at-hairline);
   }
-  .panelOpen { transform: none; }
+  .panelOpen { transform: none; visibility: visible; transition: transform 0.2s ease, visibility 0s linear 0s; }
 }
+@media (max-width: $drawer) and (prefers-reduced-motion: reduce) { .panel, .panelOpen { transition: none; } }
