@@ -10,7 +10,7 @@ $drawer: 64rem;
 .rail {
   position: sticky;
   inset-block-start: 0;
-  z-index: var(--at-z-header);
+  z-index: var(--at-z-menu); // above the panel, which slides out from under it
   display: flex;
   flex: none;
   flex-direction: column;
@@ -158,7 +158,7 @@ $drawer: 64rem;
     inset-block-start: 0;
     inset-inline-start: $rail;
     z-index: var(--at-z-header);
-    transform: translateX(calc(-100% - #{$rail}));
+    transform: translateX(-100%); // fully behind the rail, which is above it
     visibility: hidden;
     transition: transform 0.2s ease, visibility 0s linear 0.2s;
     box-shadow: 0 0 0 1px var(--at-hairline);
