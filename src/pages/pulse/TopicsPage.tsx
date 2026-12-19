@@ -16,6 +16,7 @@ import { Why } from './Why'
 import { useTopicSelection } from './selection'
 import { TopPriorities } from './TopPriorities'
 import { trendTag } from './trend'
+import { useRailMode } from '../../shell/railMode'
 import styles from './TopicsPage.module.scss'
 
 /** Top Priorities shows this many topics; All Topics has them all. */
@@ -32,6 +33,7 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefin
 // Pulse's default page: what customers keep raising, ranked. Topics are kept signals grouped together; each row says how many were heard in which channel (the numbers are always
 // printed, the shading only helps the eye) and, on request, exactly why it ranks where it does. Rankings change only when topics are updated, never while someone is reading.
 export function TopicsPage() {
+  const rail = useRailMode() // the title is the open item of the panel
   const me = useMe()
   const topics = useTopics()
   const update = useUpdatePulseTopics()
@@ -89,7 +91,7 @@ export function TopicsPage() {
 
   return (
     <div className={styles.page}>
-      <PageHero title="Pulse" description="What customers keep raising in Slack, Salesforce and call notes, grouped into topics and ranked by how much each counts" glow="left" variant="wave" />
+      <PageHero title={rail ? 'Topics' : 'Pulse'} description="What customers keep raising in Slack, Salesforce and call notes, grouped into topics and ranked by how much each counts" glow="left" variant="wave" />
 
       {topics.isPending && (
         <SkeletonRegion label="Loading topics">

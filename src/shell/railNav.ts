@@ -28,7 +28,7 @@ export const RAIL_APPS: RailApp[] = [
     name: 'Platform Insights',
     to: '/insights/themes',
     description: 'What the team has learned across research projects.',
-    mark: '/app-icons/platform-insights.svg',
+    mark: '/app-icons/signal-flow-mark.svg', // the Signal Flow bars (2026-12-19), for the platform's home
     pages: [],
     owns: startsWith('/insights'),
   },

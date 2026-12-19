@@ -122,7 +122,7 @@ function ShellBody({ rail = false }: { rail?: boolean }) {
         )}
         {admin && (
           <>
-            <PageHero title="Settings" description="Categories, usage, notifications and who can do what in your workspace" variant="wave" flush tabsLabel="Settings sections" tabs={settingsTabs} onTab={(to) => navigate(to)}>
+            <PageHero title={rail && openGroup ? openGroup.label : 'Settings'} description="Categories, usage, notifications and who can do what in your workspace" variant="wave" flush tabsLabel="Settings sections" tabs={settingsTabs} onTab={(to) => navigate(to)}>
               {owner && setup.data && !setup.data.complete && (
                 <Button kind="tertiary" size="sm" className={styles.setup} onClick={() => navigate('/setup')} data-testid="open-setup">
                   Set up your workspace · {setup.data.done} of {setup.data.total}

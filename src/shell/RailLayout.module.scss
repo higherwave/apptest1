@@ -50,6 +50,9 @@ $drawer: 64rem;
   &:focus-visible { outline: 0.125rem solid var(--at-on-dark); outline-offset: -0.125rem; }
 }
 .appOn { background: var(--at-rail-active); color: var(--at-on-dark); }
+// An app's mark is light grey until its app is open (or the pointer is on it), then full colour.
+.app img { filter: grayscale(1) brightness(1.5); }
+.app:hover img, .appOn img { filter: none; }
 
 .util {
   display: flex;

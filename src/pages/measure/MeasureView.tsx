@@ -8,6 +8,7 @@ import { PageHero } from '../../shell/PageHero'
 import { dayText } from '../launch/launchText'
 import { shownAs, topicReading } from '../launch/WatchSection'
 import { themeSummaryLine, themeSummaryText } from './summaryText'
+import { useRailMode } from '../../shell/railMode'
 import styles from './MeasureView.module.scss'
 
 export type MeasureViewProps = {
@@ -165,6 +166,7 @@ function ThemeCard({ theme, selected, onSelect, inlinePanel }: { theme: Theme; s
 // Presentational: what the launches' measures showed after launch, by theme. Only what has a reading is here. The themes are the cards; the chosen one's projects and
 // results are beside them (or under the card on a narrower window). Narrowed to a team, an owner or a result.
 export function MeasureView(props: MeasureViewProps) {
+  const rail = useRailMode() // the title is the open item of the panel
   const { state, data, team, owner, project, result, errorText } = props
   const wide = useWide()
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined)
@@ -197,7 +199,7 @@ export function MeasureView(props: MeasureViewProps) {
 
   return (
     <div className={styles.page}>
-      <PageHero title="Resonance" description="Did it work? What the measures across every project and launch showed once they were read, gathered by theme, so the next study starts from results. Only what has been read, or watched in what customers say, is here." glow="left" variant="wave" />
+      <PageHero title={rail ? 'Results' : 'Resonance'} description="Did it work? What the measures across every project and launch showed once they were read, gathered by theme, so the next study starts from results. Only what has been read, or watched in what customers say, is here." glow="left" variant="wave" />
       {state === 'loading' && <Loading small withOverlay={false} description="Loading the results" />}
       {state === 'error' && <p className={styles.muted}>{errorText ?? 'The results could not be loaded.'}</p>}
       {state === 'empty' && (
