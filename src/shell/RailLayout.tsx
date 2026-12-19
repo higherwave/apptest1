@@ -100,6 +100,15 @@ export function RailLayout({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', escape)
   }, [open])
 
+  // The spend and problem bars start where the page does, so they never run over the rail or the panel.
+  const panelBeside = hasPanel && !narrow
+  useEffect(() => {
+    document.documentElement.style.setProperty('--at-banner-start', panelBeside ? '21.5rem' : '5.5rem')
+    return () => {
+      document.documentElement.style.removeProperty('--at-banner-start')
+    }
+  }, [panelBeside])
+
   const go = (to: string) => (event: MouseEvent) => {
     event.preventDefault()
     setDrawer(false)

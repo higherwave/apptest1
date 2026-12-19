@@ -1,15 +1,17 @@
-// The rail navigation experiment (2026-12-19): a left rail of apps with a page panel beside it, in place of the dark header. It is off unless someone turns it on,
-// with ?nav=rail in the address (remembered in this browser) and off again with ?nav=header. To remove the experiment, delete this file, RailLayout, railNav and the
-// few lines marked "rail" in AppShell and AccountPanel; nothing else depends on it.
+// The rail navigation (2026-12-19): a left rail of apps with a page panel beside it, in place of the dark header. It is the default since 2026-12-19. ?nav=header
+// brings the old header back in this browser (remembered) and ?nav=rail returns to the rail; VITE_NAV_DEFAULT=header makes the header the default of a build (the
+// browser tests that still check the header use it). The header's code stays until it is removed on purpose.
 import { useSyncExternalStore } from 'react'
 
 const KEY = 'nav-mode'
 const listeners = new Set<() => void>()
+const DEFAULT_RAIL = import.meta.env.VITE_NAV_DEFAULT !== 'header'
 const read = () => {
   try {
-    return localStorage.getItem(KEY) === 'rail'
+    const stored = localStorage.getItem(KEY)
+    return stored === 'rail' ? true : stored === 'header' ? false : DEFAULT_RAIL
   } catch {
-    return false
+    return DEFAULT_RAIL
   }
 }
 
@@ -18,8 +20,7 @@ export function applyNavParam(search: string): void {
   const v = new URLSearchParams(search).get('nav')
   if (v !== 'rail' && v !== 'header') return
   try {
-    if (v === 'rail') localStorage.setItem(KEY, 'rail')
-    else localStorage.removeItem(KEY)
+    localStorage.setItem(KEY, v)
   } catch {
     return
   }
@@ -35,5 +36,5 @@ export const useRailMode = (): boolean =>
       return () => listeners.delete(cb)
     },
     read,
-    () => false,
+    () => DEFAULT_RAIL,
   )

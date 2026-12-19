@@ -4,7 +4,7 @@
 .banner {
   position: fixed;
   inset-block-start: var(--at-error-banner, 0rem); // under the problem bar when both show
-  inset-inline: 0;
+  inset-inline: var(--at-banner-start, 0) 0; // the rail sets --at-banner-start so the bar begins beside it
   z-index: var(--at-z-banner);
   display: flex;
   align-items: center;

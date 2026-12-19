@@ -28,7 +28,7 @@ async function waitFor(url, label, ms = 60_000) {
 // CAPTURE_TEST: thumbnails from links start switched off (the flow turns them on for its own section) and use this machine's Chrome.
 start('npx', ['tsx', 'server/dev-memory.ts'], { DEV_TOKEN: TOKEN, API_PORT: '8791', CAPTURE_TEST: 'true', SLACK_DEMO: 'true', SALESFORCE_DEMO: 'true', HUBSPOT_DEMO: 'true', CONNECT_DEMO: 'true', CHROME_PATH: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
 // --bypass-lock: Vite refuses a second dev server for one project folder, so a person's own `npm run dev` would stop this copy from starting. The port is fixed and --strictPort fails loudly if it is taken, so the bypass cannot start the tests against the wrong server.
-start('npx', ['vite', '--port', '5197', '--strictPort', '--bypass-lock'], { API_PORT: '8791', VITE_SHOW_ACCESS_CONTROLS: 'true' }) // the tests lock and unlock editing, so the controls are shown
+start('npx', ['vite', '--port', '5197', '--strictPort', '--bypass-lock'], { API_PORT: '8791', VITE_SHOW_ACCESS_CONTROLS: 'true', VITE_NAV_DEFAULT: 'header' }) // the tests lock and unlock editing, so the controls are shown
 await waitFor('http://localhost:8791/api/v1/health', 'The API')
 await waitFor('http://localhost:5197/', 'The app')
 
@@ -48,7 +48,7 @@ code = (await run('e2e/pulse.mjs', { E2E_BASE: 'http://localhost:5197', E2E_TOKE
 console.log('\nHarmonic preview')
 code = (await run('e2e/timbre.mjs', { E2E_BASE: 'http://localhost:5197', E2E_TOKEN: TOKEN, E2E_API: 'http://localhost:8791' })) || code
 start('npx', ['tsx', 'server/dev-memory.ts'], { API_PORT: '8792', AUTH_TEST: 'true' })
-start('npx', ['vite', '--port', '5199', '--strictPort'], { API_PORT: '8792' })
+start('npx', ['vite', '--port', '5199', '--strictPort'], { API_PORT: '8792', VITE_NAV_DEFAULT: 'header' })
 await waitFor('http://localhost:8792/api/v1/health', 'The sign-in test API')
 await waitFor('http://localhost:5199/', 'The sign-in test app')
 console.log('\nSign-in and roles')
