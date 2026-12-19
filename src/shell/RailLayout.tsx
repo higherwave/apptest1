@@ -1,15 +1,15 @@
-import { ChevronLeft, Help, Locked } from '@carbon/icons-react'
+import { ChevronLeft, Help, Locked, Settings as SettingsIcon } from '@carbon/icons-react'
 import { Button } from '@carbon/react'
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useMe, useProject, useProjectStage, usePulseTopic } from '../api/hooks'
+import { useAreaProposals, useMe, useProject, useProjectStage, usePulseTopic } from '../api/hooks'
 import type { StepKey } from '../api/client'
 import { AccessBar } from '../auth/AccessBar'
 import { DESIGN_SYSTEM_TABS, LOG_TABS, PATTERN_TABS } from '../pages/timbre/DesignSystemHeader'
 import { useTour } from '../tour/tourContext'
 import { appFor } from './apps'
 import { LockTag } from './LockTag'
-import { STEPS } from './nav'
+import { ADMIN_GROUPS, STEPS } from './nav'
 import { NotificationBell } from './NotificationBell'
 import { RAIL_APPS, railAppFor } from './railNav'
 import { StatusTag } from './StatusTag'
@@ -36,7 +36,7 @@ const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).j
 // The rail experiment's frame: a dark rail of apps, a white panel of the open app's pages, and the page beside them. The panel has two levels, as on a phone: the app's
 // pages, and inside one of them (a topic, a project) its own list with a way back. Platform Insights has no panel; the rest of the platform starts from it.
 export function RailLayout({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const me = useMe()
   const tour = useTour()
@@ -45,7 +45,8 @@ export function RailLayout({ children }: { children: ReactNode }) {
   const panelRef = useRef<HTMLElement>(null)
 
   const app = railAppFor(pathname)
-  const hasPanel = !!app && app.pages.length > 0
+  const settings = pathname.startsWith('/settings')
+  const hasPanel = settings || (!!app && app.pages.length > 0)
   const open = narrow && drawer
 
   const project = pathname.match(/^\/projects\/([^/]+)\/([^/]+)/)
@@ -63,7 +64,23 @@ export function RailLayout({ children }: { children: ReactNode }) {
     { label: 'Logs and monitors', tabs: LOG_TABS.filter((t) => t.key !== 'log' || (owner && !!me.data?.currentWork)) },
   ]
   const group = app?.key === 'timbre' ? (groups.find((g) => g.tabs.some((t) => t.match(pathname))) ?? null) : null
-  const deeper = inProject || inTopic || !!group
+
+  // Settings: the groups of views that were a row under its title are the panel's pages; a group with more than one view opens as the second level.
+  const proposals = useAreaProposals(settings && !!me.data)
+  const section = pathname.match(/^\/settings\/([^/]+)/)?.[1]
+  const asked = new URLSearchParams(search).get('tab')
+  const settingsGroups = ADMIN_GROUPS.filter((g) => (!g.ownerOnly || owner) && (!g.needsPulse || !!me.data?.features.pulse)).map((g) => ({
+    label: g.label,
+    items: g.items.map((i) => {
+      const same = g.items.filter((x) => x.section === i.section)
+      const openTab = same.some((x) => x.tab === asked) ? asked : same[0].tab
+      const count = i.key === 'matches' && (proposals.data?.length ?? 0) > 0 ? ` · ${proposals.data!.length}` : ''
+      return { key: i.key, label: `${i.label}${count}`, to: `/settings/${i.section}${i.tab ? `?tab=${i.tab}` : ''}`, match: (_path?: string) => section === i.section && (!i.tab || i.tab === openTab) }
+    }),
+  }))
+  const settingsGroup = settings ? (settingsGroups.find((g) => g.items.some((i) => i.match(pathname))) ?? null) : null
+  const settingsDeep = settingsGroup && settingsGroup.items.length > 1 ? settingsGroup : null
+  const deeper = inProject || inTopic || !!group || !!settingsDeep
 
   const projectDetail = useProject(projectId ?? undefined)
   const stage = useProjectStage(projectId ?? undefined)
@@ -96,8 +113,8 @@ export function RailLayout({ children }: { children: ReactNode }) {
     } else go(a.to)(event)
   }
 
-  const back = inTopic ? { label: 'Topics', to: '/pulse' } : inProject ? { label: 'Projects', to: '/projects' } : { label: 'Harmonic', to: '/timbre' }
-  const deepTitle = inTopic ? (topic.data?.title ?? '') : inProject ? (creating ? 'New project' : (projectDetail.data?.name ?? '')) : (group?.label ?? '')
+  const back = settingsDeep ? { label: 'Settings', to: '/settings/categories' } : inTopic ? { label: 'Topics', to: '/pulse' } : inProject ? { label: 'Projects', to: '/projects' } : { label: 'Harmonic', to: '/timbre' }
+  const deepTitle = settingsDeep ? settingsDeep.label : inTopic ? (topic.data?.title ?? '') : inProject ? (creating ? 'New project' : (projectDetail.data?.name ?? '')) : (group?.label ?? '')
 
   return (
     <div className={styles.layout}>
@@ -121,21 +138,29 @@ export function RailLayout({ children }: { children: ReactNode }) {
           {appFor(pathname).hasTour && (
             <Button kind="ghost" size="md" className={styles.help} renderIcon={Help} iconDescription="Take a tour" hasIconOnly data-testid="take-a-tour" onClick={tour.openWelcome} />
           )}
+          {owner && (
+            <Button kind="ghost" size="md" className={cx(styles.help, settings && styles.gearOn)} renderIcon={SettingsIcon} iconDescription="Settings" hasIconOnly aria-current={settings ? 'page' : undefined} aria-expanded={narrow && settings ? open : undefined} aria-controls={narrow && settings ? 'rail-panel' : undefined} data-testid="rail-settings" onClick={(e) => (narrow && settings ? setDrawer((o) => !o) : go('/settings/categories')(e))} />
+          )}
           <NotificationBell />
           <AccessBar />
         </div>
       </nav>
 
       {open && <Button kind="ghost" className={styles.scrim} aria-label="Close the menu" data-testid="rail-scrim" onClick={() => setDrawer(false)} tabIndex={-1} />}
-      {hasPanel && app && (
+      {hasPanel && (
         <nav id="rail-panel" ref={panelRef} className={cx(styles.panel, open && styles.panelOpen)} aria-label="Pages" data-testid="rail-panel" inert={narrow && !open}>
           <div className={cx(styles.view, deeper && styles.viewOff)} inert={deeper}>
             <div className={styles.head}>
-              <img src={app.mark} alt="" width={24} height={24} className={styles.headMark} />
-              <span>{app.name}</span>
+              {app ? <img src={app.mark} alt="" width={24} height={24} className={styles.headMark} /> : <SettingsIcon size={24} aria-hidden />}
+              <span>{app ? app.name : 'Settings'}</span>
             </div>
-            <p className={styles.about}>{app.description}</p>
+            <p className={styles.about}>{app ? app.description : 'Categories, usage, notifications and who can do what in your workspace.'}</p>
             <div className={styles.pages}>
+              {settings && settingsGroups.map((g) => (
+                <a key={g.label} href={g.items[0].to} data-label={g.label} aria-current={g === settingsGroup ? 'page' : undefined} className={styles.page} onClick={go(g.items[0].to)}>
+                  {g.label}
+                </a>
+              ))}
               {pages.map((p) => (
                 <a key={p.to} href={p.to} data-label={p.label} aria-current={p.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(p.to)}>
                   {p.label}
@@ -156,6 +181,15 @@ export function RailLayout({ children }: { children: ReactNode }) {
               </div>
             )}
             {inTopic && <p className={styles.about}>The customer words behind this topic, who raised it, and why it ranks where it does.</p>}
+            {settingsDeep && (
+              <div className={styles.pages}>
+                {settingsDeep.items.map((i) => (
+                  <a key={i.key} href={i.to} data-label={i.label} aria-current={i.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(i.to)}>
+                    {i.label}
+                  </a>
+                ))}
+              </div>
+            )}
             {group && (
               <div className={styles.pages}>
                 {group.tabs.map((t) => (

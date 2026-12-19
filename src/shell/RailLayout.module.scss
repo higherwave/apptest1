@@ -60,6 +60,7 @@ $drawer: 64rem;
   padding-block-start: var(--at-space-md);
 }
 .help { min-inline-size: 0; }
+.gearOn { background: var(--at-rail-active); color: var(--at-on-dark); }
 
 .panel {
   position: sticky;

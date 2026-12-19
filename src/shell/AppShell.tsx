@@ -126,7 +126,7 @@ function ShellBody({ rail = false }: { rail?: boolean }) {
                 </Button>
               )}
             </PageHero>
-            <SectionNav label="Settings sections" groups={adminGroups} onGo={navigate} />
+            {!rail && <SectionNav label="Settings sections" groups={adminGroups} onGo={navigate} />}
           </>
         )}
         <main className={styles.content}>
