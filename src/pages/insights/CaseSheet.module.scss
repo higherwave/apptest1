@@ -1,0 +1,44 @@
+@use '../../tokens' as tokens;
+
+// The case study's storyboard sheet. Large on a case study's page; in the gallery (`data-compact`) the same sheet small, cut short, and not readable as a page: a thumbnail.
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  padding: var(--at-space-lg);
+  background: var(--at-canvas);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-lg);
+}
+.kicker { @include tokens.role('eyebrow'); margin: 0; color: var(--at-muted); }
+.title { @include tokens.role('heading-2'); margin: 0; color: var(--at-ink); }
+.outcome { @include tokens.role('reading-md'); margin: 0; padding: var(--at-space-sm) var(--at-space-md); border-radius: var(--at-radius-md); background: var(--at-surface-slate); color: var(--at-ink); }
+.board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--at-space-md); }
+.panel { display: flex; flex-direction: column; gap: var(--at-space-xs); padding: var(--at-space-md); border: 1px solid var(--at-hairline); border-radius: var(--at-radius-md); min-inline-size: 0; }
+.heading { @include tokens.role('eyebrow'); margin: 0; color: var(--at-muted); }
+.line { @include tokens.role('body-md'); margin: 0; color: var(--at-ink); overflow-wrap: anywhere; }
+.sub { @include tokens.role('meta'); color: var(--at-muted); }
+.quote { margin: 0; padding-inline-start: var(--at-space-sm); border-inline-start: 0.1875rem solid var(--at-border-strong); }
+.quoteText { @include tokens.role('body-md'); margin: 0; color: var(--at-ink); font-style: italic; overflow-wrap: anywhere; }
+.empty { @include tokens.role('body-md'); margin: 0; color: var(--at-muted); }
+
+.sheet[data-compact] {
+  block-size: 100%;
+  gap: var(--at-space-xs);
+  padding: var(--at-space-sm);
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  pointer-events: none;
+
+  .title { @include tokens.role('heading-3'); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .outcome { @include tokens.role('caption'); padding: var(--at-space-xxs) var(--at-space-xs); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .board { gap: var(--at-space-xs); }
+  .panel { padding: var(--at-space-xs); gap: var(--at-space-xxs); }
+  .line, .quoteText, .empty { @include tokens.role('caption'); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
+@media (max-width: 56.25rem) {
+  .board { grid-template-columns: minmax(0, 1fr); }
+  .sheet[data-compact] .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

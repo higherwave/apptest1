@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { getProjectStage, listProjects, listPulseTopics } from '../api/client'
+import { getProjectStage, listProjects, listPulseTopics, listWorkDesigns } from '../api/client'
 import { appFor } from '../shell/apps'
+import { railAppFor } from '../shell/railNav'
+import { useRailMode } from '../shell/railMode'
 import { useMe } from '../api/hooks'
 import { TourOverlay } from './TourOverlay'
 import { readMemory, writeMemory, type TourMemory } from './storage'
-import { TOURS, tourById, type Tour, type TourStep } from './tours'
+import { TOURS, toursFor, tourById, type Tour, type TourStep } from './tours'
 import { WelcomeDialog } from './WelcomeDialog'
 
 import { TourContext, type TourApi } from './tourContext'
@@ -33,6 +35,15 @@ async function pickTopic(): Promise<string | null> {
   }
 }
 
+// The design the Current work tour opens: the newest, so its page has checks, approvals and a hand-off to show.
+async function pickDesign(): Promise<string | null> {
+  try {
+    return (await listWorkDesigns({})).designs[0]?.id ?? null
+  } catch {
+    return null
+  }
+}
+
 type Running = { tour: Tour; steps: TourStep[]; index: number }
 
 // Holds the welcome screen and the running tour. The welcome screen opens by itself the first time a read-only visitor arrives, and any
@@ -40,6 +51,7 @@ type Running = { tour: Tour; steps: TourStep[]; index: number }
 export function TourProvider({ children }: { children: ReactNode }) {
   const me = useMe()
   const { pathname } = useLocation()
+  const rail = useRailMode()
   const [memory, setMemory] = useState<TourMemory>(readMemory)
   const [asked, setAsked] = useState(false) // someone chose "Take a tour"
   const [running, setRunning] = useState<Running | null>(null)
@@ -55,7 +67,10 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
   // The first visit of a read-only visitor (anonymous or signed in as a viewer) opens the welcome screen, unless they landed in an app with no tour (Resonance, Harmonic). People who can edit ask for it.
   const app = appFor(pathname).key
-  const firstVisit = me.data?.role === 'viewer' && !memory.welcomed && !pathname.startsWith('/sign-in') && appFor(pathname).hasTour
+  const railKey = railAppFor(pathname)?.key
+  const pulseOn = !!me.data?.features.pulse
+  const offered = toursFor(app, rail, railKey).filter((t) => t.id !== 'pulse' || pulseOn)
+  const firstVisit = me.data?.role === 'viewer' && !memory.welcomed && !pathname.startsWith('/sign-in') && offered.length > 0
   const welcome = (asked || firstVisit) && !running
 
   const closeWelcome = useCallback(() => {
@@ -71,9 +86,10 @@ export function TourProvider({ children }: { children: ReactNode }) {
       try {
         const project = tour.steps.some((s) => s.route.includes(':project')) ? await pickProject() : null
         const topic = tour.steps.some((s) => s.route.includes(':topic')) ? await pickTopic() : null
+        const design = tour.steps.some((s) => s.route.includes(':design')) ? await pickDesign() : null
         // Without a sample project or topic the steps about it are left out, and the tour says so by ending early.
-        const fill = (route: string) => route.replace(':project', project ?? '').replace(':topic', topic ?? '')
-        const steps = tour.steps.filter((s) => (!s.route.includes(':project') || project) && (!s.route.includes(':topic') || topic)).map((s) => ({ ...s, route: fill(s.route) }))
+        const fill = (route: string) => route.replace(':project', project ?? '').replace(':topic', topic ?? '').replace(':design', design ?? '')
+        const steps = tour.steps.filter((s) => (!s.route.includes(':project') || project) && (!s.route.includes(':topic') || topic) && (!s.route.includes(':design') || design) && (s.needs !== 'currentWork' || me.data?.currentWork)).map((s) => ({ ...s, route: fill(s.route) }))
         if (steps.length === 0) return
         setAsked(false)
         remember({ welcomed: true })
@@ -82,7 +98,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
         setStarting(false)
       }
     },
-    [remember],
+    [me.data?.currentWork, remember],
   )
 
   // Finishing a tour (not skipping it) brings the welcome back so the other tour is one click away, until both have been taken.
@@ -90,17 +106,17 @@ export function TourProvider({ children }: { children: ReactNode }) {
     if (running && running.index === running.steps.length - 1) {
       const finished = [...new Set([...memory.finished, running.tour.id])]
       remember({ finished })
-      if (TOURS.some((t) => t.app === running.tour.app && (t.id !== 'pulse' || me.data?.features.pulse) && !finished.includes(t.id))) setAsked(true)
+      if (offered.some((t) => t.id !== running.tour.id && !finished.includes(t.id))) setAsked(true)
     }
     setRunning(null)
-  }, [me.data?.features.pulse, memory.finished, remember, running])
+  }, [memory.finished, offered, remember, running])
 
   const api = useMemo<TourApi>(() => ({ openWelcome: () => setAsked(true), running: running !== null }), [running])
 
   return (
     <TourContext.Provider value={api}>
       {children}
-      <WelcomeDialog open={welcome} app={app} pulseOn={!!me.data?.features.pulse} finished={memory.finished} starting={starting} onStart={start} onClose={closeWelcome} />
+      <WelcomeDialog open={welcome} app={app} tours={offered} name={rail && railKey ? (railAppFor(pathname)?.name ?? '') : undefined} finished={memory.finished} starting={starting} onStart={start} onClose={closeWelcome} />
       {running && (
         <TourOverlay
           key={`${running.tour.id}:${running.index}`}

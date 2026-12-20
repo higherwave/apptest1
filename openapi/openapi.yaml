@@ -5425,6 +5425,22 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /projects/{id}/case-study.pdf:
+    get:
+      operationId: exportCaseBriefPdf
+      summary: A project's case study as a storyboard-style PDF download (the problem, what people said, what was decided, what happened). Open to read as the viewer; recorded as an export. 404 outside the caller's teams.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /projects/{id}/case-study-brief:
     get:
       operationId: getCaseBrief
@@ -5517,6 +5533,22 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/CaseStudy' }
         '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /insights/case-studies/{id}/pdf:
+    get:
+      operationId: exportCaseStudyPdf
+      summary: A case study written by hand as a storyboard-style PDF download. Open to read as the viewer; recorded as an export. 404 when it is not found or its themes are outside the caller's teams.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
   /stories/{id}:
     get:

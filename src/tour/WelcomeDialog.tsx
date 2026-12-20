@@ -2,17 +2,18 @@ import { ArrowRight, CheckmarkFilled } from '@carbon/icons-react'
 import { Button, Modal } from '@carbon/react'
 import brand from '../../brand/brand.json'
 import { APPS, type AppKey } from '../shell/apps'
-import { TOURS } from './tours'
+import type { Tour } from './tours'
 import styles from './WelcomeDialog.module.scss'
 
-type Props = { open: boolean; app: AppKey; pulseOn: boolean; finished: string[]; starting: boolean; onStart: (id: string) => void; onClose: () => void }
+type Props = { open: boolean; app: AppKey; tours: Tour[]; name?: string; finished: string[]; starting: boolean; onStart: (id: string) => void; onClose: () => void }
 
 // The welcome screen (the Claude Design "1b signature dark panel", 2026-11-30): the story the demo tells on a dark panel at the left, the tours to pick from at the
 // right. Opens on a read-only visitor's first visit and any time from "Take a tour" in the header. It is still Carbon's Modal (focus trap, Escape, the close button at the
 // top right); only its header is emptied so the story panel can carry the title.
-export function WelcomeDialog({ open, app, pulseOn, finished, starting, onStart, onClose }: Props) {
-  const tours = TOURS.filter((t) => t.app === app && (t.id !== 'pulse' || pulseOn))
-  const name = APPS[app].name
+export function WelcomeDialog({ open, app, tours, name: shown, finished, starting, onStart, onClose }: Props) {
+  const name = shown || APPS[app].name
+  const timbre = tours.some((t) => t.app === 'timbre')
+  const pulse = !timbre && (app === 'pulse' || (!!shown && tours.some((t) => t.id === 'pulse')))
   const firstTodo = tours.find((t) => !finished.includes(t.id))?.id
   return (
     <Modal open={open} passiveModal size="md" aria-label={`Welcome to ${name}`} onRequestClose={onClose} className={styles.dialog}>
@@ -24,7 +25,9 @@ export function WelcomeDialog({ open, app, pulseOn, finished, starting, onStart,
             Meet Anchor CX, a company that makes software for customer-success teams. Its leaders wanted to know why customers had stopped trusting the account health score.
           </p>
           <p className={styles.lead}>
-            {app === 'pulse'
+            {timbre
+              ? 'Harmonic holds the design system Anchor CX builds from, checks every page against it, and carries a design from a first draft to code in the repository.'
+              : pulse
               ? 'Pulse gathers what their customers say in Slack, sales notes, support tickets and calls, and ranks it, so the team knows what to study first.'
               : `${brand.appName} turns what customers say into themes, then requirements, then tickets ready for Jira.`}{' '}
             Everything here is a read-only sample.

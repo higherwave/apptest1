@@ -67,7 +67,7 @@ export const APPS: Record<AppKey, AppDef> = {
       { to: '/measure/personas', label: 'Personas', match: startsWith('/measure/personas') },
       { to: '/measure/journeys', label: 'Journeys', match: startsWith('/measure/journeys') },
     ],
-    hasTour: false,
+    hasTour: true,
     owns: startsWith('/measure'),
   },
   timbre: {
@@ -85,7 +85,7 @@ export const APPS: Record<AppKey, AppDef> = {
       { to: '/timbre/patterns', label: 'Patterns and prototypes', match: (p) => startsWith('/timbre/patterns')(p) || startsWith('/timbre/gallery')(p) || (startsWith('/timbre/work')(p) && !inLogs(p)) },
       { to: '/timbre/monitoring', label: 'Logs and monitors', match: inLogs },
     ],
-    hasTour: false,
+    hasTour: true,
     owns: startsWith('/timbre'),
   },
 }

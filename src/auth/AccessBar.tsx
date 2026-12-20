@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { friendlyMessage, getMe } from '../api/client'
 import { useMe, useSignInOptions } from '../api/hooks'
 import { setToken } from '../api/token'
+import { ThemeSwitch } from '../theme/ThemeSwitch'
+import { useRailMode } from '../shell/railMode'
 import { AccountPanel } from './AccountPanel'
 import { signInWith } from './authClient'
 import styles from './AccessBar.module.scss'
@@ -20,6 +22,8 @@ export function AccessBar() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState(false)
+  // rail (railMode.ts): the demo badge sits at the foot of the left rail, so its panel opens to the right, and it holds the colour mode the header would otherwise show.
+  const rail = useRailMode()
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
@@ -63,7 +67,7 @@ export function AccessBar() {
   return (
     <div className={styles.bar}>
       {!signedIn && (
-        <Popover open={menu} align="bottom-end" dropShadow onRequestClose={() => setMenu(false)}>
+        <Popover open={menu} align={rail ? 'right-end' : 'bottom-end'} dropShadow onRequestClose={() => setMenu(false)}>
           <Button kind="ghost" size="sm" className={styles.trigger} aria-label="Demo account" aria-haspopup="true" aria-expanded={menu} data-testid="demo-button" onClick={() => setMenu((o) => !o)}>
             {/* Demo mode is a word, not a person: a pill badge with the avatar's gray, sized to its text (2026-12-11). */}
             <span className={styles.demoBadge} data-testid="demo-badge">Demo</span>
@@ -75,6 +79,7 @@ export function AccessBar() {
               </Tag>
             </div>
             <div className={styles.links}>
+              {rail && <ThemeSwitch onLight />}
               {me.data?.signInAvailable && (
                 <Button kind="ghost" size="md" className={styles.link} renderIcon={Login} data-testid="demo-sign-in" onClick={() => signInWith(signInOptions.data?.data[0]?.id ?? 'google')}>
                   Sign in

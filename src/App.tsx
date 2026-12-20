@@ -17,6 +17,7 @@ import { SetupPage } from './pages/setup/SetupPage'
 import { SettingsGate } from './pages/settings/SettingsGate'
 import { CustomersPage } from './pages/insights/CustomersPage'
 import { CaseStudiesPage } from './pages/insights/CaseStudiesPage'
+import { CaseStudyDetailPage } from './pages/insights/CaseStudyDetailPage'
 import { InsightThemesPage } from './pages/insights/InsightThemesPage'
 import { PlatformJourneyPage } from './pages/insights/PlatformJourneyPage'
 import { DesignPage } from './pages/design/DesignPage'
@@ -126,6 +127,7 @@ export function App() {
         <Route path="projects/:projectId/measure" element={<MeasureOfProject />} />
         <Route path="measure" element={<MeasurePage />} />
         <Route path="measure/case-studies" element={<CaseStudiesPage />} />
+        <Route path="measure/case-studies/:kind/:id" element={<CaseStudyDetailPage />} />
         <Route path="pulse" element={<TopicsPage />} />
         <Route path="pulse/topics/:id" element={<TopicDetailPage />} />
         <Route path="pulse/signals" element={<Navigate to="/pulse?tab=all" replace />} />

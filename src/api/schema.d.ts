@@ -3867,6 +3867,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{id}/case-study.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A project's case study as a storyboard-style PDF download (the problem, what people said, what was decided, what happened). Open to read as the viewer; recorded as an export. 404 outside the caller's teams. */
+        get: operations["exportCaseBriefPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{id}/case-study-brief": {
         parameters: {
             query?: never;
@@ -3944,6 +3961,23 @@ export interface paths {
         };
         /** What the team shipped from research, with the platform themes each was based on. Open to read as the viewer. */
         get: operations["listCaseStudies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/case-studies/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A case study written by hand as a storyboard-style PDF download. Open to read as the viewer; recorded as an export. 404 when it is not found or its themes are outside the caller's teams. */
+        get: operations["exportCaseStudyPdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15501,6 +15535,32 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    exportCaseBriefPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     getCaseBrief: {
         parameters: {
             query?: never;
@@ -15623,6 +15683,32 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exportCaseStudyPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

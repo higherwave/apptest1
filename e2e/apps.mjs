@@ -92,7 +92,7 @@ try {
   await page.waitForSelector('[data-testid="start-insights"]', { visible: true, timeout: 5000 })
   ok('Take a tour in Signal Flow offers its two tours', (await page.evaluate(() => [...document.querySelectorAll('[data-testid^="start-"]')].map((b) => b.getAttribute('data-testid')))).join('|') === 'start-insights|start-project')
   await page.goto(`${BASE}/measure`, { waitUntil: 'networkidle0' })
-  ok('Resonance has no tour, so no Take a tour button', !(await page.$('[data-testid="take-a-tour"]')))
+  ok('Resonance shares Signal Flow’s tours, so it has the Take a tour button', !!(await page.$('[data-testid="take-a-tour"]')))
 
   await flip(page, 'app-pulse', false)
   await flip(page, 'app-timbre', false)

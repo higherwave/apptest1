@@ -128,6 +128,7 @@ import { BadSetupStep, getSetup, markSetup, NotOptional, SetupLocked, SetupNotRe
 import { afterFirstTicket, afterRequirements, afterReopen, afterStoryboard } from './launch-updates.js'
 import { assertUnlocked, mayReopen, PERMANENT_LOCK_MESSAGE, projectLock, projectOfTheme } from './lock.js'
 import { makePdf, PdfError, type PdfService } from './pdf.js'
+import { caseFileName, caseStudyHtml, sheetFromBrief, sheetFromStudy, type Sheet } from './case-study-export.js'
 import { DesignChanged, DesignConflict, getDesign, getDesignImage, getDesignItem, saveCapturedImage, saveDesignItem } from './design.js'
 import { aiMode, makeAi, recentAiProblems, workspaceBudget, spendByTeam, spentThisMonthUsd, spendLevel, type AiProvider } from './ai.js'
 import { NoTranscripts, runAnalysis } from './analysis.js'
@@ -3007,6 +3008,35 @@ export function createApp(options: AppOptions = {}) {
     cacheHeaders(c)
     c.header('Vary', 'Authorization')
     return c.json(brief)
+  })
+  // A case study as a storyboard-style PDF, the same layout for a project's brief and a case study written by hand. Recorded as an export (what left Signal Flow, and who took it).
+  const sendCasePdf = async (c: Context, sheet: Sheet, entity: string, entityId: string) => {
+    if (env.PDF_EXPORT === 'false') throw new ApiError(503, 'unavailable', 'PDF export is switched off on this deployment.')
+    let file: Buffer
+    try {
+      file = await pdf(caseStudyHtml(sheet), `${sheet.title}: case study`)
+    } catch (err) {
+      if (err instanceof PdfError) throw new ApiError(502, 'pdf_failed', err.message)
+      throw err
+    }
+    const ctx = c.get('ctx')
+    await getDb()
+      .query(`insert into core.audit_log (workspace_id, actor_id, entity, entity_id, verb, before, after) values ($1, $2, $3, $4, 'exported', null, $5)`, [ctx.workspaceId, ctx.anonymous ? null : ctx.userId, entity, entityId, JSON.stringify({ document: 'case study', title: sheet.title })])
+      .catch((err) => console.error('export not recorded', err instanceof Error ? err.message : err))
+    c.header('Cache-Control', 'private, no-store')
+    c.header('Content-Disposition', `attachment; filename="${caseFileName(sheet.title)}"`)
+    return c.body(new Uint8Array(file), 200, { 'Content-Type': 'application/pdf' })
+  }
+  app.get('/projects/:id/case-study.pdf', withReadContext, limited('export', 20), async (c) => {
+    const brief = await getCaseBrief(getDb(), c.get('ctx').workspaceId, projectId(c))
+    if (!brief) throw new ApiError(404, 'not_found', 'No such project.')
+    return sendCasePdf(c, sheetFromBrief(brief), 'core.projects', brief.projectId)
+  })
+  app.get('/insights/case-studies/:id/pdf', withReadContext, limited('export', 20), async (c) => {
+    const id = c.req.param('id') ?? ''
+    const found = UUID.test(id) ? (await listCaseStudies(getDb(), c.get('ctx').workspaceId, visibleTeamIds(c.get('ctx')))).find((s) => s.id === id) : undefined
+    if (!found) throw new ApiError(404, 'not_found', 'No such case study.')
+    return sendCasePdf(c, sheetFromStudy(found), 'insights.case_studies', found.id)
   })
   app.get('/insights/case-briefs', withReadContext, async (c) => {
     const data = await listCaseBriefs(getDb(), c.get('ctx').workspaceId, visibleTeamIds(c.get('ctx')))

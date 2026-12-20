@@ -12,17 +12,30 @@ export type TourStep = {
   route: string
   /** What the step points at: a CSS selector. Without one, the card is centered. */
   target?: string
+  /** A step about Current work is left out of deployments that do not have it. */
+  needs?: 'currentWork'
 }
 
 export type Tour = {
-  id: 'insights' | 'project' | 'pulse'
+  id: 'insights' | 'project' | 'pulse' | 'design-system' | 'current-work'
   /** The app the tour belongs to: the welcome screen and the header's Take a tour offer only the tours of the app a person is in. */
-  app: 'signal-flow' | 'pulse'
+  app: 'signal-flow' | 'pulse' | 'timbre'
   title: string
   summary: string
   /** Minutes to read through it, as promised on the welcome screen. */
   minutes: number
   steps: TourStep[]
+}
+
+// Which tours a place offers. With the rail (2026-12-19) Pulse is one app, Topics and Projects together, so it offers both of those tours; Resonance has no tour of
+// its own and offers the Platform Insights one, which walks through its pages. In the header layout the old app boundaries stand.
+export function toursFor(app: string, rail: boolean, railKey?: string): Tour[] {
+  if (rail) {
+    if (railKey === 'pulse') return TOURS.filter((t) => t.id === 'pulse' || t.id === 'project')
+    if (railKey === 'timbre') return TOURS.filter((t) => t.app === 'timbre')
+    return TOURS.filter((t) => t.id === 'insights')
+  }
+  return TOURS.filter((t) => t.app === (app === 'resonance' ? 'signal-flow' : app))
 }
 
 export const TOURS: Tour[] = [
@@ -73,7 +86,7 @@ export const TOURS: Tour[] = [
         title: 'Proof that it worked',
         body: 'When something Anchor CX shipped is measured and works, it becomes a case study in Resonance. Closing the loop is how research earns its next round of funding.',
         route: '/measure/case-studies',
-        target: '[data-testid^="case-row-"]',
+        target: '[data-testid^="case-card-"]',
       },
       {
         title: 'That is the view from the top',
@@ -203,6 +216,112 @@ export const TOURS: Tour[] = [
         title: 'That is the whole path',
         body: 'From a customer\'s own words to a launch decision, with the evidence kept at every step. Back on Platform Insights, the same project rolls up with all the others.',
         route: '/projects/:project/launch',
+      },
+    ],
+  },
+  {
+    id: 'design-system',
+    app: 'timbre',
+    title: 'Your design system, in your hands',
+    summary: 'See how Harmonic holds the released design system, lets a team make it their own, checks every page against it, and keeps each release as a numbered version.',
+    minutes: 2,
+    steps: [
+      {
+        title: 'Start from what you are building',
+        body: 'Harmonic is where Anchor CX keeps its design system. Home answers the question a designer or engineer arrives with: what are you building? It points to the page pattern for the job, the prototypes that already use it, and anything waiting on a decision.',
+        route: '/timbre',
+        target: '[data-testid="timbre-home"], main h1',
+      },
+      {
+        title: 'The released design system',
+        body: 'Latest version shows every token and component the team builds from, with the live preview beside it. Owners and editors change what is safe to change; limits keep a change from breaking contrast or the system around it.',
+        route: '/timbre/system',
+        target: '[data-testid="timbre-browser"], main h1',
+      },
+      {
+        title: 'Changes wait until you save, and a release asks first',
+        body: 'Edits are staged and checked as they are typed, so a refused one says why on its row. A release goes to the people who approve each stage, and it only writes a new numbered version: no page already in use changes until its team adopts it.',
+        route: '/timbre/system',
+        target: '[data-testid="timbre-status"], [data-testid="timbre-browser"], main h1',
+      },
+      {
+        title: 'One list of rules, one flag each',
+        body: 'Every rule a page or a code change is checked against is on this list, each set to Warn or Block. Accessibility rules block by default, and a team can only tighten a rule, never loosen it.',
+        route: '/timbre/rules',
+        target: '[data-testid="timbre-rules"], main h1',
+      },
+      {
+        title: 'Checks in the team\'s own code',
+        body: 'A repository connects with a token and runs the same rules in its own build. Each run is listed here with its findings, by rule, file and line, so the system is enforced where the code is written.',
+        route: '/timbre/checks',
+        target: '[data-testid="checks-repos"], main h1',
+      },
+      {
+        title: 'What is out of compliance right now',
+        body: 'Gaps gathers every finding from the newest check of each prototype, watched page, design and repository into one list. Filter it, and open one to see what to fix.',
+        route: '/timbre/gaps',
+        target: '[data-testid="gaps-table"], main h1',
+      },
+      {
+        title: 'Every release, kept',
+        body: 'Each released version is kept with what changed, who approved it and a download. Restoring an old one is a request like any release, so nobody can quietly roll the system back.',
+        route: '/timbre/versions',
+        target: '[data-testid="timbre-versions"], main h1',
+      },
+      {
+        title: 'That is the design system',
+        body: 'Released versions, rules, checks and history in one place. The next tour follows a design from a designer\'s first draft to code in the repository.',
+        route: '/timbre/system',
+      },
+    ],
+  },
+  {
+    id: 'current-work',
+    app: 'timbre',
+    title: 'From design to code',
+    summary: `Follow a design in Current work from a designer's draft, through checks and ${T.approvals}, to a hand-off pull request in the team's repository.`,
+    minutes: 2,
+    steps: [
+      {
+        title: 'Designs in progress',
+        body: 'Designers build in Claude and publish each draft here. Every design has a name, an owner, tags and a status, and each publish adds a numbered version, so the history of a design is never lost.',
+        route: '/timbre/work',
+        target: '[data-testid="work-cards"], [data-testid="work-empty"], main h1',
+        needs: 'currentWork',
+      },
+      {
+        title: 'Checked against the design system',
+        body: 'Every version is checked as it is published: accessibility, spacing, colours and the rules of the released design system. A version with a Block gap is refused at the door with the fix, and nothing with a gap can be promoted.',
+        route: '/timbre/work/:design',
+        target: '[data-testid="work-checks"], main h1',
+        needs: 'currentWork',
+      },
+      {
+        title: 'Mark one final, and ask for approval',
+        body: 'When a version is right, mark it final. Production and the prototype gallery each have their own approval, answered here by the people responsible. The approval is for that exact version.',
+        route: '/timbre/work/:design',
+        target: '[data-testid^="work-appr"], [data-testid="work-final"], main h1',
+        needs: 'currentWork',
+      },
+      {
+        title: 'Hand it to engineering',
+        body: 'An approved final version can be handed off: one command on the engineer\'s own machine opens the pull request with their own git login. Harmonic never holds a repository credential and never opens a pull request itself.',
+        route: '/timbre/work/:design',
+        target: '[data-testid="work-handoff"], main h1',
+        needs: 'currentWork',
+      },
+      {
+        title: 'A record of everything',
+        body: 'The Current work log lists who published, checked, approved and handed off what, with filters for the design, the person, the action and the dates. It is for owners.',
+        route: '/timbre/work/log',
+        target: 'main h1',
+        needs: 'currentWork',
+      },
+      {
+        title: 'That is the path from design to code',
+        body: 'A draft becomes a checked version, an approved final, and a pull request, with the design system enforced at every step.',
+        route: '/timbre/work',
+        needs: 'currentWork',
       },
     ],
   },
