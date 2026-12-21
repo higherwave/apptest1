@@ -255,7 +255,7 @@ These checks are evidence, not certification. Nothing here claims a page is comp
 <div><h3>Data and AI</h3><ul>
 <li>Connections to Slack, Jira, Confluence, Salesforce and HubSpot are per workspace. Their keys are checked first, stored encrypted and never shown again. Salesforce and HubSpot are read only.</li>
 <li>Model calls go through one layer. Names and contact details are masked before text is sent, output is checked against the source, and spend is capped per month. With AI switched off, the analysis is simulated and nothing is sent.</li>
-<li>Rules and component names are the only design-system content that leaves a project. Your source code is not sent anywhere by the rule pack.</li>
+<li>Checking sends nothing by default. If you connect a repository, the results leave it: rule ids, file paths, line numbers and counts, never a message or a line of code. Importing an existing design system sends names, import paths and token values, not code. Publishing a prototype to Harmonic is a separate step a person chooses: it uploads the built page, and its source only if they ask.</li>
 <li>Everything a workspace holds can be exported, deletions go to a trash first, and changes that matter are in an audit log.</li>
 </ul></div>
 </div>
