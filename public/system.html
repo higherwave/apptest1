@@ -238,7 +238,7 @@ These checks are evidence, not certification. Nothing here claims a page is comp
 <ol class="levels">
 <li style="--c:#a8d8c4"><span class="tag">Start here</span><h3>The rules and the gate</h3><p>Pin the rule pack into a repository and run the page, token, contrast and accessibility checks in CI. No new service, nothing leaves your environment.</p><div class="eff">Small: a pinned folder and one CI step.</div></li>
 <li style="--c:#c3b5f2"><span class="tag">Then</span><h3>The design-system server</h3><p>Give Claude Code and Claude Design access to tokens, components and patterns through MCP, so they build from the system instead of guessing at it.</p><div class="eff">Medium: one MCP server and a configuration for the tools.</div></li>
-<li style="--c:#8ec5f0"><span class="tag">When it earns it</span><h3>The product</h3><p>Research, requirements, stories, launch approvals and measurement, connected to Slack, Jira, Salesforce and HubSpot, linking each design to the reason for it.</p><div class="eff">Larger: a workspace per team, connections you set up in minutes.</div></li>
+<li style="--c:#8ec5f0"><span class="tag">When it earns it</span><h3>The product</h3><p>Research, requirements, stories, launch approvals and measurement, connected to Slack, Jira, Confluence, Salesforce and HubSpot, linking each design to the reason for it.</p><div class="eff">Larger: a workspace per team, connections you set up in minutes.</div></li>
 </ol>
 </div></section>
 
@@ -253,7 +253,7 @@ These checks are evidence, not certification. Nothing here claims a page is comp
 <dt>Delivery</dt><dd>Every push runs typecheck, API and database tests, the design-system rules and browser tests, then deploys.</dd>
 </dl></div>
 <div><h3>Data and AI</h3><ul>
-<li>Connections to Slack, Jira, Salesforce and HubSpot are per workspace. Their keys are checked first, stored encrypted and never shown again. Salesforce and HubSpot are read only.</li>
+<li>Connections to Slack, Jira, Confluence, Salesforce and HubSpot are per workspace. Their keys are checked first, stored encrypted and never shown again. Salesforce and HubSpot are read only.</li>
 <li>Model calls go through one layer. Names and contact details are masked before text is sent, output is checked against the source, and spend is capped per month. With AI switched off, the analysis is simulated and nothing is sent.</li>
 <li>Rules and component names are the only design-system content that leaves a project. Your source code is not sent anywhere by the rule pack.</li>
 <li>Everything a workspace holds can be exported, deletions go to a trash first, and changes that matter are in an audit log.</li>
