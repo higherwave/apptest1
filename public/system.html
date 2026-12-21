@@ -119,104 +119,70 @@ footer .brand{font-size:18px}
 
 <section class="dark" aria-labelledby="diagram-h"><div class="wrap">
 <h2 id="diagram-h">The system at a glance</h2>
-<p class="lead">The product sits in the middle. The design-to-code pipeline below it is the core: it is how a prototype becomes a page that follows your design system, and it works with or without the product above it.</p>
+<p class="lead">Signal Flow is one platform with four apps on shared services. Signals come in read only, the apps hear, learn, build and measure, and the work goes out only where you send it. People decide; AI proposes.</p>
 
-<svg class="diagram" viewBox="0 0 1200 790" role="img" aria-labelledby="dg-title dg-desc">
-<title id="dg-title">The Signal Flow system</title>
-<desc id="dg-desc">Customer signals and a prototype flow in from the left. In the middle, the Signal Flow product takes signals through research, themes, requirements, stories, launch approvals and measurement, and below it the design-to-code pipeline builds pages from the prototype using a design-system server and a rules gate. Jira, Slack, Confluence and your own repository receive the work on the right. Four shared foundations run underneath: the API, the database, sign-in and the AI layer.</desc>
+<svg class="diagram" viewBox="0 0 1200 710" role="img" aria-labelledby="dg-title dg-desc">
+<title id="dg-title">The Signal Flow platform</title>
+<desc id="dg-desc">Signals come in from Slack, Salesforce, HubSpot support tickets, call transcripts and a Claude Design prototype. In the middle, the Signal Flow platform holds four apps, Pulse, Research to release, Resonance and Harmonic, on shared services: approval workflows, AI analysis, teams and roles, single sign-on and groups, notifications and the weekly digest, an audit log, the design system with its checks, and a connection vault. Data lives in Postgres per workspace behind a serverless API with scheduled jobs. The work goes out to Jira, Slack, email, Confluence and your own repository.</desc>
 <defs>
 <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7b8494"/></marker>
-<marker id="ahc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c3b5f2"/></marker>
 </defs>
-
-<text class="h" x="40" y="34">SIGNALS AND DESIGNS COME IN</text>
-<text class="h" x="360" y="34">THE PRODUCT</text>
-<text class="h" x="906" y="34">THE WORK GOES OUT</text>
-
-<!-- Inputs -->
+<text class="h" x="40" y="34">SIGNALS IN</text>
+<text class="h" x="350" y="34">SIGNAL FLOW PLATFORM</text>
+<text class="h" x="906" y="34">WORK OUT</text>
 <g>
-<rect x="40" y="56" width="270" height="62" rx="10" fill="#8fd3d8"/><text class="t" x="58" y="83">Slack</text><text class="s" x="58" y="103">Channels you choose to listen to</text>
-<rect x="40" y="132" width="270" height="62" rx="10" fill="#8fd3d8"/><text class="t" x="58" y="159">Support tickets</text><text class="s" x="58" y="179">HubSpot, read only</text>
-<rect x="40" y="208" width="270" height="62" rx="10" fill="#8fd3d8"/><text class="t" x="58" y="235">Accounts and revenue</text><text class="s" x="58" y="255">Salesforce, read only</text>
-<rect x="40" y="284" width="270" height="62" rx="10" fill="#a8d8c4"/><text class="t" x="58" y="311">Interviews and calls</text><text class="s" x="58" y="331">Zoom, Meet or Teams transcripts</text>
-<rect x="40" y="384" width="270" height="62" rx="10" fill="#c3b5f2"/><text class="t" x="58" y="411">Prototype</text><text class="s" x="58" y="431">Claude Design, as a live link</text>
+<rect x="40" y="60" width="270" height="62" rx="10" fill="#8fd3d8"/><text class="t" x="58" y="87">Slack</text><text class="s" x="58" y="107">Channels you choose, read only</text>
+<rect x="40" y="160" width="270" height="62" rx="10" fill="#8fd3d8"/><text class="t" x="58" y="187">Salesforce</text><text class="s" x="58" y="207">Account revenue, read only</text>
+<rect x="40" y="260" width="270" height="62" rx="10" fill="#8fd3d8"/><text class="t" x="58" y="287">HubSpot support</text><text class="s" x="58" y="307">Tickets, read only</text>
+<rect x="40" y="360" width="270" height="62" rx="10" fill="#a8d8c4"/><text class="t" x="58" y="387">Call transcripts</text><text class="s" x="58" y="407">Zoom, Teams or Meet</text>
+<rect x="40" y="460" width="270" height="62" rx="10" fill="#c3b5f2"/><text class="t" x="58" y="487">Prototype</text><text class="s" x="58" y="507">Claude Design, as a live link</text>
 </g>
-
-<!-- The product -->
-<rect x="350" y="56" width="500" height="320" rx="14" fill="#232a37" stroke="#3a4354" stroke-width="1.5"/>
-<text class="t w" x="372" y="88">{{appName}} product</text>
 <g>
-<rect x="372" y="108" width="212" height="52" rx="8" fill="#8fd3d8"/><text class="t" x="388" y="131">1 Capture signals</text><text class="s" x="388" y="149">Topics ranked by weight</text>
-<rect x="372" y="176" width="212" height="52" rx="8" fill="#a8d8c4"/><text class="t" x="388" y="199">2 Research</text><text class="s" x="388" y="217">Plan, run, transcribe</text>
-<rect x="372" y="244" width="212" height="52" rx="8" fill="#c3b5f2"/><text class="t" x="388" y="267">3 Themes</text><text class="s" x="388" y="285">Matched across projects</text>
-<rect x="616" y="108" width="212" height="52" rx="8" fill="#f0cf8a"/><text class="t" x="632" y="131">4 Requirements</text><text class="s" x="632" y="149">Product brief and stories</text>
-<rect x="616" y="176" width="212" height="52" rx="8" fill="#f0a99c"/><text class="t" x="632" y="199">5 Launch</text><text class="s" x="632" y="217">Approvals before you ship</text>
-<rect x="616" y="244" width="212" height="52" rx="8" fill="#8ec5f0"/><text class="t" x="632" y="267">6 Resonance</text><text class="s" x="632" y="285">Did it work? Read it back</text>
+<rect x="906" y="60" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="87">Jira issues</text><text class="s" x="924" y="107">Real issues, linked back</text>
+<rect x="906" y="160" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="187">Slack threads and DMs</text><text class="s" x="924" y="207">Launch status, edited in place</text>
+<rect x="906" y="260" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="287">Email and digest</text><text class="s" x="924" y="307">Reminders, approvals, weekly digest</text>
+<rect x="906" y="360" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="387">Confluence pages</text><text class="s" x="924" y="407">Requirements, updated in place</text>
+<rect x="906" y="460" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="487">Your repository</text><text class="s" x="924" y="507">Pull request, CI checks, deploy</text>
 </g>
-<path class="line" d="M478 160 V176" marker-end="url(#ah)"/>
-<path class="line" d="M478 228 V244" marker-end="url(#ah)"/>
-<path class="line" d="M584 270 H600 V134 H616" marker-end="url(#ah)"/>
-<path class="line" d="M722 160 V176" marker-end="url(#ah)"/>
-<path class="line" d="M722 228 V244" marker-end="url(#ah)"/>
-<text class="s w2" x="372" y="334">Each story links to the prototype it was designed in,</text>
-<text class="s w2" x="372" y="354">and each measure to the requirement it checks.</text>
-
-<!-- Inputs into the product -->
-<path class="line" d="M310 87 H350" marker-end="url(#ah)"/>
-<path class="line" d="M310 163 H330 V120 H350" marker-end="url(#ah)"/>
-<path class="line" d="M310 239 H330 V152 H350" marker-end="url(#ah)"/>
-<path class="line" d="M310 315 H330 V184 H350" marker-end="url(#ah)"/>
-
-<!-- Outputs -->
+<path class="line" d="M310 91 H350" marker-end="url(#ah)"/><path class="line" d="M850 91 H906" marker-end="url(#ah)"/>
+<path class="line" d="M310 191 H350" marker-end="url(#ah)"/><path class="line" d="M850 191 H906" marker-end="url(#ah)"/>
+<path class="line" d="M310 291 H350" marker-end="url(#ah)"/><path class="line" d="M850 291 H906" marker-end="url(#ah)"/>
+<path class="line" d="M310 391 H350" marker-end="url(#ah)"/><path class="line" d="M850 391 H906" marker-end="url(#ah)"/>
+<path class="line" d="M310 491 H350" marker-end="url(#ah)"/><path class="line" d="M850 491 H906" marker-end="url(#ah)"/>
+<rect x="350" y="48" width="500" height="534" rx="14" fill="#232a37" stroke="#3a4354" stroke-width="1.5"/>
 <g>
-<rect x="906" y="56" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="83">Jira tickets</text><text class="s" x="924" y="103">Real issues in your project</text>
-<rect x="906" y="132" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="159">Slack threads</text><text class="s" x="924" y="179">Launch status, edited in place</text>
-<rect x="906" y="208" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="235">Confluence</text><text class="s" x="924" y="255">Requirements page (preview)</text>
-<rect x="906" y="284" width="254" height="62" rx="10" fill="#8ec5f0"/><text class="t" x="924" y="311">Documents</text><text class="s" x="924" y="331">PDF and workspace export</text>
+<rect x="372" y="68" width="234" height="76" rx="10" fill="#8fd3d8"/><text class="t" x="386" y="98">Pulse</text><text class="s" x="386" y="122" style="font-size:12.5px">Hear: customer topics, ranked</text>
+<rect x="616" y="68" width="234" height="76" rx="10" fill="#8ec5f0"/><text class="t" x="630" y="98">Research to release</text><text class="s" x="630" y="122" style="font-size:12.5px">Learn: themes to stories, launch</text>
+<rect x="372" y="156" width="234" height="76" rx="10" fill="#f0a99c"/><text class="t" x="386" y="186">Resonance</text><text class="s" x="386" y="210" style="font-size:12.5px">Work: did it, measured and watched</text>
+<rect x="616" y="156" width="234" height="76" rx="10" fill="#f0cf8a"/><text class="t" x="630" y="186">Harmonic</text><text class="s" x="630" y="210" style="font-size:12.5px">Build: design system and gate</text>
 </g>
-<path class="line" d="M850 134 H880 V87 H906" marker-end="url(#ah)"/>
-<path class="line" d="M850 202 H880 V163 H906" marker-end="url(#ah)"/>
-<path class="line" d="M850 250 H880 V239 H906" marker-end="url(#ah)"/>
-<path class="line" d="M850 300 H880 V315 H906" marker-end="url(#ah)"/>
-
-<!-- The core pipeline -->
-<rect x="350" y="404" width="500" height="238" rx="14" fill="#3b2f8f" stroke="#c3b5f2" stroke-width="2"/>
-<text class="t w" x="372" y="436">Design-to-code MCP pipeline</text>
-<rect x="716" y="418" width="114" height="26" rx="13" fill="#c3b5f2"/><text class="s" x="773" y="436" text-anchor="middle" style="font-weight:600">THE CORE</text>
+<text class="h" x="372" y="266" style="font-size:13px">SHARED SERVICES</text>
 <g>
-<rect x="372" y="460" width="456" height="50" rx="8" fill="#e7e4fb"/><text class="t" x="388" y="482">Design-system MCP server</text><text class="s" x="388" y="500">Tokens, approved components, patterns and rules</text>
-<rect x="372" y="524" width="456" height="50" rx="8" fill="#e7e4fb"/><text class="t" x="388" y="546">Claude Code builds the page</text><text class="s" x="388" y="564">From the prototype, using only what is approved</text>
-<rect x="372" y="588" width="456" height="42" rx="8" fill="#e7e4fb"/><text class="t" x="388" y="614">Rules gate on every push</text><text class="s" x="610" y="614">Page rules, tokens, contrast, tests</text>
+<rect x="372" y="278" width="234" height="36" rx="8" fill="#e4e5e8"/><text class="s" x="386" y="301" style="font-weight:500">Approval workflows</text>
+<rect x="616" y="278" width="234" height="36" rx="8" fill="#e4e5e8"/><text class="s" x="630" y="301" style="font-weight:500">AI analysis</text>
+<rect x="372" y="322" width="234" height="36" rx="8" fill="#e4e5e8"/><text class="s" x="386" y="345" style="font-weight:500">Teams and roles</text>
+<rect x="616" y="322" width="234" height="36" rx="8" fill="#e4e5e8"/><text class="s" x="630" y="345" style="font-weight:500">SSO and groups</text>
+<rect x="372" y="366" width="234" height="36" rx="8" fill="#e4e5e8"/><text class="s" x="386" y="389" style="font-weight:500">Notifications, digest</text>
+<rect x="616" y="366" width="234" height="36" rx="8" fill="#e4e5e8"/><text class="s" x="630" y="389" style="font-weight:500">Audit log</text>
+<rect x="372" y="410" width="234" height="36" rx="8" fill="#e4e5e8"/><text class="s" x="386" y="433" style="font-weight:500">Design system, checks</text>
+<rect x="616" y="410" width="234" height="36" rx="8" fill="#e4e5e8"/><text class="s" x="630" y="433" style="font-weight:500">Connection vault</text>
 </g>
-<path class="line core" d="M600 510 V524" marker-end="url(#ahc)"/>
-<path class="line core" d="M600 574 V588" marker-end="url(#ahc)"/>
-<path class="line" d="M600 376 V404" marker-end="url(#ah)" marker-start="url(#ah)"/>
-
-<!-- Prototype into the pipeline, and the pipeline out to your repository -->
-<path class="line core" d="M175 446 V549 H350" marker-end="url(#ahc)"/>
-<g>
-<rect x="906" y="500" width="254" height="100" rx="10" fill="#c3b5f2"/><text class="t" x="924" y="528">Your repository</text><text class="s" x="924" y="549">Pull request, CI checks,</text><text class="s" x="924" y="568">preview and live deploy.</text><text class="s" x="924" y="587">Your code stays with you.</text>
-</g>
-<path class="line core" d="M850 549 H906" marker-end="url(#ahc)"/>
-
-<!-- Foundations -->
-<text class="h" x="40" y="690">SHARED FOUNDATIONS</text>
-<g>
-<rect x="40" y="704" width="272" height="64" rx="10" fill="#e4e5e8"/><text class="t" x="58" y="731">API</text><text class="s" x="58" y="752">Hono, written spec first</text>
-<rect x="326" y="704" width="272" height="64" rx="10" fill="#e4e5e8"/><text class="t" x="344" y="731">Database</text><text class="s" x="344" y="752">Postgres, a lock per workspace</text>
-<rect x="612" y="704" width="272" height="64" rx="10" fill="#e4e5e8"/><text class="t" x="630" y="731">Sign-in</text><text class="s" x="630" y="752">Google or company OIDC, roles</text>
-<rect x="898" y="704" width="262" height="64" rx="10" fill="#e4e5e8"/><text class="t" x="916" y="731">AI layer</text><text class="s" x="916" y="752">One seam, names masked, capped</text>
-</g>
+<text class="h" x="372" y="486" style="font-size:13px">DATA AND HOSTING</text>
+<text class="s w" x="372" y="512">Postgres per workspace  ·  Serverless API</text>
+<text class="s w" x="372" y="534">Scheduled jobs  ·  Read-only demo mode</text>
+<rect x="40" y="614" width="1120" height="64" rx="12" fill="#232a37" stroke="#3a4354" stroke-width="1.5"/>
+<text class="s w" x="64" y="641" style="font-weight:600">Design principles</text>
+<text class="s w" x="64" y="662" style="font-size:14.5px">Read-only in, explicit out  ·  People decide, AI proposes  ·  Every number shows its working  ·  Sealed secrets  ·  SSO-ready</text>
 </svg>
 
 <details>
 <summary>Read the diagram as a list</summary>
 <ul>
-<li><strong>In:</strong> Slack channels, HubSpot support tickets, Salesforce accounts (both read only), Zoom, Meet or Teams transcripts, and prototypes made in Claude Design.</li>
-<li><strong>Product:</strong> capture signals, research, themes, requirements and stories, launch approvals, and measurement. Each story links to its prototype; each measure to its requirement.</li>
-<li><strong>Core:</strong> a design-system MCP server that serves tokens, approved components, patterns and rules; Claude Code builds the page from the prototype using only what the server offers; a rules gate runs on every push.</li>
-<li><strong>Out:</strong> Jira tickets, Slack launch threads, a Confluence requirements page (preview), PDFs and a full workspace export, and a pull request in your own repository with CI checks and a deploy.</li>
-<li><strong>Foundations:</strong> a Hono API written spec first, Postgres with a lock per workspace, sign-in with Google or a company provider, and one AI layer that masks names and caps spend.</li>
+<li><strong>In:</strong> Slack channels, Salesforce accounts and HubSpot support tickets (all read only), Zoom, Meet or Teams call transcripts, and prototypes made in Claude Design.</li>
+<li><strong>Four apps:</strong> Pulse hears customer topics and ranks them; Research to release turns themes into requirements, stories and launch approvals; Resonance measures whether it worked and keeps watching; Harmonic builds pages from the prototype using your design system and a rules gate.</li>
+<li><strong>Shared services:</strong> approval workflows, AI analysis, teams and roles, single sign-on and groups, notifications and the weekly digest, an audit log, the design system with its checks, and a vault for connection secrets.</li>
+<li><strong>Data and hosting:</strong> Postgres per workspace behind a serverless API, with scheduled jobs and a read-only demo mode.</li>
+<li><strong>Out:</strong> Jira issues, Slack threads and direct messages, email and the weekly digest, Confluence requirements pages, and a pull request with CI checks in your own repository.</li>
 </ul>
 </details>
 </div></section>
