@@ -17,7 +17,8 @@ a:focus-visible{outline:2px solid #181d26;outline-offset:2px}
 *{box-sizing:border-box}
 body{margin:0;font-family:Inter,-apple-system,"Segoe UI",sans-serif;color:#333840;background:#fff;font-size:14px}
 a{color:#1b61c9;text-decoration:none}a:hover{color:#1a3866;text-decoration:underline}.btn:hover{text-decoration:none}
-.nav{height:64px;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 max(48px,calc((100% - 960px)/2));border-bottom:1px solid #ddd;position:relative;z-index:2;background:#fff}
+.nav{height:64px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;padding:0 max(48px,calc((100% - 960px)/2));border-bottom:1px solid #ddd;position:relative;z-index:2;background:#fff}
+.nav .signin{justify-self:end;padding:8px 16px;font-size:15px}
 .brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:500;color:#181d26}
 .brand img{width:32px;height:32px;display:block}
 .tabs{display:flex;align-self:stretch;gap:8px}
@@ -104,7 +105,7 @@ footer .brand{font-size:18px}
 </head>
 <body>
 <header class="nav"><div class="brand"><img src="/landing-icon.png" alt="">{{appName}}</div>
-<nav class="tabs" aria-label="Sections"><a href="/">How it works</a><a href="/system" aria-current="page">The {{appName}} System</a></nav></header>
+<nav class="tabs" aria-label="Sections"><a href="/">How it works</a><a href="/system" aria-current="page">The {{appName}} System</a></nav><a class="btn secondary signin" href="/sign-in">Sign in</a></header>
 
 <main>
 <div class="intro"><div class="wrap">
