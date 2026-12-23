@@ -179,3 +179,24 @@ th.participantsCol.participantsCol { inline-size: 10rem; width: 10rem; }
 
   @media (max-width: 64rem) { grid-column: 1 / -1; }
 }
+
+// The tab already names the list, so its heading stays for screen readers only.
+.hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// The tab panels sit flush with the page, like the content they replaced.
+.panel.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-lg);
+  padding: var(--at-space-lg) 0 0;
+
+  &[hidden] { display: none; }
+}

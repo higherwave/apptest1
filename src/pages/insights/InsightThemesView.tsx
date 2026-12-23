@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp } from '@carbon/icons-react'
-import { Button, Dropdown, InlineNotification, ProgressBar, Search, Table, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
-import { Fragment, useState } from 'react'
+import { Button, Dropdown, InlineNotification, ProgressBar, Search, Tab, TabList, TabPanel, TabPanels, Table, Tabs, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { PeekLink } from '../../peek/PeekLink'
 import type { InsightsThemes, PulseTopic } from '../../api/client'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
@@ -39,6 +39,8 @@ export type InsightThemesViewProps = {
   onGroupBy?: (g: 'none' | 'area') => void
   /** Pulse topics, only for an owner who has Pulse on: the Heard strip at the top, and "Also heard in Pulse" on a theme the topic is already covered by. */
   pulseTopics?: PulseTopic[]
+  /** Two tabs under the page's top panel: what is new for this person (first), then the themes. Without it the page is the themes alone. */
+  tabs?: { active: 'new' | 'themes'; onChange: (t: 'new' | 'themes') => void; newLabel: string; newContent: ReactNode }
 }
 
 type Row = InsightsThemes['themes'][number]
@@ -91,7 +93,7 @@ const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? o
 
 // Presentational: what the team should do (recommendations), then every theme seen across projects as a row that opens to say where it
 // comes from, what it means and what to do about it. Scanning the rows is the point; the evidence lives in each project.
-export function InsightThemesView({ state, overview, openId, errorText, onToggle, canReview, reviewing, onReviewed, curation, groupBy = 'none', onGroupBy, pulseTopics }: InsightThemesViewProps) {
+export function InsightThemesView({ state, overview, openId, errorText, onToggle, canReview, reviewing, onReviewed, curation, groupBy = 'none', onGroupBy, pulseTopics, tabs }: InsightThemesViewProps) {
   const [filter, setFilter] = useState<Filter>('all')
   // A recommendation picked on the strip narrows the table to the themes it covers.
   const [recId, setRecId] = useState<string | null>(null)
@@ -230,23 +232,13 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
                   </Fragment>
                 )
   }
-  return (
-    <div className={styles.page}>
-      <InsightsHeader title="Platform Insights" description="What the team has learned across research projects" />
-      <ResumePanel />
-      {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
-      {state === 'loading' && (
-        <SkeletonRegion label="Loading insights">
-          <SkeletonList cards={3} toolbar rows={6} />
-        </SkeletonRegion>
-      )}
-      {state === 'empty' && <p className={styles.empty}>No themes yet. Analyze a project’s transcripts and its themes appear here.</p>}
-      {state === 'ready' && overview && (
-        <>
+  // The recommendations, the toolbar and the themes table: the Themes tab (or the whole page when there are no tabs).
+  const themesBlock = state === 'ready' && overview ? (
+    <>
           <RecommendationStrip recs={overview.recommendations} selectedId={recId} onSelect={setRecId} />
 
           <div className={styles.group}>
-            <h2 id="themes-heading" className={styles.sectionHeading}>Themes across projects</h2>
+            <h2 id="themes-heading" className={tabs ? styles.hidden : styles.sectionHeading}>Themes across projects</h2>
 
             <div className={styles.controls}>
               <div className={styles.search}>
@@ -332,7 +324,33 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
             </Table>
           </TableContainer>
           <RecentMerges curation={curation ?? NO_CURATION} />
-        </>
+    </>
+  ) : null
+
+  return (
+    <div className={styles.page}>
+      <InsightsHeader title="Platform Insights" description="What the team has learned across research projects" />
+      <ResumePanel />
+      {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
+      {state === 'loading' && (
+        <SkeletonRegion label="Loading insights">
+          <SkeletonList cards={3} toolbar rows={6} />
+        </SkeletonRegion>
+      )}
+      {state === 'empty' && <p className={styles.empty}>No themes yet. Analyze a project’s transcripts and its themes appear here.</p>}
+      {state === 'ready' && overview && tabs ? (
+        <Tabs selectedIndex={tabs.active === 'new' ? 0 : 1} onChange={({ selectedIndex }) => tabs.onChange(selectedIndex === 0 ? 'new' : 'themes')}>
+          <TabList aria-label="Platform Insights views">
+            <Tab data-testid="tab-new">{tabs.newLabel}</Tab>
+            <Tab data-testid="tab-themes">Themes across projects</Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel className={styles.panel} data-testid="panel-new">{tabs.newContent}</TabPanel>
+            <TabPanel className={styles.panel} data-testid="panel-themes">{themesBlock}</TabPanel>
+          </TabPanels>
+        </Tabs>
+      ) : (
+        themesBlock
       )}
       <AssignAreaPanel
         open={!!assigning}

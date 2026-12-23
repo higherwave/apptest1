@@ -55,19 +55,19 @@ export const TOURS: Tour[] = [
       {
         title: 'Start with what to do',
         body: 'These recommendations come from the themes underneath. Each says how many themes and how many projects point to it, and the dot shows how urgent it looks. Open one to see the evidence behind it.',
-        route: '/insights/themes',
+        route: '/insights/themes?tab=themes',
         target: '[data-testid^="rec-"]',
       },
       {
         title: 'Sort the themes at a glance',
         body: 'Every theme from every project is counted here: the ones that keep coming back as pain points, the opportunities, and the things that already worked after they shipped. Use Show to narrow the list below to one of them.',
-        route: '/insights/themes',
+        route: '/insights/themes?tab=themes',
         target: '[data-tour="theme-filters"]',
       },
       {
         title: 'One row, many conversations',
         body: 'A theme is something several customers said in their own words. This row shows how many of the people who were asked raised it, across how many projects, and whether it comes from customers or from the team. Customer feedback sets the priority; team feedback only adds weight to it.',
-        route: '/insights/themes',
+        route: '/insights/themes?tab=themes',
         target: '[data-testid^="platform-theme-"]',
       },
       {

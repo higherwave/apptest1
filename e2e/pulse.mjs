@@ -419,7 +419,7 @@ try {
   const lost = steps.map((s, i) => [s, i + 1]).filter(([s, i]) => s.state === 'center' && i !== steps.length)
   ok('every step of the Pulse tour finds what it points at', lost.length === 0, lost.map(([s, i]) => `${i} "${s.title}"`).join('; '))
   ok('the tour moves between the Top Priorities tab, All Topics and a topic\'s page', steps[1].path === '/pulse' && steps[3].path === '/pulse?tab=all' && /^\/pulse\/topics\//.test(steps[4].path) && steps[6].path === '/pulse?tab=all', steps.map((s) => s.path).join(' | '))
-  await page.goto(`${BASE}/insights/themes`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/insights/themes?tab=themes`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="theme-search"]', { timeout: 8000 })
   ok('Platform Insights has no Heard in Pulse table: Pulse stays in its own app', !(await page.$('[data-testid="heard-in-pulse"]')))
   // Settings, Pulse: Update topics (new signals only) and Regroup all topics (everything not edited, after a confirmation that says what changes).

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { friendlyMessage } from '../../api/client'
-import { useInsightsThemes, useMarkThemeReviewed, useMe, useMerges, usePulseTopics, useThemeCuration } from '../../api/hooks'
+import { useInsightsThemes, useMyNotifications, useMarkThemeReviewed, useMe, useMerges, usePulseTopics, useThemeCuration } from '../../api/hooks'
 import { InsightThemesView } from './InsightThemesView'
+import { WhatsNew } from '../notifications/WhatsNew'
 
 // Container: the cross-project themes. The open row lives in the address (?theme=), so a case study can link to one; with none asked for, the first is open.
 export function InsightThemesPage() {
@@ -27,11 +28,24 @@ export function InsightThemesPage() {
   // A theme opens when the address asks for it, or when it is the only one; otherwise the list starts closed.
   const openId = closed ? null : themes.some((t) => t.id === asked) ? asked : themes.length === 1 ? themes[0].id : null
 
-  const state = overview.isError ? 'error' : overview.isPending ? 'loading' : themes.length === 0 ? 'empty' : 'ready'
+  // What is new for this person (their last seven days) leads the page; with nothing in it, or when it cannot be read, the themes lead.
+  const news = useMyNotifications(null)
+  const hasNews = (news.data?.sections.length ?? 0) > 0
+  const askedTab = params.get('tab')
+  const tab: 'new' | 'themes' = askedTab === 'themes' || askedTab === 'new' ? askedTab : params.get('theme') || params.get('group') ? 'themes' : hasNews ? 'new' : 'themes'
+  const settling = news.isPending && !overview.isPending && themes.length > 0 // hold the page one beat, so the first tab shown is the right one
+
+  const state = overview.isError ? 'error' : overview.isPending || settling ? 'loading' : themes.length === 0 ? 'empty' : 'ready'
   return (
     <InsightThemesView
       state={state}
       overview={overview.data}
+      tabs={news.data ? {
+        active: tab,
+        onChange: (t) => setParams((prev) => { const next = new URLSearchParams(prev); next.set('tab', t); return next }, { replace: true }),
+        newLabel: 'What’s new',
+        newContent: <WhatsNew data={news.data} />,
+      } : undefined}
       pulseTopics={me.data?.features.pulse ? pulse.data?.topics : undefined}
       openId={openId}
       groupBy={params.get('group') === 'area' ? 'area' : 'none'}

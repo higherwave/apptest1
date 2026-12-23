@@ -1155,7 +1155,22 @@ try {
   // A success for the Case Studies page: the reading recorded above says it worked, and nothing needs attention, so the project is a case study.
 
   // Platform Insights: themes across projects, where one comes from, case studies, onboarding.
-  await page.goto(`${BASE}/insights/themes`, { waitUntil: 'networkidle0' }) // going back above can land on Resonance, whose menu has only Results and Case studies
+  {
+    // Platform Insights leads with What's new (the last seven days of notifications) when there is something in it, else with the themes.
+    const sections = (await (await fetch(`${API}/api/v1/notifications/weekly`, { headers: auth })).json()).sections ?? []
+    await page.goto(`${BASE}/insights/themes`, { waitUntil: 'networkidle0' })
+    await page.waitForSelector('[data-testid="tab-new"]', { timeout: 8000 })
+    const lead = await page.evaluate(() => ({ newSel: document.querySelector('[data-testid="tab-new"]').getAttribute('aria-selected') === 'true', themesSel: document.querySelector('[data-testid="tab-themes"]').getAttribute('aria-selected') === 'true', newShown: !!document.querySelector('[data-testid="panel-new"]:not([hidden])'), themesShown: !!document.querySelector('[data-testid="panel-themes"]:not([hidden])') && !!document.querySelector('[data-testid="panel-themes"]').offsetParent }))
+    ok(`Platform Insights opens on ${sections.length > 0 ? 'What’s new' : 'the themes'}, the other tab one click away`, sections.length > 0 ? lead.newSel && lead.newShown && !lead.themesShown : lead.themesSel && lead.themesShown)
+    if (sections.length > 0) {
+      ok('What’s new carries the same sections as My notifications', await page.evaluate((keys) => keys.every((k) => !!document.querySelector(`[data-testid="panel-new"] #section-${k}`)), sections.map((x) => x.key)))
+      ok('the recommendations belong to the themes tab, not above the tabs', await page.evaluate(() => !!document.querySelector('[data-testid="panel-themes"] section[aria-labelledby="recs-heading"]')))
+      await page.click('[data-testid="tab-themes"]')
+      await page.waitForSelector('[data-testid^="platform-theme-"]', { visible: true, timeout: 8000 })
+      ok('choosing Themes across projects shows the list, and the choice is in the address', await page.evaluate(() => location.search === '?tab=themes'))
+    }
+  }
+  await page.goto(`${BASE}/insights/themes?tab=themes`, { waitUntil: 'networkidle0' }) // going back above can land on Resonance, whose menu has only Results and Case studies
   await page.waitForSelector('[data-testid^="platform-theme-"]')
   const insights = await (await fetch(`${API}/api/v1/insights/themes`)).json()
   const shown = await page.$$eval('[data-testid^="platform-theme-"]', (els) => els.map((e) => e.innerText))
@@ -1200,7 +1215,7 @@ try {
   }, second.id))
   ok('the open theme has no How themes were matched section; the match line carries a hover note with the details', await page.evaluate((id) => { const r = document.querySelector(`[data-testid="platform-theme-${id}"]`); return !/How themes were matched/i.test(r.innerText) && !!r.querySelector('[class*="matchLine"]')?.title }, second.id))
   ok('the recommendation names the recommendation(s) the theme belongs to', await page.evaluate((t, recs) => { const body = document.querySelector(`#theme-body-${t.id}`).innerText; return recs.filter((r) => r.themes.some((x) => x.id === t.id)).every((r) => body.includes(r.title)) }, second, insights.recommendations))
-  ok('the choice is in the address, so it can be shared', await page.evaluate((id) => location.search === `?theme=${id}`, second.id))
+  ok('the choice is in the address, so it can be shared', await page.evaluate((id) => new URLSearchParams(location.search).get('theme') === id, second.id))
   ok('a theme row shows what became of it and how its reach is moving', await page.evaluate((rows) => rows.every((t) => { const r = document.querySelector(`[data-testid="platform-theme-${t.id}"]`).innerText; const label = { not_addressed: 'Not addressed', in_progress: 'In progress', too_early: 'Too early to tell', worked: 'Worked', needs_attention: 'Needs attention' }[t.status]; return r.includes(label) && (!t.opportunity || r.includes('Opportunity')) }), insights.themes))
   ok('the list no longer repeats project names, quotes or requirement lists', await page.evaluate((names) => { const list = document.querySelector('table[aria-labelledby="themes-heading"]').innerText; return !names.some((n) => list.includes(n)) && !document.querySelector('table[aria-labelledby="themes-heading"] blockquote') && !/what happened/i.test(list) }, insights.projects.map((p) => p.name)))
   ok('every theme row is the same height, so two lines or two stacked tags never make one taller', await page.evaluate(() => { const h = [...document.querySelectorAll('[data-testid^="platform-theme-"]')].map((r) => Math.round(r.getBoundingClientRect().height)); return h.length > 1 && h.every((x) => x === h[0]) }))
@@ -1270,7 +1285,7 @@ try {
   await page.waitForFunction(() => location.pathname === '/insights/themes' && location.search.startsWith('?theme='), { timeout: 8000 })
   ok('a theme in a persona opens that theme', true)
   // Group by Experience category: None is the default; grouping makes a section for each area, the themes with none last, and the choice is in the address.
-  await page.goto(`${BASE}/insights/themes`, { waitUntil: 'networkidle0' })
+  await page.goto(`${BASE}/insights/themes?tab=themes`, { waitUntil: 'networkidle0' })
   ok('the header is a dark bar across the top with Platform Insights and Projects at the left and no Settings link', await page.evaluate(() => { const h = document.querySelector('header'); const b = h.getBoundingClientRect(); const bg = getComputedStyle(h).backgroundColor.match(/\d+/g).map(Number); const labels = [...h.querySelectorAll('[data-nav] a')].map((a) => a.dataset.label); const projects = h.querySelector('a[data-label="Projects"]').getBoundingClientRect(); return b.left === 0 && Math.round(b.width) === innerWidth && b.height <= 70 && bg.slice(0, 3).every((v) => v < 90) && labels.join('|') === 'Platform Insights|Projects' && !h.querySelector('a[data-label="Settings"]') }))
   // A problem in the page shows as a red bar above the app header, which moves down by its height; dismissing it puts everything back.
   await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { message: 'e2e probe: something broke', error: new Error('e2e probe: something broke') })))
