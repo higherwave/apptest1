@@ -127,7 +127,7 @@ export function ProjectsView({ state, projects, errorText, readOnly, onOpen, onG
               <Table size="lg" aria-label="Projects">
                 <TableHead>
                   <TableRow>
-                    <TableHeader>Project</TableHeader>
+                    <TableHeader className={styles.projectCol}>Project</TableHeader>
                     <TableHeader className={styles.hideNarrow}>Methods</TableHeader>
                     <TableHeader>Status</TableHeader>
                     {STAT_STEPS.map((s) => (
