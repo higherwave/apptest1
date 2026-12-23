@@ -200,3 +200,6 @@ th.participantsCol.participantsCol { inline-size: 10rem; width: 10rem; }
 
   &[hidden] { display: none; }
 }
+
+// Beside the rail on a tablet there is not room for every column: Source and Trend give way, so the title keeps its width.
+.hideTablet.hideTablet { @media (max-width: 64rem) { display: none; } }

@@ -150,13 +150,13 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
                         {t.opportunity && <Tag size="sm" type="gray">Opportunity</Tag>}
                       </span>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className={styles.hideTablet}>
                       <Tag size="sm" type="gray" data-testid={`origin-${t.id}`}>{ORIGIN_LABEL[t.origin]}</Tag>
                     </TableCell>
                     <TableCell>
                       <Tag size="sm" type="gray">{STATUS[t.status].label}</Tag>
                     </TableCell>
-                    <TableCell>{t.trend && <Sparkline values={t.trendSeries} trend={t.trend} label={`Trend: ${TREND[t.trend]}`} note={`${TREND[t.trend]}: share of each project’s participants, oldest project first: ${t.trendSeries.map((s) => `${Math.round(s * 100)}%`).join(', ')}`} />}</TableCell>
+                    <TableCell className={styles.hideTablet}>{t.trend && <Sparkline values={t.trendSeries} trend={t.trend} label={`Trend: ${TREND[t.trend]}`} note={`${TREND[t.trend]}: share of each project’s participants, oldest project first: ${t.trendSeries.map((s) => `${Math.round(s * 100)}%`).join(', ')}`} />}</TableCell>
                     <TableCell>
                       <span className={styles.rowCount}>
                         <span className={styles.count} title={`${t.participantCount} of ${overview.totalParticipants} participants in ${plural(t.projectCount, 'project')}`}>
@@ -295,9 +295,9 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
                   <TableExpandHeader aria-label="Expand a row" className={styles.expandCol} />
                   <TableHeader>Themes</TableHeader>
                   <TableHeader className={styles.typeCol}>Type</TableHeader>
-                  <TableHeader className={styles.sourceCol}>Source</TableHeader>
+                  <TableHeader className={`${styles.sourceCol} ${styles.hideTablet}`}>Source</TableHeader>
                   <TableHeader className={styles.statusCol}>Status</TableHeader>
-                  <TableHeader className={styles.trendCol}>Trend</TableHeader>
+                  <TableHeader className={`${styles.trendCol} ${styles.hideTablet}`}>Trend</TableHeader>
                   <TableHeader className={styles.participantsCol}>Participants</TableHeader>
                 </TableRow>
               </TableHead>
