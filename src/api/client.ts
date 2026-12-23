@@ -260,6 +260,7 @@ export type TimbreRunDetail = TimbreCiRun & { truncated: boolean; rules: { rule:
 export const listTimbreRepos = () => request<{ repos: TimbreRepoToken[] }>('/timbre/repos')
 export const createTimbreRepoToken = (repo: string, system: 'carbon' | 'shadcn' | null) => request<TimbreRepoToken & { token: string }>('/timbre/repos', { method: 'POST', body: { repo, system } })
 export const revokeTimbreRepoToken = (id: string) => request<void>(`/timbre/repos/${id}`, { method: 'DELETE' })
+export const removeRevokedTimbreRepoToken = (id: string) => request<void>(`/timbre/repos/${id}/remove`, { method: 'POST' })
 export const listTimbreRuns = () => request<{ runs: TimbreCiRun[] }>('/timbre/runs')
 export const getTimbreRun = (id: string) => request<TimbreRunDetail>(`/timbre/runs/${id}`)
 export const createTimbreRule = (body: TimbreRuleInput) => request<TimbreCustomRule>('/timbre/rules/custom', { method: 'POST', body })

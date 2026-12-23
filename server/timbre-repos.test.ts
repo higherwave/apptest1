@@ -77,6 +77,26 @@ test('an owner makes a token for one repo: shown once, kept as a hash, audited; 
   assert.equal((await f.repo(made.body.token, 'GET', '/timbre/ci/pack')).status, 401, 'a revoked token is refused')
 })
 
+test('a revoked token is listed for 30 days, an owner can remove it from the list sooner, and an active one cannot be removed', async () => {
+  const f = await fixture()
+  const a = (await f.call('owner', 'POST', '/timbre/repos', { repo: 'acme/one' })).body
+  const b = (await f.call('owner', 'POST', '/timbre/repos', { repo: 'acme/two' })).body
+  const c = (await f.call('owner', 'POST', '/timbre/repos', { repo: 'acme/three' })).body
+  const names = async () => (await f.call('ed', 'GET', '/timbre/repos')).body.repos.map((r: any) => r.repo).sort()
+  assert.equal((await f.call('owner', 'POST', `/timbre/repos/${a.id}/remove`)).status, 404, 'an active token cannot be removed, only revoked')
+  for (const t of [a, b, c]) assert.equal((await f.call('owner', 'DELETE', `/timbre/repos/${t.id}`)).status, 204)
+  assert.deepEqual(await names(), ['acme/one', 'acme/three', 'acme/two'], 'revoked tokens are listed at first')
+  assert.equal((await f.call('ed', 'POST', `/timbre/repos/${a.id}/remove`)).status, 403, 'only owners remove')
+  assert.equal((await f.call('owner', 'POST', `/timbre/repos/${a.id}/remove`)).status, 204)
+  assert.equal((await f.call('owner', 'POST', `/timbre/repos/${a.id}/remove`)).status, 404, 'already removed')
+  assert.deepEqual(await names(), ['acme/three', 'acme/two'])
+  await f.root.query(`update core.timbre_repo_tokens set revoked_at = now() - interval '31 days' where id = $1`, [b.id])
+  assert.deepEqual(await names(), ['acme/three'], 'after 30 days a revoked token leaves the list by itself')
+  assert.equal((await f.root.query(`select 1 from core.timbre_repo_tokens`)).rows.length, 3, 'the rows stay until the 12-month clean-up')
+  const verbs = (await f.root.query(`select verb from core.audit_log where entity = 'core.timbre_repo_tokens' and entity_id = $1 order by created_at`, [a.id])).rows.map((r) => r.verb)
+  assert.deepEqual(verbs, ['created', 'revoked', 'removed from list'])
+})
+
 test('the pack a repo downloads is sound and carries the modes set in Harmonic', async () => {
   const f = await fixture()
   const { token } = (await f.call('owner', 'POST', '/timbre/repos', { repo: 'acme/storefront' })).body

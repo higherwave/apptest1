@@ -4,7 +4,7 @@ import {
   TableHeader, TableRow, Tag, TextInput, Select, SelectItem,
 } from '@carbon/react'
 import { friendlyMessage, type TimbreCiRun, type TimbreRepoToken } from '../../api/client'
-import { useCreateTimbreRepoToken, useMe, useRevokeTimbreRepoToken, useTimbreRepos, useTimbreRun, useTimbreRuns } from '../../api/hooks'
+import { useCreateTimbreRepoToken, useMe, useRemoveRevokedTimbreRepoToken, useRevokeTimbreRepoToken, useTimbreRepos, useTimbreRun, useTimbreRuns } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { ago } from '../../resume/recent'
 import { DesignSystemHeader } from './DesignSystemHeader'
@@ -105,6 +105,7 @@ export function ChecksPage() {
   const repos = useTimbreRepos()
   const runs = useTimbreRuns()
   const revoke = useRevokeTimbreRepoToken()
+  const removeRevoked = useRemoveRevokedTimbreRepoToken()
   const [connecting, setConnecting] = useState(false)
   const [revoking, setRevoking] = useState<TimbreRepoToken | null>(null)
   const [open, setOpen] = useState<string[]>([])
@@ -125,6 +126,7 @@ export function ChecksPage() {
           {isOwner && <Button kind="tertiary" size="sm" data-testid="repo-connect" onClick={() => setConnecting(true)}>Connect a repo</Button>}
         </div>
         {repos.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(repos.error)} />}
+        {removeRevoked.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not removed" subtitle={friendlyMessage(removeRevoked.error)} />}
         {!repos.data && !repos.isError && <SkeletonRegion label="Loading the repos"><SkeletonCard lines={2} /></SkeletonRegion>}
         {repos.data && !repos.data.repos.length && (
           <p className={styles.empty} data-testid="repos-none">{isOwner ? 'No repo is connected yet. Connect one, and its pull requests are checked against your rules.' : 'No repo is connected yet. An owner connects them.'}</p>
@@ -146,6 +148,11 @@ export function ChecksPage() {
                 {isOwner && !r.revokedAt && (
                   <div className={styles.controlActions}>
                     <Button kind="ghost" size="sm" data-testid={`repo-revoke-${r.repo}`} onClick={() => setRevoking(r)}>Revoke</Button>
+                  </div>
+                )}
+                {isOwner && r.revokedAt && (
+                  <div className={styles.controlActions}>
+                    <Button kind="ghost" size="sm" data-testid={`repo-remove-${r.repo}`} disabled={removeRevoked.isPending} onClick={() => removeRevoked.mutate(r.id)}>Remove from list</Button>
                   </div>
                 )}
               </li>
@@ -223,7 +230,7 @@ export function ChecksPage() {
           onRequestClose={() => setRevoking(null)}
           onSecondarySubmit={() => setRevoking(null)}
         >
-          <p className={styles.connectText}>The repo can no longer download its pack or send results, at once. Its past runs stay here. To connect it again, make a new token.</p>
+          <p className={styles.connectText}>The repo can no longer download its pack or send results, at once. Its past runs stay here. It shows as revoked for 30 days (an owner can remove it from the list sooner). To connect it again, make a new token.</p>
           {revoke.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not revoked" subtitle={friendlyMessage(revoke.error)} />}
         </Modal>
       )}

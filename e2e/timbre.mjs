@@ -894,6 +894,9 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.evaluate(() => document.querySelector('.cds--modal.is-visible .cds--modal-footer .cds--btn--danger').click())
   await page.waitForFunction(() => document.querySelector('[data-testid="repo-acme/storefront"]')?.innerText.includes('Revoked'), { timeout: 8000 })
   ok('a revoked token stops working at once', (await asRepo('GET', '/timbre/ci/pack')).status === 401)
+  await click(page, 'repo-remove-acme/storefront')
+  await page.waitForFunction(() => !document.querySelector('[data-testid="repo-acme/storefront"]'), { timeout: 8000 })
+  ok('an owner can remove a revoked token from the list at once', !(await text(page)).includes('Token ending'))
   await wait(300)
 
   // A viewer sees it and cannot change it.

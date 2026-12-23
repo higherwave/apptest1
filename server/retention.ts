@@ -3,6 +3,7 @@
 //   - the audit log and the AI usage are kept for 12 months, then removed (always downloadable before that: server/export.ts);
 //   - notification records and Slack post records keep no content after 12 months, only the marker that a message was sent, so a launch that
 //     runs longer than a year never repeats a message;
+//   - a revoked repo token is listed on the Checks page for 30 days (or until an owner removes it), and its row is removed 12 months after it was revoked;
 //   - projects, transcripts, themes, requirements, stories and launch answers are kept for the life of the workspace.
 // A legal hold stops all of that for what it covers until an owner releases it. A hold on the workspace covers everything; a hold on a project
 // covers that project's Trash entries, and any hold at all pauses the 12-month cleanup of the audit log and usage for the workspace (they are the
@@ -93,7 +94,7 @@ export const trashProjectId = (e: { root_table: string; root_id: string; payload
   return (payload?.tables?.[e.root_table]?.[0]?.project_id as string | undefined) ?? null
 }
 
-export type RetentionResult = { trashRemoved: number; auditRemoved: number; usageRemoved: number; notificationsCleared: number; paused: number }
+export type RetentionResult = { trashRemoved: number; auditRemoved: number; usageRemoved: number; notificationsCleared: number; repoTokensRemoved: number; paused: number }
 
 /**
  * The cleanup, for every workspace at once (set-based, so it is a handful of statements): run by the hourly job, safe to run again. A workspace with a
@@ -126,6 +127,17 @@ export async function runRetention(db: Queryable, now: Date = new Date(), onWork
       if (ids.length) await onWorkVersionsGone(r.workspace_id as string, ids).catch((err) => console.error('work files not removed', err instanceof Error ? err.name : 'error'))
     }
   }
+  // Revoked repo tokens: the row goes 12 months after it was revoked (it left the Checks page after 30 days). Runs that name it keep their repo and counts.
+  const tokens = await db.query(
+    `with gone as (
+       delete from core.timbre_repo_tokens X where X.revoked_at < $1 and ${noHold}
+        returning X.workspace_id, X.id, X.repo, X.hint),
+     logged as (
+       insert into core.audit_log (workspace_id, entity, entity_id, verb, after)
+       select workspace_id, 'core.timbre_repo_tokens', id, 'removed after 12 months', jsonb_build_object('repo', repo, 'hint', hint) from gone returning 1)
+     select count(*)::int as n from gone`,
+    [cutoff],
+  )
   const audit = await db.query(`with gone as (delete from core.audit_log X where X.created_at < $1 and ${noHold} returning 1) select count(*)::int as n from gone`, [cutoff])
   const usage = await db.query(`with gone as (delete from core.ai_usage X where X.created_at < $1 and ${noHold} returning 1) select count(*)::int as n from gone`, [cutoff])
   // Records of messages keep no content after a year; the row stays as the marker that it was sent, so nothing is ever sent twice.
@@ -137,5 +149,5 @@ export async function runRetention(db: Queryable, now: Date = new Date(), onWork
   )
   await db.query(`update delivery.launch_slack_posts X set error = null where X.created_at < $1 and X.error is not null and ${noHold}`, [cutoff])
   const paused = await db.query(`select count(distinct workspace_id)::int as n from core.legal_holds where released_at is null`)
-  return { trashRemoved: trash.rows.length, auditRemoved: audit.rows[0].n, usageRemoved: usage.rows[0].n, notificationsCleared: notes.rows[0].n, paused: paused.rows[0].n }
+  return { trashRemoved: trash.rows.length, auditRemoved: audit.rows[0].n, usageRemoved: usage.rows[0].n, notificationsCleared: notes.rows[0].n, repoTokensRemoved: tokens.rows[0].n, paused: paused.rows[0].n }
 }

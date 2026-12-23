@@ -60,6 +60,32 @@ test('the cleanup removes the audit log and AI usage older than 12 months and th
   assert.deepEqual(await runRetention(f.pg as any).then((x) => [x.trashRemoved, x.auditRemoved, x.usageRemoved]), [0, 0, 0])
 })
 
+test('a revoked repo token is removed 12 months after it was revoked; an active token, a newer revoked one and a held workspace are left alone', async () => {
+  const f = await fixture()
+  const ws = f.ids['higherwave-demo']
+  const token = async (repo: string, revokedMonthsAgo: number | null) => {
+    const r = await f.q(
+      `insert into core.timbre_repo_tokens (workspace_id, repo, token_hash, hint, revoked_at) values ($1, $2, encode(sha256(convert_to($2, 'utf8')), 'hex'), 'abcd', ${revokedMonthsAgo === null ? 'null' : MONTHS(revokedMonthsAgo)}) returning id`,
+      [ws, repo],
+    )
+    return r[0].id as string
+  }
+  const old = await token('acme/old', 13)
+  await token('acme/recent', 11)
+  await token('acme/active', null)
+  await f.pg.query(`insert into core.timbre_ci_runs (workspace_id, token_id, repo, pass, files, enforced, warned) values ($1, $2, 'acme/old', true, 1, 0, 0)`, [ws, old])
+  // A hold in force keeps the row; releasing it lets the clean-up go on.
+  await f.pg.query(`insert into core.legal_holds (workspace_id, scope_name, reason) values ($1, 'Workspace', 'test hold')`, [ws])
+  assert.equal((await runRetention(f.pg as any)).repoTokensRemoved, 0, 'a hold pauses the clean-up')
+  await f.pg.query(`update core.legal_holds set released_at = now() where workspace_id = $1`, [ws])
+  const r = await runRetention(f.pg as any)
+  assert.equal(r.repoTokensRemoved, 1)
+  assert.deepEqual((await f.q(`select repo from core.timbre_repo_tokens order by repo`)).map((x) => x.repo), ['acme/active', 'acme/recent'])
+  const run = (await f.q(`select token_id, repo from core.timbre_ci_runs where repo = 'acme/old'`))[0]
+  assert.deepEqual([run.token_id, run.repo], [null, 'acme/old'], 'the run stays, no longer tied to the removed token')
+  assert.equal(await f.count(`select count(*)::int n from core.audit_log where verb = 'removed after 12 months' and entity = 'core.timbre_repo_tokens'`), 1)
+})
+
 test('a message record older than a year keeps no content, only the marker that it was sent', async () => {
   const f = await fixture()
   const ws = f.ids['higherwave-demo']

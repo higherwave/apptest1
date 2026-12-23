@@ -3158,9 +3158,20 @@ paths:
       operationId: revokeTimbreRepoToken
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
-      summary: Owners only. Revokes a repo token at once and for good; its past runs stay. Audited.
+      summary: Owners only. Revokes a repo token at once and for good; its past runs stay. It is listed as revoked for 30 days. Audited.
       responses:
         '204': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /timbre/repos/{id}/remove:
+    post:
+      operationId: removeRevokedTimbreRepoToken
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      summary: Owners only. Takes a revoked repo token off the list at once (an active token cannot be removed, only revoked). A revoked token also leaves the list by itself after 30 days; the record is purged after 12 months. Audited.
+      responses:
+        '204': { description: Removed from the list. }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }

@@ -29,12 +29,17 @@ const tokenOf = (r: any): RepoToken => ({
 const audit = (tx: Queryable, ctx: RequestContext, verb: string, id: string, after: Record<string, unknown>) =>
   insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity: 'core.timbre_repo_tokens', entity_id: id, verb, after }])
 
+/** A revoked token stays on the page this long (unless an owner removes it sooner); the row is purged at 12 months (server/retention.ts). */
+export const REVOKED_LISTED_DAYS = 30
+
 export async function listRepoTokens(db: Queryable, ctx: RequestContext): Promise<RepoToken[]> {
   const rows = (
     await db.query(
       `select t.id::text, t.repo, t.system, t.hint, t.created_at, t.last_used_at, t.revoked_at, u.display_name
          from core.timbre_repo_tokens t left join core.users u on u.id = t.created_by
-        where t.workspace_id = $1 order by t.revoked_at is not null, t.created_at desc`,
+        where t.workspace_id = $1
+          and (t.revoked_at is null or (t.hidden_at is null and t.revoked_at > now() - interval '${REVOKED_LISTED_DAYS} days'))
+        order by t.revoked_at is not null, t.created_at desc`,
       [ctx.workspaceId],
     )
   ).rows
@@ -65,6 +70,15 @@ export async function revokeRepoToken(db: Db, ctx: RequestContext, id: string): 
     const row = (await tx.query(`update core.timbre_repo_tokens set revoked_at = now() where workspace_id = $1 and id::text = $2 and revoked_at is null returning repo, hint`, [ctx.workspaceId, id])).rows[0]
     if (!row) throw new TimbreNotFound()
     await audit(tx, ctx, 'revoked', id, { repo: row.repo, hint: row.hint })
+  })
+}
+
+/** An owner takes a revoked token off the page at once. The row stays (and its audit entry) until the 12-month clean-up; an active token cannot be removed, only revoked. */
+export async function removeRevokedRepoToken(db: Db, ctx: RequestContext, id: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const row = (await tx.query(`update core.timbre_repo_tokens set hidden_at = now() where workspace_id = $1 and id::text = $2 and revoked_at is not null and hidden_at is null returning repo, hint`, [ctx.workspaceId, id])).rows[0]
+    if (!row) throw new TimbreNotFound()
+    await audit(tx, ctx, 'removed from list', id, { repo: row.repo, hint: row.hint })
   })
 }
 

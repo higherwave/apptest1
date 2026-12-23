@@ -2358,8 +2358,25 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Owners only. Revokes a repo token at once and for good; its past runs stay. Audited. */
+        /** Owners only. Revokes a repo token at once and for good; its past runs stay. It is listed as revoked for 30 days. Audited. */
         delete: operations["revokeTimbreRepoToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timbre/repos/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Owners only. Takes a revoked repo token off the list at once (an active token cannot be removed, only revoked). A revoked token also leaves the list by itself after 30 days; the record is purged after 12 months. Audited. */
+        post: operations["removeRevokedTimbreRepoToken"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12295,6 +12312,29 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    removeRevokedTimbreRepoToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed from the list. */
             204: {
                 headers: {
                     [name: string]: unknown;
