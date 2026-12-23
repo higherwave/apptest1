@@ -56,8 +56,8 @@ function SectionTable({ section: s }: { section: Section }) {
           <TableBody>
             {s.items.map((i) => (
               <TableRow key={i.id} data-testid={waiting ? 'waiting-row' : 'my-row'}>
-                <TableCell><Link to={i.path}>{i.title}</Link></TableCell>
-                <TableCell>{i.detail ?? ''}</TableCell>
+                <TableCell><span className={table.clamp} title={i.title}><Link to={i.path}>{i.title}</Link></span></TableCell>
+                <TableCell><span className={table.clamp} title={i.detail ?? undefined}>{i.detail ?? ''}</span></TableCell>
                 <TableCell>{i.state ? <Tag type={TAG[i.state] ?? 'gray'} size="sm">{i.state}</Tag> : ''}</TableCell>
                 <TableCell>{when(i.at)}</TableCell>
               </TableRow>

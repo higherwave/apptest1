@@ -1203,6 +1203,19 @@ try {
   ok('the choice is in the address, so it can be shared', await page.evaluate((id) => location.search === `?theme=${id}`, second.id))
   ok('a theme row shows what became of it and how its reach is moving', await page.evaluate((rows) => rows.every((t) => { const r = document.querySelector(`[data-testid="platform-theme-${t.id}"]`).innerText; const label = { not_addressed: 'Not addressed', in_progress: 'In progress', too_early: 'Too early to tell', worked: 'Worked', needs_attention: 'Needs attention' }[t.status]; return r.includes(label) && (!t.opportunity || r.includes('Opportunity')) }), insights.themes))
   ok('the list no longer repeats project names, quotes or requirement lists', await page.evaluate((names) => { const list = document.querySelector('table[aria-labelledby="themes-heading"]').innerText; return !names.some((n) => list.includes(n)) && !document.querySelector('table[aria-labelledby="themes-heading"] blockquote') && !/what happened/i.test(list) }, insights.projects.map((p) => p.name)))
+  ok('every theme row is the same height, so two lines or two stacked tags never make one taller', await page.evaluate(() => { const h = [...document.querySelectorAll('[data-testid^="platform-theme-"]')].map((r) => Math.round(r.getBoundingClientRect().height)); return h.length > 1 && h.every((x) => x === h[0]) }))
+  {
+    const row = '[data-testid^="platform-theme-"]:not([data-open="true"])'
+    await page.$eval(row, (el) => el.scrollIntoView({ block: 'center' }))
+    const bg = () => page.$eval(`${row} td:nth-child(2)`, (el) => getComputedStyle(el).backgroundColor)
+    await page.mouse.move(5, 5)
+    await new Promise((r) => setTimeout(r, 400))
+    const rest = await bg()
+    await page.hover(`${row} td:nth-child(2)`)
+    await new Promise((r) => setTimeout(r, 400)) // the ground fades in
+    ok('a table row under the pointer takes a quiet hover ground', (await bg()) !== rest)
+    await page.mouse.move(5, 5)
+  }
   ok('the column heads line up with the cells beneath them', await page.evaluate(() => { const heads = [...document.querySelectorAll('table[aria-labelledby="themes-heading"] thead th')].map((e) => e.getBoundingClientRect().left); const row = document.querySelector('[data-testid^="platform-theme-"]'); const cells = [...row.querySelectorAll(':scope > td')].map((e) => e.getBoundingClientRect().left); return heads.length === 7 && cells.length === 7 && heads.every((h, i) => Math.abs(h - cells[i]) <= 2) }))
   await page.$eval(`[data-testid="platform-theme-${second.id}"] button`, (el) => el.scrollIntoView({ block: 'center' })) // the fixed header would cover it
   await page.click(`[data-testid="platform-theme-${second.id}"] button`)

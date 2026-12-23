@@ -81,8 +81,16 @@ th.participantsCol.participantsCol { inline-size: 10rem; width: 10rem; }
 
 .matchLine {
   @include tokens.role('eyebrow');
+  display: block;
+  max-inline-size: 100%;
+  overflow: hidden;
   color: var(--at-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap; // one line; the hover note has the detail
 }
+
+// With the match line beneath it, the title keeps to one line so the row stays two lines tall.
+.item[data-open='true'] .rowTitle.rowTitle { -webkit-line-clamp: 1; }
 
 .chips {
   display: flex;

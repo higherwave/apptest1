@@ -136,7 +136,7 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
                   >
                     <TableCell className={table.name}>
                       <span className={styles.rowHead}>
-                        <span className={styles.rowTitle}>{t.title}</span>
+                        <span className={`${styles.rowTitle} ${table.clamp}`} title={t.title}>{t.title}</span>
                         {open && matchLine(t) && <span className={styles.matchLine} title={matchDetail(t)}>{matchLine(t)}</span>}
                       </span>
                     </TableCell>
@@ -296,7 +296,7 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
           )}
 
           {shown.length === 0 && <p className={styles.empty} role="status">No theme matches {needle ? `“${query.trim()}”` : 'that'}. Search looks at a theme’s title, summary and other names.</p>}
-          <TableContainer className={table.table}>
+          <TableContainer className={`${table.table} ${table.tall}`}>
             <Table size="lg" aria-labelledby="themes-heading" className={styles.grid}>
               <TableHead>
                 <TableRow>

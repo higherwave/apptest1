@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Harmonic (Signal Flow)",
-  "version": "dev-e7172f4",
-  "id": "a8818a50ab3a9f4beba8247ec3398daa4b8766e4c5c439969c5772c3b480409d",
+  "version": "dev-c97c862",
+  "id": "5770bc74b0c33d80a1896e2e9b913c8761e02e2ccee821bc3d5da42a8be71725",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "e7172f490ee0d1a23b2adb98f400f2fe67955593"
+    "commit": "c97c862b536f6ee797c57afbbd3a850a272fb095"
   },
   "files": {
     "components.json": {
@@ -29,8 +29,8 @@
       "bytes": 651
     },
     "mappings/data-table.json": {
-      "sha256": "6b7dbb8f91247d2df44d9ddd204302915646e442fc0aa1c5abc8ede01b764301",
-      "bytes": 2177
+      "sha256": "a9705400b1c1590701464f3109d1389cb219bef17c590888f81e5a2ae3bf61d8",
+      "bytes": 2630
     },
     "mappings/detail-panel.json": {
       "sha256": "ee286a2c7ce959e2bea52bc9628c0ed26160bdbaee7253f9de0ad2c2f41e3892",
@@ -45,8 +45,8 @@
       "bytes": 484
     },
     "mappings/expandable-table.json": {
-      "sha256": "fb5eeb2645ad821fba1ca47ad62d3f8b40b04b192ecb55866ec23f1a4e97c225",
-      "bytes": 2244
+      "sha256": "645e29373a4d242a11f55f52e838f25e3224a3798f666727b6b3e8e0264d3e0f",
+      "bytes": 2693
     },
     "mappings/filter-rail.json": {
       "sha256": "c728c1f51b8e3738e909e700233ca92226e79f7b5633c65ed05c8544a872dc9a",

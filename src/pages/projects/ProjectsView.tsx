@@ -145,7 +145,7 @@ export function ProjectsView({ state, projects, errorText, readOnly, onOpen, onG
                       <TableRow key={project.id} data-testid={`project-row-${project.id}`} data-status={project.status}>
                         <TableCell>
                           <span className={styles.rowProject} data-status={project.status} data-tint={project.color}>
-                            <a className={styles.rowName} href={stepHref(project, openStep)} onClick={goTo(() => onOpen(project), openStep)}>
+                            <a className={`${styles.rowName} ${table.clamp}`} title={project.name} href={stepHref(project, openStep)} onClick={goTo(() => onOpen(project), openStep)}>
                               {project.name}
                             </a>
                           </span>

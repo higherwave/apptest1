@@ -496,7 +496,7 @@ function SentList({
                     )}
                   </TableCell>
                   <TableCell>
-                    <p className={styles.summary}>{t.summary}</p>
+                    <p className={`${styles.summary} ${table.clamp}`} title={t.summary}>{t.summary}</p>
                     <p className={styles.meta}>
                       {t.issueType} · {t.project}
                       {t.labels ? ` · ${t.labels}` : ""}
