@@ -1,8 +1,9 @@
-import { Button, Dropdown, InlineNotification, Loading, Modal, OverflowMenu, OverflowMenuItem, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextInput } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, Loading, Modal, OverflowMenu, OverflowMenuItem, Tab, TabList, TabPanel, TabPanels, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tabs, Tag, TextInput } from '@carbon/react'
 import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiRequestError, friendlyMessage, type Area } from '../../api/client'
 import { useAcceptAreaProposal, useAreaProposals, useAreas, useCreateArea, useDismissAreaProposal, useMe, useMergeArea, useRetireArea, useUpdateArea } from '../../api/hooks'
+import table from '../../components/DataTable.module.scss'
 import styles from './AreasPage.module.scss'
 
 // The distinct theme titles behind a suggestion (the same theme is often raised in several projects).
@@ -144,47 +145,51 @@ export function AreasPage({ embedded = false }: { /** Inside the workspace setup
       {areas.isError && <InlineNotification kind="error" lowContrast hideCloseButton title="Could not load the categories" subtitle={friendlyMessage(areas.error)} />}
       {areas.isSuccess && live.length === 0 && <p className={styles.empty}>No experience categories yet. Add the first one, or type one in the Experience category box on a question in the Test Plan.</p>}
       {live.length > 0 && (
-        <div className={styles.tableWrap}>
-          <div className={styles.table} role="table" aria-label="Experience categories">
-            <div className={styles.row} role="row">
-              {['Category', 'Other names', 'Used by'].map((h) => (
-                <div key={h} className={styles.head} role="columnheader">
-                  {h}
-                </div>
+        <TableContainer className={table.table}>
+          <Table size="lg" aria-label="Experience categories">
+            <TableHead>
+              <TableRow>
+                {['Category', 'Other names', 'Used by'].map((h) => (
+                  <TableHeader key={h}>{h}</TableHeader>
+                ))}
+                <TableHeader className={table.end}>
+                  <span className={styles.srOnly}>Actions</span>
+                </TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {live.map((a) => (
+                <TableRow key={a.id} data-testid={`area-${a.name}`}>
+                  <TableCell>
+                    <p className={styles.name}>{a.name}</p>
+                    {a.definition && <p className={styles.definition}>{a.definition}</p>}
+                  </TableCell>
+                  <TableCell>
+                    <div className={styles.tags}>
+                      {a.aliases.map((x) => (
+                        <Tag key={x} size="sm" type="gray">
+                          {x}
+                        </Tag>
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell>{used(a)}</TableCell>
+                  <TableCell className={table.end}>
+                    <div className={styles.actions}>
+                      {canAdd && (
+                        <OverflowMenu iconDescription={`Actions for ${a.name}`} flipped size="sm">
+                          <OverflowMenuItem itemText="Edit" onClick={() => open('edit', a)} />
+                          {isOwner && <OverflowMenuItem itemText="Merge into another category" disabled={live.length < 2} onClick={() => open('merge', a)} />}
+                          {isOwner && <OverflowMenuItem itemText="Retire" isDelete onClick={() => open('retire', a)} />}
+                        </OverflowMenu>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
               ))}
-              <div className={styles.head} role="columnheader">
-                <span className={styles.srOnly}>Actions</span>
-              </div>
-            </div>
-            {live.map((a) => (
-              <div key={a.id} className={styles.row} role="row" data-testid={`area-${a.name}`}>
-                <div role="cell">
-                  <p className={styles.name}>{a.name}</p>
-                  {a.definition && <p className={styles.definition}>{a.definition}</p>}
-                </div>
-                <div role="cell" className={styles.tags}>
-                  {a.aliases.map((x) => (
-                    <Tag key={x} size="sm" type="gray">
-                      {x}
-                    </Tag>
-                  ))}
-                </div>
-                <div role="cell" className={styles.used}>
-                  {used(a)}
-                </div>
-                <div role="cell" className={styles.actions}>
-                  {canAdd && (
-                    <OverflowMenu iconDescription={`Actions for ${a.name}`} flipped size="sm">
-                      <OverflowMenuItem itemText="Edit" onClick={() => open('edit', a)} />
-                      {isOwner && <OverflowMenuItem itemText="Merge into another category" disabled={live.length < 2} onClick={() => open('merge', a)} />}
-                      {isOwner && <OverflowMenuItem itemText="Retire" isDelete onClick={() => open('retire', a)} />}
-                    </OverflowMenu>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
       {retired.length > 0 && (
         <section aria-label="Retired categories" className={styles.retired}>

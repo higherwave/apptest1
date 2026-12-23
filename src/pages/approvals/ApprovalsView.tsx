@@ -1,8 +1,9 @@
-import { Button, InlineNotification, Loading, Modal, Tag, Toggle } from '@carbon/react'
+import { Button, InlineNotification, Loading, Modal, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, Toggle } from '@carbon/react'
 import type { ApprovalPerson, ApprovalsOverview, ApprovalStep, ApprovalStepInput, ApprovalTeamCell } from '../../api/client'
 import { RightPanel } from '../../components/RightPanel'
 import { backupsFor } from './approvalsLogic'
 import { StepPanel } from './StepPanel'
+import table from '../../components/DataTable.module.scss'
 import styles from './ApprovalsView.module.scss'
 import { T } from '../../../shared/terms.mjs'
 
@@ -69,42 +70,54 @@ export function ApprovalsView(p: ApprovalsViewProps) {
       {p.notice && <InlineNotification kind="success" lowContrast hideCloseButton title="Saved" subtitle={p.notice} data-testid="approvals-notice" />}
       {p.state === 'loading' && <Loading small withOverlay={false} description={`Loading ${T.approvals}`} />}
       {p.state === 'ready' && o && (
-        <div className={styles.tableWrap}>
-          <div className={styles.grid} role="table" aria-label="Who approves each step, by team" data-testid="approvals-grid">
-            <div className={styles.row} role="row">
-              <div className={`${styles.head1} ${styles.stepCol}`} role="columnheader">Step</div>
-              <div className={`${styles.head1} ${styles.approverCol}`} role="columnheader">Workspace {T.approver}</div>
-              <div className={`${styles.head1} ${styles.backupCol}`} role="columnheader">Use {T.backup}</div>
-              {o.teams.map((t) => <div key={t.id} className={`${styles.head1} ${styles.teamCol}`} role="columnheader">{t.name}</div>)}
-            </div>
-            {o.steps.map((s) => (
-              <div key={s.key} className={styles.row} role="row" data-testid={`step-row-${s.key}`} data-gap={s.teams.some((t) => t.state === 'gap') || undefined}>
-                <div className={`${styles.cell} ${styles.stepCol}`} role="rowheader">
-                  <Button kind="ghost" size="sm" className={styles.stepButton} data-testid={`open-step-${s.key}`} onClick={() => p.onOpen(s.key)}>{s.label}</Button>
-                  {!s.optional && <span className={styles.sub}>Always used</span>}
-                </div>
-                <div className={`${styles.cell} ${styles.approverCol}`} role="cell">
-                  {s.approver ? (
-                    <>
-                      <span className={styles.who}>{s.approver.name}{s.approver.unavailable && <Tag size="sm" type="gray" className={styles.tag}>Away</Tag>}</span>
-                      <span className={styles.sub}>{s.backup ? `${T.Backup}: ${s.backup.name}` : `No ${T.backup}`}</span>
-                    </>
-                  ) : (
-                    <Button kind="ghost" size="sm" className={styles.choose} onClick={() => p.onOpen(s.key)}>Choose {T.approver}</Button>
-                  )}
-                </div>
-                <div className={`${styles.cell} ${styles.backupCol}`} role="cell">
-                  {s.approver && <UseBackup person={s.approver} overview={o} busy={p.busy} id={`use-backup-${s.key}`} onAway={p.onAway} />}
-                </div>
-                {s.teams.map((t) => (
-                   <div key={t.teamId} className={`${styles.cell} ${styles.teamCol}`} role="cell" data-testid={`cell-${s.key}-${o.teams.find((x) => x.id === t.teamId)?.name}`} data-state={t.state} data-mode={t.mode}>
-                    <TeamCell cell={t} step={s} overview={o} busy={p.busy} onAway={p.onAway} />
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
+        <TableContainer className={table.table}>
+          <Table size="lg" aria-label="Who approves each step, by team" data-testid="approvals-grid">
+            <TableHead>
+              <TableRow>
+                <TableHeader>Step</TableHeader>
+                <TableHeader>Workspace {T.approver}</TableHeader>
+                <TableHeader>Use {T.backup}</TableHeader>
+                {o.teams.map((t) => <TableHeader key={t.id}>{t.name}</TableHeader>)}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {o.steps.map((s) => (
+                <TableRow key={s.key} className={styles.row} data-testid={`step-row-${s.key}`} data-gap={s.teams.some((t) => t.state === 'gap') || undefined}>
+                  <TableCell>
+                    <div className={styles.cell}>
+                      <Button kind="ghost" size="sm" className={styles.stepButton} data-testid={`open-step-${s.key}`} onClick={() => p.onOpen(s.key)}>{s.label}</Button>
+                      {!s.optional && <span className={styles.sub}>Always used</span>}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className={styles.cell}>
+                      {s.approver ? (
+                        <>
+                          <span className={styles.who}>{s.approver.name}{s.approver.unavailable && <Tag size="sm" type="gray" className={styles.tag}>Away</Tag>}</span>
+                          <span className={styles.sub}>{s.backup ? `${T.Backup}: ${s.backup.name}` : `No ${T.backup}`}</span>
+                        </>
+                      ) : (
+                        <Button kind="ghost" size="sm" className={styles.choose} onClick={() => p.onOpen(s.key)}>Choose {T.approver}</Button>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className={styles.cell}>
+                      {s.approver && <UseBackup person={s.approver} overview={o} busy={p.busy} id={`use-backup-${s.key}`} onAway={p.onAway} />}
+                    </div>
+                  </TableCell>
+                  {s.teams.map((t) => (
+                    <TableCell key={t.teamId} data-testid={`cell-${s.key}-${o.teams.find((x) => x.id === t.teamId)?.name}`} data-state={t.state} data-mode={t.mode}>
+                      <div className={styles.cell}>
+                        <TeamCell cell={t} step={s} overview={o} busy={p.busy} onAway={p.onAway} />
+                      </div>
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
 
       <RightPanel open={!!open} heading={open ? open.label : 'Step'} label={`${T.Approvals}`} onClose={p.onClosePanel}>

@@ -244,34 +244,6 @@
   text-align: center;
 }
 
-.tableWrap {
-  overflow-x: auto;
-  border: 1px solid var(--at-hairline);
-  border-radius: var(--at-radius-lg);
-  background: var(--at-canvas);
-}
-
-.table {
-  min-inline-size: 60rem;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr) 5rem 6rem 9rem 9rem 9.5rem;
-  gap: var(--at-space-sm);
-  align-items: center;
-  padding: var(--at-space-sm) var(--at-space-md);
-  border-block-start: 1px solid var(--at-hairline);
-
-  &:first-child { border-block-start: none; }
-  &[data-highlight='true'] { background: var(--at-surface-slate); }
-}
-
-.head {
-  @include tokens.role('eyebrow');
-  color: var(--at-muted);
-}
-
 .jiraKey {
   @include tokens.role('label-md');
   color: var(--at-link);
@@ -289,7 +261,3 @@
   color: var(--at-muted);
 }
 
-.when {
-  @include tokens.role('body-md');
-  color: var(--at-body);
-}

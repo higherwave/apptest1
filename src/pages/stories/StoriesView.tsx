@@ -3,6 +3,13 @@ import {
   InlineNotification,
   Loading,
   Tab,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
   TabList,
   TabPanel,
   TabPanels,
@@ -21,6 +28,7 @@ import type {
 import { ProjectHeader } from "../project/ProjectHeader";
 import { CreateTicketModal } from "./CreateTicketModal";
 import { priorityLabel, readiness, storyMarkdown } from "./jira";
+import table from "../../components/DataTable.module.scss";
 import styles from "./StoriesView.module.scss";
 
 export type StoriesViewProps = {
@@ -461,63 +469,49 @@ function SentList({
           Create Jira ticket.
         </p>
       ) : (
-        <div className={styles.tableWrap}>
-          <div
-            className={styles.table}
-            role="table"
-            aria-label="Tickets sent to Jira"
-            data-testid="sent-table"
-          >
-            <div className={styles.row} role="row">
-              {[
-                "Jira key",
-                "Summary",
-                "Story",
-                "Priority",
-                "Assignee",
-                "Created by",
-                "Created",
-              ].map((h) => (
-                <div key={h} className={styles.head} role="columnheader">
-                  {h}
-                </div>
+        <TableContainer className={table.table}>
+          <Table size="lg" aria-label="Tickets sent to Jira" data-testid="sent-table">
+            <TableHead>
+              <TableRow>
+                {["Jira key", "Summary", "Story", "Priority", "Assignee", "Created by", "Created"].map((h) => (
+                  <TableHeader key={h}>{h}</TableHeader>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {tickets.map((t) => (
+                <TableRow
+                  key={t.id}
+                  data-testid={`ticket-${t.jiraKey}`}
+                  data-highlight={t.storyKey === highlightKey}
+                  data-selected={t.storyKey === highlightKey ? true : undefined}
+                >
+                  <TableCell className={styles.jiraKey}>
+                    {t.jiraUrl ? (
+                      <a href={t.jiraUrl} target="_blank" rel="noreferrer" data-testid={`jira-link-${t.jiraKey}`}>
+                        {t.jiraKey}
+                      </a>
+                    ) : (
+                      t.jiraKey
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <p className={styles.summary}>{t.summary}</p>
+                    <p className={styles.meta}>
+                      {t.issueType} · {t.project}
+                      {t.labels ? ` · ${t.labels}` : ""}
+                    </p>
+                  </TableCell>
+                  <TableCell>{t.storyKey}</TableCell>
+                  <TableCell>{t.priority}</TableCell>
+                  <TableCell>{t.assignee}</TableCell>
+                  <TableCell>{t.createdBy?.name ?? "Someone"}</TableCell>
+                  <TableCell className={table.muted}>{when(t.createdAt)}</TableCell>
+                </TableRow>
               ))}
-            </div>
-            {tickets.map((t) => (
-              <div
-                key={t.id}
-                className={styles.row}
-                role="row"
-                data-testid={`ticket-${t.jiraKey}`}
-                data-highlight={t.storyKey === highlightKey}
-              >
-                <div role="cell" className={styles.jiraKey}>
-                  {t.jiraUrl ? (
-                    <a href={t.jiraUrl} target="_blank" rel="noreferrer" data-testid={`jira-link-${t.jiraKey}`}>
-                      {t.jiraKey}
-                    </a>
-                  ) : (
-                    t.jiraKey
-                  )}
-                </div>
-                <div role="cell">
-                  <p className={styles.summary}>{t.summary}</p>
-                  <p className={styles.meta}>
-                    {t.issueType} · {t.project}
-                    {t.labels ? ` · ${t.labels}` : ""}
-                  </p>
-                </div>
-                <div role="cell">{t.storyKey}</div>
-                <div role="cell">{t.priority}</div>
-                <div role="cell">{t.assignee}</div>
-                <div role="cell">{t.createdBy?.name ?? "Someone"}</div>
-                <div role="cell" className={styles.when}>
-                  {when(t.createdAt)}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
     </div>
   );

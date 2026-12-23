@@ -29,49 +29,17 @@
   &[data-gaps]:not([data-gaps='0']) { color: var(--at-signature-coral); }
 }
 
-.tableWrap {
-  overflow-x: auto;
-  border: 1px solid var(--at-hairline);
-  border-radius: var(--at-radius-lg);
-  background: var(--at-canvas);
-}
-
-// The grid: steps down the side; the workspace approver, the Use backup switch and one column per team across. Grids with table roles, because the design
-// rules do not allow a raw table. Columns are flex bases so any number of teams lines up.
-.grid { min-inline-size: 48rem; }
-
 .row {
-  position: relative;
-  display: flex;
-  gap: var(--at-space-md);
-  align-items: flex-start;
-  padding: var(--at-space-xs) var(--at-space-md);
-  border-block-start: 1px solid var(--at-hairline);
-
-  &:first-child { border-block-start: none; }
-  &[data-testid^='step-row-'] { cursor: pointer; }
-  &[data-testid^='step-row-']:hover,
-  &[data-testid^='step-row-']:focus-within { background: var(--at-surface-soft); }
+  position: relative; // the step button's ::after stretches over the whole row, so the row opens the step
+  cursor: pointer;
 }
 
-.head1 {
-  @include tokens.role('eyebrow');
-  white-space: nowrap;
-  padding: var(--at-space-xs) 0;
-  color: var(--at-muted);
-}
-
-.stepCol { flex: 0 0 12rem; }
-.approverCol { flex: 0 0 13rem; }
-.backupCol { flex: 0 0 7rem; }
-.teamCol { flex: 1 1 9rem; min-inline-size: 0; }
-
+// The grid: steps down the side; the workspace approver, the Use backup switch and one column per team across.
 .cell {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--at-space-xxs);
-  padding-block: var(--at-space-xs);
   min-inline-size: 0;
 }
 

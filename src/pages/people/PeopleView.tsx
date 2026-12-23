@@ -1,9 +1,10 @@
-import { Button, InlineNotification, Loading, Tag } from '@carbon/react'
+import { Button, InlineNotification, Loading, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
 import type { Member, MemberRole, Team } from '../../api/client'
 import { RightPanel } from '../../components/RightPanel'
 import { InvitePanel, type InviteInput } from './InvitePanel'
 import { approvalsLine, initials, ROLE_LABEL, TEAM_ROLE_LABEL, type TeamChoice } from './peopleLogic'
 import { PersonPanel } from './PersonPanel'
+import table from '../../components/DataTable.module.scss'
 import styles from './PeopleView.module.scss'
 import { T } from '../../../shared/terms.mjs'
 
@@ -49,47 +50,53 @@ export function PeopleView(p: PeopleViewProps) {
       {p.notice && <InlineNotification kind="success" lowContrast hideCloseButton title="Saved" subtitle={p.notice} data-testid="people-notice" />}
       {p.state === 'loading' && <Loading small withOverlay={false} description="Loading people" />}
       {p.state === 'ready' && (
-        <div className={styles.tableWrap}>
-          <div className={styles.table} role="table" aria-label="People" data-testid="people-table">
-            <div className={styles.row} role="row">
-              <div className={`${styles.headCell} ${styles.personCol}`} role="columnheader">Person</div>
-              <div className={`${styles.headCell} ${styles.roleCol}`} role="columnheader">Workspace role</div>
-              <div className={`${styles.headCell} ${styles.teamsCol}`} role="columnheader">Teams</div>
-              <div className={`${styles.headCell} ${styles.approvalsCol}`} role="columnheader">{T.Approvals}</div>
-            </div>
-            {p.members.map((m) => {
-              const you = !!p.myEmail && m.email.toLowerCase() === p.myEmail.toLowerCase()
-              const line = approvalsLine(m.approvals)
-              return (
-                <div key={m.id} className={styles.row} role="row" data-testid={`person-${m.email}`} data-selected={openId === m.id ? true : undefined}>
-                  <div className={`${styles.cell} ${styles.personCol}`} role="rowheader">
-                    <span className={styles.avatar} aria-hidden="true">{initials(m.displayName || m.email)}</span>
-                    <div className={styles.who}>
-                      <p className={styles.name}>
-                        <Button kind="ghost" size="sm" className={styles.nameButton} data-testid={`open-person-${m.email}`} onClick={() => p.onPersonOpen(m.id)}>{m.displayName}</Button>
-                        {you && <span className={styles.you}>(you)</span>}
-                        {m.status === 'invited' && <Tag size="sm" type="blue" className={styles.tag}>Invited</Tag>}
-                        {m.external && <Tag size="sm" type="gray" className={styles.tag}>External</Tag>}
-                      </p>
-                      <p className={styles.email}>{m.email}</p>
-                    </div>
-                  </div>
-                  <div className={`${styles.cell} ${styles.roleCol}`} role="cell">{m.external ? 'Viewer' : ROLE_LABEL[m.role]}</div>
-                  <div className={`${styles.cell} ${styles.teamsCol}`} role="cell">
-                    {m.external ? (
-                      <span className={styles.muted}>Only launches they approve</span>
-                    ) : m.teams.length ? (
-                      <span className={styles.chips}>{m.teams.map((t) => <Tag key={t.teamId} size="sm" type="outline" title={`${TEAM_ROLE_LABEL[t.role]} in ${t.name}`}>{t.name}</Tag>)}</span>
-                    ) : (
-                      <span className={styles.muted}>No team</span>
-                    )}
-                  </div>
-                  <div className={`${styles.cell} ${styles.approvalsCol}`} role="cell" data-testid={`approvals-${m.email}`}>{line ? <span className={styles.approvalsText}>{line}</span> : <span className={styles.muted}>—</span>}</div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        <TableContainer className={table.table}>
+          <Table size="lg" aria-label="People" data-testid="people-table">
+            <TableHead>
+              <TableRow>
+                <TableHeader>Person</TableHeader>
+                <TableHeader>Workspace role</TableHeader>
+                <TableHeader>Teams</TableHeader>
+                <TableHeader>{T.Approvals}</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {p.members.map((m) => {
+                const you = !!p.myEmail && m.email.toLowerCase() === p.myEmail.toLowerCase()
+                const line = approvalsLine(m.approvals)
+                return (
+                  <TableRow key={m.id} className={styles.row} data-testid={`person-${m.email}`} data-selected={openId === m.id ? true : undefined}>
+                    <TableCell>
+                      <div className={styles.person}>
+                        <span className={styles.avatar} aria-hidden="true">{initials(m.displayName || m.email)}</span>
+                        <div className={styles.who}>
+                          <p className={styles.name}>
+                            <Button kind="ghost" size="sm" className={styles.nameButton} data-testid={`open-person-${m.email}`} onClick={() => p.onPersonOpen(m.id)}>{m.displayName}</Button>
+                            {you && <span className={styles.you}>(you)</span>}
+                            {m.status === 'invited' && <Tag size="sm" type="blue" className={styles.tag}>Invited</Tag>}
+                            {m.external && <Tag size="sm" type="gray" className={styles.tag}>External</Tag>}
+                          </p>
+                          <p className={styles.email}>{m.email}</p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>{m.external ? 'Viewer' : ROLE_LABEL[m.role]}</TableCell>
+                    <TableCell>
+                      {m.external ? (
+                        <span className={styles.muted}>Only launches they approve</span>
+                      ) : m.teams.length ? (
+                        <span className={styles.chips}>{m.teams.map((t) => <Tag key={t.teamId} size="sm" type="outline" title={`${TEAM_ROLE_LABEL[t.role]} in ${t.name}`}>{t.name}</Tag>)}</span>
+                      ) : (
+                        <span className={styles.muted}>No team</span>
+                      )}
+                    </TableCell>
+                    <TableCell data-testid={`approvals-${m.email}`}>{line ? <span className={styles.approvalsText}>{line}</span> : <span className={styles.muted}>—</span>}</TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
 
       <RightPanel open={p.panel?.type === 'invite'} heading="Invite person" label="People" onClose={p.onClosePanel}>

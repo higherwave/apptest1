@@ -50,39 +50,8 @@
   :global(.cds--btn) { border-radius: var(--at-radius-sm); }
 }
 
-.list {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--at-hairline);
-  border-radius: var(--at-radius-lg);
-  background: var(--at-canvas);
-  overflow: hidden;
-}
-
-// One grid for the heading and every row, so the columns line up.
-.listRow {
-  @include tokens.role('body-md');
-  display: grid;
-  grid-template-columns: minmax(12rem, 3fr) minmax(8rem, 2fr) 6rem repeat(3, minmax(5rem, 1fr)) 3rem;
-  align-items: center;
-  gap: var(--at-space-md);
-  padding: var(--at-space-sm) var(--at-space-lg);
-  color: var(--at-ink);
-
-  & + & { border-block-start: 1px solid var(--at-hairline); }
-  &[data-status='draft'] { background: transparent; }
-
-  @media (max-width: 48rem) {
-    grid-template-columns: minmax(0, 2fr) 5rem repeat(3, 3.5rem) 2rem;
-
-    > :nth-child(2) { display: none; }
-  }
-}
-
-.listHead {
-  @include tokens.role('eyebrow');
-  color: var(--at-muted);
-}
+// Below a tablet's width the methods column gives way to the name and the counts.
+.hideNarrow { @media (max-width: 48rem) { display: none; } }
 
 .rowMuted {
   color: var(--at-muted);

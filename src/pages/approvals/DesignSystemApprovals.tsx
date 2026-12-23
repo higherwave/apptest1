@@ -3,6 +3,7 @@ import { Button, Checkbox, InlineNotification, Modal, Table, TableBody, TableCel
 import { friendlyMessage, type ApprovalSettings } from '../../api/client'
 import { useApprovalSettings, useSetStageReviewers } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
+import table from '../../components/DataTable.module.scss'
 import styles from './DesignSystemApprovals.module.scss'
 import { T } from '../../../shared/terms.mjs'
 
@@ -62,6 +63,7 @@ export function DesignSystemApprovals({ type = 'design_system_version' }: { type
   return (
     <section className={styles.section} aria-labelledby={`${kind.prefix}-approvals-title`} data-testid={`${kind.prefix}-approvals`}>
       <TableContainer
+        className={table.table}
         title={<span id={`${kind.prefix}-approvals-title`}>{kind.title}</span>}
         description={kind.description}
       >

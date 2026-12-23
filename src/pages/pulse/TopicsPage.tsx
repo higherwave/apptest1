@@ -17,6 +17,7 @@ import { useTopicSelection } from './selection'
 import { TopPriorities } from './TopPriorities'
 import { trendTag } from './trend'
 import { useRailMode } from '../../shell/railMode'
+import table from '../../components/DataTable.module.scss'
 import styles from './TopicsPage.module.scss'
 
 /** Top Priorities shows this many topics; All Topics has them all. */
@@ -176,7 +177,7 @@ export function TopicsPage() {
                       )}
                     </div>
                   </div>
-                <TableContainer className={styles.table}>
+                <TableContainer className={`${table.table} ${styles.table}`}>
                   <Table size="lg" aria-label="Topics by channel" data-testid="topics-grid">
                     <TableHead>
                       <TableRow>

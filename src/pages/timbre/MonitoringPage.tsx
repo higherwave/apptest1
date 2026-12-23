@@ -11,6 +11,7 @@ import { MonitorSummary } from './MonitorSummary'
 import { MonitorWeeklyBox } from './MonitorWeeklyBox'
 import { scoreTag } from './scoreTag'
 import { TimbreNotFound } from './TimbreNotFound'
+import table from '../../components/DataTable.module.scss'
 import styles from './Timbre.module.scss'
 
 // Monitoring (drift monitoring, slice 1): one row per watched page, showing its newest check, worst first. Checks are run by hand. A page that could not be opened says so and keeps
@@ -181,14 +182,14 @@ export function MonitoringPage() {
           </div>
           <p className={styles.itemText} role="status" data-testid="monitor-count">{shown.length === list.length ? `${list.length} ${list.length === 1 ? 'page' : 'pages'}, worst first` : `${shown.length} of ${list.length} pages`}</p>
           <div className={styles.monitorSplit} data-wide={wide}>
-            <TableContainer className={styles.monitorTable}>
+            <TableContainer className={`${table.table} ${table.compact} ${styles.monitorTable}`}>
               <Table aria-label="Watched pages, worst first" size="md">
                 <TableHead>
                   <TableRow>
                     <TableHeader>Page</TableHeader>
-                    <TableHeader className={styles.end}>Score</TableHeader>
-                    <TableHeader className={styles.end}>Errors</TableHeader>
-                    <TableHeader className={styles.end}>Warnings</TableHeader>
+                    <TableHeader className={table.end}>Score</TableHeader>
+                    <TableHeader className={table.end}>Errors</TableHeader>
+                    <TableHeader className={table.end}>Warnings</TableHeader>
                     <TableHeader>Last checked</TableHeader>
                   </TableRow>
                 </TableHead>
@@ -204,9 +205,9 @@ export function MonitoringPage() {
                           {p.change === 'rules' && <Tag type="gray" size="sm">Rules changed</Tag>}
                         </div>
                       </TableCell>
-                      <TableCell className={styles.end}>{p.score === null ? '—' : <Tag type={scoreTag(p.score)} size="sm">{p.score}</Tag>}</TableCell>
-                      <TableCell className={styles.end}>{p.errors ?? '—'}</TableCell>
-                      <TableCell className={styles.end}>{p.warnings ?? '—'}</TableCell>
+                      <TableCell className={table.end}>{p.score === null ? '—' : <Tag type={scoreTag(p.score)} size="sm">{p.score}</Tag>}</TableCell>
+                      <TableCell className={table.end}>{p.errors ?? '—'}</TableCell>
+                      <TableCell className={table.end}>{p.warnings ?? '—'}</TableCell>
                       <TableCell>{p.checkedAt ? when(p.checkedAt) : 'Never'}</TableCell>
                     </TableRow>
                   ))}

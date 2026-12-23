@@ -1,3 +1,4 @@
+import table from '../../components/DataTable.module.scss'
 import { useState } from 'react'
 import { Button, InlineNotification, Modal, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
 import { download, friendlyMessage, type TimbreVersion } from '../../api/client'
@@ -36,7 +37,7 @@ export function VersionsPanel({ latest, isOwner, waiting }: { latest: number | n
   return (
     <div className={styles.page}>
       {downloadError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not downloaded" subtitle={downloadError} />}
-      <TableContainer title="Versions" description="Every release is kept exactly as it was. Restoring an older one adds a new version; nothing is rewritten. Download tokens gives the file a product builds its theme from.">
+      <TableContainer className={table.table} title="Versions" description="Every release is kept exactly as it was. Restoring an older one adds a new version; nothing is rewritten. Download tokens gives the file a product builds its theme from.">
         <Table size="lg" data-testid="timbre-versions">
           <TableHead>
             <TableRow>

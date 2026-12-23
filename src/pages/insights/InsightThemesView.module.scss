@@ -51,66 +51,19 @@
   gap: var(--at-space-xs);
 }
 
-// The themes: one white table; each row is a button that opens its details beneath it.
-.table {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--at-hairline);
-  border-radius: var(--at-radius-lg);
-  background: var(--at-canvas);
-  overflow: hidden;
-}
-
-// One grid for the column heads and every row, so the columns line up.
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 7.5rem 8.5rem 9rem 6.5rem 8.5rem;
-  align-items: center;
-  gap: var(--at-space-md);
-  inline-size: 100%;
-  text-align: start;
-}
-
-.table > .columns {
-  padding: var(--at-space-md) var(--at-space-xxl) var(--at-space-md) var(--at-space-lg);
-  border-block-end: 1px solid var(--at-hairline);
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.item + .item { border-block-start: 1px solid var(--at-hairline); }
-.item[data-open='true'] { background: var(--at-surface-soft); }
-// An opened row keeps the details' ground; its title goes bold so the header reads apart from what is beneath it.
+// The themes: the Harmonic table (components/DataTable.module.scss); a row opens its details beneath it.
+.item { cursor: pointer; }
+// An opened row keeps the soft ground (the table gives it); its title goes bold so the header reads apart from what is beneath it.
 .item[data-open='true'] .rowTitle { font-weight: 600; }
 
-.item .headButton.headButton {
-  position: relative;
-  inline-size: 100%;
-  max-inline-size: none;
-  block-size: auto;
-  min-block-size: 4rem;
-  padding-block: var(--at-space-sm);
-  padding-inline: var(--at-space-lg) var(--at-space-xxl);
-  white-space: normal;
-  color: var(--at-ink);
-  text-align: start;
-
-  &:hover { background: var(--at-surface-soft); }
-
-  // The chevron sits in the right padding, so it takes no room from the columns (which must line up with the heads above).
-  :global(.cds--btn__icon) {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-end: var(--at-space-lg);
-    transform: translateY(-50%);
-  }
-}
+// Fixed columns beside a flexible Themes column, so Participants stays narrow at any width.
+.grid.grid.grid { table-layout: fixed; }
+.expandCol.expandCol { inline-size: 3rem; }
+th.typeCol.typeCol { inline-size: 9rem; width: 9rem; }
+th.sourceCol.sourceCol { inline-size: 8.5rem; width: 8.5rem; }
+th.statusCol.statusCol { inline-size: 9.5rem; width: 9.5rem; }
+th.trendCol.trendCol { inline-size: 5.5rem; width: 5.5rem; }
+th.participantsCol.participantsCol { inline-size: 10rem; width: 10rem; }
 
 .rowHead {
   display: flex;
@@ -121,7 +74,8 @@
 }
 
 .rowTitle {
-  @include tokens.role('heading-3');
+  @include tokens.role('body-md');
+  font-weight: 500;
   color: var(--at-ink);
 }
 
@@ -151,15 +105,14 @@
   color: var(--at-ink);
 }
 
-// Opened: where it comes from, what it means, what to do.
+// Opened: where it comes from, what it means, what to do (the table's opened section supplies the padding and the ground).
 .detail {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
   gap: var(--at-space-xl);
-  padding: var(--at-space-xs) var(--at-space-lg) var(--at-space-lg);
 }
 
-// The recommendation: the first thing in an opened theme, across its full width, on a slightly darker ground than the rest.
+// The recommendation: first in an opened theme, across its full width, on a grayish-blue ground.
 .banner {
   grid-column: 1 / -1;
   padding: var(--at-space-md) var(--at-space-lg);
@@ -173,17 +126,33 @@
   color: var(--at-body);
 }
 
-@media (max-width: 48rem) {
-  .table > .columns { display: none; }
+.pick { min-inline-size: 0; }
 
-  .columns {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--at-space-xs) var(--at-space-md);
-  }
+// Group by experience category: a header row for each area above its rows.
+.areaRow.areaRow.areaRow.areaRow td {
+  padding: 0;
+  background: var(--at-surface-soft);
+}
 
-  .rowTitle,
-  .rowCount { flex: 1 1 100%; }
+.areaHead {
+  inline-size: 100%;
+  max-inline-size: none;
+  justify-content: space-between;
+  gap: var(--at-space-sm);
+
+  :global(.cds--btn__icon) { margin-inline-start: auto; }
+}
+
+.areaName {
+  @include tokens.role('body-md');
+  font-weight: 600;
+}
+
+// The heading of a section (h2): the heading-section level of the ladder.
+.sectionHeading {
+  @include tokens.role('heading-section');
+  margin: 0;
+  color: var(--at-ink);
 }
 
 // One toolbar: search, then the Show, Order by and Group by dropdowns. Search takes the room the dropdowns leave.
@@ -201,36 +170,4 @@
   min-inline-size: 0;
 
   @media (max-width: 64rem) { grid-column: 1 / -1; }
-}
-
-.pick { min-inline-size: 0; }
-
-// Group by experience category: a header for each area above its rows.
-.areaGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--at-space-xs);
-  margin-block-start: var(--at-space-md);
-}
-
-.areaHead {
-  inline-size: 100%;
-  max-inline-size: none;
-  justify-content: space-between;
-  gap: var(--at-space-sm);
-  border-block-end: 1px solid var(--at-hairline);
-
-  :global(.cds--btn__icon) { margin-inline-start: auto; }
-}
-
-.areaName {
-  @include tokens.role('body-md');
-  font-weight: 600;
-}
-
-// The heading of a section (h2): the heading-section level of the ladder.
-.sectionHeading {
-  @include tokens.role('heading-section');
-  margin: 0;
-  color: var(--at-ink);
 }

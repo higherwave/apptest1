@@ -1,6 +1,7 @@
-import { Button, Dropdown, InlineNotification, Loading } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, Loading, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@carbon/react'
 import type { AuditEntry, AuditGroup } from '../../api/client'
 import { AUDIT_RANGES, describe, GROUP_LABEL, type AuditRange } from './auditText'
+import table from '../../components/DataTable.module.scss'
 import styles from './AuditLogView.module.scss'
 
 const FILTERS: { key: AuditGroup | 'all'; label: string }[] = [{ key: 'all', label: 'All changes' }, ...(Object.keys(GROUP_LABEL) as AuditGroup[]).map((key) => ({ key, label: GROUP_LABEL[key] }))]
@@ -72,35 +73,33 @@ export function AuditLogView(p: AuditLogViewProps) {
       {p.state === 'loading' && <Loading small withOverlay={false} description="Loading the audit log" />}
       {p.state === 'ready' && p.entries.length === 0 && <p className={styles.intro}>{p.range === 'all' ? 'Nothing has changed yet.' : 'Nothing changed in that time.'}</p>}
       {p.state === 'ready' && p.entries.length > 0 && (
-        <div className={styles.tableWrap}>
-          <div className={styles.table} role="table" aria-label="Audit log">
-            <div className={styles.row} role="row">
-              {['When', 'Who', 'Change', 'Details'].map((h) => (
-                <div key={h} className={styles.head} role="columnheader">
-                  {h}
-                </div>
-              ))}
-            </div>
-            {p.entries.map((e) => {
-              const d = describe(e)
-              return (
-                <div key={e.id} className={styles.row} role="row" data-testid="audit-row">
-                  <div role="cell" className={styles.muted}>
-                    {when(e.createdAt)}
-                  </div>
-                  <div role="cell">{e.actor?.name ?? 'The system'}</div>
-                  <div role="cell">
-                    {d.what}
-                    {e.team && p.teams.length > 1 && <span className={styles.muted}> · {e.team.name}</span>}
-                  </div>
-                  <div role="cell" className={styles.muted}>
-                    {d.detail}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        <TableContainer className={`${table.table} ${table.compact}`}>
+          <Table size="md" aria-label="Audit log">
+            <TableHead>
+              <TableRow>
+                {['When', 'Who', 'Change', 'Details'].map((h) => (
+                  <TableHeader key={h}>{h}</TableHeader>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {p.entries.map((e) => {
+                const d = describe(e)
+                return (
+                  <TableRow key={e.id} data-testid="audit-row">
+                    <TableCell className={table.muted}>{when(e.createdAt)}</TableCell>
+                    <TableCell>{e.actor?.name ?? 'The system'}</TableCell>
+                    <TableCell>
+                      {d.what}
+                      {e.team && p.teams.length > 1 && <span className={styles.muted}> · {e.team.name}</span>}
+                    </TableCell>
+                    <TableCell className={table.muted}>{d.detail}</TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
       {p.hasMore && (
         <div>

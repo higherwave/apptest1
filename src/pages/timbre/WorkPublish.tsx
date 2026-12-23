@@ -4,6 +4,7 @@ import { friendlyMessage, type WorkPublishToken } from '../../api/client'
 import { useCreateWorkPublishToken, useRevokeWorkPublishToken, useWorkPublishTokens } from '../../api/hooks'
 import { SkeletonCard } from '../../components/Skeletons'
 import base from './Timbre.module.scss'
+import table from '../../components/DataTable.module.scss'
 
 // Current work, slice 4: publishing from Claude Code. A person makes their own publish token here (one per machine, up to five); the
 // design-rules publish command uses it to upload a built design as them and to have Harmonic check it. The token is shown once. It can do
@@ -96,7 +97,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
         {tokens.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(tokens.error)} />}
         {tokens.data && tokens.data.tokens.length === 0 && <p className={base.itemText} data-testid="work-tokens-empty">You have no publish tokens yet.</p>}
         {tokens.data && tokens.data.tokens.length > 0 && (
-          <TableContainer>
+          <TableContainer className={`${table.table} ${table.compact}`}>
             <Table size="sm" aria-label="Your publish tokens" data-testid="work-tokens">
               <TableHead>
                 <TableRow>

@@ -1,11 +1,12 @@
 import { Help } from '@carbon/icons-react'
-import { Button, Dropdown, InlineNotification, Loading, Modal, OverflowMenu, OverflowMenuItem, Tile } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, Loading, Modal, OverflowMenu, OverflowMenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tile } from '@carbon/react'
 import { useState } from 'react'
 import type { Project } from '../../api/client'
 import { PageHero } from '../../shell/PageHero'
 import { StatusTag } from '../../shell/StatusTag'
 import { ProjectCard } from './ProjectCard'
 import { goTo, STAT_STEPS, stepHref, type ProjectStep } from './ProjectStats'
+import table from '../../components/DataTable.module.scss'
 import styles from './ProjectsView.module.scss'
 
 export type ProjectsViewProps = {
@@ -122,56 +123,66 @@ export function ProjectsView({ state, projects, errorText, readOnly, onOpen, onG
               ))}
             </div>
           ) : (
-            <div className={styles.list} role="table" aria-label="Projects">
-              <div className={`${styles.listRow} ${styles.listHead}`} role="row">
-                <span role="columnheader">Project</span>
-                <span role="columnheader">Methods</span>
-                <span role="columnheader">Status</span>
-                {STAT_STEPS.map((s) => (
-                  <span key={s.key} role="columnheader">
-                    {s.label}
-                  </span>
-                ))}
-                <span role="columnheader" aria-label="Actions" />
-              </div>
-              {shown.map((project) => {
-                const openStep: ProjectStep = project.status === 'analyzed' ? 'themes' : 'plan'
-                return (
-                  <div key={project.id} className={styles.listRow} role="row" data-testid={`project-row-${project.id}`} data-status={project.status}>
-                    <span role="cell" className={styles.rowProject} data-status={project.status} data-tint={project.color}>
-                      <a className={styles.rowName} href={stepHref(project, openStep)} onClick={goTo(() => onOpen(project), openStep)}>
-                        {project.name}
-                      </a>
-                    </span>
-                    <span role="cell" className={styles.rowMuted} title={project.methods.length > 1 ? project.methods.join(', ') : undefined}>
-                      {project.methods.length ? project.methods.join(', ') : 'No methods'}
-                      {showTeams && project.teamName ? ` · ${project.teamName}${canChange(project) ? '' : ' · View only'}` : ''}
-                    </span>
-                    <span role="cell">
-                      <StatusTag status={project.status} />
-                    </span>
+            <TableContainer className={table.table}>
+              <Table size="lg" aria-label="Projects">
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Project</TableHeader>
+                    <TableHeader className={styles.hideNarrow}>Methods</TableHeader>
+                    <TableHeader>Status</TableHeader>
                     {STAT_STEPS.map((s) => (
-                      <span key={s.key} role="cell">
-                        {project.status === 'analyzed' ? (
-                          <a className={styles.rowLink} href={stepHref(project, s.step)} aria-label={`${project[s.key]} ${s.label} of ${project.name}`} onClick={goTo((step) => onGo(project, step), s.step)}>
-                          {project[s.key]}
-                        </a>
-                        ) : (
-                          project[s.key]
-                        )}
-                      </span>
+                      <TableHeader key={s.key} className={table.end}>
+                        {s.label}
+                      </TableHeader>
                     ))}
-                    <span role="cell">
-                      {onRemove && canChange(project) && (
-                        <OverflowMenu iconDescription={`Actions for ${project.name}`} flipped size="sm">
-                          <OverflowMenuItem itemText="Delete project" isDelete onClick={() => onRemove(project)} />
-                        </OverflowMenu>
-                      )}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
+                    <TableHeader aria-label="Actions" />
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {shown.map((project) => {
+                    const openStep: ProjectStep = project.status === 'analyzed' ? 'themes' : 'plan'
+                    return (
+                      <TableRow key={project.id} data-testid={`project-row-${project.id}`} data-status={project.status}>
+                        <TableCell>
+                          <span className={styles.rowProject} data-status={project.status} data-tint={project.color}>
+                            <a className={styles.rowName} href={stepHref(project, openStep)} onClick={goTo(() => onOpen(project), openStep)}>
+                              {project.name}
+                            </a>
+                          </span>
+                        </TableCell>
+                        <TableCell className={`${table.muted} ${styles.hideNarrow}`}>
+                          <span className={styles.rowMuted} title={project.methods.length > 1 ? project.methods.join(', ') : undefined}>
+                            {project.methods.length ? project.methods.join(', ') : 'No methods'}
+                            {showTeams && project.teamName ? ` · ${project.teamName}${canChange(project) ? '' : ' · View only'}` : ''}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <StatusTag status={project.status} />
+                        </TableCell>
+                        {STAT_STEPS.map((s) => (
+                          <TableCell key={s.key} className={table.end}>
+                            {project.status === 'analyzed' ? (
+                              <a className={styles.rowLink} href={stepHref(project, s.step)} aria-label={`${project[s.key]} ${s.label} of ${project.name}`} onClick={goTo((step) => onGo(project, step), s.step)}>
+                                {project[s.key]}
+                              </a>
+                            ) : (
+                              project[s.key]
+                            )}
+                          </TableCell>
+                        ))}
+                        <TableCell className={table.end}>
+                          {onRemove && canChange(project) && (
+                            <OverflowMenu iconDescription={`Actions for ${project.name}`} flipped size="sm">
+                              <OverflowMenuItem itemText="Delete project" isDelete onClick={() => onRemove(project)} />
+                            </OverflowMenu>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </TableContainer>
           )}
         </>
       )}

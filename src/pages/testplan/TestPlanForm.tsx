@@ -1,7 +1,8 @@
 import { Close } from '@carbon/icons-react'
-import { Button, Dropdown, TextArea, TextInput } from '@carbon/react'
+import { Button, Dropdown, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, TextArea, TextInput } from '@carbon/react'
 import { useAccounts } from '../../api/hooks'
 import { blankParticipant, SESSION_LENGTHS, type FieldErrors, type PlanForm, type PlanParticipant } from './form'
+import table from '../../components/DataTable.module.scss'
 import styles from './TestPlanForm.module.scss'
 
 type TestPlanFormProps = {
@@ -80,33 +81,36 @@ export function TestPlanForm({ form, errors, methodOptions, readOnly = false, sh
       {participants && (
       <section className={styles.section} aria-labelledby="participants-label">
         {show === 'all' ? <h2 id="participants-label" className={styles.sectionHeading}>Participants</h2> : <h2 id="participants-label" className={styles.srOnly}>Participants</h2>}
-        <div className={styles.tableWrap}>
+        <TableContainer className={`${table.table} ${styles.participants}`}>
           <datalist id="known-accounts">{(accounts.data?.data ?? []).map((a) => <option key={a} value={a} />)}</datalist>
-          <div className={styles.table} role="table" aria-label="Participants">
-            <div className={styles.row} role="row">
-              {['Name', 'Role or segment', 'Account', 'Email', 'Phone', 'Session length'].map((h) => (
-                <div key={h} className={styles.head} role="columnheader">{h}</div>
-              ))}
-              <div className={styles.head} role="columnheader"><span className={styles.srOnly}>Remove</span></div>
-            </div>
+          <Table size="lg" aria-label="Participants">
+            <TableHead>
+              <TableRow>
+                {['Name', 'Role or segment', 'Account', 'Email', 'Phone', 'Session length'].map((h) => (
+                  <TableHeader key={h}>{h}</TableHeader>
+                ))}
+                <TableHeader><span className={styles.srOnly}>Remove</span></TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
             {form.participants.map((p, i) => (
-              <div key={p.id ?? `new-${i}`} className={styles.row} role="row">
-                <div role="cell">
+              <TableRow key={p.id ?? `new-${i}`}>
+                <TableCell>
                   <TextInput id={`p-name-${i}`} labelText={`Name of participant ${i + 1}`} hideLabel placeholder="Full name" readOnly={readOnly} value={p.name} invalid={!!errors[`participants.${i}.name`]} invalidText={errors[`participants.${i}.name`]} onChange={(e) => setParticipant(i, { name: e.target.value })} />
-                </div>
-                <div role="cell">
+                </TableCell>
+                <TableCell>
                   <TextInput id={`p-role-${i}`} labelText={`Role or segment of participant ${i + 1}`} hideLabel placeholder="Role or segment" readOnly={readOnly} value={p.role} onChange={(e) => setParticipant(i, { role: e.target.value })} />
-                </div>
-                <div role="cell">
+                </TableCell>
+                <TableCell>
                   <TextInput id={`p-account-${i}`} list="known-accounts" labelText={`Account of participant ${i + 1}`} hideLabel placeholder="Account (optional)" readOnly={readOnly} value={p.account} onChange={(e) => setParticipant(i, { account: e.target.value })} />
-                </div>
-                <div role="cell">
+                </TableCell>
+                <TableCell>
                   <TextInput id={`p-email-${i}`} labelText={`Email of participant ${i + 1}`} hideLabel placeholder="name@example.com" readOnly={readOnly} value={p.email} invalid={!!errors[`participants.${i}.email`]} invalidText={errors[`participants.${i}.email`]} onChange={(e) => setParticipant(i, { email: e.target.value })} />
-                </div>
-                <div role="cell">
+                </TableCell>
+                <TableCell>
                   <TextInput id={`p-phone-${i}`} labelText={`Phone of participant ${i + 1}`} hideLabel type="tel" placeholder="(555) 000-0000" readOnly={readOnly} value={p.phone} onChange={(e) => setParticipant(i, { phone: e.target.value })} />
-                </div>
-                <div role="cell">
+                </TableCell>
+                <TableCell>
                   <Dropdown
                     id={`p-length-${i}`}
                     titleText={`Session length of participant ${i + 1}`}
@@ -120,8 +124,8 @@ export function TestPlanForm({ form, errors, methodOptions, readOnly = false, sh
                     readOnly={readOnly}
                     onChange={({ selectedItem }) => setParticipant(i, { sessionMinutes: selectedItem?.value ?? '' })}
                   />
-                </div>
-                <div role="cell" className={styles.remove}>
+                </TableCell>
+                <TableCell className={`${table.end} ${styles.remove}`}>
                   {!readOnly && (
                     <Button
                       kind="ghost"
@@ -133,11 +137,12 @@ export function TestPlanForm({ form, errors, methodOptions, readOnly = false, sh
                       onClick={() => onChange({ ...form, participants: form.participants.filter((_, j) => j !== i) })}
                     />
                   )}
-                </div>
-              </div>
+                </TableCell>
+              </TableRow>
             ))}
-          </div>
-        </div>
+            </TableBody>
+          </Table>
+        </TableContainer>
         {!readOnly && (
           <Button className={styles.add} kind="ghost" size="sm" onClick={() => onChange({ ...form, participants: [...form.participants, blankParticipant()] })}>
             + Add participant

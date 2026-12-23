@@ -5,6 +5,7 @@ import { friendlyMessage, type TimbreSource } from '../../api/client'
 import { useAddTimbreStorybook, useMe, useRemoveTimbreSource, useTimbreSources } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { SYSTEM_NAME, when } from './importText'
+import table from '../../components/DataTable.module.scss'
 import styles from './Import.module.scss'
 
 // Connect sources (Harmonic step 2b): what a team's design system is read from, and how each source was last found. Token files, packages and component folders
@@ -61,7 +62,7 @@ export function SourcesSection() {
             {data.sources.length === 0 ? (
               <p className={styles.empty}>No sources yet. An import adds the token files, packages and folders it read; a Storybook link can be added below.</p>
             ) : (
-              <TableContainer className={styles.table}>
+              <TableContainer className={`${table.table} ${table.compact} ${styles.table}`}>
                 <Table size="md" aria-label="Connected sources" data-testid="sources-table">
                   <TableHead>
                     <TableRow>

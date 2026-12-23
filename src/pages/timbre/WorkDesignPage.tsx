@@ -18,6 +18,7 @@ import { HandoffButton, HandoffLine } from './WorkHandoff'
 import { FigmaLine } from './WorkFigma'
 import { checkLine } from './workCheckText'
 import base from './Timbre.module.scss'
+import table from '../../components/DataTable.module.scss'
 import styles from './CurrentWork.module.scss'
 
 // Current work, slice 2: one design and its versions, laid out like a prototype's page (2026-12-17): title and its actions (change, copy link, open, and a menu), three cards (this
@@ -230,7 +231,7 @@ export function WorkDesignPage() {
                   : <Button kind="tertiary" size="md" data-testid="work-compare" onClick={() => { startCompare(); toTop() }}>Compare versions</Button>)}
               </div>
             </div>
-            <TableContainer>
+            <TableContainer className={`${table.table} ${table.compact}`}>
               <Table size="md" aria-labelledby="work-history" data-testid="work-history-table">
                 <TableHead>
                   <TableRow>

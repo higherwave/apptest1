@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp } from '@carbon/icons-react'
-import { Button, Dropdown, InlineNotification, ProgressBar, Search, Tag } from '@carbon/react'
-import { useState } from 'react'
+import { Button, Dropdown, InlineNotification, ProgressBar, Search, Table, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import { Fragment, useState } from 'react'
 import { PeekLink } from '../../peek/PeekLink'
 import type { InsightsThemes, PulseTopic } from '../../api/client'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
@@ -15,7 +15,11 @@ import { PriorityNote, RecentMerges, type Curation } from './ThemeCuration'
 import { RecommendationBlock, WhereFromBlock } from './ThemeBlocks'
 import { ORIGIN_LABEL, STATUS, teamConversations } from './labels'
 import { readingText } from '../project/topicCard'
+import table from '../../components/DataTable.module.scss'
 import styles from './InsightThemesView.module.scss'
+
+// The expand column, then Themes, Type, Source, Status, Trend and Participants.
+const HEAD_COUNT = 7
 
 export type InsightThemesViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -115,38 +119,53 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
     }
     return [...by.values()].sort((a, b) => Number(a.key === 'unassigned') - Number(b.key === 'unassigned'))
   })()
+  // Anywhere on the row opens it (the chevron is the keyboard and screen-reader control); a click on a link or button inside does its own thing.
+  const rowClick = (id: string) => ({ onClick: (e: { target: EventTarget }) => { if (!(e.target as HTMLElement).closest('button, a, input')) onToggle(id) } })
   const renderRow = (t: Row, overview: InsightsThemes) => {
                 const open = t.id === openId
                 return (
-                  <li key={t.id} className={styles.item} data-testid={`platform-theme-${t.id}`} data-open={open}>
-                    <Button kind="ghost" size="md" className={styles.headButton} renderIcon={open ? ChevronUp : ChevronDown} aria-expanded={open} aria-controls={`theme-body-${t.id}`} onClick={() => onToggle(t.id)}>
-                      <span className={styles.columns}>
-                        <span className={styles.rowHead}>
-                          <span className={styles.rowTitle}>{t.title}</span>
-                          {open && matchLine(t) && <span className={styles.matchLine} title={matchDetail(t)}>{matchLine(t)}</span>}
-                        </span>
-                        <span className={styles.chips}>
-                          <CategoryBadge category={t.category} quiet />
-                          {t.needsReview && <Tag size="sm" type="gray">New · review</Tag>}
-                          {order === 'priority' && t.priority && <Tag size="sm" type="gray">#{t.priority.rank}</Tag>}
-                          {t.opportunity && <Tag size="sm" type="gray">Opportunity</Tag>}
-                        </span>
-                        <span>
-                          <Tag size="sm" type="gray" data-testid={`origin-${t.id}`}>{ORIGIN_LABEL[t.origin]}</Tag>
-                        </span>
-                        <span>
-                          <Tag size="sm" type="gray">{STATUS[t.status].label}</Tag>
-                        </span>
-                        <span>{t.trend && <Sparkline values={t.trendSeries} trend={t.trend} label={`Trend: ${TREND[t.trend]}`} note={`${TREND[t.trend]}: share of each project’s participants, oldest project first: ${t.trendSeries.map((s) => `${Math.round(s * 100)}%`).join(', ')}`} />}</span>
-                        <span className={styles.rowCount}>
-                          <span className={styles.count} title={`${t.participantCount} of ${overview.totalParticipants} participants in ${plural(t.projectCount, 'project')}`}>
-                            {t.participantCount} of {overview.totalParticipants} <span className={styles.muted}>· {plural(t.projectCount, 'project')}</span>
-                          </span>
-                          <ProgressBar label={`${t.title}: participants`} hideLabel size="small" value={t.participantCount} max={Math.max(overview.totalParticipants, 1)} />
-                        </span>
+                  <Fragment key={t.id}>
+                  <TableExpandRow
+                    aria-label={`${open ? 'Close' : 'Open'} ${t.title}`}
+                    className={styles.item}
+                    data-testid={`platform-theme-${t.id}`}
+                    data-open={open}
+                    isExpanded={open}
+                    onExpand={() => onToggle(t.id)}
+                    {...rowClick(t.id)}
+                  >
+                    <TableCell className={table.name}>
+                      <span className={styles.rowHead}>
+                        <span className={styles.rowTitle}>{t.title}</span>
+                        {open && matchLine(t) && <span className={styles.matchLine} title={matchDetail(t)}>{matchLine(t)}</span>}
                       </span>
-                    </Button>
+                    </TableCell>
+                    <TableCell>
+                      <span className={styles.chips}>
+                        <CategoryBadge category={t.category} quiet />
+                        {t.needsReview && <Tag size="sm" type="gray">New · review</Tag>}
+                        {order === 'priority' && t.priority && <Tag size="sm" type="gray">#{t.priority.rank}</Tag>}
+                        {t.opportunity && <Tag size="sm" type="gray">Opportunity</Tag>}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Tag size="sm" type="gray" data-testid={`origin-${t.id}`}>{ORIGIN_LABEL[t.origin]}</Tag>
+                    </TableCell>
+                    <TableCell>
+                      <Tag size="sm" type="gray">{STATUS[t.status].label}</Tag>
+                    </TableCell>
+                    <TableCell>{t.trend && <Sparkline values={t.trendSeries} trend={t.trend} label={`Trend: ${TREND[t.trend]}`} note={`${TREND[t.trend]}: share of each project’s participants, oldest project first: ${t.trendSeries.map((s) => `${Math.round(s * 100)}%`).join(', ')}`} />}</TableCell>
+                    <TableCell>
+                      <span className={styles.rowCount}>
+                        <span className={styles.count} title={`${t.participantCount} of ${overview.totalParticipants} participants in ${plural(t.projectCount, 'project')}`}>
+                          {t.participantCount} of {overview.totalParticipants} <span className={styles.muted}>· {plural(t.projectCount, 'project')}</span>
+                        </span>
+                        <ProgressBar label={`${t.title}: participants`} hideLabel size="small" value={t.participantCount} max={Math.max(overview.totalParticipants, 1)} />
+                      </span>
+                    </TableCell>
+                  </TableExpandRow>
                     {open && (
+                      <TableExpandedRow key={`${t.id}-open`} colSpan={HEAD_COUNT}>
                       <div id={`theme-body-${t.id}`} className={styles.detail}>
                         <RecommendationBlock theme={t} overview={overview} />
                         <WhereFromBlock theme={t} overview={overview} />
@@ -206,8 +225,9 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
                           ) : null
                         })()}
                       </div>
+                      </TableExpandedRow>
                     )}
-                  </li>
+                  </Fragment>
                 )
   }
   return (
@@ -276,38 +296,41 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
           )}
 
           {shown.length === 0 && <p className={styles.empty} role="status">No theme matches {needle ? `“${query.trim()}”` : 'that'}. Search looks at a theme’s title, summary and other names.</p>}
-          <section className={styles.table} aria-labelledby="themes-heading">
-            <div className={styles.columns} aria-hidden>
-              <span className={styles.label}>Themes</span>
-              <span className={styles.label}>Type</span>
-              <span className={styles.label}>Source</span>
-              <span className={styles.label}>Status</span>
-              <span className={styles.label}>Trend</span>
-              <span className={styles.label}>Participants</span>
-            </div>
-            {groupBy === 'area' ? (
-              sections.map((sec) => {
-                const collapsedNow = collapsed.has(sec.key)
-                return (
-                  <section key={sec.key} className={styles.areaGroup} aria-label={`${sec.name} themes`} data-testid={`area-group-${sec.name}`}>
-                    <Button kind="ghost" size="md" className={styles.areaHead} renderIcon={collapsedNow ? ChevronDown : ChevronUp} aria-expanded={!collapsedNow} data-testid={`area-head-${sec.name}`} onClick={() => setCollapsed((c) => { const n = new Set(c); if (n.has(sec.key)) n.delete(sec.key); else n.add(sec.key); return n })}>
-                      <span className={styles.areaName}>{sec.name}</span>
-                      <span className={styles.muted}>{plural(sec.rows.length, 'theme')}</span>
-                    </Button>
-                    {!collapsedNow && (
-                      <ul className={styles.list} aria-label={`${sec.name} themes`}>
-                        {sec.rows.map((t) => renderRow(t, overview))}
-                      </ul>
-                    )}
-                  </section>
-                )
-              })
-            ) : (
-              <ul className={styles.list} aria-label="Themes across projects">
-                {shown.map((t) => renderRow(t, overview))}
-              </ul>
-            )}
-          </section>
+          <TableContainer className={table.table}>
+            <Table size="lg" aria-labelledby="themes-heading" className={styles.grid}>
+              <TableHead>
+                <TableRow>
+                  <TableExpandHeader aria-label="Expand a row" className={styles.expandCol} />
+                  <TableHeader>Themes</TableHeader>
+                  <TableHeader className={styles.typeCol}>Type</TableHeader>
+                  <TableHeader className={styles.sourceCol}>Source</TableHeader>
+                  <TableHeader className={styles.statusCol}>Status</TableHeader>
+                  <TableHeader className={styles.trendCol}>Trend</TableHeader>
+                  <TableHeader className={styles.participantsCol}>Participants</TableHeader>
+                </TableRow>
+              </TableHead>
+              {groupBy === 'area' ? (
+                sections.map((sec) => {
+                  const collapsedNow = collapsed.has(sec.key)
+                  return (
+                    <TableBody key={sec.key} aria-label={`${sec.name} themes`} data-testid={`area-group-${sec.name}`}>
+                      <TableRow className={styles.areaRow}>
+                        <TableCell colSpan={HEAD_COUNT}>
+                          <Button kind="ghost" size="md" className={styles.areaHead} renderIcon={collapsedNow ? ChevronDown : ChevronUp} aria-expanded={!collapsedNow} data-testid={`area-head-${sec.name}`} onClick={() => setCollapsed((c) => { const n = new Set(c); if (n.has(sec.key)) n.delete(sec.key); else n.add(sec.key); return n })}>
+                            <span className={styles.areaName}>{sec.name}</span>
+                            <span className={styles.muted}>{plural(sec.rows.length, 'theme')}</span>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                      {!collapsedNow && sec.rows.map((t) => renderRow(t, overview))}
+                    </TableBody>
+                  )
+                })
+              ) : (
+                <TableBody>{shown.map((t) => renderRow(t, overview))}</TableBody>
+              )}
+            </Table>
+          </TableContainer>
           <RecentMerges curation={curation ?? NO_CURATION} />
         </>
       )}

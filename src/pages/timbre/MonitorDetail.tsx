@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, InlineNotification, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import { Button, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
 import { Link } from 'react-router-dom'
 import { friendlyMessage, type MonitorPage, type MonitorPageDetail, type TimbreRule } from '../../api/client'
 import { useMonitorPage, useTimbreRules } from '../../api/hooks'
@@ -8,6 +8,7 @@ import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { scoreTag } from './scoreTag'
 import { TrendLine } from './TrendLine'
 import styles from './Timbre.module.scss'
+import table from '../../components/DataTable.module.scss'
 
 // The detail of one watched page (drift monitoring, slice 2): what its newest check found, one folded section for each rule, errors first. A rule can be ignored for this page
 // with a reason and an end date, as on a prototype. A section's content is built only when it is opened, so a page with a great many findings stays quick.
@@ -23,13 +24,14 @@ function History({ history }: { history: Totals[] }) {
   const last = history[history.length - 1]
   return (
     <CardAccordion title="History" summary={`${history.length} ${history.length === 1 ? 'check' : 'checks'}${history.length > 1 ? ` · score ${first.score} at first, ${last.score} now` : ''}`} testId="monitor-history">
+      <TableContainer className={`${table.table} ${table.compact} ${table.bare}`}>
       <Table aria-label="Every check, newest first" size="sm">
         <TableHead>
           <TableRow>
             <TableHeader>Checked</TableHeader>
-            <TableHeader className={styles.end}>Score</TableHeader>
-            <TableHeader className={styles.end}>Errors</TableHeader>
-            <TableHeader className={styles.end}>Warnings</TableHeader>
+            <TableHeader className={table.end}>Score</TableHeader>
+            <TableHeader className={table.end}>Errors</TableHeader>
+            <TableHeader className={table.end}>Warnings</TableHeader>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -39,13 +41,14 @@ function History({ history }: { history: Totals[] }) {
                 {when(h.checkedAt)}
                 {notes(h) && <p className={styles.itemText}>{notes(h)}</p>}
               </TableCell>
-              <TableCell className={styles.end}>{h.score}</TableCell>
-              <TableCell className={styles.end}>{h.errors}</TableCell>
-              <TableCell className={styles.end}>{h.warnings}</TableCell>
+              <TableCell className={table.end}>{h.score}</TableCell>
+              <TableCell className={table.end}>{h.errors}</TableCell>
+              <TableCell className={table.end}>{h.warnings}</TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      </TableContainer>
     </CardAccordion>
   )
 }

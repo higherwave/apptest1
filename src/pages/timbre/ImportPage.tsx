@@ -8,6 +8,7 @@ import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { COMMANDS, contrastNote, howFound, SYSTEM_NAME } from './importText'
 import { GROUP_LABEL, MAPPINGS, SLOTS, slotName } from './slotData'
 import { TimbreNotFound } from './TimbreNotFound'
+import table from '../../components/DataTable.module.scss'
 import styles from './Import.module.scss'
 
 // The import wizard (Harmonic step 2b): pick sources -> review tokens -> component inventory -> slot mapping -> rule modes -> submit version 1 for approval.
@@ -153,7 +154,7 @@ function TokensStep({ data }: { data: TimbreImport }) {
     <section className={styles.section} aria-labelledby="import-tokens">
       <h2 id="import-tokens" className={styles.heading}>Tokens</h2>
       <p className={styles.body}>Each of Harmonic’s core tokens as your files define it. Submitting makes these the draft; a token your files do not have keeps the core value.</p>
-      <TableContainer className={styles.table}>
+      <TableContainer className={`${table.table} ${table.compact} ${styles.table}`}>
         <Table size="md" aria-label="Imported tokens" data-testid="import-tokens">
           <TableHead>
             <TableRow>
@@ -253,7 +254,7 @@ function SlotsStep({ data }: { data: TimbreImport }) {
     <section className={styles.section} aria-labelledby="import-slots">
       <h2 id="import-slots" className={styles.heading}>Slot mapping</h2>
       <p className={styles.body}>{mappings ? `The ${STARTER_SLOTS.length} slots and how ${SYSTEM_NAME(system)} fills each one. Open a slot to see it drawn with these components.` : `The ${STARTER_SLOTS.length} slots are not mapped for this system yet. Mapping your own components to slots comes in a later release.`}</p>
-      <TableContainer className={styles.table}>
+      <TableContainer className={`${table.table} ${table.compact} ${styles.table}`}>
         <Table size="md" aria-label="Slot mapping" data-testid="import-slots">
           <TableHead>
             <TableRow>

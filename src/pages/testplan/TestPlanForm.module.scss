@@ -53,35 +53,17 @@
   color: var(--at-link);
 }
 
-.tableWrap {
-  // The wrapper scrolls the table sideways when the page is narrower than it. It also has to hold the screen-reader-only labels inside it: positioned
-  // against something outside, one would sit beyond the scrolling box and stretch the whole page.
-  position: relative;
-  overflow-x: auto;
-  border: 1px solid var(--at-hairline);
-  border-radius: var(--at-radius-lg);
-  background: var(--at-canvas); // a white table on the gray page, with a white header row
-}
-
-// A grid with table roles (the page's design rules do not allow a raw table): one row per participant.
-.table {
-  min-inline-size: 60rem;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 1.2fr 1.2fr 1.2fr 1.4fr 1.1fr 1fr 3rem;
-  gap: var(--at-space-xs);
-  align-items: start;
-  padding: var(--at-space-xs);
-  border-block-start: 1px solid var(--at-hairline);
-
-  &:first-child { border-block-start: none; }
+// The participants table is a form: inputs sit in the cells, so the cells keep less padding and the table keeps a width the fields can use
+// (the container scrolls sideways below it).
+.participants.participants.participants {
+  :global(.cds--data-table) { min-inline-size: 60rem; }
+  :global(.cds--data-table tbody td) { padding-block: var(--at-space-xs); padding-inline: var(--at-space-xs); vertical-align: top; }
+  :global(.cds--data-table thead th) { padding-inline: var(--at-space-md) var(--at-space-xs); }
 }
 
 // Cells look like plain table text until they are used: no border at rest, a hairline on hover, and the field's
 // strong border plus its focus ring once the cell is selected. Errors stay visible at all times.
-.table {
+.participants {
   :global(.cds--text-input) {
     border-color: transparent;
   }
@@ -119,10 +101,7 @@
   color: var(--at-muted);
 }
 
-.remove {
-  display: flex;
-  justify-content: center;
-}
+.remove { text-align: center; }
 
 .srOnly {
   position: absolute;

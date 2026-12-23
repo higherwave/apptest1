@@ -4,6 +4,7 @@ import { friendlyMessage, type MyNotifications } from '../../api/client'
 import { useMyNotifications } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
+import table from '../../components/DataTable.module.scss'
 import styles from './MyNotificationsPage.module.scss'
 
 type Section = MyNotifications['sections'][number]
@@ -42,7 +43,7 @@ function SectionTable({ section: s }: { section: Section }) {
   const waiting = s.key === 'waiting'
   return (
     <section className={styles.section} id={`section-${s.key}`} data-testid={`my-section-${s.key}`}>
-      <TableContainer title={s.title} description={s.summary}>
+      <TableContainer className={table.table} title={s.title} description={s.summary}>
         <Table size="lg" data-testid={waiting ? 'waiting-list' : `my-list-${s.key}`}>
           <TableHead>
             <TableRow>

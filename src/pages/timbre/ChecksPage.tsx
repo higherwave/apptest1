@@ -9,6 +9,7 @@ import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { ago } from '../../resume/recent'
 import { DesignSystemHeader } from './DesignSystemHeader'
 import { TimbreNotFound } from './TimbreNotFound'
+import table from '../../components/DataTable.module.scss'
 import styles from './Timbre.module.scss'
 
 // Checks (Harmonic step 3, task 6): what a team's repos sent from CI, by the design-rules check run against the committed rule pack. A run carries rule ids,
@@ -169,7 +170,7 @@ export function ChecksPage() {
           <p className={styles.empty} data-testid="runs-none">{live.length ? 'No runs yet. The next pull request in a connected repo shows here.' : 'No runs yet. Connect a repo first.'}</p>
         )}
         {runs.data && runs.data.runs.length > 0 && (
-          <TableContainer>
+          <TableContainer className={`${table.table} ${table.compact}`}>
             <Table aria-label="Recent runs" size="md">
               <TableHead>
                 <TableRow>
@@ -178,9 +179,9 @@ export function ChecksPage() {
                   <TableHeader>Repo</TableHeader>
                   <TableHeader>Where</TableHeader>
                   <TableHeader>Commit</TableHeader>
-                  <TableHeader className={styles.end}>Enforced</TableHeader>
-                  <TableHeader className={styles.end}>Warned</TableHeader>
-                  <TableHeader className={styles.end}>Files</TableHeader>
+                  <TableHeader className={table.end}>Enforced</TableHeader>
+                  <TableHeader className={table.end}>Warned</TableHeader>
+                  <TableHeader className={table.end}>Files</TableHeader>
                   <TableHeader>Received</TableHeader>
                 </TableRow>
               </TableHead>
@@ -200,9 +201,9 @@ export function ChecksPage() {
                         <TableCell>{r.repo}</TableCell>
                         <TableCell>{where(r)}</TableCell>
                         <TableCell>{r.commit ? r.commit.slice(0, 7) : '—'}</TableCell>
-                        <TableCell className={styles.end}>{r.enforced}</TableCell>
-                        <TableCell className={styles.end}>{r.warned}</TableCell>
-                        <TableCell className={styles.end}>{r.files}</TableCell>
+                        <TableCell className={table.end}>{r.enforced}</TableCell>
+                        <TableCell className={table.end}>{r.warned}</TableCell>
+                        <TableCell className={table.end}>{r.files}</TableCell>
                         <TableCell>{ago(new Date(r.receivedAt).getTime())}</TableCell>
                       </TableExpandRow>
                       {isOpen && <TableExpandedRow colSpan={9}><RunFindings id={r.id} /></TableExpandedRow>}

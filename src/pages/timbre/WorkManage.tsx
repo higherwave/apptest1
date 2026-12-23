@@ -8,6 +8,7 @@ import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { TimbreNotFound } from './TimbreNotFound'
 import { LogsHeader } from './DesignSystemHeader'
 import base from './Timbre.module.scss'
+import table from '../../components/DataTable.module.scss'
 import styles from './CurrentWork.module.scss'
 
 // Current work, slice 8 (David, 2026-12-16): what an owner manages. Deleting a
@@ -108,7 +109,7 @@ export function WorkLogPage() {
       )}
       {log.data && count === 0 && <p className={base.empty}>{filtered ? 'Nothing matches.' : 'Nothing has been recorded yet.'}</p>}
       {log.data && count > 0 && (
-        <TableContainer>
+        <TableContainer className={`${table.table} ${table.compact}`}>
           <Table size="md" aria-label="Current work log" data-testid="work-log-table">
             <TableHead>
               <TableRow><TableHeader>When</TableHeader><TableHeader>Who</TableHeader><TableHeader>What</TableHeader></TableRow>

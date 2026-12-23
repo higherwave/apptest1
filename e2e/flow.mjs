@@ -239,7 +239,7 @@ try {
   await page.type('#p-name-2', 'Zed Zeta')
   await page.type('#p-email-2', 'not-an-email')
   await page.type('#p-phone-2', '(555) 010-0000')
-  ok('the participants table asks for Session length, with a dropdown and no date field', await page.evaluate(() => /session length/i.test(document.querySelector('[role="table"][aria-label="Participants"]').innerText) && !/session date/i.test(document.querySelector('[role="table"][aria-label="Participants"]').innerText)))
+  ok('the participants table asks for Session length, with a dropdown and no date field', await page.evaluate(() => /session length/i.test(document.querySelector('table[aria-label="Participants"]').innerText) && !/session date/i.test(document.querySelector('table[aria-label="Participants"]').innerText)))
   await page.$eval('#p-length-2', (el) => el.scrollIntoView({ block: 'center' })) // a list that opens below the window cannot be hit-tested
   await page.click('#p-length-2')
   await page.waitForSelector('[role="option"]')
@@ -1139,12 +1139,12 @@ try {
   await page.waitForSelector('[data-status]')
   // List view: the same projects as rows with the same links, remembered for next time.
   await page.evaluate(() => [...document.querySelectorAll('[aria-label="Show projects as"] button')].find((b) => b.innerText.trim() === 'List').click())
-  await page.waitForSelector('[role="table"][aria-label="Projects"]')
-  ok('the List toggle shows a row per project with the counts as links', await page.evaluate(() => { const rows = [...document.querySelectorAll('[role="table"] [role="row"]')].slice(1); const mine = rows.find((r) => r.innerText.startsWith('Intake v2')); return rows.length >= 3 && !!mine && mine.querySelectorAll('a').length === 4 && !document.querySelector('[data-status="analyzed"].cds--tile') && document.querySelector('[aria-label="Show projects as"] button[aria-pressed="true"]').innerText.trim() === 'List' }))
+  await page.waitForSelector('table[aria-label="Projects"]')
+  ok('the List toggle shows a row per project with the counts as links', await page.evaluate(() => { const rows = [...document.querySelectorAll('table[aria-label="Projects"] tbody tr')]; const mine = rows.find((r) => r.innerText.startsWith('Intake v2')); return rows.length >= 3 && !!mine && mine.querySelectorAll('a').length === 4 && !document.querySelector('[data-status="analyzed"].cds--tile') && document.querySelector('[aria-label="Show projects as"] button[aria-pressed="true"]').innerText.trim() === 'List' }))
   await page.reload({ waitUntil: 'networkidle0' })
-  await page.waitForSelector('[role="table"][aria-label="Projects"]')
+  await page.waitForSelector('table[aria-label="Projects"]')
   ok('the choice is remembered', true)
-  await page.evaluate(() => [...document.querySelectorAll('[role="table"] [role="row"]')].find((r) => r.innerText.startsWith('Intake v2')).querySelector('a[aria-label$="Measurements of Intake v2"], a[aria-label*="Measurements"]').click())
+  await page.evaluate(() => [...document.querySelectorAll('table[aria-label="Projects"] tbody tr')].find((r) => r.innerText.startsWith('Intake v2')).querySelector('a[aria-label$="Measurements of Intake v2"], a[aria-label*="Measurements"]').click())
   await page.waitForFunction(() => /\/launch$/.test(location.pathname) && location.search === '?tab=success', { timeout: 8000 })
   ok('a count in the list opens that step too', true)
   await page.goBack({ waitUntil: 'networkidle0' })
@@ -1202,8 +1202,8 @@ try {
   ok('the recommendation names the recommendation(s) the theme belongs to', await page.evaluate((t, recs) => { const body = document.querySelector(`#theme-body-${t.id}`).innerText; return recs.filter((r) => r.themes.some((x) => x.id === t.id)).every((r) => body.includes(r.title)) }, second, insights.recommendations))
   ok('the choice is in the address, so it can be shared', await page.evaluate((id) => location.search === `?theme=${id}`, second.id))
   ok('a theme row shows what became of it and how its reach is moving', await page.evaluate((rows) => rows.every((t) => { const r = document.querySelector(`[data-testid="platform-theme-${t.id}"]`).innerText; const label = { not_addressed: 'Not addressed', in_progress: 'In progress', too_early: 'Too early to tell', worked: 'Worked', needs_attention: 'Needs attention' }[t.status]; return r.includes(label) && (!t.opportunity || r.includes('Opportunity')) }), insights.themes))
-  ok('the list no longer repeats project names, quotes or requirement lists', await page.evaluate((names) => { const list = document.querySelector('ul[aria-label="Themes across projects"]').innerText; return !names.some((n) => list.includes(n)) && !document.querySelector('ul[aria-label="Themes across projects"] blockquote') && !/what happened/i.test(list) }, insights.projects.map((p) => p.name)))
-  ok('the column heads line up with the cells beneath them', await page.evaluate(() => { const heads = [...document.querySelectorAll('section[aria-labelledby="themes-heading"] > div[aria-hidden] > *')].map((e) => e.getBoundingClientRect().left); const row = document.querySelector('[data-testid^="platform-theme-"] button > span'); const cells = [...row.children].map((e) => e.getBoundingClientRect().left); return heads.length === 6 && cells.length === 6 && heads.every((h, i) => Math.abs(h - cells[i]) <= 2) }))
+  ok('the list no longer repeats project names, quotes or requirement lists', await page.evaluate((names) => { const list = document.querySelector('table[aria-labelledby="themes-heading"]').innerText; return !names.some((n) => list.includes(n)) && !document.querySelector('table[aria-labelledby="themes-heading"] blockquote') && !/what happened/i.test(list) }, insights.projects.map((p) => p.name)))
+  ok('the column heads line up with the cells beneath them', await page.evaluate(() => { const heads = [...document.querySelectorAll('table[aria-labelledby="themes-heading"] thead th')].map((e) => e.getBoundingClientRect().left); const row = document.querySelector('[data-testid^="platform-theme-"]'); const cells = [...row.querySelectorAll(':scope > td')].map((e) => e.getBoundingClientRect().left); return heads.length === 7 && cells.length === 7 && heads.every((h, i) => Math.abs(h - cells[i]) <= 2) }))
   await page.$eval(`[data-testid="platform-theme-${second.id}"] button`, (el) => el.scrollIntoView({ block: 'center' })) // the fixed header would cover it
   await page.click(`[data-testid="platform-theme-${second.id}"] button`)
   ok('picking an open row closes it', await page.evaluate((id) => !document.querySelector(`#theme-body-${id}`), second.id))
@@ -1216,7 +1216,7 @@ try {
   ok('Show lists five counts, All themes first and chosen', filterOptions.length === 5 && filterOptions[0].startsWith('All themes') && (await selectedOf('theme-filter')).startsWith('Show: All themes'), filterOptions.join(' | '))
   await page.$eval('[data-testid="theme-filter"] [role="option"]', (el) => el.click()) // choosing All themes again closes it
   await new Promise((r) => setTimeout(r, 250))
-  ok('the recommendations come first, then the toolbar, then the themes table', await page.evaluate(() => { const top = (e) => e.getBoundingClientRect().top; return top(document.querySelector('section[aria-labelledby="recs-heading"]')) < top(document.querySelector('[data-testid="theme-filter"]')) && top(document.querySelector('[data-testid="theme-filter"]')) < top(document.querySelector('ul[aria-label="Themes across projects"]')) }))
+  ok('the recommendations come first, then the toolbar, then the themes table', await page.evaluate(() => { const top = (e) => e.getBoundingClientRect().top; return top(document.querySelector('section[aria-labelledby="recs-heading"]')) < top(document.querySelector('[data-testid="theme-filter"]')) && top(document.querySelector('[data-testid="theme-filter"]')) < top(document.querySelector('table[aria-labelledby="themes-heading"]')) }))
   if (insights.summary.opportunities > 0) {
     await pickFrom('theme-filter', 'Opportunities')
     await page.waitForFunction((n) => document.querySelectorAll('[data-testid^="platform-theme-"]').length === n, { timeout: 5000 }, insights.summary.opportunities)
@@ -1269,7 +1269,7 @@ try {
   await new Promise((r) => setTimeout(r, 300))
   ok('dismissing the bar puts the header back at the top', await page.evaluate(() => document.querySelector('header').getBoundingClientRect().top === 0))
   ok('there is no left menu strip any more', await page.evaluate(() => !document.querySelector('aside[aria-label="Main menu"]')))
-  ok('the table has a Source column, and Participants is a narrow column with a small bar', await page.evaluate(() => { const heads = [...document.querySelectorAll('section[aria-labelledby="themes-heading"] > div[aria-hidden] > *')].map((e) => e.innerText.trim().toLowerCase()); const row = document.querySelector('[data-testid^="platform-theme-"]'); const cells = [...row.querySelector('[class*="columns"]').children]; const part = cells[cells.length - 1].getBoundingClientRect().width; const src = cells[heads.indexOf('source')]; return heads.join() === 'themes,type,source,status,trend,participants' && part < 180 && /^(Customers|Team|Customers \+ Team)$/.test(src.innerText.trim()) && !!cells[cells.length - 1].querySelector('[role="progressbar"], [class*="progress"]') }))
+  ok('the table has a Source column, and Participants is a narrow column with a small bar', await page.evaluate(() => { const heads = [...document.querySelectorAll('table[aria-labelledby="themes-heading"] thead th')].slice(1).map((e) => e.innerText.trim().toLowerCase()); const row = document.querySelector('[data-testid^="platform-theme-"]'); const cells = [...row.querySelectorAll(':scope > td')].slice(1); const part = cells[cells.length - 1].getBoundingClientRect().width; const src = cells[heads.indexOf('source')]; return heads.join() === 'themes,type,source,status,trend,participants' && part < 180 && /^(Customers|Team|Customers \+ Team)$/.test(src.innerText.trim()) && !!cells[cells.length - 1].querySelector('[role="progressbar"], [class*="progress"]') }))
   ok('a theme row in Design uses the same font and size as a theme in Themes across projects', true)
   ok('every theme row says where it was heard (Customers, Team or Customers + Team)', await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-testid^="platform-theme-"]')]; return rows.length > 0 && rows.every((r) => /^(Customers|Team|Customers \+ Team)$/.test(r.querySelector('[data-testid^="origin-"]')?.innerText.trim() ?? '')) }))
   // The themes start folded: open one (the checks below are about an open theme).
@@ -1313,8 +1313,8 @@ try {
   {
     // The themes start folded: open the first unassigned one. (A click on a theme that is already open closes it, so look again and click once more if need be.)
     for (let tries = 0; tries < 2 && !(await page.$('[data-testid^="open-assign-"]')); tries++) {
-      await page.evaluate(() => document.querySelector('[data-testid="area-group-Unassigned"] li button').scrollIntoView({ block: 'center' }))
-      await page.click('[data-testid="area-group-Unassigned"] li button')
+      await page.evaluate(() => document.querySelector('[data-testid="area-group-Unassigned"] [data-testid^="platform-theme-"] button').scrollIntoView({ block: 'center' }))
+      await page.click('[data-testid="area-group-Unassigned"] [data-testid^="platform-theme-"] button')
       await new Promise((r) => setTimeout(r, 500))
     }
     const opener = await page.$('[data-testid^="open-assign-"]')

@@ -7,6 +7,7 @@ import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { StatusTag } from '../../components/StatusTag'
 import { LogsHeader } from './DesignSystemHeader'
 import { TimbreNotFound } from './TimbreNotFound'
+import table from '../../components/DataTable.module.scss'
 import styles from './Timbre.module.scss'
 
 // Gaps (slice C, 2026-12-18): what is out of compliance now, from the newest check of everything that is checked. It is the answer to "what is out of compliance?";
@@ -57,14 +58,14 @@ export function GapsPage() {
             </div>
           )}
           {shown.length > 0 && (
-            <TableContainer>
+            <TableContainer className={`${table.table} ${table.compact}`}>
               <Table aria-label="Gaps, Blocks first" size="md" data-testid="gaps-table">
                 <TableHead>
                   <TableRow>
                     <TableHeader>Flag</TableHeader>
                     <TableHeader>Rule</TableHeader>
                     <TableHeader>Found in</TableHeader>
-                    <TableHeader className={styles.end}>Places</TableHeader>
+                    <TableHeader className={table.end}>Places</TableHeader>
                     <TableHeader>Last checked</TableHeader>
                   </TableRow>
                 </TableHead>
@@ -80,7 +81,7 @@ export function GapsPage() {
                         <Link to={g.href}>{g.itemName}</Link>
                         <div className={styles.itemText}>{WHERE[g.where]}</div>
                       </TableCell>
-                      <TableCell className={styles.end}>{g.count}</TableCell>
+                      <TableCell className={table.end}>{g.count}</TableCell>
                       <TableCell>{when(g.checkedAt)}</TableCell>
                     </TableRow>
                   ))}
