@@ -71,7 +71,9 @@ test('the account fields taken from the ID token', () => {
   assert.equal(oidcProfileToUser({ email: 'a@b.test', email_verified: false }, env).emailVerified, false)
   assert.equal(oidcProfileToUser({ email: 'a@b.test', email_verified: 'false' }, env).emailVerified, false)
   assert.equal(oidcProfileToUser({ email: 'a@b.test' }, { OIDC_REQUIRE_VERIFIED_EMAIL: 'true' }).emailVerified, false)
-  assert.equal(oidcProfileToUser({ email: 'a@b.test', emailVerified: true }, { OIDC_REQUIRE_VERIFIED_EMAIL: 'true' }).emailVerified, true)
+  assert.equal(oidcProfileToUser({ email: 'a@b.test', email_verified: true }, { OIDC_REQUIRE_VERIFIED_EMAIL: 'true' }).emailVerified, true)
+  // Better Auth 1.7.16+ fills its own emailVerified with false when the provider sends no claim, so only the raw claim counts.
+  assert.equal(oidcProfileToUser({ email: 'a@b.test', emailVerified: false }, env).emailVerified, true)
 })
 
 test('sign-in groups never leave a workspace without an owner', async () => {

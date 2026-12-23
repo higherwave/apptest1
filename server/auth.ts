@@ -55,7 +55,7 @@ export function oidcProfileToUser(profile: Record<string, unknown>, env: Env) {
   const email = typeof profile.email === 'string' ? profile.email : ''
   // The company's provider is the authority on who works there, and some (Entra ID) never send email_verified. Only an
   // explicit false counts as unverified, unless OIDC_REQUIRE_VERIFIED_EMAIL asks for the claim to be true.
-  const claimed = profile.emailVerified ?? profile.email_verified
+  const claimed = profile.email_verified
   const emailVerified = env.OIDC_REQUIRE_VERIFIED_EMAIL === 'true' ? claimed === true : claimed !== false && claimed !== 'false'
   const name = (typeof profile.name === 'string' && profile.name) || [profile.given_name, profile.family_name].filter((p) => typeof p === 'string' && p).join(' ') || email.split('@')[0]
   return { name, emailVerified, groups: JSON.stringify(claimGroups(profile, ssoPolicy(env).groupsClaim)) }
