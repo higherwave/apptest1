@@ -59,11 +59,11 @@ const typeInto = async (page, selector, value) => {
 }
 // The design system is a browser: the catalog's sections are tabs, and the left menu lists the chosen tab's items. Choosing an item opens its tab if it is not shown, then waits until the item is the one shown
 // (typing before it shows goes into an input that is then replaced, and the edit is lost).
-// Page patterns are a tab of Patterns and prototypes, not a section of the catalog; going back to a catalog section from there opens Design system's Latest version first.
+// Page patterns are a Design system tab (since 2026-12-24), not a section of the catalog; going back to a catalog section from there opens Design system's Latest version first.
 const pick = async (page, testid, section) => {
   // A page pattern is a card on its own tab, and a page of its own.
   if (section === 'page-patterns') {
-    if (!(await page.$('[data-testid="timbre-tab-patterns"]'))) await page.click('nav[data-nav] a[data-label="Patterns and prototypes"]')
+    if (!(await page.$('[data-testid="timbre-tab-patterns"]'))) await page.click('nav[data-nav] a[data-label="Design system"]')
     await click(page, 'timbre-tab-patterns')
     await click(page, testid)
     await page.waitForSelector('[data-testid="timbre-pattern-slots"]', { timeout: 8000 })
@@ -125,28 +125,18 @@ try {
   await page.goto(`${BASE}/projects`, { waitUntil: 'networkidle0' })
   ok('with it on, Harmonic is in the launcher', (await menu(page)).includes('Harmonic'))
 
-  // Home: one search over everything, the release card, activity, recent prototypes and page patterns.
+  // Harmonic's first page is Current work (2026-12-24). This test deployment has no Current work store, so it opens on the Design system; the menu has no Current work item.
   await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
-  await page.waitForSelector('[data-testid="home-release"]', { timeout: 8000 })
-  ok('Harmonic opens on its Home, asking what you are building', await page.evaluate(() => document.querySelector('main h1')?.innerText.trim() === 'What are you building?' && document.querySelector('[data-testid="app-brand"]').innerText.trim() === 'Harmonic'))
-  ok('the header has four items, Home, Design system, Patterns and prototypes and Logs and monitors, Home current', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Home*|Design system|Patterns and prototypes|Logs and monitors'))
-  ok('with nothing released, the release card says so', await page.$eval('[data-testid="home-release"]', (e) => e.dataset.state === 'none'))
-  ok('Home shows the page patterns', !!(await page.$('[data-testid="home-pattern-review-a-list"]')))
-  await page.type('#home-search', 'table')
-  await page.waitForSelector('[data-testid="home-result-slot-data-table"]', { timeout: 8000 })
-  ok('searching "table" finds the table slots', await page.evaluate(() => ['data-table', 'expandable-table', 'bulk-action-table'].every((id) => document.querySelector(`[data-testid="home-result-slot-${id}"]`))))
-  await page.keyboard.press('ArrowDown')
-  ok('the arrow key moves into the results', await page.evaluate(() => document.activeElement?.hasAttribute('data-result')))
-  await page.keyboard.press('Escape')
-  ok('Escape closes the results', await page.waitForFunction(() => !document.querySelector('[data-testid="home-results"]'), { timeout: 4000 }).then(() => true, () => false))
-  await page.evaluate(() => { const s = document.querySelector('#home-search'); s.focus(); s.select() })
-  await page.keyboard.press('Backspace')
-  await click(page, 'home-job-find-and-compare')
-  await page.waitForSelector('[data-testid="home-result-pattern-review-a-list"]', { timeout: 8000 })
-  ok('a job button searches that job, page patterns included', await page.$eval('#home-search', (e) => e.value.toLowerCase() === 'find and compare'))
-  await page.evaluate(() => document.querySelector('[data-testid="home-result-slot-data-table"]').click())
-  await page.waitForFunction(() => location.pathname === '/timbre/system' && location.search === '?slot=data-table', { timeout: 8000 })
-  ok('a slot result opens it in the design system', true)
+  await page.waitForFunction(() => location.pathname === '/timbre/system', { timeout: 8000 }).catch(() => {})
+  ok('without Current work, Harmonic opens on the Design system', await page.evaluate(() => location.pathname === '/timbre/system' && document.querySelector('main h1')?.innerText.trim() === 'Design system' && document.querySelector('[data-testid="app-brand"]').innerText.trim() === 'Harmonic'))
+  ok('the header has three items, Design system, Prototype gallery and Logs and monitors, Design system current', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Design system*|Prototype gallery|Logs and monitors'))
+  ok('Design system has Page-level patterns among its tabs', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-tab-"]')].map((a) => a.innerText.trim()).join('|') === 'Latest version|Page-level patterns|Rules|Checks'))
+  ok('with nothing released and nothing waiting, there is no release banner', !(await page.$('[data-testid="release-banner"]')))
+  await page.goto(`${BASE}/timbre/work?status=final`, { waitUntil: 'networkidle0' })
+  await page.waitForFunction(() => location.pathname === '/timbre/system', { timeout: 8000 }).catch(() => {})
+  ok('the old Current work address goes to the first page', await page.evaluate(() => location.pathname === '/timbre/system'))
+  await page.goto(`${BASE}/timbre/gallery`, { waitUntil: 'networkidle0' })
+  ok('Prototype gallery is its own menu item, with its own title and no tabs', await page.evaluate(() => document.querySelector('main h1')?.innerText.trim() === 'Prototype gallery' && [...document.querySelectorAll('nav[data-nav] a')].find((a) => a.getAttribute('aria-current') === 'page')?.innerText.trim() === 'Prototype gallery' && !document.querySelector('[data-testid^="timbre-tab-"]')))
   await page.goto(`${BASE}/timbre?slot=data-table`, { waitUntil: 'networkidle0' })
   await page.waitForFunction(() => location.pathname === '/timbre/system' && location.search === '?slot=data-table', { timeout: 8000 }).catch(() => {})
   ok('an old design system link still opens the design system', await page.evaluate(() => location.pathname === '/timbre/system' && location.search === '?slot=data-table'))
@@ -155,7 +145,7 @@ try {
   await page.goto(`${BASE}/timbre/system`, { waitUntil: 'networkidle0' })
   await waitText(page, 'Nothing is released yet')
   ok('Design system is current in the header on its own page', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].find((a) => a.getAttribute('aria-current') === 'page')?.innerText.trim() === 'Design system'))
-  ok('Design system\'s tabs run along its title region, Latest version open', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-tab-"]')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Latest version*|Rules|Checks'))
+  ok('Design system\'s tabs run along its title region, Latest version open', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-tab-"]')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Latest version*|Page-level patterns|Rules|Checks'))
   ok('the catalog\'s sections are tabs, Foundation, Slots and Data visualization, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Foundation 21|Slots 19|Data visualization 20'))
   await click(page, 'timbre-section-foundation')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-background"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
@@ -440,11 +430,11 @@ try {
   await page.waitForSelector('[data-testid="timbre-approval"]', { timeout: 8000 })
   ok('asking shows Version 1 waiting, with every stage asked at once', await page.$eval('[data-testid="timbre-approval"]', (e) => e.innerText.includes('Version 1 is waiting for approval') && e.querySelectorAll('[data-state="open"]').length === 3))
   ok('and the owner cannot ask again while it waits', await page.evaluate(() => document.querySelector('[data-testid="timbre-release"]').disabled))
-  // Home's release card now waits on the owner, who approves every stage here, and Review opens the approval.
-  await page.goto(`${BASE}/timbre`, { waitUntil: 'networkidle0' })
-  await page.waitForSelector('[data-testid="home-release"]', { timeout: 8000 })
-  ok('Home says Version 1 is waiting on you, with a Review button', await page.$eval('[data-testid="home-release"]', (e) => e.dataset.state === 'waiting_on_you' && e.innerText.includes('Version 1')) && !!(await page.$('[data-testid="home-review"]')))
-  await click(page, 'home-review')
+  // The release banner under every other Harmonic title region now waits on the owner, who approves every stage here, and Review opens the approval.
+  await page.goto(`${BASE}/timbre/gallery`, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-testid="release-banner"]', { timeout: 8000 })
+  ok('the banner says Version 1 is waiting on you, with a Review button', await page.$eval('[data-testid="release-banner"]', (e) => e.dataset.state === 'waiting_on_you' && e.innerText.includes('Version 1') && !!e.querySelector('button')))
+  await page.click('[data-testid="release-banner"] button')
   await page.waitForSelector('[data-testid="timbre-approval"]', { timeout: 8000 })
   ok('Review opens the approval in the design system', await page.evaluate(() => location.pathname === '/timbre/system'))
   // The bell links to the cross-product list, which carries it.

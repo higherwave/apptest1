@@ -74,7 +74,7 @@ try {
   await page.setViewport({ width: 1400, height: 1000 })
 
   // Each card opens its app, under its own name and items.
-  for (const [name, path, items] of [['Pulse', '/pulse', 'Topics'], ['Resonance', '/measure', 'Results|Case studies|Personas|Journeys'], ['Harmonic', '/timbre', 'Home|Design system|Patterns and prototypes|Logs and monitors'], ['Signal Flow', '/insights/themes', 'Platform Insights|Projects']]) {
+  for (const [name, path, items] of [['Pulse', '/pulse', 'Topics'], ['Resonance', '/measure', 'Results|Case studies|Personas|Journeys'], ['Harmonic', '/timbre/system', 'Design system|Prototype gallery|Logs and monitors'], ['Signal Flow', '/insights/themes', 'Platform Insights|Projects']]) {
     await cards(page)
     await page.evaluate((n) => document.querySelector(`[data-testid="launcher-panel"] a[data-label="${n}"]`).click(), name)
     await page.waitForFunction((p) => location.pathname === p, { timeout: 8000 }, path)

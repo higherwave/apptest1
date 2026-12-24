@@ -5,7 +5,7 @@ import { STARTER_PATTERNS, slotsUsed } from '@higherwave/design-rules'
 import { friendlyMessage } from '../../api/client'
 import { useMe, useTimbreDesignSystem } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
-import { PatternsHeader } from './DesignSystemHeader'
+import { DesignSystemHeader } from './DesignSystemHeader'
 import { PatternThumb } from './PatternThumb'
 import { slotName } from './slotData'
 import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
@@ -28,7 +28,7 @@ export function PatternsPage() {
   const shown = STARTER_PATTERNS.filter((p) => !words || [p.title, p.job, ...slotsUsed(p).map(slotName)].join(' ').toLowerCase().includes(words))
   return (
     <div className={styles.page}>
-      <PatternsHeader />
+      <DesignSystemHeader />
       <p className={styles.intro}>Whole pages your products are built from. Open one to see it drawn in full, when to use it and the slots it uses.</p>
       <Search id="pattern-q" labelText="Search page patterns" placeholder="Search names, uses and slots" size="md" value={q} onChange={(e) => setQ(e.target.value)} data-testid="pattern-q" />
       {system.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(system.error)} />}

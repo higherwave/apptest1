@@ -2,7 +2,7 @@
 // second level inside the panel. Platform Insights is the platform's home and has no panel. The other apps keep the pages they have in the header.
 import { APPS } from './apps'
 
-export type RailPage = { label: string; to: string; match: (path: string) => boolean }
+export type RailPage = { label: string; to: string; match: (path: string) => boolean; needs?: 'currentWork' }
 export type RailApp = {
   key: 'insights' | 'pulse' | 'resonance' | 'timbre'
   name: string

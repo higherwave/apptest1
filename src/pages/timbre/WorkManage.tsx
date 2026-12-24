@@ -33,7 +33,7 @@ export function DeleteDesign({ design, open, onClose }: { design: WorkDesign; op
         try {
           await del.mutateAsync(design.id)
           onClose()
-          navigate('/timbre/work')
+          navigate('/timbre')
         } catch {
           /* shown below */
         }

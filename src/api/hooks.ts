@@ -569,8 +569,8 @@ export const useSetStageReviewers = (type: string) => {
     },
   })
 }
-export const useTimbreHome = (enabled = true) => useQuery({ queryKey: ['timbre', 'home'], queryFn: getTimbreHome, enabled, retry: false, staleTime: 0 })
-export const useTimbreSearch = (q: string, enabled = true) => useQuery({ queryKey: ['timbre', 'search', q], queryFn: () => searchTimbre(q), enabled: enabled && !!q.trim(), retry: false, placeholderData: (prev) => prev })
+// The release part of the home data, for the banner under every Harmonic title region: kept for half a minute, and refreshed at once when a release changes ('timbre', 'home' is invalidated).
+export const useTimbreRelease = (enabled = true) => useQuery({ queryKey: ['timbre', 'home'], queryFn: getTimbreHome, enabled, retry: false, staleTime: 30_000, select: (d) => d.release })
 export const useTimbreVersions = (enabled = true) => useQuery({ queryKey: ['timbre', 'versions'], queryFn: listTimbreVersions, enabled, retry: false, staleTime: 0 })
 export const useTimbreCompare = (from: number, to: number | 'draft', enabled = true) => useQuery({ queryKey: ['timbre', 'compare', from, to], queryFn: () => compareTimbreVersions(from, to), enabled, retry: false })
 export const useTimbrePrototypes = (filter: TimbreFilter, enabled = true) => useQuery({ queryKey: ['timbre', 'prototypes', filter], queryFn: () => listTimbrePrototypes(filter), enabled, retry: false, staleTime: 0, placeholderData: (prev) => prev })

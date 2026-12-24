@@ -31,7 +31,7 @@ import { MyNotificationsPage } from './pages/notifications/MyNotificationsPage'
 import { GalleryPage } from './pages/timbre/GalleryPage'
 import { MonitoringPage } from './pages/timbre/MonitoringPage'
 import { GapsPage } from './pages/timbre/GapsPage'
-import { HomePage } from './pages/timbre/HomePage'
+import { TimbreHome, WorkIndexRedirect } from './pages/timbre/TimbreHome'
 import { RulesPage } from './pages/timbre/RulesPage'
 import { ChecksPage } from './pages/timbre/ChecksPage'
 import { ImportPage } from './pages/timbre/ImportPage'
@@ -131,7 +131,7 @@ export function App() {
         <Route path="pulse" element={<TopicsPage />} />
         <Route path="pulse/topics/:id" element={<TopicDetailPage />} />
         <Route path="pulse/signals" element={<Navigate to="/pulse?tab=all" replace />} />
-        <Route path="timbre" element={<HomePage />} />
+        <Route path="timbre" element={<TimbreHome />} />
         <Route path="timbre/system" element={<DesignSystemPage />} />
         <Route path="timbre/patterns" element={<PatternsPage />} />
         <Route path="timbre/patterns/:id" element={<PatternDetailPage />} />
@@ -145,7 +145,7 @@ export function App() {
         <Route path="timbre/gaps" element={<GapsPage />} />
         <Route path="timbre/gallery" element={<GalleryPage />} />
         <Route path="timbre/gallery/:id" element={<PrototypeDetailPage />} />
-        <Route path="timbre/work" element={<WorkListPage />} />
+        <Route path="timbre/work" element={<WorkIndexRedirect />} />
         <Route path="timbre/work/log" element={<WorkLogPage />} />
         <Route path="connect/authorize" element={<ConnectAuthorizePage />} />
         <Route path="timbre/work/:id" element={<WorkDesignPage />} />

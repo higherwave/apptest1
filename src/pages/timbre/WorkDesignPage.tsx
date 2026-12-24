@@ -122,7 +122,7 @@ export function WorkDesignPage() {
   }
   return (
     <div className={base.page}>
-      <div><Link to="/timbre/work" className={base.protoBack} data-testid="work-back"><ChevronLeft size={20} aria-hidden />Current work</Link></div>
+      <div><Link to="/timbre" className={base.protoBack} data-testid="work-back"><ChevronLeft size={20} aria-hidden />Current work</Link></div>
       {!d && <SkeletonRegion label="Loading the design"><SkeletonCard lines={4} /></SkeletonRegion>}
       {d && shown && (
         <>

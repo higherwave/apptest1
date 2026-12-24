@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAreaProposals, useMe, useProject, useProjectStage, usePulseTopic } from '../api/hooks'
 import type { StepKey } from '../api/client'
 import { AccessBar } from '../auth/AccessBar'
-import { DESIGN_SYSTEM_TABS, LOG_TABS, PATTERN_TABS } from '../pages/timbre/DesignSystemHeader'
+import { DESIGN_SYSTEM_TABS, LOG_TABS } from '../pages/timbre/DesignSystemHeader'
 import { useTour } from '../tour/tourContext'
 import { appFor } from './apps'
 import { LockTag } from './LockTag'
@@ -60,7 +60,6 @@ export function RailLayout({ children }: { children: ReactNode }) {
   const owner = me.data?.role === 'owner'
   const groups: { label: string; tabs: Tab[] }[] = [
     { label: 'Design system', tabs: [...DESIGN_SYSTEM_TABS] },
-    { label: 'Patterns and prototypes', tabs: PATTERN_TABS.filter((t) => t.key !== 'work' || !!me.data?.currentWork) },
     { label: 'Logs and monitors', tabs: LOG_TABS.filter((t) => t.key !== 'log' || (owner && !!me.data?.currentWork)) },
   ]
   const group = app?.key === 'timbre' ? (groups.find((g) => g.tabs.some((t) => t.match(pathname))) ?? null) : null
@@ -85,7 +84,7 @@ export function RailLayout({ children }: { children: ReactNode }) {
   const topic = usePulseTopic(topicId ?? undefined)
 
   // Pulse and Harmonic are switched on for a workspace: the server says whether this person may use them. Pulse always stays, since Projects are its pages too.
-  const pages = (app?.pages ?? []).filter((p) => !(app?.key === 'pulse' && p.label === 'Topics' && !me.data?.features.pulse))
+  const pages = (app?.pages ?? []).filter((p) => !(app?.key === 'pulse' && p.label === 'Topics' && !me.data?.features.pulse)).filter((p) => p.needs !== 'currentWork' || !!me.data?.currentWork)
   const rail = RAIL_APPS.filter((a) => (a.key === 'timbre' ? !!me.data?.timbre : true))
 
   // On a narrow window the overlay closes on Escape, and goes with the page it was opened over.

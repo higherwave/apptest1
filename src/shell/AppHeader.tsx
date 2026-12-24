@@ -30,7 +30,7 @@ export function AppHeader() {
 
   // Pulse and Harmonic are apps an owner switches on for the workspace: the server says whether this person may use them, and nobody else gets even a card.
   const apps = APP_ORDER.filter((k) => (k === 'pulse' ? !!me.data?.features.pulse : k === 'timbre' ? !!me.data?.timbre : true)).map((k) => APPS[k])
-  const items = app.items.map((i) => ({ ...i, active: !settings && i.match(pathname) }))
+  const items = app.items.filter((i) => i.needs !== 'currentWork' || !!me.data?.currentWork).map((i) => ({ ...i, active: !settings && i.match(pathname) }))
   const current = settings ? 'Settings' : (items.find((i) => i.active)?.label ?? app.name)
   // The links out of the app are brand settings; with none, they are not shown.
   const external = [

@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { friendlyMessage, type WorkFilter } from '../../api/client'
 import { useMe, useWorkDesigns } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
-import { PatternsHeader } from './DesignSystemHeader'
+import { HarmonicHeader } from './DesignSystemHeader'
 import { TimbreNotFound } from './TimbreNotFound'
 import { WORK_FILTERS } from './workStatus'
 import { PublishDialog } from './WorkPublish'
@@ -13,7 +13,7 @@ import { WorkPicture } from './WorkPicture'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 
-// Current work, slice 3 (the Current work tab of Patterns and prototypes): a card with a picture for every design in progress, newest upload first. Search covers names,
+// Current work, slice 3 (Harmonic's first page since 2026-12-24, before that a tab of Patterns and prototypes; TimbreHome.tsx): a card with a picture for every design in progress, newest upload first. Search covers names,
 // owners, tags and version notes; status, owner and tag narrow the list. Set-aside designs stay out of the working list until asked for. The
 // filters live in the address, so a filtered view can be shared or reloaded. Designs arrive from Claude Code through the design-rules publish
 // command; owners and editors make their own publish token here (slice 4).
@@ -48,9 +48,9 @@ export function WorkListPage() {
   const showingAside = params.get('status') === 'set_aside' || params.get('status') === 'all'
   return (
     <div className={base.page}>
-      <PatternsHeader />
+      <HarmonicHeader />
       <div className={styles.listIntro}>
-        <p className={base.intro}>Designs in progress, from the first exploration to the version the team settles on. Open one to switch between its versions, compare two side by side, or download it.</p>
+        <p className={base.intro}>Open a design to switch between its versions, compare two side by side, or download it.</p>
         {canEdit && <Button kind="tertiary" size="md" data-testid="work-publish-open" onClick={() => setPublishing(true)}>Publish from Claude Code</Button>}
         {access === 'owner' && <Button kind="tertiary" size="md" data-testid="mcp-connect-open" onClick={() => setConnecting(true)}>Connect Claude</Button>}
       </div>

@@ -227,10 +227,11 @@ export const TOURS: Tour[] = [
     minutes: 2,
     steps: [
       {
-        title: 'Start from what you are building',
-        body: 'Harmonic is where Anchor CX keeps its design system. Home answers the question a designer or engineer arrives with: what are you building? It points to the page pattern for the job, the prototypes that already use it, and anything waiting on a decision.',
+        title: 'Start from the work in progress',
+        body: 'Harmonic is where Anchor CX keeps its design system. It opens on Current work, the designs people are building right now. A banner under the title appears only when the design system needs something from you, such as a version waiting for your approval.',
         route: '/timbre',
-        target: '[data-testid="timbre-home"], main h1',
+        target: '[data-testid="work-cards"], [data-testid="work-empty"], main h1',
+        needs: 'currentWork',
       },
       {
         title: 'The released design system',
@@ -285,7 +286,7 @@ export const TOURS: Tour[] = [
       {
         title: 'Designs in progress',
         body: 'Designers build in Claude and publish each draft here. Every design has a name, an owner, tags and a status, and each publish adds a numbered version, so the history of a design is never lost.',
-        route: '/timbre/work',
+        route: '/timbre',
         target: '[data-testid="work-cards"], [data-testid="work-empty"], main h1',
         needs: 'currentWork',
       },
@@ -320,7 +321,7 @@ export const TOURS: Tour[] = [
       {
         title: 'That is the path from design to code',
         body: 'A draft becomes a checked version, an approved final, and a pull request, with the design system enforced at every step.',
-        route: '/timbre/work',
+        route: '/timbre',
         needs: 'currentWork',
       },
     ],

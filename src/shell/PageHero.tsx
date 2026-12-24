@@ -7,7 +7,7 @@ import { RingsGraphic } from './RingsGraphic'
 // variant "wave" is the newer look (Platform Insights, Projects, Resonance and others): a white region with a hairline below and the shared rings picture (RingsGraphic.tsx) behind it. `flush` is for a title region that sits outside the page's padded area (under the app header, as on Settings): it carries its own side padding and does not reach back out through the page's. The default is the slate blue wash.
 export type HeroTab = { label: string; to: string; active: boolean; testId?: string }
 
-export function PageHero({ title, description, glow = 'right', variant, flush = false, tabs, tabsLabel, onTab, children }: { title: string; description: string; glow?: 'left' | 'right'; variant?: 'wave'; flush?: boolean; tabs?: HeroTab[]; tabsLabel?: string; onTab?: (to: string) => void; children?: ReactNode }) {
+export function PageHero({ title, subtitle, description, glow = 'right', variant, flush = false, tabs, tabsLabel, onTab, children }: { title: string; subtitle?: string; description: string; glow?: 'left' | 'right'; variant?: 'wave'; flush?: boolean; tabs?: HeroTab[]; tabsLabel?: string; onTab?: (to: string) => void; children?: ReactNode }) {
   const go = (to: string) => (e: MouseEvent) => {
     if (!onTab || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
     e.preventDefault()
@@ -23,6 +23,7 @@ export function PageHero({ title, description, glow = 'right', variant, flush = 
       <div className={styles.inner}>
         <div>
           <h1 className={styles.title}>{title}</h1>
+          {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
           <p className={styles.description}>{description}</p>
         </div>
         {children}

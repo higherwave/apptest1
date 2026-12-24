@@ -4,7 +4,7 @@
 import brand from '../../brand/brand.json'
 
 export type AppKey = 'signal-flow' | 'pulse' | 'resonance' | 'timbre'
-export type NavItem = { to: string; label: string; match: (path: string) => boolean }
+export type NavItem = { to: string; label: string; match: (path: string) => boolean; /** Shown only where the deployment has this: Harmonic's Current work needs a store for the designs. */ needs?: 'currentWork' }
 
 export type AppDef = {
   key: AppKey
@@ -78,11 +78,12 @@ export const APPS: Record<AppKey, AppDef> = {
     icon: '/app-icons/harmonic.svg',
     mark: '/app-icons/harmonic-mark.svg',
     items: [
-      // Home (2026-12-11), then three items, each with tabs of its own (DESIGN_SYSTEM_TABS, PATTERN_TABS and LOG_TABS in pages/timbre/DesignSystemHeader.tsx). The released
-      // versions and the Current work log keep their old addresses but belong to Logs and monitors.
-      { to: '/timbre', label: 'Home', match: (p) => p === '/timbre' || p === '/timbre/' },
-      { to: '/timbre/system', label: 'Design system', match: (p) => startsWith('/timbre')(p) && p !== '/timbre' && p !== '/timbre/' && !startsWith('/timbre/gallery')(p) && !startsWith('/timbre/work')(p) && !startsWith('/timbre/patterns')(p) && !inLogs(p) },
-      { to: '/timbre/patterns', label: 'Patterns and prototypes', match: (p) => startsWith('/timbre/patterns')(p) || startsWith('/timbre/gallery')(p) || (startsWith('/timbre/work')(p) && !inLogs(p)) },
+      // Four items (2026-12-24): Current work is the home page; Design system and Logs and monitors have tabs of their own (DESIGN_SYSTEM_TABS and LOG_TABS in
+      // pages/timbre/DesignSystemHeader.tsx); Prototype gallery is one page. Page-level patterns are a Design system tab. The released versions and the Current
+      // work log keep their old addresses but belong to Logs and monitors.
+      { to: '/timbre', label: 'Current work', needs: 'currentWork', match: (p) => p === '/timbre' || p === '/timbre/' || (startsWith('/timbre/work')(p) && !inLogs(p)) },
+      { to: '/timbre/system', label: 'Design system', match: (p) => startsWith('/timbre')(p) && p !== '/timbre' && p !== '/timbre/' && !startsWith('/timbre/gallery')(p) && !startsWith('/timbre/work')(p) && !inLogs(p) },
+      { to: '/timbre/gallery', label: 'Prototype gallery', match: startsWith('/timbre/gallery') },
       { to: '/timbre/monitoring', label: 'Logs and monitors', match: inLogs },
     ],
     hasTour: true,

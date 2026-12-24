@@ -232,3 +232,10 @@ To undo: restore the previous `--at-panel-aurora` (two radial glows over a 115de
 - **Demo panel:** the Demo pill's panel opens to the right of the rail (it would open off screen at the foot of the rail) and carries the Dark/Light switch and Take a tour in rail mode (`src/auth/AccessBar.tsx`).
 - **Case studies:** a gallery like Harmonic's Prototype gallery. A card is a thumbnail of a storyboard sheet (problem, what people said, what was decided, what happened) with title and outcome. One click opens `/measure/case-studies/{p|c}/{id}`: the enlarged sheet, summary, **Download PDF** and Copy prompt. `p` = a project's brief, `c` = a written case study. PDFs: `GET /projects/{id}/case-study.pdf`, `GET /insights/case-studies/{id}/pdf` (`server/case-study-export.ts`, audited as `exported`). The old `?project=` address redirects to the page.
 - **Where:** `src/pages/insights/CaseStudiesView.tsx`, `CaseSheet.tsx`, `CaseStudyDetailPage.tsx`, `caseEntries.ts`.
+
+## 2026-12-24: Harmonic's menu
+- **What:** Current work replaces Harmonic's Home page (title "Harmonic", subtitle "Current work"); Page-level patterns move to a Design system tab; the Prototypes tab becomes the Prototype gallery menu item; "Patterns and prototypes" is gone. The home page's search, job shortcuts, activity, recent prototypes and patterns were removed (the audit logs cover activity).
+- **Release banner:** the release card became a banner under every Harmonic title region. It shows only when a version waits on this person, or a draft has unreleased changes (for people who can edit); quiet otherwise. It is hidden on the Design system's first page, which has its own release panel.
+- **Title region:** `PageHero` has an optional `subtitle` line.
+- **Addresses unchanged:** `/timbre/patterns`, `/timbre/gallery`, `/timbre/work/{id}`; `/timbre/work` redirects to `/timbre`; old `/timbre?slot=...` links still go to the Design system.
+- **Where:** `src/pages/timbre/TimbreHome.tsx`, `ReleaseBanner.tsx`, `DesignSystemHeader.tsx`, `src/shell/apps.ts` (`needs: 'currentWork'` hides an item), `RailLayout.tsx`.

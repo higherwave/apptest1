@@ -350,8 +350,8 @@ permanent links and revoke them (audited).
   and the versions, with a switcher (`?v=`) and side by side compare (`?compare=`). The screens show a version as **In review** or **Final**
   (with an icon beside Final to take it back); Set aside is the one status left to choose, and the list filters by All, In review, Final and Set
   aside. Marking final asks again when the check has errors or was never run. The design is never run inside the app.
-- **The list (slice 3):** the Current work tab of Patterns and prototypes (`/timbre/work`, `WorkListPage.tsx`), shown only where the deployment
-  has Current work (`currentWork` in `/me`). Each design has an owner (the uploader, until someone takes it over), a stored status (exploring, in review,
+- **The list (slice 3):** Harmonic's first page (`/timbre`, `TimbreHome.tsx` showing `WorkListPage.tsx`; the old `/timbre/work` address redirects there), shown only where the deployment
+  has Current work; without it `/timbre` goes to the Design system (`currentWork` in `/me`). Each design has an owner (the uploader, until someone takes it over), a stored status (exploring, in review,
   set aside; final is a separate flag in slice 6; see The page for what the screens show) and up to 12 tags (migration 0110). Search covers names, owners, tags and version notes;
   status, owner and tag filter it; set-aside designs stay out unless asked for. Owners and editors change these with Change details
   (`PATCH /current-work/designs/{id}`, audited as `changed`).
@@ -472,7 +472,7 @@ Expectations are set BEFORE launch and results are read AFTER it (decided with D
 
 **Reading the results (`/measure`, `server/measure-results.ts`, `src/pages/measure`).** Resonance is read-only and shows only what has a reading: a measure with none is not listed, and a theme with none is not either. The cards on the left are the platform themes (the same ones as Platform Insights) with counts ("1 worked, 2 too early"); the chosen theme's projects are beside them (under the card on a narrower window), each measure with what was expected next to what was read and its earlier readings. A measure belongs to the themes of the requirements it covers (every requirement of the release when it names none); one that reaches no theme is under "Not yet in a theme". The Result dropdown counts each measure once, however many themes it sits under. `GET /measure/results` follows the same team rules as Platform Insights. The screen narrows by team, owner and result (`?team=`, `?owner=`, `?result=`); there is no requirement filter and no link back to Launch.
 
-**Case studies** (since 2026-12-12) sits beside Results in Resonance, at `/measure/case-studies`; the old `/insights/case-studies` address redirects there. In Harmonic, Page-level patterns and Prototypes are the two tabs of **Patterns and prototypes**.
+**Case studies** (since 2026-12-12) sits beside Results in Resonance, at `/measure/case-studies`; the old `/insights/case-studies` address redirects there. In Harmonic (since 2026-12-24), Page-level patterns are a tab of **Design system** and the prototypes are the **Prototype gallery** menu item.
 
 **What reads the results.** Platform Insights gives a requirement the strongest result among the measures that cover it (a requirement with its own measure is judged by that; a release-wide measure speaks for the rest) and a theme's status follows; a project is a case study once something worked and nothing needs attention, counted over its launch's measures (`server/case-briefs.ts`); the Projects "Measurements" count is the measures set on the launch and links to that tab. The older per-requirement `delivery.success_measures` table is no longer read or written (its data is left in place).
 
@@ -500,8 +500,7 @@ The Stories step is not a board. **Prepare for Jira** lists the requirements sti
 
 ## Harmonic's menu and the title regions (2026-12-17)
 
-Harmonic's header: Home, Design system (Latest version, Rules, Checks, Source), Patterns and prototypes (Page-level patterns, Prototypes, Current
-work) and **Logs and monitors** (Monitor production pages, Design system versions, Current work log; the log is for workspace owners). The tabs are
+Harmonic's menu (changed 2026-12-24): **Current work** (the home page; the title region reads "Harmonic" with "Current work" as its subtitle; hidden where the deployment has no Current work), **Design system** (Latest version, Page-level patterns, Rules, Checks), **Prototype gallery** (one page, no tabs) and **Logs and monitors** (Monitor production pages, Gaps, Design system versions, Current work log; the log is for workspace owners). The old home page (search, job shortcuts, release card, activity, recent prototypes and patterns) is gone; a **release banner** (`ReleaseBanner.tsx`, under every Harmonic title region except the Design system's own first page) shows only when a version waits on this person or a draft has unreleased changes (for editors). The tabs are
 listed in `src/pages/timbre/DesignSystemHeader.tsx`. Page-level patterns are picture cards, each with its own page (`/timbre/patterns/{id}`; the
 "When to use it" text is in `patternGuidance.ts`). The switch that lets final versions be handed off is in Settings, Apps; design storage is in
 Settings, Usage and Costs, System.
