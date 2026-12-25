@@ -162,6 +162,21 @@ export function ChecksPage() {
         )}
       </section>
 
+      <section aria-labelledby="checks-signed-in" className={styles.group} data-testid="checks-signed-in">
+        <h3 id="checks-signed-in" className={styles.groupTitle}>Pages behind a sign-in</h3>
+        <p className={styles.itemText}>
+          Harmonic cannot sign in to your product, and should not. Your own CI opens these pages with a read-only test account and sends only what it read: colors, sizes and whether things have names. Harmonic never receives page words, the page address, or the account. The page is listed on Logs and monitors under the name you give it, marked Run by CI.
+        </p>
+        <ol className={styles.steps} data-testid="signed-in-steps">
+          <li>Use a repo connected above. The same token works; it is the one in the <strong>DESIGN_RULES_TOKEN</strong> secret.</li>
+          <li>Make a <strong>read-only test account</strong> in your product: view access only, no real customer data. Keep its sign-in details in the repo's secret store, never in the repo.</li>
+          <li>In the repo, add <strong>design-rules.monitor.json</strong>: a <strong>pages</strong> list, each with a <strong>name</strong> (what Harmonic shows), a <strong>url</strong> and a <strong>width</strong> (1280 or 1024), and a <strong>login</strong> path to your sign-in script.</li>
+          <li>Write that script as a file whose default export is <strong>async ({'{ page, env }'}) =&gt; {'{ … }'}</strong>. It signs in with the test account, read from <strong>env</strong>. The command never reads, prints or sends those details.</li>
+          <li>Add <strong>puppeteer</strong> to the repo (or <strong>puppeteer-core</strong> with <strong>CHROME_PATH</strong>), then in CI run <strong>design-rules monitor</strong> with <strong>DESIGN_RULES_TOKEN</strong>, the test account's details and <strong>HARMONIC_URL</strong> ({window.location.origin}) set. Run it on a schedule or after each deploy. Try it first with <strong>design-rules monitor --dry-run</strong>: it reads the pages and sends nothing.</li>
+          <li>A page the runner was sent away from (a redirect to a sign-in page) is not reported, so it never looks clean. A page not reported for over a week shows as <strong>Not reported</strong> and counts as not checked in the weekly report.</li>
+        </ol>
+      </section>
+
       <section aria-labelledby="checks-runs" className={styles.group} data-testid="checks-runs">
         <h3 id="checks-runs" className={styles.groupTitle}>Recent runs</h3>
         {runs.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(runs.error)} />}

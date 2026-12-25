@@ -863,6 +863,8 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   // sends a run, which shows here with its findings by rule (files and lines, no code); a revoked token stops working at once.
   await page.goto(`${BASE}/timbre/checks`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="runs-none"]', { timeout: 8000 })
+  const signedIn = await page.$eval('[data-testid="checks-signed-in"]', (e) => e.innerText)
+  ok('the Checks tab tells a team how to check pages behind a sign-in: a read-only test account, a login script, design-rules monitor, and what is never sent', ['Pages behind a sign-in', 'read-only test account', 'design-rules.monitor.json', 'design-rules monitor --dry-run', 'never receives page words, the page address, or the account', 'Run by CI', 'Not reported'].every((t) => signedIn.includes(t)), signedIn.slice(0, 120))
   await click(page, 'repo-connect')
   await page.waitForSelector('.cds--modal.is-visible [data-testid="repo-name"]', { timeout: 5000 })
   await page.type('.cds--modal.is-visible [data-testid="repo-name"]', 'acme/storefront')
