@@ -139,4 +139,5 @@ later release than the code stops using them, with the destructive-migration lin
   sparkline (`TrendSparkline`/`TrendCell`: bulk-action-table, data-table, expandable-table, key-figures), people-and-roles (`LiveStatus` announcer),
   side-nav (`SideNavGroup`: group heading and counts), empty-state (`EmptyState`). New parts live in `src/components/`, mapped as `src/components/X`
   like RightPanel; the Carbon previews now draw them. **5 gaps left:** three chart keyboard gaps (compare-categories, part-of-whole, trend-over-time ×2:
+- Chart keyboard gaps closed (David, 2026-12-24, option A): compare-categories, part-of-whole and trend-over-time now name the Table view as the keyboard route (its switch comes before the plot), and the trend target is named in the summary. **1 gap left:** the step-card "may become one card" note. A keyboard-operable plot (arrow keys, live region) is deferred until a real screen uses a chart and the analytics-library accessibility review is done.
   keyboard and target label) and the step-card "may become one card" note.
