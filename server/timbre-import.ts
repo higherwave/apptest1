@@ -13,7 +13,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { askToRelease, openProposalId } from './timbre-approval.js'
-import { checkOverride, contrastReportBoth, CORE_ITEMS, itemById, resolve, type ContrastResult, type Overrides } from './timbre-core.js'
+import { checkOverride, contrastReportBoth, darkId, defaultOf, CORE_ITEMS, itemById, resolve, resolveDark, type ContrastResult, type Overrides } from './timbre-core.js'
 import { draftOverrides, TimbreNotFound, TimbreRefused } from './timbre.js'
 
 export const MAX_IMPORT_BYTES = 1_000_000
@@ -67,6 +67,13 @@ function layerOf(file: ImportFile): { layer: Overrides; refused: Record<string, 
     const c = checkOverride(id, v.value)
     if (c.ok) { if (c.value !== itemById(id)!.default) layer[id] = c.value }
     else refused[id] = c.reason
+  }
+  // The dark theme the files set (older imports have none): colours only, checked like any edit, kept when it differs from Harmonic's dark default.
+  for (const [id, v] of Object.entries(file.tokens?.dark ?? {})) {
+    const key = darkId(id)
+    const c = checkOverride(key, v.value)
+    if (c.ok) { if (c.value !== defaultOf(key)) layer[key] = c.value }
+    else refused[key] = c.reason
   }
   return { layer, refused }
 }
@@ -157,6 +164,14 @@ export async function getImport(db: Queryable, ctx: RequestContext, id: string):
     changes: v.how !== 'default' && !(tid in refused) && (layer[tid] ?? itemById(tid)?.default) !== draft[tid],
     refused: refused[tid] ?? null,
   }))
+  // The dark colours the files set follow the light ones, named as the dark theme.
+  const darkNow = resolveDark(await draftOverrides(db, ctx.workspaceId))
+  const dark = file.tokens?.dark ?? {}
+  for (const i of CORE_ITEMS.filter((x) => x.id in dark)) {
+    const v = dark[i.id]
+    const key = darkId(i.id)
+    tokens.push({ id: key, name: `${i.name} (dark theme)`, value: v.value, how: v.how, from: v.from, note: v.note ?? null, current: darkNow[i.id] ?? '', changes: !(key in refused) && (layer[key] ?? defaultOf(key)) !== darkNow[i.id], refused: refused[key] ?? null })
+  }
   return { ...summaryOf(r), file, fileProblems: importProblems(file), tokens, contrast, chartChecks, blockers: r.status === 'submitted' ? [] : blockersOf(file, refused, contrast, chartChecks) }
 }
 

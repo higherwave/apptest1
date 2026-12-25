@@ -169,3 +169,20 @@ test('shadcn with its own five chart colours: the pale and look-alike series blo
   await davidApprovesAll(f)
   assert.equal((await f.call(f.owner, 'POST', `/timbre/imports/${imp.id}/submit`)).status, 409)
 })
+
+test('a team\'s dark theme is imported with the light one, checked in dark, and a hard-to-read dark pair blocks it', async () => {
+  const f = await fixture()
+  const css = `:root { --background: #ffffff; --foreground: #111111; --input-border: #767676; } .dark { --background: #101820; --foreground: #f0f0f0; }`
+  const file = JSON.parse(JSON.stringify(buildImportFile({ tokens: { files: ['t.css'], result: importTokens([{ name: 't.css', text: css }]) } })))
+  const imp = await (await f.call(f.alex, 'POST', '/timbre/imports', file)).json()
+  const dark = imp.tokens.filter((t: any) => t.id.startsWith('dark:'))
+  assert.deepEqual(dark.map((t: any) => t.id), ['dark:background', 'dark:foreground'])
+  assert.equal(dark[0].name, 'Background (dark theme)')
+  assert.ok(dark[0].changes)
+  assert.ok(imp.contrast.some((c: any) => c.mode === 'dark'))
+  assert.deepEqual(imp.blockers, [])
+  // A dark foreground that cannot be read on the dark background blocks the import.
+  const hard = JSON.parse(JSON.stringify(buildImportFile({ tokens: { files: ['t.css'], result: importTokens([{ name: 't.css', text: css.replace('#f0f0f0', '#202830') }]) } })))
+  const bad = await (await f.call(f.alex, 'POST', '/timbre/imports', hard)).json()
+  assert.ok(bad.blockers.some((b: string) => /dark theme/.test(b)))
+})
