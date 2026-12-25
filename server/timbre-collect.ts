@@ -64,6 +64,8 @@ export const COLLECT_SOURCE = String.raw`(() => {
   const controls = []
   const headings = []
   const fakeControls = []
+  const fieldEls = []
+  const focusEls = []
   let inlineStyles = 0
   const addColor = (c) => { if (c && c.a > 0) { const h = toHex(c); colors.set(h, (colors.get(h) || 0) + 1) } }
   const all = [...document.querySelectorAll('body, body *')]
@@ -103,6 +105,9 @@ export const COLLECT_SOURCE = String.raw`(() => {
     if (isField || isButton || isLink) {
       const r = el.getBoundingClientRect()
       controls.push({ sel: sel(el), tag: tag.toLowerCase(), kind: isField ? 'field' : isButton ? 'button' : 'link', named: nameOf(el), w: r.width, h: r.height, inline: tag === 'A' && cs.display === 'inline' })
+      if (focusEls.length < 60 && !el.disabled && el.tabIndex >= 0) focusEls.push(el)
+      const type = (el.getAttribute('type') || 'text').toLowerCase()
+      if (isField && !['checkbox', 'radio', 'range', 'file', 'color'].includes(type) && fieldEls.length < 60) fieldEls.push(el)
     }
     if (!NATIVE.has(tag) && (role === 'button' || role === 'link' || el.hasAttribute('onclick'))) fakeControls.push(sel(el))
   }
@@ -212,6 +217,73 @@ export const COLLECT_SOURCE = String.raw`(() => {
     const box = boxOf(c)
     charts.push({ sel: chartSel(c), named: named(c), alternative: alternative(c, box) || !!txt(c.textContent), colours: 0, legend: legendOf(box), bars: null, slices: 0 })
   }
+  // Text fields and focus (rule non-text-contrast). A field's edge: its strongest visible border, or its own fill, against what it sits on. A box wrapped tightly round the field that draws the border
+  // counts as the field's edge. Focus: each of the first controls is given the keyboard focus once, with transitions off so the ring is read at once, then the focus is put back.
+  const solidOn = (c, under) => (c && c.a > 0 ? (c.a < 1 && under ? over(c, under) : c) : null)
+  const hexRgb = (h) => (h ? parse('rgb(' + [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',') + ')') : null)
+  const aroundOf = (el) => (el.parentElement ? bgOf(el.parentElement) : '#ffffff')
+  const edgeFacts = (el, aroundHex) => {
+    const under = hexRgb(aroundHex)
+    let best = null
+    let bestRatio = 0
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }
+    const ratioOf = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      const cs = getComputedStyle(el)
+      if (!(parseFloat(cs['border' + side + 'Width']) >= 1) || cs['border' + side + 'Style'] === 'none' || cs['border' + side + 'Style'] === 'hidden') continue
+      const c = solidOn(parse(cs['border' + side + 'Color']), under)
+      if (!c) continue
+      const r = under ? ratioOf(c, under) : 0
+      if (!best || r > bestRatio) { best = c; bestRatio = r }
+    }
+    const fill = solidOn(parse(getComputedStyle(el).backgroundColor), under)
+    // A fill the same as what is behind it sets nothing apart.
+    return { edge: best ? toHex(best) : null, fill: fill && toHex(fill) !== aroundHex ? toHex(fill) : null }
+  }
+  const fields = []
+  for (const el of fieldEls) {
+    const around = aroundOf(el)
+    let { edge, fill } = edgeFacts(el, around)
+    if (!edge && !fill && el.parentElement) {
+      const rect = el.getBoundingClientRect()
+      for (let box = el.parentElement, n = 0; box && box !== document.body && n < 2; box = box.parentElement, n++) {
+        const br = box.getBoundingClientRect()
+        if (br.width > rect.width + 24 || br.height > rect.height + 24) break
+        const w = edgeFacts(box, box.parentElement ? bgOf(box.parentElement) : '#ffffff')
+        if (w.edge || w.fill) { edge = w.edge; fill = w.fill; break }
+      }
+    }
+    fields.push({ sel: sel(el), edge, fill, around })
+  }
+  const focus = []
+  const was = document.activeElement
+  for (const el of focusEls) {
+    const prior = el.style.getPropertyValue('transition')
+    const priorPri = el.style.getPropertyPriority('transition')
+    const before = getComputedStyle(el)
+    const b = { outline: before.outlineStyle + before.outlineWidth + before.outlineColor, shadow: before.boxShadow, border: before.borderTopColor + before.borderTopWidth }
+    el.style.setProperty('transition', 'none', 'important')
+    try { el.focus({ preventScroll: true }) } catch (e) { continue }
+    if (document.activeElement !== el) { el.style.removeProperty('transition'); if (prior) el.style.setProperty('transition', prior, priorPri); continue }
+    const cs = getComputedStyle(el)
+    const around = aroundOf(el)
+    const under = hexRgb(around)
+    let ring = null
+    let browserRing = false
+    if (cs.outlineStyle === 'auto') browserRing = true
+    else if (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) { const c = solidOn(parse(cs.outlineColor), under); ring = c ? toHex(c) : null }
+    if (!ring && !browserRing && cs.boxShadow !== 'none' && cs.boxShadow !== b.shadow) {
+      const m = /rgba?\([^)]+\)/.exec(cs.boxShadow)
+      const c = m ? solidOn(parse(m[0]), under) : null
+      if (c) ring = toHex(c)
+    }
+    if (!ring && !browserRing && (cs.borderTopColor + cs.borderTopWidth) !== b.border && parseFloat(cs.borderTopWidth) > 0) { const c = solidOn(parse(cs.borderTopColor), under); if (c) ring = toHex(c) }
+    el.style.removeProperty('transition')
+    if (prior) el.style.setProperty('transition', prior, priorPri)
+    if (!browserRing) focus.push({ sel: sel(el), ring, around })
+    if (!el.getAttribute('style')) el.removeAttribute('style')
+  }
+  try { if (document.activeElement && document.activeElement !== was) document.activeElement.blur() } catch (e) { /* nothing to put back */ }
   const root = document.documentElement
   return {
     page: { lang: !!(root.getAttribute('lang') || '').trim(), title: !!(document.title || '').trim(), main: !!document.querySelector('main, [role="main"]'), h1: document.querySelectorAll('h1').length },
@@ -225,6 +297,8 @@ export const COLLECT_SOURCE = String.raw`(() => {
     fakeControls: [...new Set(fakeControls)].slice(0, 200),
     truncated: truncated || texts.length > 800 || controls.length > 800,
     charts,
+    fields: fields.slice(0, 60),
+    focus: focus.slice(0, 60),
   }
 })()`
 

@@ -25,7 +25,7 @@ test('a clean page has no findings and scores 100', () => {
 })
 
 test('every rule is in the published pack with a reason and a fix, and no finding names a rule that is not', () => {
-  assert.equal(RULE_PACK, '1.1')
+  assert.equal(RULE_PACK, '1.2')
   assert.ok(CORE_RULES.length >= 10 && CORE_RULES.every((r) => r.reason.length > 40 && r.fix.length > 10))
   assert.equal(new Set(CORE_RULES.map((r) => r.id)).size, CORE_RULES.length)
   const s = clean()
