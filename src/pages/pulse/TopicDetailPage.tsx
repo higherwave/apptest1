@@ -84,8 +84,8 @@ export function TopicDetailPage() {
             </section>
           )}
 
-          <section className={styles.card} aria-label="In Signal Flow" data-testid="topic-links">
-            <h2 className={styles.head}>In Signal Flow</h2>
+          <section className={styles.card} aria-label="Research on this topic" data-testid="topic-links">
+            <h2 className={styles.head}>Research on this topic</h2>
             {t.researched.length > 0 ? (
               <p className={styles.note}>
                 Signal Flow match:{' '}
@@ -126,20 +126,6 @@ export function TopicDetailPage() {
                 )}
               </>
             )}
-            {t.projects.length > 0 && (
-              <p className={styles.note}>
-                Projects started from it:{' '}
-                {t.projects.map((p, i) => (
-                  <span key={p.id}>
-                    {i > 0 && ', '}
-                    <PeekLink target={{ kind: 'project', id: p.id }} data-testid="project-link">
-                      {p.name}
-                    </PeekLink>
-                  </span>
-                ))}
-                .
-              </p>
-            )}
           </section>
 
           {t.lifecycle.length > 0 && (
@@ -150,7 +136,7 @@ export function TopicDetailPage() {
                 {t.lifecycle.map((e) => (
                   <li key={e.projectId} data-testid={`lifecycle-${e.projectId}`}>
                     <p className={styles.note}>
-                      <PeekLink target={{ kind: 'project', id: e.projectId }}>{e.projectName}</PeekLink>
+                      <PeekLink target={{ kind: 'project', id: e.projectId }} data-testid="project-link">{e.projectName}</PeekLink>
                       {e.origin === 'started_from' ? ' · started from this topic' : e.origin === 'added' ? ' · added by a person' : e.counts ? ' · matched by shared words' : ' · possibly related, not counted yet'}
                     </p>
                     <LifecycleStrip label={`Where ${e.projectName} is`} stage={e.stage} signals={t.signals} goOn={e.goOn} verdict={e.verdict} />
