@@ -1,10 +1,10 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "b7bb814e707803495bfc51a53d3de691a17e5e77",
+  "commit": "02bd5a5931d404f983f0cc4839cef2eca1a392c9",
   "pack": {
     "name": "Harmonic (Signal Flow)",
-    "version": "dev-b7bb814",
+    "version": "dev-02bd5a5",
     "id": "e175a0510dd81edbe812dc2c92fd67aa2f7444ad5b18a569879f767e30c2f5b3"
   },
   "files": {
@@ -81,7 +81,7 @@
       "sha256": "1b76042250e757aa0f7c61dfea7f1045b41275a33d8450fd9993f59ab595cb4d"
     },
     "pack/pack.json": {
-      "sha256": "ae1310f3b1b5f950655aeef263cae6294da4585e306774c1c9f5369969fca407"
+      "sha256": "e9732a096fe77d0dfc8854461edd7d4ee8c64aa4f9c202178febbce092adabfb"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -105,10 +105,10 @@
       "sha256": "7e6e01bd480872888b5ca14ba8ae720495779d3a6f9a898f8f86d45d86ebafb9"
     },
     "packages/cli/cli.d.ts": {
-      "sha256": "151f1385ec7f41b0ad719a8b2a8e6c9d5c520f9bc5c2c92dc9443b780fa1a476"
+      "sha256": "f16c62e50f9be7d4df544b6dfc40dac474df36ec90c44375e148e889c653976d"
     },
     "packages/cli/cli.js": {
-      "sha256": "5626745953aa428570469529f9205e4cc7fd7272246542654728756c6faffa6c"
+      "sha256": "0031db330c5cc373d92a3b90358b697ceeae053374b3d00a33f143df5af67fd6"
     },
     "packages/cli/compare.d.ts": {
       "sha256": "3be2db69562cd463da61cfb6ef9810bfb499ebf21a389aee594ca22ab816a892"
@@ -117,16 +117,22 @@
       "sha256": "0db61c4bff5300f745a32fe4234402f14b3555d9f19fdb95340593752eaeda12"
     },
     "packages/cli/harmonic.d.ts": {
-      "sha256": "6e030efcd22fac360cf5cb7892c70ad228cfb7ed2ba3d77d0289e60d31d297b2"
+      "sha256": "82bef81780cc7c25b11d9ad2206f0581137cb687c4a723f7483bf5384a132186"
     },
     "packages/cli/harmonic.js": {
-      "sha256": "256f62a8df8f018cb71b6cd443e8358dc61e6ec78fece8e98df6c09f78f83f98"
+      "sha256": "0db98dd5972dcc126ee76ba6360a938b57ba34f5806abbc54420b6976039da2d"
     },
     "packages/cli/init.d.ts": {
       "sha256": "849d62092490ae238b0f37d5aff97df1f4b72580c53346aa4e40db8cd534e3ee"
     },
     "packages/cli/init.js": {
       "sha256": "1362381099691c768a75e63b9dda652f54c711d28efb0aee4e4907e6736e739b"
+    },
+    "packages/cli/monitor.d.ts": {
+      "sha256": "5685237f1c253b2a96a3079c2a74927ad00fd2779f7eb5e579bdc42f1c7fd0dd"
+    },
+    "packages/cli/monitor.js": {
+      "sha256": "eb832588d17f242ebe0f4869781b9a94c8cf0099aa7c85c6fef446266a1d1b01"
     },
     "packages/cli/package.json": {
       "sha256": "44e9c0e9c1da5301f4b3254ccda3a59b8eb9a0972d2abca33f803c55e677945c"
@@ -151,6 +157,12 @@
     },
     "packages/rules/chartColours.js": {
       "sha256": "a526bcf731d5eb5b6046f3b5ccac6c47636ec3c4c7967ac494fa325fe185b3b3"
+    },
+    "packages/rules/collect.d.ts": {
+      "sha256": "7d37959031338ce0c70c1874dac04cc4f927e076a91f55571e88b60ade9f8bd5"
+    },
+    "packages/rules/collect.js": {
+      "sha256": "3e92d87f5883c55b5be59f5fde0b212dc416ff1266533ff3859f80cce187ee3f"
     },
     "packages/rules/color.d.ts": {
       "sha256": "678b1678d792d98eac991bf6ac6dcab1100608706aa5561fed944911edbff2cb"
@@ -189,10 +201,10 @@
       "sha256": "51b79489fcec292844562e213e068b6156f0d9739e7190501c569047fd385680"
     },
     "packages/rules/index.d.ts": {
-      "sha256": "21b325ab4a6c79f9e102bc278a12bd1cf1b473ac5e7b386125f0e025ec8d81ab"
+      "sha256": "5e56c4ff498775c0d916041b116dd8d18574fb94380f22605b085d10204e27d6"
     },
     "packages/rules/index.js": {
-      "sha256": "a4e05d489f53e0c5179ba520d41439387d039d0c5c73c2eaf362fbef330f35fe"
+      "sha256": "dd96adacffbf140ec2be84902d88b5227954938d3e24300f8cdf325d5d945226"
     },
     "packages/rules/inventory.d.ts": {
       "sha256": "762ba08090724471be1c3e0cc5b4fd9f49ea80db3a627681fa6e50476aa8eed4"
@@ -327,7 +339,7 @@
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "bc6b9f49f59bdcb7e5db6e8f25e8083c1e33a5ae93ecd0df74cfdbc7554b3600"
+      "sha256": "9ec8610c294d5d458c80efd484154f4989c098a7903ce5dadd23d00556e9fc29"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"

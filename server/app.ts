@@ -81,6 +81,7 @@ import { AreaConflict, AreaDuplicate, AreaMissing, AreaSimilar, createArea, list
 import { CaptureError, capturePreflight, makeCapture, type CaptureService } from './capture.js'
 import { makeCheck } from './timbre-check.js'
 import { homeSummary, MAX_QUERY, searchHarmonic } from './timbre-home.js'
+import { ciMonitorSchema } from './timbre-monitor-ci.js'
 import { ciResultsSchema, createRepoToken, getRun, holderOf, listRepoTokens, listRuns, packForRepo, recentRuns, recordRun, removeRevokedRepoToken, revokeRepoToken, touchToken } from './timbre-repos.js'
 import { setRuleFlag } from './timbre-rule-modes.js'
 import { addStorybook, getImport, listTimbreSources, MAX_IMPORT_BYTES, removeTimbreSource, submitImport, uploadImport } from './timbre-import.js'
@@ -104,7 +105,7 @@ import { figmaTokens, recordFigmaSend } from './current-work-figma.js'
 import { handoffBundle, recordHandoff, setProductionRequired, workSettings } from './current-work-handoff.js'
 import { linkRequirement, listFinals, markFinal, NotFinal, unmarkFinal } from './current-work-final.js'
 import { latestVersionId as latestWorkVersion, postApproval as postWorkApproval, postFinal as postWorkFinal, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
-import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, removeMonitorPage } from './timbre-monitor.js'
+import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, recordReportedPages, removeMonitorPage } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
@@ -2168,6 +2169,20 @@ export function createApp(options: AppOptions = {}) {
     await touchToken(db, holder)
     c.header('Cache-Control', 'no-store')
     return c.json(run, 201)
+  })
+  // Signed-in pages (drift monitoring, slice 5): the repo's own CI opened them with a test account and sends what the page reader read. Only facts: a strict schema refuses anything else.
+  app.post('/timbre/ci/monitor', async (c) => {
+    const { holder, db } = await repoHolder(c)
+    const recent = (await db.query(`select count(*)::int as n from core.timbre_monitor_checks k join core.timbre_monitor_pages p on p.id = k.page_id where p.workspace_id = $1 and p.source_repo = $2 and k.checked_at > now() - interval '1 minute'`, [holder.workspaceId, holder.repo])).rows[0].n
+    if (recent >= 100) {
+      c.header('Retry-After', '60')
+      throw new ApiError(429, 'rate_limited', 'Too many page reports from this repo in a minute.')
+    }
+    const input = parseBody(ciMonitorSchema, await readJson(c))
+    const pages = await timbreErrors(() => recordReportedPages(platformDb().inWorkspace(holder.workspaceId), holder.workspaceId, holder.repo, input.pages))
+    await touchToken(db, holder)
+    c.header('Cache-Control', 'no-store')
+    return c.json({ pages }, 201)
   })
   app.post('/timbre/rules/custom', withContext, async (c) => {
     await timbreOnly(c, 'owner')

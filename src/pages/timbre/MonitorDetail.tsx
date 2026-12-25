@@ -84,19 +84,24 @@ export function MonitorDetail({ page, access, busy, titled, onCheck, onRemove }:
         {page.score !== null && <Tag type={scoreTag(page.score)} size="sm">{page.score}</Tag>}
       </div>
       <p className={styles.itemText}>
-        {page.workDesignId
-          ? <Link to={page.url}>Open the design in Current work</Link>
-          : <a href={page.url} target="_blank" rel="noreferrer">Open the page</a>}
+        {page.kind === 'signed-in'
+          ? `Signed in: run by CI${page.sourceRepo ? ` from ${page.sourceRepo}` : ''}`
+          : page.workDesignId
+            ? <Link to={page.url}>Open the design in Current work</Link>
+            : <a href={page.url} target="_blank" rel="noreferrer">Open the page</a>}
         {page.workDesignId ? ' · Follows its newest final version' : ''}
-        {page.checkedAt ? ` · Checked ${day(page.checkedAt)}${page.checkedByName ? ` by ${page.checkedByName}` : ''}` : ' · Never checked'}
+        {page.kind === 'signed-in'
+          ? page.reportedAt ? ` · Reported ${day(page.reportedAt)}` : ' · Never reported'
+          : page.checkedAt ? ` · Checked ${day(page.checkedAt)}${page.checkedByName ? ` by ${page.checkedByName}` : ''}` : ' · Never checked'}
         {d?.dsVersion ? ` against design system version ${d.dsVersion}` : ''}
       </p>
       {canEdit && (
         <div className={styles.controlActions}>
-          <Button kind="tertiary" size="sm" disabled={busy} data-testid={`monitor-check-${page.name}`} onClick={onCheck}>Check</Button>
+          {page.kind === 'public' && <Button kind="tertiary" size="sm" disabled={busy} data-testid={`monitor-check-${page.name}`} onClick={onCheck}>Check</Button>}
           <Button kind="ghost" size="sm" disabled={busy} data-testid={`monitor-remove-${page.name}`} onClick={onRemove}>Remove</Button>
         </div>
       )}
+      {page.stale && <InlineNotification hideCloseButton lowContrast kind="warning" title="Not reported lately" subtitle={`Nothing has come from ${page.sourceRepo ?? 'its repo'} for over a week, so this page counts as not checked.${page.score === null ? '' : ' What shows below is from the last report.'} Check that its CI job still runs and signs in.`} />}
       {page.lastError && <InlineNotification hideCloseButton lowContrast kind="warning" title="The last attempt did not get through" subtitle={`${page.lastError}${page.score === null ? '' : ' What shows below is from the earlier check.'}`} />}
       {page.change && (
         <InlineNotification

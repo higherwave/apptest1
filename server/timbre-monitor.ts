@@ -6,7 +6,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { CaptureError } from './capture.js'
 import { insertMany } from './sql.js'
-import { evaluate, RULE_PACK, type Finding } from './timbre-rules.js'
+import { evaluate, RULE_PACK, type CheckResult, type Extra, type Finding, type Snapshot } from './timbre-rules.js'
 import { createLink } from './current-work.js'
 import { monitorRules, palette, reevaluatePages, TimbreNotFound, TimbreRefused, type CheckService } from './timbre.js'
 
@@ -23,6 +23,12 @@ export type MonitorPage = {
   /** Why the score is lower than the check before: the page slipped (same rules), or what it is checked against changed. Null when it is not lower. */
   change: 'slipped' | 'rules' | null
   previousScore: number | null
+  /** 'public': Harmonic opens it. 'signed-in': a repo's own CI opens it and reports what it read; url is '' and Run check does not apply. */
+  kind: 'public' | 'signed-in'
+  /** Signed-in only: the repo that reports it, when it last did, and whether that was too long ago (a page that stops reporting is stale, never clean). */
+  sourceRepo: string | null
+  reportedAt: string | null
+  stale: boolean
 }
 /** One check's totals, as the history keeps them. */
 export type MonitorCheckTotals = { checkedAt: string; score: number; errors: number; warnings: number; ignored: number; dsVersion: number | null; rulesChanged: boolean }
@@ -42,14 +48,18 @@ export type MonitorPageDetail = MonitorPage & {
   history: MonitorCheckTotals[]
 }
 
+/** A report older than this makes a signed-in page stale: the weekly run reports it as not checked. */
+export const STALE_DAYS = 8
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
 const shape = (r: Record<string, any>): MonitorPage => {
   const lower = r.score !== null && r.prev_score !== null && r.prev_score !== undefined && r.score < r.prev_score
   return {
-    id: r.id, name: r.name, url: r.url, width: r.width, workDesignId: r.work_design_id ?? null, score: r.score ?? null, errors: r.errors ?? null, warnings: r.warnings ?? null,
+    id: r.id, name: r.name, url: r.kind === 'signed-in' ? '' : r.url, width: r.width, workDesignId: r.work_design_id ?? null, score: r.score ?? null, errors: r.errors ?? null, warnings: r.warnings ?? null,
     checkedAt: iso(r.checked_at), checkedByName: r.display_name ?? r.email ?? null, lastError: r.last_error ?? null, lastErrorAt: iso(r.last_error_at),
     change: !lower ? null : sameRules({ rule_pack: r.now_pack, ds_version: r.now_ds, basis: r.now_basis }, { rule_pack: r.prev_pack, ds_version: r.prev_ds, basis: r.prev_basis }) ? 'slipped' : 'rules',
     previousScore: r.prev_score ?? null,
+    kind: r.kind === 'signed-in' ? 'signed-in' : 'public', sourceRepo: r.source_repo ?? null, reportedAt: iso(r.reported_at),
+    stale: r.kind === 'signed-in' && (!r.reported_at || Date.now() - new Date(r.reported_at).getTime() > STALE_DAYS * 86_400_000),
   }
 }
 // The page with the totals of its newest check and of the one before, which say whether it slipped.
@@ -137,9 +147,27 @@ async function finalAddress(db: Db, ctx: RequestContext, designId: string, previ
   return (await createLink(db, ctx, v.id, 'expiring', previewUrl)).url
 }
 
+/** Keeps one check's result: the page's newest findings in full and one row of totals for the history. Shared by a check Harmonic runs and a report a repo sends. */
+async function storeResult(db: Db, ctx: RequestContext, id: string, snapshot: Snapshot, result: CheckResult, pal: { version: number | null }, rules: Extra, run: { week?: string; reported?: boolean }): Promise<void> {
+  const counts = Object.fromEntries(result.findings.map((f) => [f.rule, f.count]))
+  await db.transaction(async (tx) => {
+    const updated = await tx.query(
+      `update core.timbre_monitor_pages set score = $3, errors = $4, warnings = $5, findings = $6::jsonb, truncated = $7, rule_pack = $8, ds_version = $9, checked_at = now(), checked_by = $10,
+          last_error = null, last_error_at = null, reported_at = case when $12::boolean then now() else reported_at end, snapshot = $11::jsonb, evaluated_at = now() where workspace_id = $1 and id = $2 returning id`,
+      [ctx.workspaceId, id, result.score, result.errors, result.warnings, JSON.stringify(result.findings), snapshot.truncated, RULE_PACK, pal.version, ctx.userId, JSON.stringify(snapshot), !!run.reported],
+    )
+    if (!updated.rows[0]) throw new TimbreNotFound() // removed while it was being checked
+    await insertMany(tx, 'core.timbre_monitor_checks', [{
+      workspace_id: ctx.workspaceId, page_id: id, score: result.score, errors: result.errors, warnings: result.warnings, counts: JSON.stringify(counts), basis: fingerprint(rules.custom ?? [], rules.flags), ignored: 0, rule_pack: RULE_PACK, ds_version: pal.version, checked_by: ctx.userId, scheduled_week: run.week ?? null,
+    }])
+    await audit(tx, ctx, id, 'checked', { score: result.score, errors: result.errors, warnings: result.warnings })
+  })
+}
+
 /** Checks one watched page. The browser is called before any transaction opens. A page that cannot be opened is recorded as such and keeps its earlier results: it is never shown as clean. */
 export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, service: CheckService, run: { week?: string; previewUrl?: string } = {}): Promise<MonitorPage> {
   const page = await getMonitorPage(db, ctx, id)
+  if (page.kind === 'signed-in') throw new TimbreRefused('This page is signed in, so Harmonic cannot open it. Your own CI checks it and reports the result.', 'signed_in_page')
   const pal = await palette(db, ctx)
   let address = page.url
   const open = async () => (await service(address, { width: page.width })).snapshot
@@ -165,18 +193,37 @@ export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, 
       if (!(err instanceof CaptureError)) throw err
     }
   }
-  const counts = Object.fromEntries(result.findings.map((f) => [f.rule, f.count]))
-  await db.transaction(async (tx) => {
-    const updated = await tx.query(
-      `update core.timbre_monitor_pages set score = $3, errors = $4, warnings = $5, findings = $6::jsonb, truncated = $7, rule_pack = $8, ds_version = $9, checked_at = now(), checked_by = $10,
-          last_error = null, last_error_at = null, snapshot = $11::jsonb, evaluated_at = now() where workspace_id = $1 and id = $2 returning id`,
-      [ctx.workspaceId, id, result.score, result.errors, result.warnings, JSON.stringify(result.findings), snapshot.truncated, RULE_PACK, pal.version, ctx.userId, JSON.stringify(snapshot)],
-    )
-    if (!updated.rows[0]) throw new TimbreNotFound() // removed while it was being checked
-    await insertMany(tx, 'core.timbre_monitor_checks', [{
-      workspace_id: ctx.workspaceId, page_id: id, score: result.score, errors: result.errors, warnings: result.warnings, counts: JSON.stringify(counts), basis: fingerprint(rules.custom ?? [], rules.flags), ignored: 0, rule_pack: RULE_PACK, ds_version: pal.version, checked_by: ctx.userId, scheduled_week: run.week ?? null,
-    }])
-    await audit(tx, ctx, id, 'checked', { score: result.score, errors: result.errors, warnings: result.warnings })
-  })
+  await storeResult(db, ctx, id, snapshot, result, pal, rules, run)
   return getMonitorPage(db, ctx, id)
+}
+
+/**
+ * A report from a repo's CI (slice 5): pages its runner opened with a read-only test account, as the facts the page reader took (never words, an address or a credential). The page is
+ * made on the first report, named and keyed by the repo and its name, and from then on only a report from the same repo changes it. The facts are worked out with this workspace's
+ * rules, so a rule change reaches these pages like any other (their snapshot is kept). Returns what each page now stands at.
+ */
+export async function recordReportedPages(db: Db, workspaceId: string, repo: string, pages: { name: string; width: number; snapshot: Snapshot }[]): Promise<{ name: string; width: number; score: number; errors: number; warnings: number }[]> {
+  const ctx = { workspaceId, userId: null, role: 'owner' } as unknown as RequestContext
+  const pal = await palette(db, ctx)
+  const out: { name: string; width: number; score: number; errors: number; warnings: number }[] = []
+  for (const p of pages) {
+    const key = `ci:${repo}:${p.name}`
+    const id = await db.transaction(async (tx) => {
+      const found = (await tx.query('select id, kind, source_repo from core.timbre_monitor_pages where workspace_id = $1 and url = $2 and width = $3', [workspaceId, key, p.width])).rows[0]
+      if (found) return found.id as string
+      const n = (await tx.query('select count(*)::int as n from core.timbre_monitor_pages where workspace_id = $1', [workspaceId])).rows[0]
+      if (n.n >= MAX_MONITORED) throw new TimbreRefused(`A workspace can watch up to ${MAX_MONITORED} pages. Remove one first.`, 'too_many_pages')
+      const r = (await tx.query(
+        `insert into core.timbre_monitor_pages (workspace_id, name, url, width, kind, source_repo, created_by) values ($1, $2, $3, $4, 'signed-in', $5, null) returning id`,
+        [workspaceId, p.name, key, p.width, repo],
+      )).rows[0]
+      await audit(tx, ctx, r.id, 'added', { name: p.name, width: p.width, signedIn: true, repo })
+      return r.id as string
+    })
+    const rules = await monitorRules(db, ctx, id)
+    const result = evaluate(p.snapshot, pal.colors, pal.fontFamily, rules)
+    await storeResult(db, ctx, id, p.snapshot, result, pal, rules, { reported: true })
+    out.push({ name: p.name, width: p.width, score: result.score, errors: result.errors, warnings: result.warnings })
+  }
+  return out
 }

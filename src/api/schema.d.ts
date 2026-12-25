@@ -2989,6 +2989,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/ci/monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Called by a repo's CI with its token (`design-rules monitor`): pages behind a sign-in, opened by the team's own runner with a read-only test account. The body is what the page reader read (colours, sizes, whether things have names), never words, an address or a credential: any other field, an address in a name or a label, or a colour that is not six hex digits is refused (422). The first report makes a watched page of kind `signed-in`; Harmonic works the findings out with the workspace's rules. Up to 25 pages a call and 100 reports a minute per repo (429). */
+        post: operations["sendTimbreCiMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/rules/flags/{rule}": {
         parameters: {
             query?: never;
@@ -5207,8 +5224,19 @@ export interface components {
         MonitorPage: {
             id: string;
             name: string;
-            /** @description The address checked; for a Current work design, its page in the app (its newest final version is what is checked). */
+            /** @description The address checked; for a Current work design, its page in the app (its newest final version is what is checked). Empty for a signed-in page, which Harmonic cannot open. */
             url: string;
+            /**
+             * @description public: Harmonic opens it. signed-in: the repo that watches it opens it in its own CI with a read-only test account and reports what it read.
+             * @enum {string}
+             */
+            kind: "public" | "signed-in";
+            /** @description Signed-in only: the repo whose token reports this page. */
+            sourceRepo: string | null;
+            /** @description Signed-in only: when that repo last reported. */
+            reportedAt: string | null;
+            /** @description Signed-in only: no report for 8 days or more. A stale page is reported as not checked, never as clean. */
+            stale: boolean;
             /** @description The Current work design this page follows, added when it got its first final version; null for a live page. */
             workDesignId: string | null;
             /** @enum {integer} */
@@ -13786,6 +13814,56 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    sendTimbreCiMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    run?: {
+                        branch?: string | null;
+                        commit?: string | null;
+                    };
+                    pages: {
+                        /** @description A name for the page, chosen by the team; never its address. */
+                        name: string;
+                        /** @enum {integer} */
+                        width: 1280 | 1024;
+                        /** @description What the page reader read (the rules package, COLLECT_SOURCE). */
+                        snapshot: {
+                            [key: string]: unknown;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Where each page now stands. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pages: {
+                            name: string;
+                            width: number;
+                            score: number;
+                            errors: number;
+                            warnings: number;
+                        }[];
+                    };
+                };
+            };
             401: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["Error"];

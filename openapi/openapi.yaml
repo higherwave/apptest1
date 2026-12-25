@@ -4204,6 +4204,61 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /timbre/ci/monitor:
+    post:
+      operationId: sendTimbreCiMonitor
+      summary: >
+        Called by a repo's CI with its token (`design-rules monitor`): pages behind a sign-in, opened by the team's own runner with a read-only test account. The body is
+        what the page reader read (colours, sizes, whether things have names), never words, an address or a credential: any other field, an address in a name or a label, or a
+        colour that is not six hex digits is refused (422). The first report makes a watched page of kind `signed-in`; Harmonic works the findings out with the workspace's rules.
+        Up to 25 pages a call and 100 reports a minute per repo (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pages]
+              properties:
+                run:
+                  type: object
+                  properties:
+                    branch: { type: string, nullable: true }
+                    commit: { type: string, nullable: true }
+                pages:
+                  type: array
+                  minItems: 1
+                  maxItems: 25
+                  items:
+                    type: object
+                    required: [name, width, snapshot]
+                    properties:
+                      name: { type: string, description: 'A name for the page, chosen by the team; never its address.' }
+                      width: { type: integer, enum: [1280, 1024] }
+                      snapshot: { type: object, additionalProperties: true, description: 'What the page reader read (the rules package, COLLECT_SOURCE).' }
+      responses:
+        '201':
+          description: Where each page now stands.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pages]
+                properties:
+                  pages:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, width, score, errors, warnings]
+                      properties:
+                        name: { type: string }
+                        width: { type: integer }
+                        score: { type: integer }
+                        errors: { type: integer }
+                        warnings: { type: integer }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /timbre/rules/flags/{rule}:
     put:
       operationId: setTimbreRuleFlag
@@ -7060,11 +7115,15 @@ components:
         name: { type: string }
     MonitorPage:
       type: object
-      required: [id, name, url, width, workDesignId, score, errors, warnings, checkedAt, checkedByName, lastError, lastErrorAt, change, previousScore]
+      required: [id, name, url, width, workDesignId, score, errors, warnings, checkedAt, checkedByName, lastError, lastErrorAt, change, previousScore, kind, sourceRepo, reportedAt, stale]
       properties:
         id: { type: string }
         name: { type: string }
-        url: { type: string, description: 'The address checked; for a Current work design, its page in the app (its newest final version is what is checked).' }
+        url: { type: string, description: 'The address checked; for a Current work design, its page in the app (its newest final version is what is checked). Empty for a signed-in page, which Harmonic cannot open.' }
+        kind: { type: string, enum: [public, signed-in], description: 'public: Harmonic opens it. signed-in: the repo that watches it opens it in its own CI with a read-only test account and reports what it read.' }
+        sourceRepo: { type: [string, 'null'], description: 'Signed-in only: the repo whose token reports this page.' }
+        reportedAt: { type: [string, 'null'], description: 'Signed-in only: when that repo last reported.' }
+        stale: { type: boolean, description: 'Signed-in only: no report for 8 days or more. A stale page is reported as not checked, never as clean.' }
         workDesignId: { type: [string, 'null'], description: 'The Current work design this page follows, added when it got its first final version; null for a live page.' }
         width: { type: integer, enum: [1280, 1024] }
         score: { type: [integer, 'null'] }

@@ -35,7 +35,7 @@ const SHOW: (Option & { keep: (p: MonitorPage) => boolean })[] = [
   { key: 'warnings', label: 'With warnings', keep: (p) => !!p.warnings },
   { key: 'slipped', label: 'Slipped', keep: (p) => p.change === 'slipped' },
   { key: 'clean', label: 'Nothing found', keep: (p) => p.score !== null && !p.errors && !p.warnings },
-  { key: 'unchecked', label: 'Not checked', keep: (p) => p.score === null || !!p.lastError },
+  { key: 'unchecked', label: 'Not checked', keep: (p) => p.score === null || !!p.lastError || p.stale },
 ]
 const daysAgo = (iso: string) => (Date.now() - new Date(iso).getTime()) / 86_400_000
 const CHECKED: (Option & { keep: (p: MonitorPage) => boolean })[] = [
@@ -72,7 +72,7 @@ function AddDialog({ onClose }: { onClose: () => void }) {
     >
       <TextInput id="monitor-name" labelText="Name" placeholder="Account detail" value={name} onChange={(e) => setName(e.target.value)} data-testid="monitor-name" />
       <div className={styles.connectField}>
-        <TextInput id="monitor-url" labelText="Address" helperText="A public page: one that opens without signing in." placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} data-testid="monitor-url" />
+        <TextInput id="monitor-url" labelText="Address" helperText="A public page: one that opens without signing in. Pages behind a sign-in are reported by your own CI." placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} data-testid="monitor-url" />
       </div>
       <div className={styles.connectField}>
         <Select id="monitor-width" labelText="Screen width" value={String(width)} onChange={(e) => setWidth(Number(e.target.value) as 1280 | 1024)} data-testid="monitor-width">
@@ -161,7 +161,7 @@ export function MonitoringPage() {
           <div className={styles.controlActions}>
             {missing.length > 0 && <Button kind="ghost" size="md" disabled={busy} data-testid="monitor-add-prototypes" onClick={addPrototypes}>{missing.length === 1 ? 'Add 1 prototype' : `Add ${missing.length} prototypes`}</Button>}
             <Button kind="tertiary" size="md" data-testid="monitor-add" onClick={() => setAdding(true)}>Add page</Button>
-            <Button size="md" disabled={busy || !list.length} data-testid="monitor-run" onClick={() => run(list)}>Run check</Button>
+            <Button size="md" disabled={busy || !list.some((p) => p.kind === 'public')} data-testid="monitor-run" onClick={() => run(list.filter((p) => p.kind === 'public'))}>Run check</Button>
           </div>
         </div>
       )}
@@ -200,7 +200,8 @@ export function MonitoringPage() {
                         <div className={styles.itemHead}>
                           <Button kind="ghost" size="sm" className={styles.monitorName} aria-pressed={p.id === selected?.id} data-testid={`monitor-open-${p.name}`} onClick={() => choose(p.id)}>{p.name}</Button>
                           {p.width === TABLET && <Tag type="gray" size="sm">Tablet</Tag>}
-                          {p.lastError && <Tag type="red" size="sm">Not checked</Tag>}
+                          {p.kind === 'signed-in' && <Tag type="gray" size="sm">Run by CI</Tag>}
+                          {(p.lastError || p.stale) && <Tag type="red" size="sm">{p.kind === 'signed-in' ? 'Not reported' : 'Not checked'}</Tag>}
                           {p.change === 'slipped' && <Tag type="red" size="sm" data-testid={`monitor-slipped-${p.name}`}>Slipped</Tag>}
                           {p.change === 'rules' && <Tag type="gray" size="sm">Rules changed</Tag>}
                         </div>
@@ -208,7 +209,7 @@ export function MonitoringPage() {
                       <TableCell className={table.end}>{p.score === null ? '—' : <Tag type={scoreTag(p.score)} size="sm">{p.score}</Tag>}</TableCell>
                       <TableCell className={table.end}>{p.errors ?? '—'}</TableCell>
                       <TableCell className={table.end}>{p.warnings ?? '—'}</TableCell>
-                      <TableCell>{p.checkedAt ? when(p.checkedAt) : 'Never'}</TableCell>
+                      <TableCell>{p.kind === 'signed-in' ? (p.reportedAt ? `Reported ${when(p.reportedAt)}` : 'Never reported') : p.checkedAt ? when(p.checkedAt) : 'Never'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

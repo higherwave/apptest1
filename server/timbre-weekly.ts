@@ -59,7 +59,8 @@ async function report(db: Db, ctx: RequestContext, week: string): Promise<boolea
     let compared = false
     for (const p of pages) {
       const ref = { id: p.id, name: p.name }
-      const now: State = { score: p.score, findings: (p.errors ?? 0) + (p.warnings ?? 0), unreachable: p.lastError !== null }
+      // A signed-in page is reported by its repo's CI, not opened here: one that has stopped reporting counts as not checked, never as clean.
+      const now: State = { score: p.score, findings: (p.errors ?? 0) + (p.warnings ?? 0), unreachable: p.lastError !== null || p.stale }
       out.pages[p.id] = now
       out.findings += now.findings
       // Against last week's report; on a first run, against the check before the newest one.
@@ -123,7 +124,7 @@ export async function runWeeklyChecks(db: Db, service: CheckService, opts: { now
       // At least one page a call, however long the workspaces before this one took.
       while (out.checked + out.failed === 0 || Date.now() - started < budget) {
         const taken = (await own.query(
-          `update core.timbre_monitor_pages set scheduled_week = $2 where id = (select id from core.timbre_monitor_pages where workspace_id = $1 and scheduled_week is distinct from $2::date order by checked_at asc nulls first, id limit 1) returning id`,
+          `update core.timbre_monitor_pages set scheduled_week = $2 where id = (select id from core.timbre_monitor_pages where workspace_id = $1 and kind = 'public' and scheduled_week is distinct from $2::date order by checked_at asc nulls first, id limit 1) returning id`,
           [id, week],
         )).rows[0]
         if (!taken) break
@@ -135,7 +136,7 @@ export async function runWeeklyChecks(db: Db, service: CheckService, opts: { now
           console.error('weekly page check failed', err instanceof Error ? err.name : 'error')
         }
       }
-      const left = (await own.query('select count(*)::int as n from core.timbre_monitor_pages where workspace_id = $1 and scheduled_week is distinct from $2::date', [id, week])).rows[0].n
+      const left = (await own.query(`select count(*)::int as n from core.timbre_monitor_pages where workspace_id = $1 and kind = 'public' and scheduled_week is distinct from $2::date`, [id, week])).rows[0].n
       out.remaining += left
       if (!left && !done && (await report(own, ctx, week))) out.reports++
     } catch (err) {
