@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Harmonic (Signal Flow)",
-  "version": "dev-e1ee20b",
+  "version": "dev-10eae81",
   "id": "e175a0510dd81edbe812dc2c92fd67aa2f7444ad5b18a569879f767e30c2f5b3",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "e1ee20b48466264fc8118b59f19007ad3b651cc7"
+    "commit": "10eae81805d1e18c03841de2707aebd443858430"
   },
   "files": {
     "components.json": {

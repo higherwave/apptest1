@@ -29,6 +29,8 @@ export type MonitorPage = {
   sourceRepo: string | null
   reportedAt: string | null
   stale: boolean
+  /** 'dark': the same page drawn with the dark colour scheme (OS setting and a dark class), checked against the dark theme. Exists only while the team has dark checks on. */
+  scheme: 'light' | 'dark'
 }
 /** One check's totals, as the history keeps them. */
 export type MonitorCheckTotals = { checkedAt: string; score: number; errors: number; warnings: number; ignored: number; dsVersion: number | null; rulesChanged: boolean }
@@ -59,6 +61,7 @@ const shape = (r: Record<string, any>): MonitorPage => {
     change: !lower ? null : sameRules({ rule_pack: r.now_pack, ds_version: r.now_ds, basis: r.now_basis }, { rule_pack: r.prev_pack, ds_version: r.prev_ds, basis: r.prev_basis }) ? 'slipped' : 'rules',
     previousScore: r.prev_score ?? null,
     kind: r.kind === 'signed-in' ? 'signed-in' : 'public', sourceRepo: r.source_repo ?? null, reportedAt: iso(r.reported_at),
+    scheme: r.scheme === 'dark' ? 'dark' : 'light',
     stale: r.kind === 'signed-in' && (!r.reported_at || Date.now() - new Date(r.reported_at).getTime() > STALE_DAYS * 86_400_000),
   }
 }
@@ -121,12 +124,13 @@ export async function addMonitorPage(db: Db, ctx: RequestContext, input: { name:
     if (n.n >= MAX_MONITORED) throw new TimbreRefused(`A workspace can watch up to ${MAX_MONITORED} pages. Remove one first.`, 'too_many_pages')
     const r = (
       await tx.query(
-        `insert into core.timbre_monitor_pages (workspace_id, name, url, width, created_by) values ($1, $2, $3, $4, $5) on conflict (workspace_id, url, width) do nothing returning id`,
+        `insert into core.timbre_monitor_pages (workspace_id, name, url, width, created_by) values ($1, $2, $3, $4, $5) on conflict (workspace_id, url, width, scheme) do nothing returning id`,
         [ctx.workspaceId, input.name, input.url, input.width, ctx.userId],
       )
     ).rows[0]
     if (!r) throw new TimbreRefused('This page is already watched at this width.', 'already_watched', 'url')
     await audit(tx, ctx, r.id, 'added', { name: input.name, width: input.width })
+    if (await darkChecksOn(tx, ctx.workspaceId)) await addDarkSibling(tx, ctx, { name: input.name, url: input.url, width: input.width, workDesignId: null })
     return r.id as string
   })
   return getMonitorPage(db, ctx, id)
@@ -134,9 +138,11 @@ export async function addMonitorPage(db: Db, ctx: RequestContext, input: { name:
 
 export async function removeMonitorPage(db: Db, ctx: RequestContext, id: string): Promise<void> {
   await db.transaction(async (tx) => {
-    const r = await tx.query('delete from core.timbre_monitor_pages where workspace_id = $1 and id = $2 returning name', [ctx.workspaceId, id])
+    const r = await tx.query('delete from core.timbre_monitor_pages where workspace_id = $1 and id = $2 returning name, url, width, scheme, kind', [ctx.workspaceId, id])
     if (!r.rows[0]) throw new TimbreNotFound()
     await audit(tx, ctx, id, 'removed', { name: r.rows[0].name })
+    // A light page takes its dark check with it; a dark check is only removed by turning dark checks off.
+    if (r.rows[0].scheme === 'light' && r.rows[0].kind === 'public') await tx.query(`delete from core.timbre_monitor_pages where workspace_id = $1 and url = $2 and width = $3 and scheme = 'dark'`, [ctx.workspaceId, r.rows[0].url, r.rows[0].width])
   })
 }
 
@@ -168,9 +174,9 @@ async function storeResult(db: Db, ctx: RequestContext, id: string, snapshot: Sn
 export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, service: CheckService, run: { week?: string; previewUrl?: string } = {}): Promise<MonitorPage> {
   const page = await getMonitorPage(db, ctx, id)
   if (page.kind === 'signed-in') throw new TimbreRefused('This page is signed in, so Harmonic cannot open it. Your own CI checks it and reports the result.', 'signed_in_page')
-  const pal = await palette(db, ctx)
+  const pal = await palette(db, ctx, undefined, page.scheme)
   let address = page.url
-  const open = async () => (await service(address, { width: page.width })).snapshot
+  const open = async () => (await service(address, { width: page.width, ...(page.scheme === 'dark' ? { scheme: 'dark' as const } : {}) })).snapshot
   let snapshot
   try {
     // A Current work design is checked at its newest final version, through a link made for this check (an hour, never stored here).
@@ -202,20 +208,21 @@ export async function checkMonitorPage(db: Db, ctx: RequestContext, id: string, 
  * made on the first report, named and keyed by the repo and its name, and from then on only a report from the same repo changes it. The facts are worked out with this workspace's
  * rules, so a rule change reaches these pages like any other (their snapshot is kept). Returns what each page now stands at.
  */
-export async function recordReportedPages(db: Db, workspaceId: string, repo: string, pages: { name: string; width: number; snapshot: Snapshot }[]): Promise<{ name: string; width: number; score: number; errors: number; warnings: number }[]> {
+export async function recordReportedPages(db: Db, workspaceId: string, repo: string, pages: { name: string; width: number; scheme?: 'light' | 'dark'; snapshot: Snapshot }[]): Promise<{ name: string; width: number; scheme: 'light' | 'dark'; score: number; errors: number; warnings: number }[]> {
   const ctx = { workspaceId, userId: null, role: 'owner' } as unknown as RequestContext
-  const pal = await palette(db, ctx)
-  const out: { name: string; width: number; score: number; errors: number; warnings: number }[] = []
+  const out: { name: string; width: number; scheme: 'light' | 'dark'; score: number; errors: number; warnings: number }[] = []
   for (const p of pages) {
+    const scheme = p.scheme ?? 'light'
+    const pal = await palette(db, ctx, undefined, scheme)
     const key = `ci:${repo}:${p.name}`
     const id = await db.transaction(async (tx) => {
-      const found = (await tx.query('select id, kind, source_repo from core.timbre_monitor_pages where workspace_id = $1 and url = $2 and width = $3', [workspaceId, key, p.width])).rows[0]
+      const found = (await tx.query('select id, kind, source_repo from core.timbre_monitor_pages where workspace_id = $1 and url = $2 and width = $3 and scheme = $4', [workspaceId, key, p.width, scheme])).rows[0]
       if (found) return found.id as string
       const n = (await tx.query('select count(*)::int as n from core.timbre_monitor_pages where workspace_id = $1', [workspaceId])).rows[0]
       if (n.n >= MAX_MONITORED) throw new TimbreRefused(`A workspace can watch up to ${MAX_MONITORED} pages. Remove one first.`, 'too_many_pages')
       const r = (await tx.query(
-        `insert into core.timbre_monitor_pages (workspace_id, name, url, width, kind, source_repo, created_by) values ($1, $2, $3, $4, 'signed-in', $5, null) returning id`,
-        [workspaceId, p.name, key, p.width, repo],
+        `insert into core.timbre_monitor_pages (workspace_id, name, url, width, kind, source_repo, scheme, created_by) values ($1, $2, $3, $4, 'signed-in', $5, $6, null) returning id`,
+        [workspaceId, scheme === 'dark' ? `${p.name} (dark theme)` : p.name, key, p.width, repo, scheme],
       )).rows[0]
       await audit(tx, ctx, r.id, 'added', { name: p.name, width: p.width, signedIn: true, repo })
       return r.id as string
@@ -223,7 +230,44 @@ export async function recordReportedPages(db: Db, workspaceId: string, repo: str
     const rules = await monitorRules(db, ctx, id)
     const result = evaluate(p.snapshot, pal.colors, pal.fontFamily, rules)
     await storeResult(db, ctx, id, p.snapshot, result, pal, rules, { reported: true })
-    out.push({ name: p.name, width: p.width, score: result.score, errors: result.errors, warnings: result.warnings })
+    out.push({ name: p.name, width: p.width, scheme, score: result.score, errors: result.errors, warnings: result.warnings })
   }
   return out
+}
+
+
+// ---- dark checks (slice D5) -----------------------------------------------------------------------------------------------------------------------------------------------------
+
+/** Whether this team also checks its watched pages in the dark theme. Off unless an owner turned it on: a team with no dark theme is simply not checked in it. */
+export async function darkChecksOn(db: Queryable, workspaceId: string): Promise<boolean> {
+  return (await db.query(`select enabled from core.workspace_features where workspace_id = $1 and feature = 'timbre_dark_checks'`, [workspaceId])).rows[0]?.enabled === true
+}
+
+export async function addDarkSibling(tx: Queryable, ctx: RequestContext, p: { name: string; url: string; width: number; workDesignId: string | null }): Promise<void> {
+  const r = (await tx.query(
+    `insert into core.timbre_monitor_pages (workspace_id, name, url, width, work_design_id, scheme, created_by) values ($1, $2, $3, $4, $5, 'dark', $6) on conflict (workspace_id, url, width, scheme) do nothing returning id`,
+    [ctx.workspaceId, `${p.name} (dark theme)`.slice(0, 200), p.url, p.width, p.workDesignId, ctx.userId],
+  )).rows[0]
+  if (r) await audit(tx, ctx, r.id, 'added', { name: p.name, width: p.width, scheme: 'dark' })
+}
+
+/** Turns dark checks on or off. On: every public page gets a dark check beside it. Off: the dark checks (and their history) are removed; turning on again starts them afresh. */
+export async function setDarkChecks(db: Db, ctx: RequestContext, enabled: boolean): Promise<void> {
+  await db.transaction(async (tx) => {
+    const was = await darkChecksOn(tx, ctx.workspaceId)
+    await tx.query(
+      `insert into core.workspace_features (workspace_id, feature, enabled, updated_by) values ($1, 'timbre_dark_checks', $2, $3)
+       on conflict (workspace_id, feature) do update set enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`,
+      [ctx.workspaceId, enabled, ctx.userId],
+    )
+    if (enabled) {
+      const pages = (await tx.query(`select name, url, width, work_design_id from core.timbre_monitor_pages where workspace_id = $1 and scheme = 'light' and kind = 'public'`, [ctx.workspaceId])).rows
+      const room = MAX_MONITORED - (await tx.query('select count(*)::int as n from core.timbre_monitor_pages where workspace_id = $1', [ctx.workspaceId])).rows[0].n
+      if (pages.length > room) throw new TimbreRefused(`Dark checks add a page for each watched page, and a workspace can watch up to ${MAX_MONITORED}. Remove some pages first.`, 'too_many_pages')
+      for (const p of pages) await addDarkSibling(tx, ctx, { name: p.name, url: p.url, width: p.width, workDesignId: p.work_design_id ?? null })
+    } else {
+      await tx.query(`delete from core.timbre_monitor_pages where workspace_id = $1 and scheme = 'dark' and kind = 'public'`, [ctx.workspaceId])
+    }
+    if (was !== enabled) await insertMany(tx, 'core.audit_log', [{ workspace_id: ctx.workspaceId, actor_id: ctx.userId, entity: 'core.workspace_features', entity_id: null, verb: enabled ? 'turned on' : 'turned off', after: { feature: 'timbre_dark_checks' } }])
+  })
 }

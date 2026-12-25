@@ -105,7 +105,7 @@ import { figmaTokens, recordFigmaSend } from './current-work-figma.js'
 import { handoffBundle, recordHandoff, setProductionRequired, workSettings } from './current-work-handoff.js'
 import { linkRequirement, listFinals, markFinal, NotFinal, unmarkFinal } from './current-work-final.js'
 import { latestVersionId as latestWorkVersion, postApproval as postWorkApproval, postFinal as postWorkFinal, postReview as postWorkReview, postVersion as postWorkVersion } from './current-work-slack.js'
-import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, recordReportedPages, removeMonitorPage } from './timbre-monitor.js'
+import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, recordReportedPages, removeMonitorPage, darkChecksOn, setDarkChecks } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
@@ -1711,12 +1711,18 @@ export function createApp(options: AppOptions = {}) {
   app.get('/timbre/monitor/pages', withReadContext, async (c) => {
     await timbreOnly(c)
     c.header('Cache-Control', 'private, no-store')
-    return c.json({ pages: await listMonitorPages(getDb(), c.get('ctx')), trend: await monitorTrend(getDb(), c.get('ctx')), weekly: { enabled: await weeklyEnabled(getDb(), c.get('ctx').workspaceId), lastRun: await lastRun(getDb(), c.get('ctx')) } })
+    return c.json({ pages: await listMonitorPages(getDb(), c.get('ctx')), trend: await monitorTrend(getDb(), c.get('ctx')), weekly: { enabled: await weeklyEnabled(getDb(), c.get('ctx').workspaceId), lastRun: await lastRun(getDb(), c.get('ctx')) }, darkChecks: await darkChecksOn(getDb(), c.get('ctx').workspaceId) })
   })
   app.put('/timbre/monitor/weekly', withContext, async (c) => {
     await timbreOnly(c, 'owner')
     const input = parseBody(pulsePreviewSchema, await readJson(c))
     await setWeekly(getDb(), c.get('ctx'), input.enabled)
+    return c.json({ enabled: input.enabled })
+  })
+  app.put('/timbre/monitor/dark-checks', withContext, async (c) => {
+    await timbreOnly(c, 'owner')
+    const input = parseBody(pulsePreviewSchema, await readJson(c))
+    await timbreErrors(() => setDarkChecks(getDb(), c.get('ctx'), input.enabled))
     return c.json({ enabled: input.enabled })
   })
   app.get('/timbre/monitor/pages/:id', withReadContext, async (c) => {

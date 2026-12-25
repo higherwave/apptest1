@@ -9,6 +9,7 @@ import { LogsHeader } from './DesignSystemHeader'
 import { MonitorDetail } from './MonitorDetail'
 import { MonitorSummary } from './MonitorSummary'
 import { MonitorWeeklyBox } from './MonitorWeeklyBox'
+import { MonitorDarkBox } from './MonitorDarkBox'
 import { scoreTag } from './scoreTag'
 import { TimbreNotFound } from './TimbreNotFound'
 import table from '../../components/DataTable.module.scss'
@@ -174,6 +175,7 @@ export function MonitoringPage() {
       {list.length > 0 && (
         <>
           {pages.data && <MonitorWeeklyBox weekly={pages.data.weekly} isOwner={access === 'owner'} onChoose={choose} />}
+          {pages.data && <MonitorDarkBox on={pages.data.darkChecks} isOwner={access === 'owner'} />}
           <MonitorSummary pages={list} trend={pages.data?.trend ?? []} />
           <div className={styles.monitorFilters}>
             <Search size="md" labelText="Search the pages" placeholder="Search by name or address" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="monitor-search" />

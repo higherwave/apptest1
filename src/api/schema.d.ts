@@ -2382,6 +2382,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/timbre/monitor/dark-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switches dark-theme checks of the watched pages on or off. On, each public page gets a second check beside it with the dark colour scheme; off, those checks and their history are removed. Owners only. Audited. */
+        put: operations["setMonitorDarkChecks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timbre/monitor/weekly": {
         parameters: {
             query?: never;
@@ -5239,6 +5256,11 @@ export interface components {
         MonitorPage: {
             id: string;
             name: string;
+            /**
+             * @description dark: the same page drawn with the dark colour scheme (the OS setting and a dark class) and checked against the dark theme. It exists only while the team has dark checks on.
+             * @enum {string}
+             */
+            scheme: "light" | "dark";
             /** @description The address checked; for a Current work design, its page in the app (its newest final version is what is checked). Empty for a signed-in page, which Harmonic cannot open. */
             url: string;
             /**
@@ -12389,6 +12411,38 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    setMonitorDarkChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The setting now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
     setMonitorWeekly: {
         parameters: {
             query?: never;
@@ -13563,6 +13617,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Whether every watched page is also checked in the dark theme. */
+                        darkChecks: boolean;
                         weekly: {
                             enabled: boolean;
                             lastRun: {
@@ -13853,6 +13909,11 @@ export interface operations {
                         name: string;
                         /** @enum {integer} */
                         width: 1280 | 1024;
+                        /**
+                         * @description dark: the page was read with the dark colour scheme; it is a second page, held to the dark theme. Default light.
+                         * @enum {string}
+                         */
+                        scheme?: "light" | "dark";
                         /** @description What the page reader read (the rules package, COLLECT_SOURCE). */
                         snapshot: {
                             [key: string]: unknown;
@@ -13872,6 +13933,8 @@ export interface operations {
                         pages: {
                             name: string;
                             width: number;
+                            /** @enum {string} */
+                            scheme: "light" | "dark";
                             score: number;
                             errors: number;
                             warnings: number;

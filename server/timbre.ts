@@ -366,13 +366,13 @@ export async function deletePrototype(db: Db, ctx: RequestContext, id: string): 
 // ---- rendered checks ---------------------------------------------------------------------------------------------------------
 
 /** What a check needs from a browser: the facts off the page and a picture of its first screen. A test passes a stand-in; the real one is in timbre-check.ts. */
-export type CheckService = (url: string, view?: { width?: number }) => Promise<{ snapshot: Snapshot; image: { type: 'image/jpeg'; data: Buffer } }>
+export type CheckService = (url: string, view?: { width?: number; scheme?: 'dark' }) => Promise<{ snapshot: Snapshot; image: { type: 'image/jpeg'; data: Buffer } }>
 export type CheckRow = CheckSummary & { findings: Finding[]; truncated: boolean; hasImage: boolean; checkedByName: string | null }
 const KEEP_CHECKS = 10
 
 /** The colors and typeface a page is held to: the workspace's latest RELEASED version (what new pages use), or the core defaults while it has none. `version` asks for one released version instead. */
-export async function palette(db: Queryable, ctx: RequestContext, version?: number | null): Promise<{ colors: string[]; fontFamily: string; version: number | null }> {
-  const design = await designColors(db, ctx.workspaceId, version)
+export async function palette(db: Queryable, ctx: RequestContext, version?: number | null, scheme: 'light' | 'dark' = 'light'): Promise<{ colors: string[]; fontFamily: string; version: number | null }> {
+  const design = await designColors(db, ctx.workspaceId, version, scheme)
   return { ...design, colors: design.colors.flatMap((c) => (c.dark ? [c.value, c.dark] : [c.value])) }
 }
 
@@ -502,10 +502,10 @@ export async function monitorRules(db: Queryable, ctx: RequestContext, pageId: s
 /** The same for watched pages: each one's newest findings, worked out again from what that check read. The totals kept for the history stay as they were. */
 export async function reevaluatePages(db: Queryable, ctx: RequestContext, pageId?: string): Promise<void> {
   const rows = (
-    await db.query(`select id, ds_version, snapshot from core.timbre_monitor_pages where workspace_id = $1 and snapshot is not null ${pageId ? 'and id = $2' : ''}`, pageId ? [ctx.workspaceId, pageId] : [ctx.workspaceId])
+    await db.query(`select id, ds_version, scheme, snapshot from core.timbre_monitor_pages where workspace_id = $1 and snapshot is not null ${pageId ? 'and id = $2' : ''}`, pageId ? [ctx.workspaceId, pageId] : [ctx.workspaceId])
   ).rows
   for (const r of rows) {
-    const pal = await palette(db, ctx, r.ds_version ?? null)
+    const pal = await palette(db, ctx, r.ds_version ?? null, r.scheme === 'dark' ? 'dark' : 'light')
     const result = evaluate(r.snapshot as Snapshot, pal.colors, pal.fontFamily, await monitorRules(db, ctx, r.id))
     await db.query('update core.timbre_monitor_pages set findings = $2::jsonb, score = $3, errors = $4, warnings = $5, evaluated_at = now() where id = $1', [r.id, JSON.stringify(result.findings), result.score, result.errors, result.warnings])
   }

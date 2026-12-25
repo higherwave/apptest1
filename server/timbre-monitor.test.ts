@@ -151,3 +151,41 @@ test('history: a planted change lowers the score and flags the page, fixing it s
   assert.equal(ruled.change, 'rules')
   assert.equal((await history()).at(-1).rulesChanged, true)
 })
+
+test('dark checks: on, each public page gets a dark check held to the dark theme; a page added later too; removing the page, or turning it off, removes them', async () => {
+  const seen: { url: string; scheme?: string }[] = []
+  // A page that draws only in the dark theme's colours: light checks call them off-palette, dark checks do not.
+  const darkOnly = (): Snapshot => ({ ...snapshot([]), colors: [{ value: '#60a5fa', uses: 5 }, { value: '#1e293b', uses: 5 }] })
+  const service: CheckService = async (url, view) => (seen.push({ url, scheme: view?.scheme }), { snapshot: darkOnly(), image: { type: 'image/jpeg', data: JPEG } })
+  const { db } = await createDemoDatabase()
+  const as = (who?: string) => createApp({ env: { DEV_TOKEN: 's3cret', ...(who ? { DEV_USER_EMAIL: `${who}@demo.signalflow.example` } : {}) }, getDb: () => db, timbreCheck: service })
+  const call = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) => app.request(`/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  const [owner, alex] = [as(), as('alex')]
+  assert.equal((await call(owner, 'PUT', '/timbre/preview', { enabled: true })).status, 200)
+  const state = async () => (await (await call(owner, 'GET', '/timbre/monitor/pages')).json())
+  const first = await (await call(alex, 'POST', '/timbre/monitor/pages', { name: 'Account', url: 'https://example.com/account' })).json()
+  assert.equal(first.scheme, 'light')
+  assert.equal((await state()).darkChecks, false)
+  assert.equal((await call(alex, 'PUT', '/timbre/monitor/dark-checks', { enabled: true })).status, 403, 'only an owner')
+
+  { const r = await call(owner, 'PUT', '/timbre/monitor/dark-checks', { enabled: true }); assert.equal(r.status, 200, JSON.stringify(await r.clone().json())) }
+  let s = await state()
+  assert.equal(s.darkChecks, true)
+  assert.deepEqual(s.pages.map((p: any) => [p.name, p.scheme]).sort(), [['Account (dark theme)', 'dark'], ['Account', 'light']])
+  const added = await (await call(alex, 'POST', '/timbre/monitor/pages', { name: 'Billing', url: 'https://example.com/billing', width: 1024 })).json()
+  s = await state()
+  assert.equal(s.pages.filter((p: any) => p.scheme === 'dark').length, 2, 'a page added while it is on gets its dark check')
+
+  const light = s.pages.find((p: any) => p.name === 'Account')
+  const dark = s.pages.find((p: any) => p.name === 'Account (dark theme)')
+  const lightResult = await (await call(alex, 'POST', `/timbre/monitor/pages/${light.id}/check`)).json()
+  const darkResult = await (await call(alex, 'POST', `/timbre/monitor/pages/${dark.id}/check`)).json()
+  assert.deepEqual(seen.slice(-2), [{ url: 'https://example.com/account', scheme: undefined }, { url: 'https://example.com/account', scheme: 'dark' }])
+  assert.ok(lightResult.warnings > 0, 'the dark colours are off-palette in the light theme')
+  assert.equal(darkResult.warnings, 0, 'and allowed in the dark one')
+
+  assert.equal((await call(alex, 'DELETE', `/timbre/monitor/pages/${added.id}`)).status, 204)
+  assert.deepEqual((await state()).pages.map((p: any) => p.name).sort(), ['Account', 'Account (dark theme)'], 'removing a page removes its dark check')
+  assert.equal((await call(owner, 'PUT', '/timbre/monitor/dark-checks', { enabled: false })).status, 200)
+  assert.deepEqual((await state()).pages.map((p: any) => p.name), ['Account'])
+})

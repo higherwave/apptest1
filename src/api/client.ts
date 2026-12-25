@@ -273,9 +273,10 @@ export type MonitorRun = { week: string; at: string; total: number; failed: numb
 export type MonitorRef = { id: string; name: string }
 export type MonitorWeekly = { enabled: boolean; lastRun: MonitorRun | null }
 export const setMonitorWeekly = (enabled: boolean) => request<{ enabled: boolean }>('/timbre/monitor/weekly', { method: 'PUT', body: { enabled } })
+export const setMonitorDarkChecks = (enabled: boolean) => request<{ enabled: boolean }>('/timbre/monitor/dark-checks', { method: 'PUT', body: { enabled } })
 export type MonitorPageDetail = components['schemas']['MonitorPageDetail']
 export const getMonitorPage = (id: string) => request<MonitorPageDetail>(`/timbre/monitor/pages/${id}`)
-export const listMonitorPages = () => request<{ pages: MonitorPage[]; trend: MonitorTrendPoint[]; weekly: MonitorWeekly }>('/timbre/monitor/pages')
+export const listMonitorPages = () => request<{ pages: MonitorPage[]; trend: MonitorTrendPoint[]; weekly: MonitorWeekly; darkChecks: boolean }>('/timbre/monitor/pages')
 export const addMonitorPage = (body: { name: string; url: string; width: 1280 | 1024 }) => request<MonitorPage>('/timbre/monitor/pages', { method: 'POST', body })
 export const removeMonitorPage = (id: string) => request<void>(`/timbre/monitor/pages/${id}`, { method: 'DELETE' })
 export const checkMonitorPage = (id: string) => request<MonitorPage>(`/timbre/monitor/pages/${id}/check`, { method: 'POST' })

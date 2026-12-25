@@ -12,7 +12,7 @@ import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { CurrentWorkNotFound, CurrentWorkRefused } from './current-work.js'
 import { tellOwner } from './current-work-slack.js'
-import { MAX_MONITORED } from './timbre-monitor.js'
+import { MAX_MONITORED, addDarkSibling, darkChecksOn } from './timbre-monitor.js'
 import { assertNoApproval } from './current-work-approvals.js'
 import { visibleTeamIds } from './teams.js'
 
@@ -49,6 +49,7 @@ export async function markFinal(db: Db, ctx: RequestContext, versionId: string):
         )
       ).rows[0]
       if (page) await audit(tx, ctx, 'core.timbre_monitor_pages', page.id, 'added', { name: v.name, width: 1280, automatic: true })
+      if (page && watched + 1 < MAX_MONITORED && (await darkChecksOn(tx, ctx.workspaceId))) await addDarkSibling(tx, ctx, { name: v.name, url: monitorAddress(v.design_id), width: 1280, workDesignId: v.design_id })
     }
     return { designId: v.design_id, number: v.number, changed: true }
   })

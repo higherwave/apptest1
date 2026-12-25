@@ -123,3 +123,15 @@ test('a signed-in page that stops reporting goes stale: the weekly run reports i
   await f.repo(f.token, report())
   assert.equal((await f.call('GET', '/timbre/monitor/pages')).body.pages[0].stale, false)
 })
+
+test('a repo reports a page in the dark theme as a second page, held to the dark theme, beside the light one', async () => {
+  const f = await fixture()
+  const dark = facts({ colors: [{ value: '#60a5fa', uses: 4 }, { value: '#1e293b', uses: 3 }], images: { total: 0, missingAlt: [] }, fields: [] })
+  const sent = { pages: [{ name: 'Orders, signed in', width: 1280, snapshot: dark }, { name: 'Orders, signed in', width: 1280, scheme: 'dark', snapshot: dark }] }
+  const r = await f.repo(f.token, sent)
+  assert.equal(r.status, 201, JSON.stringify(r.body))
+  assert.deepEqual(r.body.pages.map((p: any) => [p.name, p.scheme, p.warnings]), [['Orders, signed in', 'light', 1], ['Orders, signed in', 'dark', 0]], 'the dark colours are off-palette in the light page only')
+  const list = (await f.call('GET', '/timbre/monitor/pages')).body.pages
+  assert.deepEqual(list.map((p: any) => [p.name, p.scheme]).sort(), [['Orders, signed in (dark theme)', 'dark'], ['Orders, signed in', 'light']].sort())
+  assert.equal((await f.repo(f.token, { pages: [{ name: 'X', width: 1280, scheme: 'blue', snapshot: dark }] })).status, 422)
+})

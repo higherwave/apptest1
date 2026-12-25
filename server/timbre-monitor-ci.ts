@@ -34,7 +34,7 @@ const pageName = z.string().trim().min(1).max(160).refine((s) => !s.includes(':/
 export const ciMonitorSchema = z
   .object({
     run: z.object({ branch: z.string().max(250).nullish(), commit: z.string().regex(/^[0-9a-f]{7,64}$/).nullish() }).strict().optional(),
-    pages: z.array(z.object({ name: pageName, width: z.union([z.literal(1280), z.literal(1024)]), snapshot: snapshotSchema }).strict()).min(1).max(25),
+    pages: z.array(z.object({ name: pageName, width: z.union([z.literal(1280), z.literal(1024)]), scheme: z.enum(['light', 'dark']).optional(), snapshot: snapshotSchema }).strict()).min(1).max(25),
   })
   .strict()
 

@@ -770,6 +770,16 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.waitForFunction(() => document.querySelector('[data-testid="monitor-weekly"]').innerText.includes('The first run starts'), { timeout: 8000 })
   ok('the weekly check is off until an owner switches it on', offText.includes('Checks run only when someone runs them') && (await (await api('GET', '/timbre/monitor/pages')).json()).weekly.enabled === true)
   if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT.replace('.png', '-weekly.png') })
+  // Dark checks: off until an owner turns them on; on, each page gets a dark check beside it ("(dark theme)"); off again, they are gone.
+  const darkOff = await page.$eval('[data-testid="monitor-dark"]', (e) => e.innerText)
+  const lightCount = (await (await api('GET', '/timbre/monitor/pages')).json()).pages.length
+  await page.click('[data-testid="monitor-dark"] .cds--toggle__switch')
+  await page.waitForFunction(() => /dark colour scheme/.test(document.querySelector('[data-testid="monitor-dark"]').innerText), { timeout: 8000 })
+  const darkPages = (await (await api('GET', '/timbre/monitor/pages')).json()).pages
+  ok('dark checks are off until an owner turns them on, and then every page has a dark check beside it', /Off\./.test(darkOff) && darkPages.length === lightCount * 2 && darkPages.filter((x) => x.scheme === 'dark').every((x) => x.name.endsWith('(dark theme)')))
+  await page.click('[data-testid="monitor-dark"] .cds--toggle__switch')
+  await page.waitForFunction(() => /^[\s\S]*Off\./.test(document.querySelector('[data-testid="monitor-dark"]').innerText), { timeout: 8000 })
+  ok('turning them off removes the dark checks', (await (await api('GET', '/timbre/monitor/pages')).json()).pages.length === lightCount)
   await page.type('[data-testid="monitor-search"], [data-testid="monitor-search"] input', 'no such page')
   await page.waitForSelector('[data-testid="monitor-no-match"]', { timeout: 8000 })
   ok('search narrows the list and says when nothing matches', true)
