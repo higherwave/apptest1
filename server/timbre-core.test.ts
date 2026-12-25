@@ -52,3 +52,15 @@ test('contrast: black on white is 21 to 1, and the core passes every pair', () =
   const bad = contrastReport(resolve({ 'primary-foreground': '#93c5fd' }))
   assert.equal(bad.filter((r) => !r.pass).map((r) => r.text + '/' + r.on).join(), 'primary-foreground/primary')
 })
+
+test('contrast: link text needs 4.5 to 1, though a filled primary only needs 3 to 1', () => {
+  // #3b82f6 is 3.68 to 1 on white: enough for a checked box or a button fill, not for text.
+  const mid = '#3b82f6'
+  assert.ok(contrastRatio(mid, '#ffffff') >= 3 && contrastRatio(mid, '#ffffff') < 4.5)
+  const asFill = contrastReport(resolve({ 'primary-foreground': '#000000', primary: mid }))
+  assert.equal(asFill.filter((r) => !r.pass).length, 0, 'a mid blue passes as the primary colour (a fill with dark text, and 3 to 1 for a checked box) while the link keeps its own, readable colour')
+  const asLink = contrastReport(resolve({ link: mid }))
+  assert.deepEqual(asLink.filter((r) => !r.pass).map((r) => `${r.text}/${r.on}`), ['link/background'])
+  assert.equal(asLink.find((r) => r.text === 'link')?.needs, 4.5)
+  assert.match(asLink.find((r) => r.text === 'link')!.label, /^Link text/)
+})

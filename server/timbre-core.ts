@@ -49,6 +49,7 @@ export const CORE_ITEMS: CoreItem[] = [
   color('border', 'Border', '#e2e8f0', 'Dividers and outlines.'),
   color('input-border', 'Input border', '#7d8ba0', 'The outline of a field, checkbox, radio or switch track: it must show against the page.'),
   color('ring', 'Focus ring', '#2563eb', 'The visible focus outline.'),
+  color('link', 'Link', '#2563eb', 'Text links. Link text is read at 4.5 to 1 against the background; a filled button only needs 3 to 1. A design system with no link color is read with its Primary here.'),
   // Data visualization: series in order, two scales and status. Checked together by checkChartColours (@higherwave/design-rules); the defaults are Carbon's.
   chart('chart-1', 'Series 1', '#6929c4', 'The first series in every chart. Series take chart-1 to chart-8 in order, never cycled.'),
   chart('chart-2', 'Series 2', '#1192e8', 'The second series.'),
@@ -106,6 +107,7 @@ export const CONTRAST_PAIRS: { text: string; on: string; label: string; needs: n
   { text: 'destructive-foreground', on: 'destructive', label: 'Text on a destructive button', needs: 4.5 },
   { text: 'muted-foreground', on: 'muted', label: 'Supporting text on a muted area', needs: 4.5 },
   { text: 'destructive', on: 'background', label: 'Error text on the background', needs: 4.5 },
+  { text: 'link', on: 'background', label: 'Link text on the background', needs: 4.5 },
   // Non-text parts that must still be seen (WCAG 1.4.11: 3 to 1), each against the colour next to it: the page. A field's border is what shows where
   // the field is (fields are drawn on the page, so the page is the colour beside the border), the primary colour fills a checked box, radio or switch,
   // and the focus ring shows where the keyboard is.
