@@ -129,13 +129,13 @@ export const TOURS: Tour[] = [
       {
         title: 'The customer\'s own words',
         body: 'Open a topic to read what people actually said, with where and who said it. The score is the sum of the signals times how much each place counts, laid out line by line, and a signal counts a little less as it gets older.',
-        route: '/pulse/topics/:topic',
+        route: '/pulse/topics/:topic?tab=quotes',
         target: '[data-testid="topic-quotes"]',
       },
       {
         title: 'Which accounts, and what is at stake',
         body: 'The accounts and people behind a topic are possible research participants, with the revenue from Salesforce beside each account. Open deals that mention the topic show what is riding on it.',
-        route: '/pulse/topics/:topic',
+        route: '/pulse/topics/:topic?tab=summary',
         target: '[data-testid="topic-accounts"]',
       },
       {

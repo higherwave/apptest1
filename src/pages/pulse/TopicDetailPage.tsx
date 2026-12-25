@@ -2,8 +2,8 @@ import { addressedNote, confidenceLabel, disagreeNote, solvedNote, sourceLabel, 
 import { LifecycleStrip } from '../../components/LifecycleStrip'
 import { useState } from 'react'
 import { ArrowLeft } from '@carbon/icons-react'
-import { Select, SelectItem, Tag } from '@carbon/react'
-import { Link, useParams } from 'react-router-dom'
+import { Select, SelectItem, Tab, TabList, TabPanel, TabPanels, Tabs, Tag } from '@carbon/react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { PulseChannel } from '../../api/client'
 import { useMe, usePulseTopic, usePulseTopics } from '../../api/hooks'
 import { SkeletonCard, SkeletonQuotes, SkeletonRegion } from '../../components/Skeletons'
@@ -24,6 +24,15 @@ export function TopicDetailPage() {
   const topic = usePulseTopic(id)
   const all = usePulseTopics()
   const [channel, setChannel] = useState<'all' | PulseChannel>('all')
+  // The two tabs (2026-12-24): the summary opens first; the customers' words are always one click away, however far down they used to sit. The tab is in the address.
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'quotes' ? 'quotes' : 'summary'
+  const chooseTab = (next: 'summary' | 'quotes') => {
+    const to = new URLSearchParams(params)
+    if (next === 'quotes') to.set('tab', 'quotes')
+    else to.delete('tab')
+    setParams(to, { replace: true })
+  }
 
   if (!me.data) return null
   if (!me.data.features.pulse) return <PulseNotFound />
@@ -55,7 +64,13 @@ export function TopicDetailPage() {
       )}
 
       {t && (
-        <>
+        <Tabs selectedIndex={tab === 'quotes' ? 1 : 0} onChange={({ selectedIndex }) => chooseTab(selectedIndex === 1 ? 'quotes' : 'summary')}>
+          <TabList aria-label="Topic views">
+            <Tab data-testid="tab-summary">Topic summary</Tab>
+            <Tab data-testid="tab-quotes">What customers said</Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel className={styles.panel} data-testid="panel-summary">
           {t.inPlay && (
             <section className={styles.card} aria-label="What is at stake" data-testid="topic-in-play">
               <h2 className={styles.head}>What is at stake</h2>
@@ -199,7 +214,8 @@ export function TopicDetailPage() {
               </dl>
             </div>
           </section>
-
+            </TabPanel>
+            <TabPanel className={styles.panel} data-testid="panel-quotes">
           <section className={styles.quotes} aria-label="What customers said" data-testid="topic-quotes">
             <div className={styles.quotesHead}>
               <h2 className={styles.head}>What customers said ({quotes.length})</h2>
@@ -222,8 +238,9 @@ export function TopicDetailPage() {
               ))}
             </ul>
           </section>
-
-        </>
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
       )}
     </div>
   )
