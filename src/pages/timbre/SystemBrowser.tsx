@@ -37,6 +37,8 @@ export type BrowserProps = {
   items: TimbreItem[]
   /** The values the previews draw: saved values with every edit that has no refusal on it. */
   values: Record<string, string>
+  /** The same values with the dark theme laid over them. */
+  darkValues: Record<string, string>
   contrast: TimbreContrast[]
   canEdit: boolean
   busy: boolean
@@ -250,7 +252,7 @@ function SlotView({ slotId, system, state, values, onSystem, onState }: BrowserP
 }
 
 // A token: its value (a box to change it, for those who may), then the draft drawn on sample components.
-function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onChange, onReset, preview = true }: BrowserProps & { item: TimbreItem; preview?: boolean }) {
+function TokenMain({ item, canEdit, busy, edits, errors, values, darkValues, contrast, onChange, onReset, preview = true }: BrowserProps & { item: TimbreItem; preview?: boolean }) {
   const editable = canEdit && item.tier !== 'locked'
   const draft = edits[item.id] ?? item.value ?? ''
   const error = errors[item.id] ?? null
@@ -304,6 +306,12 @@ function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onCha
         <div className={styles.block}>
           <h3 className={styles.blockTitle}>Live preview</h3>
           <LivePreview values={values} />
+        </div>
+      )}
+      {preview && item.darkDefault && (
+        <div className={styles.block}>
+          <h3 className={styles.blockTitle}>Live preview, dark theme</h3>
+          <LivePreview values={darkValues} title="Live preview of the draft dark theme" testId="timbre-preview-dark" />
         </div>
       )}
       {failing.length > 0 && (

@@ -46,6 +46,12 @@ export function DesignSystemPage() {
     for (const [id, value] of Object.entries(edits)) if (!errors[id]) v[id] = value.trim()
     return v
   }, [sys, edits, errors])
+  // The dark theme the same way: saved dark values with the dark edits that have no refusal, laid over the light values (sizes, fonts and the like are shared).
+  const darkPreviewValues = useMemo(() => {
+    const v: Record<string, string> = { ...previewValues, ...(sys?.darkValues ?? {}) }
+    for (const [id, value] of Object.entries(edits)) if (id.startsWith('dark:') && !errors[id]) v[id.slice(5)] = value.trim()
+    return v
+  }, [sys, edits, errors, previewValues])
   const changes = useTimbreCompare(sys?.latest ?? 0, 'draft', releasing && !!sys)
 
   useEffect(() => {
@@ -189,6 +195,7 @@ export function DesignSystemPage() {
                 <SystemBrowser
                   items={sys.items}
                   values={previewValues}
+                  darkValues={darkPreviewValues}
                   contrast={sys.contrast}
                   canEdit={canEdit}
                   busy={busy}
