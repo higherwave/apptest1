@@ -6683,7 +6683,7 @@ components:
         applied: { type: boolean }
     TimbreItem:
       type: object
-      required: [id, kind, category, name, tier, description, value, overridden, releasedValue]
+      required: [id, kind, category, name, tier, description, value, overridden, releasedValue, darkValue, darkOverridden, releasedDarkValue]
       properties:
         id: { type: string }
         kind: { type: string, enum: [token, component] }
@@ -6701,12 +6701,17 @@ components:
         value: { type: [string, 'null'], description: 'The value in force in the draft (tokens only).' }
         overridden: { type: boolean }
         releasedValue: { type: [string, 'null'] }
+        darkDefault: { type: string, description: 'The Harmonic value for the dark theme (colors that have one).' }
+        darkValue: { type: [string, 'null'], description: 'The dark theme value in force in the draft.' }
+        darkOverridden: { type: boolean }
+        releasedDarkValue: { type: [string, 'null'] }
     TimbreContrast:
       type: object
-      required: [text, on, label, needs, ratio, pass]
+      required: [text, on, label, needs, ratio, pass, mode]
       properties:
         text: { type: string }
         on: { type: string }
+        mode: { type: string, enum: [light, dark] }
         label: { type: string }
         needs: { type: number }
         ratio: { type: number }
@@ -6724,11 +6729,12 @@ components:
         tokens: { type: array, items: { type: string }, description: 'The tokens the result is about.' }
     TimbreDesignSystem:
       type: object
-      required: [coreRelease, items, values, contrast, chartChecks, latest, unreleased, blockers]
+      required: [coreRelease, items, values, darkValues, contrast, chartChecks, latest, unreleased, blockers]
       properties:
         coreRelease: { type: string }
         items: { type: array, items: { $ref: '#/components/schemas/TimbreItem' } }
         values: { type: object, additionalProperties: { type: string } }
+        darkValues: { type: object, additionalProperties: { type: string } }
         contrast: { type: array, items: { $ref: '#/components/schemas/TimbreContrast' } }
         chartChecks: { type: array, items: { $ref: '#/components/schemas/TimbreChartCheck' } }
         latest: { type: [integer, 'null'] }
@@ -6818,13 +6824,14 @@ components:
         to: { type: string }
     TimbreVersionTokens:
       type: object
-      required: [format, version, coreRelease, publishedAt, overrides, values]
+      required: [format, version, coreRelease, publishedAt, overrides, values, darkValues]
       properties:
         format: { type: string, enum: [harmonic-version-tokens/1], description: 'The shape of this file, so a reader can refuse one it does not know.' }
         version: { type: integer }
         coreRelease: { type: string }
         publishedAt: { type: string, format: date-time }
         overrides: { type: object, additionalProperties: { type: string }, description: 'What this version changes from the core release.' }
+        darkValues: { type: object, additionalProperties: { type: string }, description: 'The dark theme: every color that has a dark value, in force.' }
         values: { type: object, additionalProperties: { type: string }, description: 'Every token id with its value in force: the core default unless overridden.' }
     TimbreCompare:
       type: object

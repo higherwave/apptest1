@@ -9,7 +9,7 @@ import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { chartBlockers, checkChartColours, type ChartCheck } from '@higherwave/design-rules'
 import { CORE_RULES, RULE_GROUPS, RULE_SET, checkRuleParams, evaluate, flagFor, RULE_PACK, runCustom, TEMPLATES, type Flag, type CustomRule, type Extra, type Finding, type Severity, type Snapshot } from './timbre-rules.js'
-import { ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReport, diffOverrides, itemById, resolve, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
+import { ALL_ITEMS, CONTRAST_PAIRS, CORE_RELEASE, checkOverride, contrastReportBoth, darkId, defaultOf, baseItemOf, diffOverrides, resolve, resolveDark, type Change, type ContrastResult, type CoreItem, type Overrides } from './timbre-core.js'
 
 export type TimbreAccess = 'owner' | 'edit' | 'view'
 export class TimbreRefused extends Error {
@@ -67,12 +67,14 @@ export async function setTimbrePreview(db: Db, ctx: RequestContext, enabled: boo
 // ---- the design system -------------------------------------------------------------------------------------------------------
 
 export type VersionRow = { number: number; baseCore: string; parentNumber: number | null; note: string | null; restoredFrom: number | null; publishedAt: string; publishedBy: string | null; changes: number }
-export type SystemItem = CoreItem & { value: string | null; overridden: boolean; releasedValue: string | null }
+export type SystemItem = CoreItem & { value: string | null; overridden: boolean; releasedValue: string | null; darkValue: string | null; darkOverridden: boolean; releasedDarkValue: string | null }
 export type DesignSystem = {
   coreRelease: string
   items: SystemItem[]
   /** The values in force in the draft, for the preview. */
   values: Record<string, string>
+  /** The dark theme's values in force in the draft. */
+  darkValues: Record<string, string>
   contrast: ContrastResult[]
   /** The chart colour checks: an error stops a release, a warning is only said. */
   chartChecks: ChartCheck[]
@@ -99,7 +101,7 @@ export const same = (a: Overrides, b: Overrides) => JSON.stringify(Object.entrie
 export function releaseBlockers(overrides: Overrides): string[] {
   const out: string[] = []
   const values = resolve(overrides)
-  for (const r of contrastReport(values)) if (!r.pass) out.push(`${r.label} has a contrast of ${r.ratio} to 1; it needs ${r.needs} to 1.`)
+  for (const r of contrastReportBoth(overrides)) if (!r.pass) out.push(`${r.label} has a contrast of ${r.ratio} to 1; it needs ${r.needs} to 1.`)
   out.push(...chartBlockers(checkChartColours(values)))
   return out
 }
@@ -109,11 +111,14 @@ export async function getDesignSystem(db: Queryable, ctx: RequestContext): Promi
   const released = latest?.overrides ?? {}
   const values = resolve(draft)
   const releasedValues = resolve(released)
+  const darkValues = resolveDark(draft)
+  const releasedDark = resolveDark(released)
   return {
     coreRelease: CORE_RELEASE,
-    items: ALL_ITEMS.map((i) => ({ ...i, value: i.kind === 'token' ? values[i.id] : null, overridden: i.id in draft, releasedValue: i.kind === 'token' ? releasedValues[i.id] : null })),
+    items: ALL_ITEMS.map((i) => ({ ...i, value: i.kind === 'token' ? values[i.id] : null, overridden: i.id in draft, releasedValue: i.kind === 'token' ? releasedValues[i.id] : null, darkValue: darkValues[i.id] ?? null, darkOverridden: darkId(i.id) in draft, releasedDarkValue: releasedDark[i.id] ?? null })),
     values,
-    contrast: contrastReport(values),
+    darkValues,
+    contrast: contrastReportBoth(draft),
     chartChecks: checkChartColours(values),
     latest: latest?.number ?? null,
     unreleased: !same(draft, released),
@@ -128,7 +133,7 @@ export async function checkChanges(db: Queryable, ctx: RequestContext, changes: 
   const clean: Overrides = {}
   let fromContrast = false
   for (const [id, raw] of Object.entries(changes)) {
-    if (!itemById(id)) {
+    if (!baseItemOf(id)) {
       errors[id] = 'There is no such item.'
       continue
     }
@@ -138,9 +143,10 @@ export async function checkChanges(db: Queryable, ctx: RequestContext, changes: 
   }
   // Refused until fixed: an edit that leaves any color pair it touches unreadable is not saved, so a batch of edits can never pile up failures.
   const next = resolve({ ...(await draftOverrides(db, ctx.workspaceId)), ...clean })
-  for (const r of contrastReport(next)) {
+  const nextOverrides = { ...(await draftOverrides(db, ctx.workspaceId)), ...clean }
+  for (const r of contrastReportBoth(nextOverrides)) {
     if (r.pass) continue
-    for (const id of [r.text, r.on]) {
+    for (const id of [r.text, r.on].map((t) => (r.mode === 'dark' ? darkId(t) : t))) {
       if (!(id in clean)) continue
       const say = `${r.label}: ${r.ratio} to 1, needs ${r.needs}`
       errors[id] = errors[id] ? `${errors[id]}; ${say}` : say
@@ -170,7 +176,7 @@ export async function setOverrides(db: Db, ctx: RequestContext, changes: Record<
   }
   await db.transaction(async (tx) => {
     for (const [item, value] of Object.entries(clean)) {
-      if (value === itemById(item)!.default) await tx.query(`delete from core.timbre_overrides where workspace_id = $1 and item = $2`, [ctx.workspaceId, item])
+      if (value === defaultOf(item)) await tx.query(`delete from core.timbre_overrides where workspace_id = $1 and item = $2`, [ctx.workspaceId, item])
       else
         await tx.query(
           `insert into core.timbre_overrides (workspace_id, item, value, updated_by) values ($1, $2, $3, $4)
@@ -184,7 +190,7 @@ export async function setOverrides(db: Db, ctx: RequestContext, changes: Record<
 export const setOverride = (db: Db, ctx: RequestContext, item: string, value: string) => setOverrides(db, ctx, { [item]: value })
 
 export async function clearOverride(db: Db, ctx: RequestContext, item: string): Promise<void> {
-  if (!itemById(item)) throw new TimbreNotFound()
+  if (!baseItemOf(item)) throw new TimbreNotFound()
   await db.query(`delete from core.timbre_overrides where workspace_id = $1 and item = $2`, [ctx.workspaceId, item])
 }
 
@@ -232,14 +238,14 @@ export async function overridesOf(db: Queryable, workspaceId: string, n: number)
   return asOverrides(r.overrides)
 }
 
-export type VersionTokens = { format: 'harmonic-version-tokens/1'; version: number; coreRelease: string; publishedAt: string; overrides: Overrides; values: Record<string, string> }
+export type VersionTokens = { format: 'harmonic-version-tokens/1'; version: number; coreRelease: string; publishedAt: string; overrides: Overrides; values: Record<string, string>; darkValues: Record<string, string> }
 
 /** One released version as a file a product builds its theme from (Signal Flow's theme:sync): the layer and every token's value in force. */
 export async function versionTokens(db: Queryable, ctx: RequestContext, n: number): Promise<VersionTokens> {
   const r = (await db.query(`select number, base_core, overrides, published_at from core.timbre_versions where workspace_id = $1 and number = $2`, [ctx.workspaceId, n])).rows[0]
   if (!r) throw new TimbreNotFound()
   const overrides = asOverrides(r.overrides)
-  return { format: 'harmonic-version-tokens/1', version: Number(r.number), coreRelease: r.base_core, publishedAt: new Date(r.published_at).toISOString(), overrides, values: resolve(overrides) }
+  return { format: 'harmonic-version-tokens/1', version: Number(r.number), coreRelease: r.base_core, publishedAt: new Date(r.published_at).toISOString(), overrides, values: resolve(overrides), darkValues: resolveDark(overrides) }
 }
 
 /** What changed from version `from` to version `to`; `to` may be 'draft'. `from` of 0 means the core as shipped. */

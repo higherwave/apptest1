@@ -27,6 +27,8 @@ export type CoreItem = {
   options?: string[]
   /** Components only: what a component always has, so the lock has something to say. */
   locks?: string
+  /** Colour tokens of the page only: Harmonic's value in the dark theme. A team's own dark value is stored as an override named `dark:<id>`. */
+  darkDefault?: string
 }
 
 const color = (id: string, name: string, def: string, description: string): CoreItem => ({ id, kind: 'token', category: 'Color', name, tier: 'free', type: 'color', default: def, description })
@@ -74,6 +76,23 @@ export const CORE_ITEMS: CoreItem[] = [
   { id: 'type-scale', kind: 'token', category: 'Type', name: 'Type scale ratio', tier: 'bounded', type: 'number', default: '1.2', min: 1.1, max: 1.333, description: 'How much larger each heading level is than the one below.' },
   { id: 'spacing-base', kind: 'token', category: 'Spacing', name: 'Spacing unit', tier: 'bounded', type: 'number', default: '4', min: 3, max: 6, unit: 'px', description: 'The unit all spacing is a multiple of.' },
 ]
+
+// The dark theme (2026-12-24). Each page colour has a dark value beside its light one; the chart and status colours have none yet (one set serves both). A team's own dark value is stored as an
+// override named `dark:<id>`, so drafts, versions, diffs and approvals carry it with no new storage. Every pair in CONTRAST_PAIRS is checked in both themes.
+const DARK_DEFAULTS: Record<string, string> = {
+  background: '#0f172a', foreground: '#f8fafc', primary: '#60a5fa', 'primary-foreground': '#0f172a', secondary: '#1e293b', 'secondary-foreground': '#f8fafc',
+  muted: '#1e293b', 'muted-foreground': '#94a3b8', accent: '#1e293b', 'accent-foreground': '#f8fafc', destructive: '#f87171', 'destructive-foreground': '#0f172a',
+  border: '#334155', 'input-border': '#64748b', ring: '#60a5fa', link: '#93c5fd',
+}
+for (const i of CORE_ITEMS) if (DARK_DEFAULTS[i.id]) i.darkDefault = DARK_DEFAULTS[i.id]
+export const DARK_PREFIX = 'dark:'
+export const darkId = (id: string) => DARK_PREFIX + id
+export const isDarkId = (id: string) => id.startsWith(DARK_PREFIX)
+export const DARK_ITEMS: CoreItem[] = CORE_ITEMS.filter((i) => i.darkDefault !== undefined)
+/** The item an override key is about: `dark:primary` is Primary's dark value. */
+export const baseItemOf = (id: string): CoreItem | undefined => itemById(isDarkId(id) ? id.slice(DARK_PREFIX.length) : id)
+/** What an override key goes back to when cleared: the core value (light) or Harmonic's dark value. */
+export const defaultOf = (id: string): string | undefined => (isDarkId(id) ? baseItemOf(id)?.darkDefault : itemById(id)?.default)
 
 const component = (id: string, name: string, description: string, locks: string): CoreItem => ({ id, kind: 'component', category: 'Components', name, tier: 'locked', description, locks })
 export const CORE_COMPONENTS: CoreItem[] = [
@@ -125,6 +144,11 @@ export type OverrideCheck = { ok: true; value: string } | { ok: false; reason: s
 
 /** Whether this is an allowed value for the item, with the value tidied (colors lowercase). Tier decides first: a locked item has no value to set. */
 export function checkOverride(id: string, raw: string): OverrideCheck {
+  if (isDarkId(id)) {
+    const base = baseItemOf(id)
+    if (!base?.darkDefault) return { ok: false, reason: 'That item has no dark value.' }
+    return HEX.test(raw.trim()) ? { ok: true, value: raw.trim().toLowerCase() } : { ok: false, reason: 'Enter a color as six hexadecimal digits, like #60a5fa.' }
+  }
   const item = itemById(id)
   if (!item) return { ok: false, reason: 'That is not an item in the design system.' }
   if (item.tier === 'locked' || item.kind === 'component') return { ok: false, reason: `${item.name} is locked: its structure and behavior are controlled by Harmonic.` }
@@ -159,6 +183,13 @@ export function resolve(overrides: Overrides): Record<string, string> {
   return out
 }
 
+/** The colours in force in the dark theme: Harmonic's dark values with a team's `dark:` overrides laid over them. */
+export function resolveDark(overrides: Overrides): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const i of DARK_ITEMS) out[i.id] = overrides[darkId(i.id)] ?? i.darkDefault!
+  return out
+}
+
 const channel = (c: number) => {
   const s = c / 255
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
@@ -175,13 +206,15 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-export type ContrastResult = { text: string; on: string; label: string; needs: number; ratio: number; pass: boolean }
-export function contrastReport(values: Record<string, string>): ContrastResult[] {
+export type ContrastResult = { text: string; on: string; label: string; needs: number; ratio: number; pass: boolean; mode: 'light' | 'dark' }
+export function contrastReport(values: Record<string, string>, mode: 'light' | 'dark' = 'light'): ContrastResult[] {
   return CONTRAST_PAIRS.map((p) => {
     const ratio = Math.round(contrastRatio(values[p.text], values[p.on]) * 100) / 100
-    return { ...p, ratio, pass: ratio >= p.needs }
+    return { ...p, label: mode === 'dark' ? `${p.label} (dark theme)` : p.label, ratio, pass: ratio >= p.needs, mode }
   })
 }
+/** Every pair, in the light theme and then in the dark one. */
+export const contrastReportBoth = (overrides: Overrides): ContrastResult[] => [...contrastReport(resolve(overrides)), ...contrastReport(resolveDark(overrides), 'dark')]
 
 export type Change = { id: string; name: string; tier: Tier; from: string; to: string }
 /** What differs between two override layers, as the values in force (so a removed override shows as going back to the core default). */
@@ -189,6 +222,8 @@ export function diffOverrides(a: Overrides, b: Overrides): Change[] {
   const [ra, rb] = [resolve(a), resolve(b)]
   const out: Change[] = []
   for (const i of CORE_ITEMS) if (ra[i.id] !== rb[i.id]) out.push({ id: i.id, name: i.name, tier: i.tier, from: ra[i.id], to: rb[i.id] })
+  const [da, db] = [resolveDark(a), resolveDark(b)]
+  for (const i of DARK_ITEMS) if (da[i.id] !== db[i.id]) out.push({ id: darkId(i.id), name: `${i.name} (dark theme)`, tier: i.tier, from: da[i.id], to: db[i.id] })
   return out
 }
 

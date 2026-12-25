@@ -4880,10 +4880,18 @@ export interface components {
             value: string | null;
             overridden: boolean;
             releasedValue: string | null;
+            /** @description The Harmonic value for the dark theme (colors that have one). */
+            darkDefault?: string;
+            /** @description The dark theme value in force in the draft. */
+            darkValue: string | null;
+            darkOverridden: boolean;
+            releasedDarkValue: string | null;
         };
         TimbreContrast: {
             text: string;
             on: string;
+            /** @enum {string} */
+            mode: "light" | "dark";
             label: string;
             needs: number;
             ratio: number;
@@ -4905,6 +4913,9 @@ export interface components {
             coreRelease: string;
             items: components["schemas"]["TimbreItem"][];
             values: {
+                [key: string]: string;
+            };
+            darkValues: {
                 [key: string]: string;
             };
             contrast: components["schemas"]["TimbreContrast"][];
@@ -4986,6 +4997,10 @@ export interface components {
             publishedAt: string;
             /** @description What this version changes from the core release. */
             overrides: {
+                [key: string]: string;
+            };
+            /** @description The dark theme: every color that has a dark value, in force. */
+            darkValues: {
                 [key: string]: string;
             };
             /** @description Every token id with its value in force: the core default unless overridden. */

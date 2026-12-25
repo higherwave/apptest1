@@ -13,7 +13,7 @@ import type { RequestContext } from './context.js'
 import type { Db, Queryable } from './db.js'
 import { insertMany } from './sql.js'
 import { askToRelease, openProposalId } from './timbre-approval.js'
-import { checkOverride, contrastReport, CORE_ITEMS, itemById, resolve, type ContrastResult, type Overrides } from './timbre-core.js'
+import { checkOverride, contrastReportBoth, CORE_ITEMS, itemById, resolve, type ContrastResult, type Overrides } from './timbre-core.js'
 import { draftOverrides, TimbreNotFound, TimbreRefused } from './timbre.js'
 
 export const MAX_IMPORT_BYTES = 1_000_000
@@ -142,7 +142,7 @@ export async function getImport(db: Queryable, ctx: RequestContext, id: string):
   const file = r.file as ImportFile
   const { layer, refused } = layerOf(file)
   const draft = resolve(await draftOverrides(db, ctx.workspaceId))
-  const contrast = contrastReport(resolve(layer))
+  const contrast = contrastReportBoth(layer)
   const chartChecks = checkChartColours(resolve(layer))
   // In the order the Design system page lists them.
   const core = file.tokens?.core ?? {}

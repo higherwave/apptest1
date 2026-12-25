@@ -282,6 +282,24 @@ function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onCha
         {range && <p className={styles.hint}>{range}</p>}
         {item.overridden && item.releasedValue !== item.value && <p className={styles.hint}>Released: {item.releasedValue ?? `the core value, ${item.default}`}</p>}
       </div>
+      {item.darkDefault && (
+        <div className={styles.valueCard} data-testid={`timbre-dark-${item.id}`}>
+          {editable ? (
+            <div className={styles.valueRow}>
+              {!errors[`dark:${item.id}`] && <Swatch value={(edits[`dark:${item.id}`] ?? item.darkValue ?? '').trim() || (item.darkValue ?? '')} />}
+              <TextInput id={`timbre-dark-${item.id}`} labelText="Dark theme value" size="lg" invalid={!!errors[`dark:${item.id}`]} invalidText={errors[`dark:${item.id}`] ?? ''} data-error-for={`dark:${item.id}`} value={edits[`dark:${item.id}`] ?? item.darkValue ?? ''} onChange={(e) => onChange(`dark:${item.id}`, e.target.value)} className={styles.field} />
+              {edits[`dark:${item.id}`] === undefined && item.darkOverridden && (
+                <Button size="md" kind="ghost" disabled={busy} data-testid={`timbre-reset-dark-${item.id}`} onClick={() => onReset(`dark:${item.id}`)}>Back to core ({item.darkDefault})</Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <p className={styles.label}>Dark theme value</p>
+              <div className={styles.valueRow}>{item.darkValue && <Swatch value={item.darkValue} />}<span className={styles.code}>{item.darkValue}</span></div>
+            </>
+          )}
+        </div>
+      )}
       {preview && (
         <div className={styles.block}>
           <h3 className={styles.blockTitle}>Live preview</h3>
@@ -293,7 +311,7 @@ function TokenMain({ item, canEdit, busy, edits, errors, values, contrast, onCha
           <h3 className={styles.blockTitle}>Not readable together</h3>
           <ul className={styles.contrast} data-testid="timbre-contrast">
             {failing.map((c) => (
-              <li key={`${c.text}-${c.on}`}><Tag type="red" size="sm">Fails</Tag><span>{c.label}: {c.ratio} to 1 (needs {c.needs})</span></li>
+              <li key={`${c.mode}-${c.text}-${c.on}`}><Tag type="red" size="sm">Fails</Tag><span>{c.label}: {c.ratio} to 1 (needs {c.needs})</span></li>
             ))}
           </ul>
         </div>

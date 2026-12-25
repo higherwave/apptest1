@@ -1482,7 +1482,7 @@ export function createApp(options: AppOptions = {}) {
   }
   const timbreItemId = (c: Context) => {
     const id = c.req.param('id') ?? ''
-    if (!/^[a-z][a-z0-9-]{0,60}$/.test(id)) throw new ApiError(404, 'not_found', 'Not found.')
+    if (!/^(dark:)?[a-z][a-z0-9-]{0,60}$/.test(id)) throw new ApiError(404, 'not_found', 'Not found.')
     return id
   }
   const timbreNumber = (v: string | undefined) => {

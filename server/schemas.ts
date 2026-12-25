@@ -106,7 +106,7 @@ export const setupSchema = z.object({ status: z.enum(['done', 'skipped']), ackno
 export const pulsePreviewSchema = z.object({ enabled: z.boolean() })
 // Harmonic
 export const timbreItemSchema = z.object({ value: text(200).min(1, 'Enter a value.') })
-export const timbreChangesSchema = z.object({ changes: z.record(z.string().regex(/^[a-z][a-z0-9-]{0,60}$/), text(200).min(1, 'Enter a value.')) })
+export const timbreChangesSchema = z.object({ changes: z.record(z.string().regex(/^(dark:)?[a-z][a-z0-9-]{0,60}$/), text(200).min(1, 'Enter a value.')) })
 export const timbreReleaseSchema = z.object({ note: optionalText(500) })
 // A Storybook link a team connects (step 2b): saved so people can find it; Harmonic never fetches it.
 export const timbreStorybookSchema = z.object({

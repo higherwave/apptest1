@@ -93,7 +93,9 @@ export function DesignSystemPage() {
   const failing = Object.keys(errors).length
   const edit = (id: string, value: string) => {
     setSaveError(null)
-    const current = sys?.items.find((i) => i.id === id)?.value ?? ''
+    const dark = id.startsWith('dark:')
+    const found = sys?.items.find((i) => i.id === (dark ? id.slice(5) : id))
+    const current = (dark ? found?.darkValue : found?.value) ?? ''
     setEdits((e) => {
       const next = { ...e }
       if (value.trim() === current) delete next[id]

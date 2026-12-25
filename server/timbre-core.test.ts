@@ -2,7 +2,7 @@
 // Run with: npm run test:api
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ALL_ITEMS, CORE_COMPONENTS, CORE_ITEMS, checkOverride, contrastRatio, contrastReport, diffOverrides, needsApproval, resolve } from './timbre-core.js'
+import { ALL_ITEMS, CORE_COMPONENTS, CORE_ITEMS, checkOverride, contrastRatio, contrastReport, contrastReportBoth, CONTRAST_PAIRS, defaultOf, resolveDark, diffOverrides, needsApproval, resolve } from './timbre-core.js'
 
 test('every item has a unique id, a tier, and a default when it is a token', () => {
   assert.equal(new Set(ALL_ITEMS.map((i) => i.id)).size, ALL_ITEMS.length)
@@ -63,4 +63,22 @@ test('contrast: link text needs 4.5 to 1, though a filled primary only needs 3 t
   assert.deepEqual(asLink.filter((r) => !r.pass).map((r) => `${r.text}/${r.on}`), ['link/background'])
   assert.equal(asLink.find((r) => r.text === 'link')?.needs, 4.5)
   assert.match(asLink.find((r) => r.text === 'link')!.label, /^Link text/)
+})
+
+test('dark theme: Harmonic defaults pass every pair, and an edit that breaks one is seen', () => {
+  assert.ok(contrastReportBoth({}).every((r) => r.pass), 'the shipped dark theme has to be readable')
+  assert.equal(contrastReportBoth({}).length, CONTRAST_PAIRS.length * 2)
+  const bad = contrastReportBoth({ 'dark:foreground': '#1e293b' }).filter((r) => !r.pass)
+  assert.ok(bad.length > 0 && bad.every((r) => r.mode === 'dark' && /dark theme/.test(r.label)))
+  assert.equal(resolveDark({ 'dark:primary': '#abcdef' }).primary, '#abcdef')
+  assert.equal(resolve({ 'dark:primary': '#abcdef' }).primary, resolve({}).primary, 'a dark value never changes the light theme')
+})
+
+test('dark theme: values are checked, defaults clear, and the diff names the dark theme', () => {
+  assert.equal(checkOverride('dark:primary', 'blue').ok, false)
+  assert.equal(checkOverride('dark:radius', '#ffffff').ok, false)
+  assert.deepEqual(checkOverride('dark:primary', '#ABCDEF'), { ok: true, value: '#abcdef' })
+  assert.equal(defaultOf('dark:primary'), '#60a5fa')
+  const d = diffOverrides({}, { 'dark:primary': '#abcdef' })
+  assert.deepEqual(d.map((c) => [c.id, c.name]), [['dark:primary', 'Primary (dark theme)']])
 })
