@@ -144,7 +144,7 @@ export function RailLayout({ children }: { children: ReactNode }) {
           {appFor(pathname).hasTour && (
             <Button kind="ghost" size="md" className={styles.help} renderIcon={Help} iconDescription="Take a tour" hasIconOnly data-testid="take-a-tour" onClick={tour.openWelcome} />
           )}
-          {owner && (
+          {(owner || me.data?.role === 'editor') && (
             <Button kind="ghost" size="md" className={cx(styles.help, settings && styles.gearOn)} renderIcon={SettingsIcon} iconDescription="Settings" hasIconOnly aria-current={settings ? 'page' : undefined} aria-expanded={narrow && settings ? open : undefined} aria-controls={narrow && settings ? 'rail-panel' : undefined} data-testid="rail-settings" onClick={(e) => (narrow && settings ? setDrawer((o) => !o) : go('/settings/categories')(e))} />
           )}
           <NotificationBell />

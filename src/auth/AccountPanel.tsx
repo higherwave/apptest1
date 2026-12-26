@@ -56,7 +56,8 @@ export function AccountPanel({ name, email, role, avatarUrl }: Props) {
               Notifications
             </Button>
           )}
-          {(role === 'owner' || role === 'editor') && (
+          {/* The rail has its own Settings button; only the old header layout (?nav=header) needs it here. */}
+          {!rail && (role === 'owner' || role === 'editor') && (
             <Button kind="ghost" size="md" className={styles.link} renderIcon={Settings} data-testid="account-settings" onClick={() => {
                 setOpen(false)
                 navigate('/settings/categories')
