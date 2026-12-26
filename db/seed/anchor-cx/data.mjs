@@ -267,13 +267,13 @@ export const LAUNCH = {
   // before the seed is loaded). `covers` names the requirements a measure is about; none means the release as a whole. All of this is simulated until a data source is connected.
   measures: [
     { metricKind: 'adoption', detail: 'accounts that open the explanation on a renewal', comparison: 'reach', valueA: '60', valueB: null, unit: '% within 60 days', covers: ['R1', 'R2'],
-      readings: [{ daysAgo: 6, value: '64', verdict: 'worked', note: 'Most CSMs open it while preparing a renewal.' }] },
+      readings: [{ daysAgo: 6, value: '64', verdict: 'on_target', note: 'Most CSMs open it while preparing a renewal.' }] },
     { metricKind: 'tickets', detail: 'asking why a score changed', comparison: 'change', valueA: '48', valueB: '15', unit: 'a month', covers: ['R1'],
-      readings: [{ daysAgo: 36, value: '29', verdict: 'too_early', note: 'First month: still falling.' }, { daysAgo: 6, value: '11', verdict: 'worked', note: 'Below the goal across all accounts.' }] },
+      readings: [{ daysAgo: 36, value: '29', verdict: 'too_early', note: 'First month: still falling.' }, { daysAgo: 6, value: '11', verdict: 'on_target', note: 'Below the goal across all accounts.' }] },
     { metricKind: 'engagement', detail: 'alerts ignored or muted', comparison: 'change', valueA: '70%', valueB: '30%', unit: '', covers: ['R4'],
       readings: [{ daysAgo: 6, value: '52%', verdict: 'too_early', note: 'Live for four weeks and falling.' }] },
     { metricKind: 'other', detail: 'escalations missed by the CSM', comparison: 'change', valueA: '9', valueB: '2', unit: 'a quarter', covers: ['R2'],
-      readings: [{ daysAgo: 6, value: '2', verdict: 'worked', note: 'No escalation was dropped last month.' }] },
+      readings: [{ daysAgo: 6, value: '2', verdict: 'on_target', note: 'No escalation was dropped last month.' }] },
     { metricKind: 'time_to_value', detail: 'to prepare a renewal', comparison: 'change', valueA: '40', valueB: '10', unit: 'minutes', covers: ['R3'], readings: [] },
   ],
 };

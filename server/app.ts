@@ -57,7 +57,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreRuleFlagSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, mcpClientSchema, mcpAuthorizeSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, readingsFileSchema, importReadingsSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreRuleFlagSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, mcpClientSchema, mcpAuthorizeSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -89,7 +89,7 @@ import { exportFileName, launchRecordHtml } from './launch-export.js'
 import { requirementsHtml, storyboardHtml } from './launch-documents.js'
 import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
-import { MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, saveLaunchMeasures, saveReading } from './launch-measures.js'
+import { ImportRefused, importReadings, MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, previewImport, saveLaunchMeasures, saveReading } from './launch-measures.js'
 import { listGaps } from './timbre-gaps.js'
 import { checkImage, createRule, deleteRule, dryRun, listChecks, listRules, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, setTimbreDemo, timbreDemoEnabled, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
@@ -532,6 +532,32 @@ export function createApp(options: AppOptions = {}) {
       if (err instanceof MeasureNotFound) throw new ApiError(404, 'not_found', 'No such measure.')
       throw err
     }
+    c.header('Cache-Control', 'no-store')
+    return c.json((await successView(c, id))!)
+  })
+  // Readings from a file: first what it would do, then the save. After the final go, by an editor of the project's team.
+  const readingsFile = async (c: Context, id: string) => {
+    const launch = await oneLaunch(c, id)
+    if (!launch.you.canSetUp) throw new ApiError(403, 'forbidden', 'Only an editor of the project’s team can import readings.')
+    return (await successView(c, id))!
+  }
+  const importError = (err: unknown): never => {
+    if (err instanceof NotLaunched) throw new ApiError(409, 'not_launched', 'Readings can be recorded once the final decision is a go.')
+    if (err instanceof ImportRefused) throw new ApiError(422, 'validation_failed', err.message)
+    throw err
+  }
+  app.post('/launches/:id/readings/preview', withContext, async (c) => {
+    const id = launchId(c)
+    const view = await readingsFile(c, id)
+    const input = parseBody(readingsFileSchema, await readJson(c))
+    c.header('Cache-Control', 'no-store')
+    return c.json(await previewImport(getDb(), id, view.approvedOn, input.csv).catch(importError))
+  })
+  app.post('/launches/:id/readings/import', withContext, async (c) => {
+    const id = launchId(c)
+    const view = await readingsFile(c, id)
+    const input = parseBody(importReadingsSchema, await readJson(c))
+    await importReadings(getDb(), c.get('ctx'), id, view.approvedOn, input.csv, input.keep).catch(importError)
     c.header('Cache-Control', 'no-store')
     return c.json((await successView(c, id))!)
   })

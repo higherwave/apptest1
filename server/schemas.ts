@@ -328,9 +328,13 @@ export const launchMeasuresSchema = z.object({
 export const launchReadingSchema = z.object({
   on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD.'),
   value: text(2000),
-  verdict: z.enum(['worked', 'needs_attention', 'too_early']),
+  verdict: z.enum(['worked', 'needs_attention', 'on_target', 'too_early']),
   note: optionalText(1000),
 })
+
+// A file of readings (measure, date, value), as text. `keep` names the measures whose status should stay as it is.
+export const readingsFileSchema = z.object({ csv: z.string().max(200_000, 'The file is too large. Keep it to 1,000 rows.') })
+export const importReadingsSchema = readingsFileSchema.extend({ keep: z.array(z.uuid()).max(12).default([]) })
 
 // A design row: where the prototype is, what it looks like, and the notes. The picture is a small downscaled image sent as base64
 // (at most about 600 KB of it); leaving `image` out keeps the current one, null removes it.

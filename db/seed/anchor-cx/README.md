@@ -62,9 +62,9 @@ After reloading the story on a workspace that already has the example workflow, 
 ## A story to tell with the results
 
 After requirements are published, the Measure step can hold the findings the story needs. For example: *Health score explanation shown on every account*, measured
-by **"support tickets asking why a score changed"**, source **Support tickets**, before **48 a month**, goal **15 a month**; a finding of **11 a month** marks it **Worked**.
+by **"support tickets asking why a score changed"**, source **Support tickets**, before **48 a month**, goal **15 a month**; a finding of **11 a month** puts it **On target** (from day 30), and **Worked** only from day 90.
 *Weekly digest instead of alerts*, measured by **"alerts ignored or muted"** (Telemetry), before **70%**, goal **30%**. *Handoff button*, measured by **"escalations missed by the CSM"**
-(Business KPI), before **9 a quarter**, goal **2 a quarter**. A project with something that worked and nothing needing attention then appears on Case Studies, ready to copy a prompt for Claude Design.
+(Business KPI), before **9 a quarter**, goal **2 a quarter**. A project with something that worked (from day 90) and nothing needing attention then appears on Case Studies, ready to copy a prompt for Claude Design. The loaded story is at day 66, so its readings are On target and it is not a case study yet; the finished project (`scripts/demo-finished-project.ts`) is.
 
 ## Notes
 

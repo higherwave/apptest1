@@ -409,6 +409,9 @@ export type LaunchMeasure = components['schemas']['LaunchMeasure']
 export type LaunchMeasuresRequest = components['schemas']['LaunchMeasuresRequest']
 export type LaunchReadingRequest = components['schemas']['LaunchReadingRequest']
 export const saveLaunchReading = (id: string, measureId: string, body: LaunchReadingRequest) => request<LaunchSuccess>(`/launches/${id}/measures/${measureId}/reading`, { method: 'PUT', body })
+export type ReadingsPreview = components['schemas']['ReadingsPreview']
+export const previewReadingsFile = (id: string, csv: string) => request<ReadingsPreview>(`/launches/${id}/readings/preview`, { method: 'POST', body: { csv } })
+export const importReadingsFile = (id: string, csv: string, keep: string[]) => request<LaunchSuccess>(`/launches/${id}/readings/import`, { method: 'POST', body: { csv, keep } })
 export const setWatchRollout = (id: string, accounts: string[] | null) => request<LaunchSuccess>(`/launches/${id}/watch/rollout`, { method: 'PUT', body: { accounts } })
 export const saveLaunchMeasures = (id: string, version: number, body: LaunchMeasuresRequest) => request<LaunchSuccess>(`/launches/${id}/measures`, { method: 'PUT', body, version })
 export const startLaunchSlackThread = (id: string) => request<LaunchSlackResult>(`/launches/${id}/slack`, { method: 'POST' })

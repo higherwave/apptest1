@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useMutationState, useQ
 import { useSyncExternalStore } from 'react'
 import {
   getAiStatus, getNotificationPreferences, saveNotificationPreferences, sendReminderNow, sendTestAlert, listNotifications, markNotificationsRead, getMyNotifications, sendSampleDigest, getStoryboard, generateStoryboard, listCaseBriefs, getCustomers, getPlatformJourney, getInsightsThemes, getPlatformTheme, listCaseStudies, markThemeReviewed, listMerges, undoMerge, assignPlatformThemeArea, clearPlatformThemeArea, renamePlatformTheme, mergePlatformTheme, findMergeSuggestions, acceptMergeSuggestion, dismissMergeSuggestion, writeRankRationales,
-  getMySlack, createSlackConnectCode, disconnectMySlack, requestLaunchAnswers, startLaunchSlackThread, getProjectLaunch, getProjectLock, createLaunch, getLaunch, getLaunchSuccess, getTopicLinks, setTopicLink, saveLaunchMeasures, saveLaunchReading, getSetup, markSetup, listLaunches, setUpLaunch, answerLaunchStep, addLaunchLink, removeLaunchLink, getBoard, listTickets, createTicket, getJiraStatus, getDesign, saveDesignItem, captureDesignImage, getMeasureResults, getStory, 
+  getMySlack, createSlackConnectCode, disconnectMySlack, requestLaunchAnswers, startLaunchSlackThread, getProjectLaunch, getProjectLock, createLaunch, getLaunch, getLaunchSuccess, getTopicLinks, setTopicLink, saveLaunchMeasures, saveLaunchReading, previewReadingsFile, importReadingsFile, getSetup, markSetup, listLaunches, setUpLaunch, answerLaunchStep, addLaunchLink, removeLaunchLink, getBoard, listTickets, createTicket, getJiraStatus, getDesign, saveDesignItem, captureDesignImage, getMeasureResults, getStory, 
   addSampleWorkflows, createWorkflow, deleteWorkflow, getProjectBlueprint, listWorkflows, mapProjectStage, saveWorkflow, setProjectWorkflow,
   changeMember, getApprovals, saveApprovalStep, setApproverAway, inviteMember, listAudit, listUsage, listMembers, removeMember, listTeams, createTeam, saveTeam, deleteTeam,
   createProject, listAreaProposals, acceptAreaProposal, dismissAreaProposal, deleteProject, listHolds, placeHold, releaseHold, listTrash, restoreFromTrash, deleteFromTrash, listAreas, createArea, updateArea, mergeArea, retireArea, getMe, getSignInOptions, getProject, getSpec, listSpecs, getProjectStage, getTranscripts, listProjects, listTemplates, saveStudy, saveTasks, saveTranscripts, startAnalysis,
@@ -96,6 +96,17 @@ export const useSaveLaunchMeasures = (launchId: string) => {
   })
 }
 export const useMeasureResults = () => useQuery({ queryKey: ['measure-results'], queryFn: getMeasureResults })
+export const usePreviewReadings = (launchId: string) => useMutation({ mutationFn: (csv: string) => previewReadingsFile(launchId, csv) })
+export const useImportReadings = (launchId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { csv: string; keep: string[] }) => importReadingsFile(launchId, v.csv, v.keep),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['launch-success', launchId], data)
+      return queryClient.invalidateQueries({ queryKey: ['measure-results'] })
+    },
+  })
+}
 export const useSaveLaunchReading = (launchId: string) => {
   const queryClient = useQueryClient()
   return useMutation({

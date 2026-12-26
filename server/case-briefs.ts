@@ -33,7 +33,7 @@ export type CaseBrief = {
 const THEMES_SHOWN = 5
 const QUOTES_SHOWN = 4
 const SOURCE_LABEL: Record<string, string> = { telemetry: 'telemetry', kpi: 'business KPI', support_tickets: 'support tickets', research: 'research', other: 'other' }
-const RESULT_LABEL: Record<string, string> = { worked: 'worked', needs_attention: 'needs attention', too_early: 'too early to tell' }
+const RESULT_LABEL: Record<string, string> = { worked: 'worked', needs_attention: 'needs attention', on_target: 'on target', too_early: 'too early to tell' }
 
 const INSTRUCTIONS = [
   'Make a short presentation (6 to 8 slides) that tells this case study to a wide audience, including people who are not researchers or designers.',
@@ -133,7 +133,7 @@ export async function getCaseBrief(db: Queryable, workspaceId: string, projectId
           summary: {
             worked: measures.items.filter((m) => m.result === 'worked').length,
             needsAttention: measures.items.filter((m) => m.result === 'needs_attention').length,
-            tooEarly: measures.items.filter((m) => m.result === 'too_early').length,
+            tooEarly: measures.items.filter((m) => m.result === 'too_early' || m.result === 'on_target').length,
             notMeasured: measures.items.filter((m) => !m.result).length,
           },
           items: measures.items.map((m, i) => {

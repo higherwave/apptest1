@@ -67,12 +67,12 @@ test('Platform Insights rolls the nine Anchor CX themes up across the three stud
   const trust = anchor.find((t: any) => t.title === DATA.THEMES.T1.title)
   assert.equal(trust.projectCount, 3)
   assert.equal(trust.participantCount, 12, 'everyone, in all three studies')
-  assert.equal(trust.status, 'worked', 'its requirement’s newest finding says it worked')
+  assert.equal(trust.status, 'too_early', 'its measure is on target on day 66: not proven before day 90')
   assert.match(trust.summary, /./)
   const reporting = anchor.find((t: any) => t.title === DATA.THEMES.T5.title)
   assert.equal(reporting.status, 'not_addressed')
   assert.equal(reporting.opportunity, true, 'raised in three projects and nobody has written a requirement for it')
-  assert.equal(anchor.find((t: any) => t.title === DATA.THEMES.T2.title).status, 'worked')
+  assert.equal(anchor.find((t: any) => t.title === DATA.THEMES.T2.title).status, 'too_early')
   assert.equal(anchor.find((t: any) => t.title === DATA.THEMES.T4.title).status, 'too_early')
   assert.equal(anchor.find((t: any) => t.title === DATA.THEMES.T3.title).status, 'in_progress')
   // The two that came up in the later studies and that no requirement answers: open opportunities, in two studies each, on stages 1 and 3.
@@ -125,7 +125,7 @@ test('study 1 is published with its board, designs and measured results, and sho
   const success = await get(`/launches/${launchId}/success`)
   assert.equal(success.measures.length, 5, 'a short list for the release, not one for each requirement')
   const result = (kind: string, detail: RegExp) => success.measures.find((m: any) => m.metricKind === kind && detail.test(m.detail ?? '')).result
-  assert.equal(result('tickets', /why a score changed/), 'worked')
+  assert.equal(result('tickets', /why a score changed/), 'on_target', 'met, but too soon to call it worked')
   assert.equal(result('engagement', /alerts/), 'too_early')
   assert.equal(result('time_to_value', /renewal/), null, 'not read yet')
   assert.equal(success.measures.filter((m: any) => m.result === 'needs_attention').length, 0)
@@ -136,7 +136,7 @@ test('study 1 is published with its board, designs and measured results, and sho
   const shown = results.themes.flatMap((t: any) => t.projects.flatMap((p: any) => p.measures.map((m: any) => m.id)))
   assert.ok(shown.length >= 4 && !shown.includes(success.measures.find((m: any) => m.result === null).id))
   const briefs = (await get('/insights/case-briefs')).data
-  assert.ok(briefs.some((c: any) => c.projectName === 'Health score trust'), 'a project with something that worked and nothing needing attention is a case study')
+  assert.ok(!briefs.some((c: any) => c.projectName === 'Health score trust'), 'on target is not yet worked, so it is not a case study yet')
 })
 
 test('study 1’s launch went ahead with conditions: answers with reasons and links, one asking for changes, two never answered, and a reviewer for each step', async () => {
@@ -186,8 +186,8 @@ test('retiring the clinic demo leaves only Anchor CX, with its own journey, them
   assert.equal(themes.recommendations.length, 6)
   assert.equal(themes.totalParticipants, 12)
   assert.equal((await get('/insights/journey')).stages.length, 5, 'only the Anchor CX stages')
-  assert.equal((await get('/insights/case-studies')).data.length, 0, 'no written case studies, but the project brief remains')
-  assert.ok((await get('/insights/case-briefs')).data.some((c: any) => c.projectName === 'Health score trust'))
+  assert.equal((await get('/insights/case-studies')).data.length, 0, 'no written case studies')
+  assert.ok(!(await get('/insights/case-briefs')).data.some((c: any) => c.projectName === 'Health score trust'), 'its readings are only on target, so there is no case study to brief yet')
   assert.deepEqual(await retireClinic(db, ws), { projects: 0, platformThemes: 0, recommendations: 0, caseStudies: 0 }, 'a second run finds nothing')
 })
 

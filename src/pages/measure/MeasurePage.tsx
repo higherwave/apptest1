@@ -3,7 +3,7 @@ import { friendlyMessage } from '../../api/client'
 import { useMeasureResults } from '../../api/hooks'
 import { MeasureView, type Result } from './MeasureView'
 
-const RESULTS = ['worked', 'needs_attention', 'too_early']
+const RESULTS = ['worked', 'needs_attention', 'on_target', 'too_early']
 
 // Container: Measure, the results across projects. The team, owner, project and result it is narrowed to live in the address (?team=, ?owner=, ?project=, ?result=).
 export function MeasurePage() {

@@ -528,6 +528,54 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /launches/{id}/readings/preview:
+    post:
+      operationId: previewReadingsFile
+      summary: >
+        What a file of readings (columns measure, date, value) would do, without saving: each row as new, replacing or skipped, and the suggested statuses. Editors of the
+        project's team only; 409 `not_launched` until the final decision is a go; 422 when the file cannot be used.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [csv], properties: { csv: { type: string, maxLength: 200000 } } }
+      responses:
+        '200':
+          description: What would happen.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingsPreview' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /launches/{id}/readings/import:
+    post:
+      operationId: importReadingsFile
+      summary: Saves a file of readings. Suggested statuses are applied except for the measures in `keep`. Same access and errors as the preview.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [csv], properties: { csv: { type: string, maxLength: 200000 }, keep: { type: array, items: { type: string } } } }
+      responses:
+        '200':
+          description: The success view as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaunchSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /launches/{id}:
     get:
       operationId: getLaunch
@@ -8191,13 +8239,42 @@ components:
                 type: array
                 description: Platform Insights themes that already cover the topic.
                 items: { type: object, required: [id, title], properties: { id: { type: string }, title: { type: string } } }
+    ReadingsPreview:
+      type: object
+      required: [rows, suggestions]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [code, measureId, date, value, outcome, reason, previous]
+            properties:
+              code: { type: string }
+              measureId: { type: [string, 'null'] }
+              date: { type: string }
+              value: { type: string }
+              outcome: { type: string, enum: [new, replaces, skipped] }
+              reason: { type: [string, 'null'], description: Why a row is skipped. }
+              previous: { type: [string, 'null'], description: The value a replaced reading has now. }
+        suggestions:
+          type: array
+          description: For each measure whose newest reading would come from the file, the status it suggests.
+          items:
+            type: object
+            required: [measureId, code, status, value, day]
+            properties:
+              measureId: { type: string }
+              code: { type: string }
+              status: { type: string, enum: [worked, needs_attention, on_target, too_early] }
+              value: { type: string }
+              day: { type: integer, description: Days from the final go to the reading. }
     LaunchReadingRequest:
       type: object
       required: [on, value, verdict]
       properties:
         on: { type: string, description: The day the reading is as of, YYYY-MM-DD. }
         value: { type: string, maxLength: 2000 }
-        verdict: { type: string, enum: [worked, needs_attention, too_early] }
+        verdict: { type: string, enum: [worked, needs_attention, on_target, too_early] }
         note: { type: [string, 'null'], maxLength: 1000 }
     LaunchReading:
       type: object
@@ -8205,8 +8282,11 @@ components:
       properties:
         on: { type: string }
         value: { type: string }
-        verdict: { type: string, enum: [worked, needs_attention, too_early] }
+        verdict: { type: string, enum: [worked, needs_attention, on_target, too_early] }
         note: { type: [string, 'null'] }
+        source: { type: string, enum: [file], description: Came from an imported file. Absent (and not auto) means a person typed it. }
+        byId: { type: string }
+        by: { type: string, description: Who imported it. }
         auto: { type: boolean, description: True when the closed-loop watch made this reading, not a person. A person's reading holds until the watch's verdict changes. }
     LaunchWatchCheck:
       type: object
@@ -8311,11 +8391,12 @@ components:
           items: { type: object, required: [launchId, launchName, startedOn], properties: { launchId: { type: string }, launchName: { type: string }, startedOn: { type: string } } }
     LaunchMeasure:
       type: object
-      required: [id, metricKind, detail, comparison, valueA, valueB, unit, requirementKeys, checkins, result]
+      required: [id, code, metricKind, detail, comparison, valueA, valueB, unit, requirementKeys, checkins, result]
       properties:
         checkins: { type: array, items: { $ref: '#/components/schemas/LaunchReading' }, description: The readings since launch, oldest first. }
-        result: { type: [string, 'null'], enum: [worked, needs_attention, too_early, null], description: The newest reading's verdict. }
+        result: { type: [string, 'null'], enum: [worked, needs_attention, on_target, too_early, null], description: The newest reading's verdict. }
         id: { type: string }
+        code: { type: string, description: 'Short permanent name (M-1041) used by an imported file.' }
         metricKind: { type: string, enum: [tickets, adoption, engagement, time_to_value, retention, feedback, other] }
         detail: { type: [string, 'null'] }
         comparison: { type: string, enum: [change, below, above, between, reach] }

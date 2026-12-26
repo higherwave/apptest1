@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { ApiRequestError, friendlyMessage, type LaunchMeasure } from '../../api/client'
 import { useLaunchSuccess, useSaveLaunchMeasures, useSaveLaunchReading } from '../../api/hooks'
 import { MEASURE_COMPARISONS, MEASURE_KINDS, readingText, sentenceText } from '../../../shared/measure.mjs'
+import { downloadTemplate, ImportReadings } from './ImportReadings'
 import { dayText } from './launchText'
 import { WatchSection } from './WatchSection'
 import { WatchTopics } from './WatchTopics'
@@ -11,7 +12,7 @@ import measureStyles from '../measure/MeasurePanel.module.scss'
 import styles from './SuccessTab.module.scss'
 
 type Requirement = { key: string; title: string }
-type Draft = Omit<LaunchMeasure, 'checkins' | 'result'>
+type Draft = Omit<LaunchMeasure, 'code' | 'checkins' | 'result'>
 const toDraft = (m: LaunchMeasure): Draft => ({ id: m.id, metricKind: m.metricKind, detail: m.detail, comparison: m.comparison, valueA: m.valueA, valueB: m.valueB, unit: m.unit, requirementKeys: m.requirementKeys })
 
 // The three most teams measure a release by. Offered when the list is empty; each is a start to complete, not a finished measure.
@@ -21,8 +22,9 @@ const STARTER: Pick<Draft, 'metricKind' | 'comparison'>[] = [
   { metricKind: 'time_to_value', comparison: 'below' },
 ]
 
-const VERDICTS: { key: NonNullable<LaunchMeasure['result']>; label: string; tag: 'green' | 'red' | 'gray' }[] = [
+const VERDICTS: { key: NonNullable<LaunchMeasure['result']>; label: string; tag: 'green' | 'red' | 'blue' | 'gray' }[] = [
   { key: 'too_early', label: 'Too early to tell', tag: 'gray' },
+  { key: 'on_target', label: 'On target', tag: 'blue' },
   { key: 'worked', label: 'Worked', tag: 'green' },
   { key: 'needs_attention', label: 'Needs attention', tag: 'red' },
 ]
@@ -42,6 +44,13 @@ function ReadingBlock({ launchId, m, index, canEdit, nextDue }: { launchId: stri
   const [error, setError] = useState<string | undefined>()
   const [saved, setSaved] = useState(false)
   const v = VERDICTS.find((x) => x.key === m.result)
+  // A reading saved from elsewhere (a file, the watch) fills the form with what is there now.
+  useEffect(() => {
+    setValue(latest?.value ?? '')
+    setOn(latest?.on ?? today())
+    setNote(latest?.note ?? '')
+    setVerdict(latest?.verdict ?? null)
+  }, [latest?.on, latest?.value, latest?.note, latest?.verdict])
   const record = async () => {
     setError(undefined)
     setSaved(false)
@@ -57,8 +66,11 @@ function ReadingBlock({ launchId, m, index, canEdit, nextDue }: { launchId: stri
     <div className={styles.reading} data-testid={`reading-${index}`}>
       <div className={styles.readingHead}>
         <p className={styles.key}>{latest ? `Latest reading · ${dayText(latest.on)}` : nextDue ? `No reading yet · next look ${dayText(nextDue)}` : 'No reading yet'}</p>
-        {latest?.auto && <Tag size="sm" type="outline" data-testid={`reading-auto-${index}`}>Automatic</Tag>}
-        {v ? <Tag size="sm" type={v.tag}>{v.label}</Tag> : <Tag size="sm" type="outline">Awaiting a reading</Tag>}
+        <span className={styles.readingTags}>
+          {latest?.auto && <Tag size="sm" type="outline" data-testid={`reading-auto-${index}`}>Automatic</Tag>}
+          {latest?.source === 'file' && <Tag size="sm" type="outline" data-testid={`reading-file-${index}`}>From file</Tag>}
+          {v ? <Tag size="sm" type={v.tag}>{v.label}</Tag> : <Tag size="sm" type="outline">Awaiting a reading</Tag>}
+        </span>
       </div>
       {latest && <p className={styles.readingValue}>{readingText(latest.value, m.unit) || '–'}</p>}
       {latest?.note && <p className={styles.meta}>{latest.note}</p>}
@@ -153,6 +165,7 @@ function Expectation({ m, index, requirements, editable, onChange, onRemove, chi
 export function SuccessTab({ launchId, canEdit, requirements }: { launchId: string; canEdit: boolean; requirements: Requirement[] }) {
   const q = useLaunchSuccess(launchId)
   const save = useSaveLaunchMeasures(launchId)
+  const [importing, setImporting] = useState(false)
   const [draft, setDraft] = useState<Draft[] | null>(null)
   const [error, setError] = useState<string | undefined>()
   const [saved, setSaved] = useState(false)
@@ -207,10 +220,18 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
 
       <section className={styles.section} aria-labelledby="success-measures">
         <p className={styles.group}>What we expect</p>
-        <h2 id="success-measures" className={styles.heading}>How we will know it worked</h2>
+        <div className={styles.headingRow}>
+          <h2 id="success-measures" className={styles.heading}>How we will know it worked</h2>
+          {data.locked && canEdit && data.measures.length > 0 && (
+            <div className={styles.actions}>
+              <Button kind="ghost" size="md" data-testid="readings-template" onClick={() => downloadTemplate(data.measures)}>Download template</Button>
+              <Button kind="tertiary" size="md" data-testid="readings-import" onClick={() => setImporting(true)}>Import readings</Button>
+            </div>
+          )}
+        </div>
         <p className={styles.meta}>
           {data.locked
-            ? 'The final decision is a go, so what was expected is fixed.'
+            ? `The final decision is a go, so what was expected is fixed.${canEdit ? ' Enter a reading by hand, or import several from a file.' : ''}`
             : editable
               ? 'A few measures for the whole release are easier to follow up than one for every requirement. You can change them until the final decision is a go.'
               : 'Only an editor of this team can change them. They are fixed once the final decision is a go.'}
@@ -220,6 +241,7 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
           <ul className={styles.expectations} aria-label="Measures">
             {draft.map((m, i) => (
               <Expectation key={m.id} m={m} index={i} requirements={requirements} editable={editable} onChange={(next) => change(i, next)} onRemove={() => { setSaved(false); setDraft(draft.filter((_, j) => j !== i)) }}>
+                {data.locked && data.measures[i] && <p className={styles.meta} data-testid={`measure-code-${i}`}>Code in files: {data.measures[i].code}</p>}
                 {data.locked && data.measures[i] && <ReadingBlock launchId={launchId} m={data.measures[i]} index={i} canEdit={canEdit} nextDue={data.reviewPoints.find((p) => p.on && p.on >= today())?.on ?? null} />}
               </Expectation>
             ))}
@@ -238,6 +260,8 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
       </section>
 
       <WatchTopics projectId={data.projectId} canEdit={canEdit} launched={data.locked} goOn={data.approvedOn} verdict={data.watch?.latest?.verdict ?? null} />
+
+      <ImportReadings launchId={launchId} measures={data.measures} open={importing} onClose={() => setImporting(false)} />
 
       {data.watch && <WatchSection watch={data.watch} launchId={launchId} canEdit={canEdit} />}
     </div>

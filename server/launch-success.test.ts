@@ -152,3 +152,46 @@ test('readings are recorded after the final go, one result per measure with the 
   assert.equal((await reading(viewer, adoption.id, { on: '2027-04-01', value: '1', verdict: 'worked' })).status, 403)
   assert.equal((await reading(f.alex, '00000000-0000-4000-8000-000000000000', { on: '2027-04-01', value: '1', verdict: 'worked' })).status, 404)
 })
+
+test('readings are imported from a file: previewed first, saved with the suggested status unless unticked, labelled with who imported them, and the measure keeps its code', async () => {
+  const f = await fixture()
+  const launch = await (await f.call(f.alex, 'POST', `/projects/${f.project}/launch`, { name: 'Spring release' })).json()
+  const put = (version: number, measures: unknown[]) => f.owner.request(`/api/v1/launches/${launch.id}/measures`, { method: 'PUT', headers: { ...headers, 'if-match': String(version) }, body: JSON.stringify({ measures }) })
+  const saved = await (await put(0, [{ metricKind: 'tickets', comparison: 'below', valueA: '10', unit: 'a month' }, { metricKind: 'adoption', comparison: 'reach', valueA: '60', unit: '%' }])).json()
+  const [tickets, adoption] = saved.measures
+  assert.match(tickets.code, /^M-\d{4,}$/)
+  assert.notEqual(tickets.code, adoption.code)
+  const again = await (await put(1, [adoption, tickets])).json()
+  assert.deepEqual(again.measures.map((m: any) => m.code), [adoption.code, tickets.code], 'a code stays with its measure through a new order')
+
+  const post = (app: ReturnType<typeof createApp>, what: string, body: unknown) => f.call(app, 'POST', `/launches/${launch.id}/readings/${what}`, body)
+  assert.equal((await post(f.alex, 'preview', { csv: 'measure,date,value' })).status, 409, 'not before the go')
+  await setApprovers((m, p, b) => f.call(f.owner, m, p, b), 'david', ['final_decision'])
+  assert.equal((await f.call(f.owner, 'PUT', `/launches/${launch.id}/steps/final_decision`, { answer: 'go' })).status, 200)
+  await f.pg.query(`update core.approval_decisions d set created_at = now() - interval '40 days' from core.approval_requests r where r.id = d.request_id and r.subject_id::text = $1 and d.stage_key = 'final_decision'`, [launch.id])
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+
+  const csv = `measure,date,value\n${tickets.code},${ago(8)},11\n${tickets.code},${ago(1)},8\n${adoption.code},${ago(1)},48\nM-9,${ago(1)},3\n`
+  const preview = await (await post(f.alex, 'preview', { csv })).json()
+  assert.deepEqual(preview.rows.map((r: any) => r.outcome), ['new', 'new', 'new', 'skipped'])
+  assert.deepEqual(preview.suggestions.map((s: any) => [s.code, s.status]).sort(), [[adoption.code, 'too_early'], [tickets.code, 'on_target']].sort())
+  const untouched = await (await f.call(f.owner, 'GET', `/launches/${launch.id}/success`)).json()
+  assert.ok(untouched.measures.every((m: any) => !m.checkins.length), 'a preview saves nothing')
+
+  const after = await (await post(f.alex, 'import', { csv })).json()
+  const t = after.measures.find((m: any) => m.id === tickets.id)
+  assert.deepEqual(t.checkins.map((c: any) => [c.value, c.verdict, c.source]), [['11', 'too_early', 'file'], ['8', 'on_target', 'file']])
+  assert.equal(t.result, 'on_target')
+  assert.equal(t.checkins[1].by, 'Alex Rivera')
+
+  // Unticked: the value changes, the status stays. A hand reading keeps its note when a file replaces it.
+  await f.call(f.alex, 'PUT', `/launches/${launch.id}/measures/${tickets.id}/reading`, { on: ago(1), value: '8', verdict: 'on_target', note: 'Checked' })
+  const kept = await (await post(f.alex, 'import', { csv: `measure,date,value\n${tickets.code},${ago(1)},12`, keep: [tickets.id] })).json()
+  const latest = kept.measures.find((m: any) => m.id === tickets.id).checkins.at(-1)
+  assert.deepEqual([latest.value, latest.verdict, latest.note, latest.source], ['12', 'on_target', 'Checked', 'file'])
+
+  assert.equal((await post(f.alex, 'import', { csv: 'measure,date,value\nM-9,2027-01-01,1' })).status, 422, 'nothing to save')
+  assert.equal((await post(f.alex, 'preview', { csv: 'a,b\n1,2' })).status, 422, 'not the three columns')
+  const audited = (await f.pg.query<any>(`select count(*)::int n from core.audit_log where entity_id = $1 and verb = 'readings imported'`, [launch.id])).rows[0].n
+  assert.equal(audited, 2)
+})

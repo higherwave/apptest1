@@ -214,6 +214,7 @@ export function measureSource(measures: MeasureReading[][]): SourceReading | nul
   const plural = (k: number) => `${k} ${k === 1 ? 'measure' : 'measures'}`
   if (n('needs_attention')) return { channel: MEASURES_SOURCE, direction: 'worse', reason: `The team recorded ${plural(n('needs_attention'))} as needing attention.` }
   if (n('worked')) return { channel: MEASURES_SOURCE, direction: 'better', reason: `The team recorded ${plural(n('worked'))} as worked.` }
+  if (n('on_target')) return { channel: MEASURES_SOURCE, direction: 'unclear', reason: `The team has ${plural(n('on_target'))} on target; too early to call it worked.` }
   return { channel: MEASURES_SOURCE, direction: 'unclear', reason: 'The team has recorded only "too early" so far.' }
 }
 

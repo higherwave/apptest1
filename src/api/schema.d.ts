@@ -401,6 +401,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/launches/{id}/readings/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a file of readings (columns measure, date, value) would do, without saving: each row as new, replacing or skipped, and the suggested statuses. Editors of the project's team only; 409 `not_launched` until the final decision is a go; 422 when the file cannot be used. */
+        post: operations["previewReadingsFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launches/{id}/readings/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saves a file of readings. Suggested statuses are applied except for the measures in `keep`. Same access and errors as the preview. */
+        post: operations["importReadingsFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/launches/{id}": {
         parameters: {
             query?: never;
@@ -6221,20 +6255,52 @@ export interface components {
                 }[];
             }[];
         };
+        ReadingsPreview: {
+            rows: {
+                code: string;
+                measureId: string | null;
+                date: string;
+                value: string;
+                /** @enum {string} */
+                outcome: "new" | "replaces" | "skipped";
+                /** @description Why a row is skipped. */
+                reason: string | null;
+                /** @description The value a replaced reading has now. */
+                previous: string | null;
+            }[];
+            /** @description For each measure whose newest reading would come from the file, the status it suggests. */
+            suggestions: {
+                measureId: string;
+                code: string;
+                /** @enum {string} */
+                status: "worked" | "needs_attention" | "on_target" | "too_early";
+                value: string;
+                /** @description Days from the final go to the reading. */
+                day: number;
+            }[];
+        };
         LaunchReadingRequest: {
             /** @description The day the reading is as of */
             on: string;
             value: string;
             /** @enum {string} */
-            verdict: "worked" | "needs_attention" | "too_early";
+            verdict: "worked" | "needs_attention" | "on_target" | "too_early";
             note?: string | null;
         };
         LaunchReading: {
             on: string;
             value: string;
             /** @enum {string} */
-            verdict: "worked" | "needs_attention" | "too_early";
+            verdict: "worked" | "needs_attention" | "on_target" | "too_early";
             note: string | null;
+            /**
+             * @description Came from an imported file. Absent (and not auto) means a person typed it.
+             * @enum {string}
+             */
+            source?: "file";
+            byId?: string;
+            /** @description Who imported it. */
+            by?: string;
             /** @description True when the closed-loop watch made this reading */
             auto?: boolean;
         };
@@ -6354,8 +6420,10 @@ export interface components {
              * @description The newest reading's verdict.
              * @enum {string|null}
              */
-            result: "worked" | "needs_attention" | "too_early" | null;
+            result: "worked" | "needs_attention" | "on_target" | "too_early" | null;
             id: string;
+            /** @description Short permanent name (M-1041) used by an imported file. */
+            code: string;
             /** @enum {string} */
             metricKind: "tickets" | "adoption" | "engagement" | "time_to_value" | "retention" | "feedback" | "other";
             detail: string | null;
@@ -8528,6 +8596,75 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LaunchReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description The success view as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchSuccess"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    previewReadingsFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    csv: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What would happen. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingsPreview"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    importReadingsFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    csv: string;
+                    keep?: string[];
+                };
             };
         };
         responses: {

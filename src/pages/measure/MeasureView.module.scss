@@ -210,6 +210,7 @@
 
   &[data-result='worked'] { background: var(--at-tint-mint); }
   &[data-result='needs_attention'] { background: var(--at-tint-coral); }
+  &[data-result='on_target'] { background: var(--at-surface-slate); }
   &[data-result='too_early'] { background: var(--at-tint-cream); }
 }
 

@@ -30,6 +30,14 @@
   color: var(--at-ink);
 }
 
+.headingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--at-space-sm);
+}
+
 .name {
   @include tokens.role('label-md');
   margin: 0;
@@ -157,6 +165,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--at-space-sm);
+}
+
+.readingTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-xs);
 }
 
 .key {

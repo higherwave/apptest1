@@ -30,9 +30,10 @@ export type MeasureViewProps = {
 }
 
 export type Result = NonNullable<LaunchMeasure['result']>
-const RESULTS: { key: Result; label: string; short: string; tag: 'green' | 'red' | 'gray' }[] = [
+const RESULTS: { key: Result; label: string; short: string; tag: 'green' | 'red' | 'blue' | 'gray' }[] = [
   { key: 'worked', label: 'Worked', short: 'worked', tag: 'green' },
   { key: 'needs_attention', label: 'Needs attention', short: 'needs attention', tag: 'red' },
+  { key: 'on_target', label: 'On target', short: 'on target', tag: 'blue' },
   { key: 'too_early', label: 'Too early to tell', short: 'too early', tag: 'gray' },
 ]
 
@@ -52,10 +53,10 @@ type Theme = Omit<MeasureResults['themes'][number], 'projects'> & { projects: Pr
 const kindLabel = (m: LaunchMeasure) => MEASURE_KINDS.find((k) => k.key === m.metricKind)?.label ?? 'Reading'
 const latestOf = (m: LaunchMeasure) => m.checkins[m.checkins.length - 1] ?? null
 // What is immediately useful comes first: what worked, then what needs attention, then what is too early to tell.
-const ORDER: Record<Result, number> = { worked: 0, needs_attention: 1, too_early: 2 }
+const ORDER: Record<Result, number> = { worked: 0, needs_attention: 1, on_target: 2, too_early: 3 }
 const worked = (p: Project) => p.measures.filter((m) => m.result === 'worked').length
 const countOf = (t: Theme, r: Result) => t.projects.reduce((n, p) => n + p.measures.filter((m) => m.result === r).length, 0)
-const sortedMeasures = (list: LaunchMeasure[]) => [...list].sort((a, b) => (a.result ? ORDER[a.result] : 3) - (b.result ? ORDER[b.result] : 3))
+const sortedMeasures = (list: LaunchMeasure[]) => [...list].sort((a, b) => (a.result ? ORDER[a.result] : 4) - (b.result ? ORDER[b.result] : 4))
 const totalOf = (t: Theme) => t.projects.reduce((n, p) => n + p.measures.length, 0)
 
 // One measure with its result: what was expected (the sentence) beside what was read, tinted by how it went; earlier readings below.
@@ -69,6 +70,8 @@ function ReadingLine({ text }: { text: string }) {
     </p>
   )
 }
+
+const sourceText = (c: LaunchMeasure['checkins'][number]) => (c.source === 'file' ? 'From file' : c.auto ? 'Automatic' : 'Entered by hand')
 
 function ResultRow({ m }: { m: LaunchMeasure }) {
   const latest = latestOf(m)
@@ -85,14 +88,14 @@ function ResultRow({ m }: { m: LaunchMeasure }) {
       {latest && (
         <>
           <ReadingLine text={readingText(latest.value, m.unit)} />
-          <p className={styles.asOf}>As of {dayText(latest.on)}</p>
+          <p className={styles.asOf}>As of {dayText(latest.on)} · {sourceText(latest)}{latest.by ? `, imported by ${latest.by}` : ''}</p>
           {latest.note && <p className={styles.note}>{latest.note}</p>}
         </>
       )}
       {earlier.length > 0 && (
         <ul className={styles.earlier} aria-label="Earlier readings">
           {earlier.map((c) => (
-            <li key={c.on}>{dayText(c.on)}: {readingText(c.value, m.unit) || '–'}{c.note ? ` · ${c.note}` : ''}</li>
+            <li key={c.on}>{dayText(c.on)}: {readingText(c.value, m.unit) || '–'} · {sourceText(c)}{c.note ? ` · ${c.note}` : ''}</li>
           ))}
         </ul>
       )}
