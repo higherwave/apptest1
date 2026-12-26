@@ -4,6 +4,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--at-space-md);
+
+  // Carbon lets a form field grow to fill spare height, which on a tall screen leaves holes under each one.
+  > :global(.cds--form-item) { flex: none; }
 }
 
 .text {

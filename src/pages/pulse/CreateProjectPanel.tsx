@@ -74,10 +74,10 @@ export function CreateProjectPanel({ topics, open, onClose }: { topics: PulseTop
   return (
     <RightPanel open={open} heading="New Signal Flow project" label="From Pulse" wide onClose={onClose} focus="#pp-name">
       <div className={panel.body} data-testid="create-project-panel">
-        {topics.filter((t) => t.addressed).map((t) => (
-          <InlineNotification key={t.id} kind="warning" lowContrast hideCloseButton title={`${t.title} was already addressed`} subtitle={addressedNote(t.addressed!)} data-testid={`addressed-warning-${t.id}`} />
-        ))}
        <div className={`${panel.scroll} ${styles.body}`}>
+        {topics.filter((t) => t.addressed).map((t) => (
+          <InlineNotification key={t.id} className={styles.addressed} kind="warning" lowContrast hideCloseButton title={`${t.title} was already addressed`} subtitle={addressedNote(t.addressed!)} data-testid={`addressed-warning-${t.id}`} />
+        ))}
         <p className={styles.from} data-testid="pp-from">
           From {plural(topics.length, 'topic')} and {plural(signals, 'signal')}: {topics.map((t) => t.title).join(', ')}.
         </p>
