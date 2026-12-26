@@ -72,7 +72,7 @@ export function CreateProjectPanel({ topics, open, onClose }: { topics: PulseTop
   const signals = topics.reduce((a, t) => a + t.signals, 0)
 
   return (
-    <RightPanel open={open} heading="New Signal Flow project" label="From Pulse" wide onClose={onClose} focus="#pp-name">
+    <RightPanel open={open} heading="New project" label="From Pulse" wide onClose={onClose} focus="#pp-name">
       <div className={panel.body} data-testid="create-project-panel">
        <div className={`${panel.scroll} ${styles.body}`}>
         {topics.filter((t) => t.addressed).map((t) => (

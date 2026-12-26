@@ -556,7 +556,7 @@ try {
   ok('they see the topics, with no way to add notes, rename, merge or dismiss', seen.rows >= 1 && !seen.notes && seen.menus === 0, JSON.stringify(seen))
   await demo.evaluate(() => document.querySelector('[data-testid^="pick-"]').click())
   await demo.waitForSelector('[data-testid="pick-bar"]', { timeout: 5000 })
-  ok('they can pick a topic, but Create Signal Flow project is disabled, and the bar says why', await demo.evaluate(() => document.querySelector('[data-testid="create-project"]').disabled === true && /Read-only/.test(document.querySelector('[data-testid="pick-bar"]').innerText)))
+  ok('they can pick a topic, but Create project is disabled, and the bar says why', await demo.evaluate(() => document.querySelector('[data-testid="create-project"]').disabled === true && /Read-only/.test(document.querySelector('[data-testid="pick-bar"]').innerText)))
   const firstTopic = await demo.evaluate(() => document.querySelector('[data-testid^="topic-"][data-rank] a').getAttribute('href'))
   await demo.goto(`${BASE}${firstTopic}?tab=quotes`, { waitUntil: 'networkidle0' })
   await demo.waitForSelector('[data-testid="topic-quotes"]', { timeout: 8000 })

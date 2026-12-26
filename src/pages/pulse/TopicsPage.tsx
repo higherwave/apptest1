@@ -309,7 +309,7 @@ export function TopicsPage() {
             Clear
           </Button>
           <Button kind="primary" size="md" data-testid="create-project" disabled={!canStart} onClick={() => setCreating(true)}>
-            Create Signal Flow project
+            Create project
           </Button>
         </div>
       )}

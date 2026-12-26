@@ -140,7 +140,7 @@ export const TOURS: Tour[] = [
       },
       {
         title: 'From a pattern to a research project',
-        body: 'Pick the topics worth digging into and start a Signal Flow project from them in one click. It drafts about one session\'s worth of questions from what customers said, each with the words that prompted it. It tells you what to ask; Signal Flow is where you ask it.',
+        body: 'Pick the topics worth digging into and start a project from them in one click. It drafts about one session\'s worth of questions from what customers said, each with the words that prompted it. It tells you what to ask; Signal Flow is where you ask it.',
         route: '/pulse?tab=all',
         target: '[data-testid^="pick-"]',
       },
