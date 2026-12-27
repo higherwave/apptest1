@@ -21,6 +21,61 @@ export function downloadTemplate(measures: LaunchMeasure[]) {
   URL.revokeObjectURL(url)
 }
 
+type Plan = Pick<ReadingsPreview, 'rows' | 'suggestions'>
+
+// What a source's rows would do, and the statuses they suggest (all ticked until a person unticks one). `labelOf` is the name a measure goes by in that source.
+export function ReadingsPlan({ plan, measures, keep, onKeep, labelOf }: { plan: Plan; measures: LaunchMeasure[]; keep: string[]; onKeep: (next: string[]) => void; labelOf?: (m: LaunchMeasure) => string }) {
+  const byId = new Map(measures.map((m) => [m.id, m]))
+  const label = (id: string | null, code: string) => {
+    const m = id ? byId.get(id) : undefined
+    return m && labelOf ? labelOf(m) : code
+  }
+  const nameOf = (id: string | null) => {
+    const m = id ? byId.get(id) : undefined
+    return m ? [MEASURE_KINDS.find((k) => k.key === m.metricKind)?.label, m.detail].filter(Boolean).join(': ') : ''
+  }
+  return (
+    <>
+    {plan.rows.length > 0 && (
+      <Table size="lg" aria-label="What the file will do">
+        <TableHead>
+          <TableRow>
+            <TableHeader>Measure</TableHeader>
+            <TableHeader>Date</TableHeader>
+            <TableHeader>Value</TableHeader>
+            <TableHeader>What happens</TableHeader>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {plan.rows.map((r, i) => (
+            <TableRow key={i} data-outcome={r.outcome}>
+              <TableCell>
+                {label(r.measureId, r.code) || '–'}
+                {nameOf(r.measureId) && <span className={styles.name}>{nameOf(r.measureId)}</span>}
+              </TableCell>
+              <TableCell>{/^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.reason !== 'Date not readable' ? dayText(r.date) : r.date || '–'}</TableCell>
+              <TableCell>{readingText(r.value, byId.get(r.measureId ?? '')?.unit ?? null) || '–'}</TableCell>
+              <TableCell>
+                <Tag size="sm" type={r.outcome === 'new' ? 'green' : r.outcome === 'replaces' ? 'warm-gray' : r.outcome === 'same' ? 'gray' : 'red'}>{r.outcome === 'new' ? 'New' : r.outcome === 'replaces' ? `Replaces ${r.previous || 'a reading'}` : r.outcome === 'same' ? 'Already here' : r.reason}</Tag>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    )}
+    {plan.suggestions.length > 0 && (
+      <fieldset className={styles.suggestions}>
+        <legend className={styles.legend}>Suggested status, from the latest reading</legend>
+        {plan.suggestions.map((s) => (
+          <Checkbox key={s.measureId} id={`suggest-${s.measureId}`} labelText={`${label(s.measureId, s.code)}: ${STATUS_TEXT[s.status]} (${readingText(s.value, byId.get(s.measureId)?.unit ?? null)} on day ${s.day})`} checked={!keep.includes(s.measureId)} onChange={(_, { checked }) => onKeep(checked ? keep.filter((k) => k !== s.measureId) : [...keep, s.measureId])} />
+        ))}
+        <p className={styles.small}>Untick a suggestion to keep the status as it is. You can change any status later.</p>
+      </fieldset>
+    )}
+    </>
+  )
+}
+
 // Readings from a file (measure, date, value): choose it, see what each row would do and the statuses it suggests, then save. Nothing is saved before that.
 export function ImportReadings({ launchId, measures, open, onClose }: { launchId: string; measures: LaunchMeasure[]; open: boolean; onClose: () => void }) {
   const preview = usePreviewReadings(launchId)
@@ -65,12 +120,6 @@ export function ImportReadings({ launchId, measures, open, onClose }: { launchId
   }
   const saving = plan ? plan.rows.filter((r) => r.outcome !== 'skipped').length : 0
   const skipped = plan ? plan.rows.length - saving : 0
-  const byId = new Map(measures.map((m) => [m.id, m]))
-  const nameOf = (id: string | null) => {
-    const m = id ? byId.get(id) : undefined
-    return m ? [MEASURE_KINDS.find((k) => k.key === m.metricKind)?.label, m.detail].filter(Boolean).join(': ') : ''
-  }
-
   return (
     <RightPanel open={open} heading={plan ? 'Check before saving' : 'Import readings'} label="Readings from a file" wide={!!plan} onClose={close}>
       <div className={panel.body} data-testid="import-readings">
@@ -94,42 +143,7 @@ export function ImportReadings({ launchId, measures, open, onClose }: { launchId
             <>
               <p className={styles.summary} data-testid="import-summary">{plural(saving, 'reading')} will be saved. {skipped ? `${plural(skipped, 'row')} will be skipped.` : ''}</p>
               <p className={styles.small}>{file?.name}</p>
-              {plan.rows.length > 0 && (
-                <Table size="lg" aria-label="What the file will do">
-                  <TableHead>
-                    <TableRow>
-                      <TableHeader>Measure</TableHeader>
-                      <TableHeader>Date</TableHeader>
-                      <TableHeader>Value</TableHeader>
-                      <TableHeader>What happens</TableHeader>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {plan.rows.map((r, i) => (
-                      <TableRow key={i} data-outcome={r.outcome}>
-                        <TableCell>
-                          {r.code || '–'}
-                          {nameOf(r.measureId) && <span className={styles.name}>{nameOf(r.measureId)}</span>}
-                        </TableCell>
-                        <TableCell>{/^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.reason !== 'Date not readable' ? dayText(r.date) : r.date || '–'}</TableCell>
-                        <TableCell>{readingText(r.value, byId.get(r.measureId ?? '')?.unit ?? null) || '–'}</TableCell>
-                        <TableCell>
-                          <Tag size="sm" type={r.outcome === 'new' ? 'green' : r.outcome === 'replaces' ? 'warm-gray' : 'red'}>{r.outcome === 'new' ? 'New' : r.outcome === 'replaces' ? `Replaces ${r.previous || 'a reading'}` : r.reason}</Tag>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-              {plan.suggestions.length > 0 && (
-                <fieldset className={styles.suggestions}>
-                  <legend className={styles.legend}>Suggested status, from the latest reading</legend>
-                  {plan.suggestions.map((s) => (
-                    <Checkbox key={s.measureId} id={`suggest-${s.measureId}`} labelText={`${s.code}: ${STATUS_TEXT[s.status]} (${readingText(s.value, byId.get(s.measureId)?.unit ?? null)} on day ${s.day})`} checked={!keep.includes(s.measureId)} onChange={(_, { checked }) => setKeep(checked ? keep.filter((k) => k !== s.measureId) : [...keep, s.measureId])} />
-                  ))}
-                  <p className={styles.small}>Untick a suggestion to keep the status as it is. You can change any status later.</p>
-                </fieldset>
-              )}
+              <ReadingsPlan plan={plan} measures={measures} keep={keep} onKeep={setKeep} />
               {save.isError && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={friendlyMessage(save.error)} />}
             </>
           )}

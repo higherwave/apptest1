@@ -1,4 +1,4 @@
-// Importing readings from a file (and, later, from a warehouse view): a source only has to supply measure, date, value. Pure, used by the server to plan an import
+// Importing readings from a file or a warehouse view: a source only has to supply measure, date, value. Pure, used by the server to plan an import
 // and by the app to write the template, so both agree on the columns and the codes.
 import { sentenceText } from './measure.mjs'
 
@@ -77,17 +77,26 @@ export function planImport(csv, measures, goOn, today) {
   const missing = Object.keys(at).filter((k) => at[k] < 0)
   if (missing.length) return { error: `The first line must name the columns measure, date and value. Missing: ${missing.join(', ')}.` }
   if (table.length - 1 > MAX_ROWS) return { error: `The file has more than ${MAX_ROWS} rows.` }
+  return planRows(table.slice(1).map((r) => ({ code: r[at.measure], date: r[at.date], value: r[at.value] })), measures, goOn, today)
+}
+
+/**
+ * The same plan for rows from any source ({ code, date, value }). With `unchanged`, a reading already held with the same value is left as it is ('same') instead of
+ * replacing itself, which is what a source read again and again wants.
+ */
+export function planRows(given, measures, goOn, today, { unchanged = false } = {}) {
   const byCode = new Map(measures.map((m) => [m.code.toUpperCase(), m]))
-  const rows = table.slice(1).map((r) => {
-    const code = (r[at.measure] ?? '').trim()
-    const date = (r[at.date] ?? '').trim()
-    const value = (r[at.value] ?? '').trim()
+  const rows = given.map((r) => {
+    const code = (r.code ?? '').trim()
+    const date = (r.date ?? '').trim()
+    const value = (r.value ?? '').trim()
     // A template row left blank is not a problem to report.
     if (!date && !value) return null
     const m = byCode.get(code.toUpperCase())
     const reason = !m ? 'Not in this launch' : !isDay(date) ? 'Date not readable' : date < goOn ? 'Before the launch' : date > today ? 'In the future' : !value ? 'No value' : value.length > 200 ? 'Value too long' : null
     const previous = m && !reason ? (m.checkins.find((c) => c.on === date) ?? null) : null
-    return { code: m ? m.code : code.slice(0, 40), measureId: m?.id ?? null, date: date.slice(0, 40), value: value.slice(0, 200), outcome: reason ? 'skipped' : previous ? 'replaces' : 'new', reason, previous: previous ? previous.value : null }
+    const outcome = reason ? 'skipped' : !previous ? 'new' : unchanged && previous.value === value ? 'same' : 'replaces'
+    return { code: m ? m.code : code.slice(0, 40), measureId: m?.id ?? null, date: date.slice(0, 40), value: value.slice(0, 200), outcome, reason, previous: previous ? previous.value : null }
   }).filter(Boolean)
   // The same measure and day twice in one file: the later line wins.
   const seen = new Set()
@@ -99,7 +108,7 @@ export function planImport(csv, measures, goOn, today) {
     seen.add(key)
   }
   const suggestions = measures.flatMap((m) => {
-    const mine = rows.filter((r) => r.measureId === m.id && r.outcome !== 'skipped').sort((a, b) => a.date.localeCompare(b.date))
+    const mine = rows.filter((r) => r.measureId === m.id && (r.outcome === 'new' || r.outcome === 'replaces')).sort((a, b) => a.date.localeCompare(b.date))
     const latest = mine.at(-1)
     if (!latest || (m.checkins.at(-1)?.on ?? '') > latest.date) return []
     const day = daysBetween(goOn, latest.date)

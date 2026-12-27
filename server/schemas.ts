@@ -230,6 +230,14 @@ export const connectSalesforceSchema = z.object({
   clientSecret: z.string().trim().min(1, 'Paste the consumer secret.').max(400),
   arrField: z.string().trim().min(1, 'Enter the ARR field.').max(80),
 })
+export const connectSnowflakeSchema = z.object({
+  account: z.string().trim().min(1, 'Enter the account identifier.').max(200),
+  user: z.string().trim().min(1, 'Enter the service user.').max(255),
+  privateKey: z.string().trim().min(1, 'Paste the private key.').max(8000, 'That is too long to be a private key.'),
+  role: z.string().trim().min(1, 'Enter the role.').max(255),
+  warehouse: z.string().trim().min(1, 'Enter the warehouse.').max(255),
+  view: z.string().trim().min(1, 'Enter the view.').max(770),
+})
 export const connectHubspotSchema = z.object({ token: z.string().trim().min(1, 'Paste the HubSpot service key.').max(400, 'That is too long to be a HubSpot service key.'), portalId: optionalText(20) })
 export const updateSourceSchema = z
   .object({ channel: channel.optional(), mode: z.enum(['keep', 'review']).optional(), enabled: z.boolean().optional() })
@@ -335,6 +343,8 @@ export const launchReadingSchema = z.object({
 // A file of readings (measure, date, value), as text. `keep` names the measures whose status should stay as it is.
 export const readingsFileSchema = z.object({ csv: z.string().max(200_000, 'The file is too large. Keep it to 1,000 rows.') })
 export const importReadingsSchema = readingsFileSchema.extend({ keep: z.array(z.uuid()).max(12).default([]) })
+export const saveSnowflakeSchema = z.object({ stamp: z.string().length(64), keep: z.array(z.uuid()).max(12).default([]) })
+export const sourceNameSchema = z.object({ name: z.string().trim().max(100, 'Keep the name to 100 characters.').regex(/^[^\u0000-\u001f]*$/, 'A name is one line.').nullable() })
 
 // A design row: where the prototype is, what it looks like, and the notes. The picture is a small downscaled image sent as base64
 // (at most about 600 KB of it); leaving `image` out keeps the current one, null removes it.

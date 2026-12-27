@@ -435,6 +435,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/launches/{id}/snowflake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether Snowflake is connected and, for each measure, the name it is looked for under and the latest date the view holds for it. Editors of the project's team only. A view that cannot be read is told in `error`. */
+        get: operations["getLaunchSnowflake"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launches/{id}/measures/{measureId}/source-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The name a measure has in the Snowflake view (null goes back to its code). It may change after the go. Editors of the project's team only. Recorded in the audit log. */
+        put: operations["saveMeasureSourceName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launches/{id}/snowflake/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What reading the Snowflake view since the go would do, without saving. Editors of the project's team only; 409 `not_launched` or `not_connected`; 502 when Snowflake cannot be read. */
+        post: operations["previewSnowflakeReadings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launches/{id}/snowflake/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reads again and saves. `stamp` is the preview's; 409 `source_changed` when the values are not what was shown. Suggested statuses are applied except for the measures in `keep`. */
+        post: operations["importSnowflakeReadings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/launches/{id}": {
         parameters: {
             query?: never;
@@ -1875,6 +1943,41 @@ export interface paths {
         post?: never;
         /** An owner removes the stored Salesforce secret. What Pulse already read stays. Recorded in the audit log. */
         delete: operations["disconnectSalesforce"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/snowflake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** An owner connects Snowflake (read only) with the account, a service user, its private key, a role, a warehouse and one view of MEASURE, DATE and VALUE. The view is read first; a refusal is a 422 that says what to fix and nothing is stored. The key is stored encrypted and never returned. Recorded in the audit log without it. */
+        put: operations["connectSnowflake"];
+        post?: never;
+        /** An owner removes the stored Snowflake key. Readings already saved stay. */
+        delete: operations["disconnectSnowflake"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/snowflake/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** An owner asks whether the connected view still reads. */
+        post: operations["checkSnowflake"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5785,6 +5888,12 @@ export interface components {
                 spaceKey: string | null;
                 parentPageId: string | null;
             };
+            snowflake: {
+                connected: boolean;
+                account: string | null;
+                user: string | null;
+                view: string | null;
+            };
             salesforce: {
                 connected: boolean;
                 instanceUrl: string | null;
@@ -5814,6 +5923,37 @@ export interface components {
             spaceKey: string;
             /** @description Optional: the number of the page new pages go under. */
             parentPageId?: string | null;
+        };
+        ConnectSnowflake: {
+            /** @description The account identifier, for example myorg-myaccount. */
+            account: string;
+            user: string;
+            /** @description An unencrypted PKCS#8 RSA private key. Tried first, then stored encrypted, never returned. */
+            privateKey: string;
+            role: string;
+            warehouse: string;
+            /** @description database.schema.view, with the columns MEASURE, DATE and VALUE. */
+            view: string;
+        };
+        LaunchSnowflake: {
+            connected: boolean;
+            view: string | null;
+            error: string | null;
+            names: {
+                measureId: string;
+                name: string;
+                found: boolean;
+                latest: string | null;
+            }[];
+        };
+        SnowflakePreview: {
+            rows: components["schemas"]["ReadingsPreviewRow"][];
+            suggestions: components["schemas"]["ReadingsSuggestion"][];
+            view: string;
+            /** @description The day of the go. */
+            since: string;
+            /** @description Stands for what was shown; sent back to save it. */
+            stamp: string;
         };
         ConnectSalesforce: {
             /** @description For example https://yourcompany.my.salesforce.com. */
@@ -6256,28 +6396,33 @@ export interface components {
             }[];
         };
         ReadingsPreview: {
-            rows: {
-                code: string;
-                measureId: string | null;
-                date: string;
-                value: string;
-                /** @enum {string} */
-                outcome: "new" | "replaces" | "skipped";
-                /** @description Why a row is skipped. */
-                reason: string | null;
-                /** @description The value a replaced reading has now. */
-                previous: string | null;
-            }[];
-            /** @description For each measure whose newest reading would come from the file, the status it suggests. */
-            suggestions: {
-                measureId: string;
-                code: string;
-                /** @enum {string} */
-                status: "worked" | "needs_attention" | "on_target" | "too_early";
-                value: string;
-                /** @description Days from the final go to the reading. */
-                day: number;
-            }[];
+            rows: components["schemas"]["ReadingsPreviewRow"][];
+            /** @description For each measure whose newest reading would come from the source, the status it suggests. */
+            suggestions: components["schemas"]["ReadingsSuggestion"][];
+        };
+        ReadingsPreviewRow: {
+            code: string;
+            measureId: string | null;
+            date: string;
+            value: string;
+            /**
+             * @description same: already held with this value (Snowflake only).
+             * @enum {string}
+             */
+            outcome: "new" | "replaces" | "same" | "skipped";
+            /** @description Why a row is skipped. */
+            reason: string | null;
+            /** @description The value a replaced reading has now. */
+            previous: string | null;
+        };
+        ReadingsSuggestion: {
+            measureId: string;
+            code: string;
+            /** @enum {string} */
+            status: "worked" | "needs_attention" | "on_target" | "too_early";
+            value: string;
+            /** @description Days from the final go to the reading. */
+            day: number;
         };
         LaunchReadingRequest: {
             /** @description The day the reading is as of */
@@ -6294,10 +6439,10 @@ export interface components {
             verdict: "worked" | "needs_attention" | "on_target" | "too_early";
             note: string | null;
             /**
-             * @description Came from an imported file. Absent (and not auto) means a person typed it.
+             * @description Came from an imported file or was read from Snowflake. Absent (and not auto) means a person typed it.
              * @enum {string}
              */
-            source?: "file";
+            source?: "file" | "snowflake";
             byId?: string;
             /** @description Who imported it. */
             by?: string;
@@ -6424,6 +6569,8 @@ export interface components {
             id: string;
             /** @description Short permanent name (M-1041) used by an imported file. */
             code: string;
+            /** @description The name it has in the Snowflake view; null is its code. */
+            sourceName: string | null;
             /** @enum {string} */
             metricKind: "tickets" | "adoption" | "engagement" | "time_to_value" | "retention" | "feedback" | "other";
             detail: string | null;
@@ -8683,6 +8830,130 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    getLaunchSnowflake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the view holds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchSnowflake"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    saveMeasureSourceName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                measureId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The success view as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchSuccess"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    previewSnowflakeReadings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What would happen. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnowflakePreview"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    importSnowflakeReadings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    stamp: string;
+                    keep?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The success view as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchSuccess"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            502: components["responses"]["Error"];
         };
     };
     getLaunch: {
@@ -11494,6 +11765,88 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    connectSnowflake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectSnowflake"];
+            };
+        };
+        responses: {
+            /** @description The connections after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connections"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    disconnectSnowflake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connections after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connections"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    checkSnowflake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its names and latest date, or why it cannot be read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        names: number;
+                        latest: string | null;
+                        error: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getPulseDemo: {

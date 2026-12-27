@@ -2,17 +2,18 @@ import { Add, TrashCan } from '@carbon/icons-react'
 import { Button, Checkbox, Dropdown, InlineNotification, Loading, Tag, TextInput } from '@carbon/react'
 import { useEffect, useState } from 'react'
 import { ApiRequestError, friendlyMessage, type LaunchMeasure } from '../../api/client'
-import { useLaunchSuccess, useSaveLaunchMeasures, useSaveLaunchReading } from '../../api/hooks'
+import { useLaunchSnowflake, useLaunchSuccess, useSaveLaunchMeasures, useSaveLaunchReading } from '../../api/hooks'
 import { MEASURE_COMPARISONS, MEASURE_KINDS, readingText, sentenceText } from '../../../shared/measure.mjs'
 import { downloadTemplate, ImportReadings } from './ImportReadings'
 import { dayText } from './launchText'
+import { SnowflakeName, SnowflakeReadings } from './SnowflakeReadings'
 import { WatchSection } from './WatchSection'
 import { WatchTopics } from './WatchTopics'
 import measureStyles from '../measure/MeasurePanel.module.scss'
 import styles from './SuccessTab.module.scss'
 
 type Requirement = { key: string; title: string }
-type Draft = Omit<LaunchMeasure, 'code' | 'checkins' | 'result'>
+type Draft = Omit<LaunchMeasure, 'code' | 'sourceName' | 'checkins' | 'result'>
 const toDraft = (m: LaunchMeasure): Draft => ({ id: m.id, metricKind: m.metricKind, detail: m.detail, comparison: m.comparison, valueA: m.valueA, valueB: m.valueB, unit: m.unit, requirementKeys: m.requirementKeys })
 
 // The three most teams measure a release by. Offered when the list is empty; each is a start to complete, not a finished measure.
@@ -69,6 +70,7 @@ function ReadingBlock({ launchId, m, index, canEdit, nextDue }: { launchId: stri
         <span className={styles.readingTags}>
           {latest?.auto && <Tag size="sm" type="outline" data-testid={`reading-auto-${index}`}>Automatic</Tag>}
           {latest?.source === 'file' && <Tag size="sm" type="outline" data-testid={`reading-file-${index}`}>From file</Tag>}
+          {latest?.source === 'snowflake' && <Tag size="sm" type="outline" data-testid={`reading-snowflake-${index}`}>From Snowflake</Tag>}
           {v ? <Tag size="sm" type={v.tag}>{v.label}</Tag> : <Tag size="sm" type="outline">Awaiting a reading</Tag>}
         </span>
       </div>
@@ -166,10 +168,13 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
   const q = useLaunchSuccess(launchId)
   const save = useSaveLaunchMeasures(launchId)
   const [importing, setImporting] = useState(false)
+  const [reading, setReading] = useState(false)
   const [draft, setDraft] = useState<Draft[] | null>(null)
   const [error, setError] = useState<string | undefined>()
   const [saved, setSaved] = useState(false)
   const data = q.data
+  // Only an editor of a launch with the go asks Snowflake anything.
+  const snow = useLaunchSnowflake(launchId, !!data?.locked && canEdit && data.measures.length > 0).data
   // A fresh copy of the list whenever the saved version changes (a save of ours, or a reload after someone else's).
   useEffect(() => {
     if (data) setDraft(data.measures.map(toDraft))
@@ -226,22 +231,25 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
             <div className={styles.actions}>
               <Button kind="ghost" size="md" data-testid="readings-template" onClick={() => downloadTemplate(data.measures)}>Download template</Button>
               <Button kind="tertiary" size="md" data-testid="readings-import" onClick={() => setImporting(true)}>Import readings</Button>
+              {snow?.connected && <Button kind="tertiary" size="md" data-testid="readings-snowflake" onClick={() => setReading(true)}>Read from Snowflake</Button>}
             </div>
           )}
         </div>
         <p className={styles.meta}>
           {data.locked
-            ? `The final decision is a go, so what was expected is fixed.${canEdit ? ' Enter a reading by hand, or import several from a file.' : ''}`
+            ? `The final decision is a go, so what was expected is fixed.${canEdit ? (snow?.connected ? ' Enter a reading by hand, import several from a file, or read them from Snowflake.' : ' Enter a reading by hand, or import several from a file.') : ''}`
             : editable
               ? 'A few measures for the whole release are easier to follow up than one for every requirement. You can change them until the final decision is a go.'
               : 'Only an editor of this team can change them. They are fixed once the final decision is a go.'}
         </p>
+        {snow?.error && <InlineNotification kind="warning" lowContrast hideCloseButton title="Snowflake could not be read" subtitle={snow.error} data-testid="snowflake-problem" />}
         {draft.length === 0 && <p className={styles.empty} data-testid="expectations-empty">{editable ? 'No measures yet.' : 'No measures were set.'}</p>}
         {draft.length > 0 && (
           <ul className={styles.expectations} aria-label="Measures">
             {draft.map((m, i) => (
               <Expectation key={m.id} m={m} index={i} requirements={requirements} editable={editable} onChange={(next) => change(i, next)} onRemove={() => { setSaved(false); setDraft(draft.filter((_, j) => j !== i)) }}>
                 {data.locked && data.measures[i] && <p className={styles.meta} data-testid={`measure-code-${i}`}>Code in files: {data.measures[i].code}</p>}
+                {data.locked && canEdit && snow?.connected && data.measures[i] && <SnowflakeName launchId={launchId} m={data.measures[i]} index={i} found={snow.names.find((n) => n.measureId === data.measures[i].id) ?? null} />}
                 {data.locked && data.measures[i] && <ReadingBlock launchId={launchId} m={data.measures[i]} index={i} canEdit={canEdit} nextDue={data.reviewPoints.find((p) => p.on && p.on >= today())?.on ?? null} />}
               </Expectation>
             ))}
@@ -262,6 +270,7 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
       <WatchTopics projectId={data.projectId} canEdit={canEdit} launched={data.locked} goOn={data.approvedOn} verdict={data.watch?.latest?.verdict ?? null} />
 
       <ImportReadings launchId={launchId} measures={data.measures} open={importing} onClose={() => setImporting(false)} />
+      <SnowflakeReadings launchId={launchId} measures={data.measures} open={reading} onClose={() => setReading(false)} />
 
       {data.watch && <WatchSection watch={data.watch} launchId={launchId} canEdit={canEdit} />}
     </div>

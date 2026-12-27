@@ -60,3 +60,15 @@
   padding: 0;
   color: var(--at-ink);
 }
+
+// A measure's name in the Snowflake view, with whether the view has it.
+.sourceName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--at-space-sm);
+
+  > :global(.cds--form-item) { flex: 0 1 18rem; }
+  // Level with the middle of the field, not under it.
+  > :global(.cds--tag) { margin-block: 0 var(--at-space-xs); }
+}

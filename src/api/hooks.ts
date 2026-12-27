@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useMutationState, useQ
 import { useSyncExternalStore } from 'react'
 import {
   getAiStatus, getNotificationPreferences, saveNotificationPreferences, sendReminderNow, sendTestAlert, listNotifications, markNotificationsRead, getMyNotifications, sendSampleDigest, getStoryboard, generateStoryboard, listCaseBriefs, getCustomers, getPlatformJourney, getInsightsThemes, getPlatformTheme, listCaseStudies, markThemeReviewed, listMerges, undoMerge, assignPlatformThemeArea, clearPlatformThemeArea, renamePlatformTheme, mergePlatformTheme, findMergeSuggestions, acceptMergeSuggestion, dismissMergeSuggestion, writeRankRationales,
-  getMySlack, createSlackConnectCode, disconnectMySlack, requestLaunchAnswers, startLaunchSlackThread, getProjectLaunch, getProjectLock, createLaunch, getLaunch, getLaunchSuccess, getTopicLinks, setTopicLink, saveLaunchMeasures, saveLaunchReading, previewReadingsFile, importReadingsFile, getSetup, markSetup, listLaunches, setUpLaunch, answerLaunchStep, addLaunchLink, removeLaunchLink, getBoard, listTickets, createTicket, getJiraStatus, getDesign, saveDesignItem, captureDesignImage, getMeasureResults, getStory, 
+  getMySlack, createSlackConnectCode, disconnectMySlack, requestLaunchAnswers, startLaunchSlackThread, getProjectLaunch, getProjectLock, createLaunch, getLaunch, getLaunchSuccess, getTopicLinks, setTopicLink, saveLaunchMeasures, saveLaunchReading, previewReadingsFile, importReadingsFile, getLaunchSnowflake, saveMeasureSourceName, previewSnowflakeReadings, importSnowflakeReadings, connectSnowflake, getSetup, markSetup, listLaunches, setUpLaunch, answerLaunchStep, addLaunchLink, removeLaunchLink, getBoard, listTickets, createTicket, getJiraStatus, getDesign, saveDesignItem, captureDesignImage, getMeasureResults, getStory, 
   addSampleWorkflows, createWorkflow, deleteWorkflow, getProjectBlueprint, listWorkflows, mapProjectStage, saveWorkflow, setProjectWorkflow,
   changeMember, getApprovals, saveApprovalStep, setApproverAway, inviteMember, listAudit, listUsage, listMembers, removeMember, listTeams, createTeam, saveTeam, deleteTeam,
   createProject, listAreaProposals, acceptAreaProposal, dismissAreaProposal, deleteProject, listHolds, placeHold, releaseHold, listTrash, restoreFromTrash, deleteFromTrash, listAreas, createArea, updateArea, mergeArea, retireArea, getMe, getSignInOptions, getProject, getSpec, listSpecs, getProjectStage, getTranscripts, listProjects, listTemplates, saveStudy, saveTasks, saveTranscripts, startAnalysis,
@@ -101,6 +101,29 @@ export const useImportReadings = (launchId: string) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (v: { csv: string; keep: string[] }) => importReadingsFile(launchId, v.csv, v.keep),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['launch-success', launchId], data)
+      return queryClient.invalidateQueries({ queryKey: ['measure-results'] })
+    },
+  })
+}
+export const useLaunchSnowflake = (launchId: string, enabled: boolean) => useQuery({ queryKey: ['launch-snowflake', launchId], queryFn: () => getLaunchSnowflake(launchId), enabled, retry: false, staleTime: 60_000, refetchOnWindowFocus: false })
+export const useSaveSourceName = (launchId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { measureId: string; name: string | null }) => saveMeasureSourceName(launchId, v.measureId, v.name),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['launch-success', launchId], data)
+      return queryClient.invalidateQueries({ queryKey: ['launch-snowflake', launchId] })
+    },
+  })
+}
+// Read afresh each time the panel opens: what was shown is what gets saved.
+export const useSnowflakePreview = (launchId: string, enabled: boolean) => useQuery({ queryKey: ['snowflake-preview', launchId], queryFn: () => previewSnowflakeReadings(launchId), enabled, retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false })
+export const useImportSnowflake = (launchId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { stamp: string; keep: string[] }) => importSnowflakeReadings(launchId, v.stamp, v.keep),
     onSuccess: (data) => {
       queryClient.setQueryData(['launch-success', launchId], data)
       return queryClient.invalidateQueries({ queryKey: ['measure-results'] })
@@ -496,7 +519,8 @@ export const useConnectSlack = () => useConnectionChange((v: Parameters<typeof c
 export const useConnectJira = () => useConnectionChange((v: Parameters<typeof connectJira>[0]) => connectJira(v))
 export const useConnectSalesforce = () => useConnectionChange((v: Parameters<typeof connectSalesforce>[0]) => connectSalesforce(v))
 export const useConnectConfluence = () => useConnectionChange((v: Parameters<typeof connectConfluence>[0]) => connectConfluence(v))
-export const useDisconnect = () => useConnectionChange((kind: 'slack' | 'jira' | 'salesforce' | 'confluence') => disconnectConnection(kind))
+export const useConnectSnowflake = () => useConnectionChange((v: Parameters<typeof connectSnowflake>[0]) => connectSnowflake(v))
+export const useDisconnect = () => useConnectionChange((kind: 'slack' | 'jira' | 'salesforce' | 'confluence' | 'snowflake') => disconnectConnection(kind))
 export const useConnectPulseHubspot = () => {
   const queryClient = useQueryClient()
   return useMutation({ mutationFn: (v: Parameters<typeof connectPulseHubspot>[0]) => connectPulseHubspot(v), onSuccess: (data) => { queryClient.setQueryData(['pulse', 'hubspot'], data); void queryClient.invalidateQueries({ queryKey: ['pulse', 'sources'] }) } })

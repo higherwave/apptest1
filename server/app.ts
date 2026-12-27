@@ -57,7 +57,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, readingsFileSchema, importReadingsSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreRuleFlagSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, mcpClientSchema, mcpAuthorizeSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, readingsFileSchema, importReadingsSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreRuleFlagSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, mcpClientSchema, mcpAuthorizeSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, connectSnowflakeSchema, saveSnowflakeSchema, sourceNameSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -89,7 +89,7 @@ import { exportFileName, launchRecordHtml } from './launch-export.js'
 import { requirementsHtml, storyboardHtml } from './launch-documents.js'
 import { launchSuccess } from './launch-success.js'
 import { getMeasureResults } from './measure-results.js'
-import { ImportRefused, importReadings, MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, previewImport, saveLaunchMeasures, saveReading } from './launch-measures.js'
+import { ImportRefused, importReadings, MeasureNotFound, MeasuresConflict, MeasuresLocked, NotLaunched, previewImport, previewSnowflake, saveFromSnowflake, saveLaunchMeasures, saveReading, saveSourceName, snowflakeNames, SourceChanged } from './launch-measures.js'
 import { listGaps } from './timbre-gaps.js'
 import { checkImage, createRule, deleteRule, dryRun, listChecks, listRules, updateRule, runCheck, type CheckService, checkChanges, clearOverride, compareVersions, createPrototype, deletePrototype, discardDraft, getDesignSystem, getPrototype, listPrototypes, listVersions, setOverride, setOverrides, setTimbrePreview, setTimbreDemo, timbreDemoEnabled, timbreAccess, timbreEnabled, TimbreNotFound, TimbreRefused, updatePrototype, versionTokens } from './timbre.js'
 import { lastRun, runWeeklyChecks, setWeekly, weeklyEnabled } from './timbre-weekly.js'
@@ -108,9 +108,10 @@ import { latestVersionId as latestWorkVersion, postApproval as postWorkApproval,
 import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, monitorTrend, recordReportedPages, removeMonitorPage, darkChecksOn, setDarkChecks } from './timbre-monitor.js'
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
+import { SnowflakeError, type SnowflakeFetch } from './snowflake.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
 import { BadHubspotKey, connectHubspot, disconnectHubspot, hubspotPortalId, NoEncryptionKey } from './hubspot-connect.js'
-import { connectConfluence, connectJira, connectionStatus, connectSalesforce, connectSlack, disconnect as disconnectConnection } from './connections.js'
+import { connectConfluence, connectJira, connectionStatus, connectSalesforce, connectSlack, connectSnowflake, disconnect as disconnectConnection } from './connections.js'
 import type { SalesforceFetch } from './salesforce.js'
 import { addOpportunitySource, addSource, addTicketSource, BadSource, checkSource, listSources, removeSource, SourceNotFound, updateSource } from './pulse-sources.js'
 import { runDemoFeed } from './pulse-demo-feed.js'
@@ -140,7 +141,7 @@ import { createTeam, deleteTeam, listTeams, MembersManagedBySso, moveProject, Pe
 import { getTheme, listThemes, patchTheme, setThemeArea, resetPriorityOverrides, ThemeConflict, ThemeNotFound, ThemeSuperseded } from './themes.js'
 import { T } from '../shared/terms.mjs'
 
-export type AppOptions = { env?: Env; getDb?: () => Db; provider?: AiProvider; auth?: AuthService; capture?: CaptureService | null; timbreCheck?: CheckService | null; mailer?: Mailer; jiraFetch?: JiraFetch; slack?: SlackClient; pdf?: PdfService; salesforceFetch?: SalesforceFetch; hubspotFetch?: HubspotFetch; slackFetch?: SlackFetch; currentWorkStore?: FileStore }
+export type AppOptions = { env?: Env; getDb?: () => Db; provider?: AiProvider; auth?: AuthService; capture?: CaptureService | null; timbreCheck?: CheckService | null; mailer?: Mailer; jiraFetch?: JiraFetch; slack?: SlackClient; pdf?: PdfService; salesforceFetch?: SalesforceFetch; hubspotFetch?: HubspotFetch; slackFetch?: SlackFetch; currentWorkStore?: FileStore; snowflakeFetch?: SnowflakeFetch }
 
 export function createApp(options: AppOptions = {}) {
   const env: Env = options.env ?? process.env
@@ -161,7 +162,7 @@ export function createApp(options: AppOptions = {}) {
   const slack = options.slack ?? makeSlack(env)
   const pdf = options.pdf ?? makePdf(env)
   // null while any JIRA_* setting is missing: the Jira hand-off then stays simulated.
-  const integrations = makeIntegrations({ env, platformDb, slack, jiraFetch: options.jiraFetch, salesforceFetch: options.salesforceFetch, hubspotFetch: options.hubspotFetch, slackFetch: options.slackFetch })
+  const integrations = makeIntegrations({ env, platformDb, slack, jiraFetch: options.jiraFetch, salesforceFetch: options.salesforceFetch, hubspotFetch: options.hubspotFetch, slackFetch: options.slackFetch, snowflakeFetch: options.snowflakeFetch })
   // This workspace's own Slack client for the request (a workspace with no connection of its own gets one that is not live).
   const slackOf = async (c: Context) => (await integrations(c.get('ctx').workspaceId)).slack
   const slackFor = async (workspaceId: string) => (await integrations(workspaceId)).slack
@@ -558,6 +559,61 @@ export function createApp(options: AppOptions = {}) {
     const view = await readingsFile(c, id)
     const input = parseBody(importReadingsSchema, await readJson(c))
     await importReadings(getDb(), c.get('ctx'), id, view.approvedOn, input.csv, input.keep).catch(importError)
+    c.header('Cache-Control', 'no-store')
+    return c.json((await successView(c, id))!)
+  })
+  // Readings from Snowflake: the same check before saving, read on demand. Editors of the project's team, after the final go.
+  const snowflakeOf = async (c: Context) => (await integrations(c.get('ctx').workspaceId)).snowflake
+  const connectedSnowflake = async (c: Context) => {
+    const client = await snowflakeOf(c)
+    if (!client) throw new ApiError(409, 'not_connected', 'Snowflake is not connected.')
+    return client
+  }
+  const snowflakeError = (err: unknown): never => {
+    if (err instanceof SnowflakeError) throw new ApiError(502, 'snowflake_failed', err.message)
+    if (err instanceof SourceChanged) throw new ApiError(409, 'source_changed', 'Snowflake’s values have changed since you looked. Read it again.')
+    return importError(err)
+  }
+  app.get('/launches/:id/snowflake', withContext, limited('snowflake_read', 30), async (c) => {
+    const id = launchId(c)
+    await readingsFile(c, id)
+    const client = await snowflakeOf(c)
+    c.header('Cache-Control', 'private, no-store')
+    if (!client) return c.json({ connected: false, view: null, names: [], error: null })
+    try {
+      return c.json({ connected: true, view: client.view, names: await snowflakeNames(getDb(), id, client), error: null })
+    } catch (err) {
+      if (!(err instanceof SnowflakeError)) throw err
+      return c.json({ connected: true, view: client.view, names: [], error: err.message })
+    }
+  })
+  app.put('/launches/:id/measures/:measureId/source-name', withContext, async (c) => {
+    const id = launchId(c)
+    const measureId = c.req.param('measureId') ?? ''
+    if (!UUID.test(measureId)) throw new ApiError(404, 'not_found', 'No such measure.')
+    await readingsFile(c, id)
+    const input = parseBody(sourceNameSchema, await readJson(c))
+    try {
+      await saveSourceName(getDb(), c.get('ctx'), id, measureId, input.name)
+    } catch (err) {
+      if (err instanceof MeasureNotFound) throw new ApiError(404, 'not_found', 'No such measure.')
+      throw err
+    }
+    c.header('Cache-Control', 'no-store')
+    return c.json((await successView(c, id))!)
+  })
+  app.post('/launches/:id/snowflake/preview', withContext, limited('snowflake_read', 30), async (c) => {
+    const id = launchId(c)
+    const view = await readingsFile(c, id)
+    const plan = await previewSnowflake(getDb(), id, view.approvedOn, await connectedSnowflake(c)).catch(snowflakeError)
+    c.header('Cache-Control', 'no-store')
+    return c.json(plan)
+  })
+  app.post('/launches/:id/snowflake/import', withContext, limited('snowflake_read', 30), async (c) => {
+    const id = launchId(c)
+    const view = await readingsFile(c, id)
+    const input = parseBody(saveSnowflakeSchema, await readJson(c))
+    await saveFromSnowflake(getDb(), c.get('ctx'), id, view.approvedOn, await connectedSnowflake(c), input.stamp, input.keep).catch(snowflakeError)
     c.header('Cache-Control', 'no-store')
     return c.json((await successView(c, id))!)
   })
@@ -2625,7 +2681,33 @@ export function createApp(options: AppOptions = {}) {
       return connectionError(err)
     }
   })
-  for (const kind of ['slack', 'jira', 'salesforce', 'confluence'] as const) {
+  app.put('/connections/snowflake', withContext, limited('connect_snowflake', 10), async (c) => {
+    requireOwner(c)
+    const ctx = c.get('ctx')
+    const input = parseBody(connectSnowflakeSchema, await readJson(c))
+    try {
+      await connectSnowflake(getDb(), env, ctx, input, options.snowflakeFetch)
+      integrations.forget(ctx.workspaceId)
+      c.header('Cache-Control', 'private, no-store')
+      return c.json(await connectionStatus(getDb(), ctx.workspaceId, await integrations(ctx.workspaceId)))
+    } catch (err) {
+      return connectionError(err)
+    }
+  })
+  // Whether the connected view still reads: its names and latest date, or why not.
+  app.post('/connections/snowflake/check', withContext, limited('snowflake_read', 30), async (c) => {
+    requireOwner(c)
+    const client = (await integrations(c.get('ctx').workspaceId)).snowflake
+    if (!client) throw new ApiError(409, 'not_connected', 'Snowflake is not connected.')
+    c.header('Cache-Control', 'private, no-store')
+    try {
+      return c.json({ ok: true, ...(await client.check()), error: null })
+    } catch (err) {
+      if (!(err instanceof SnowflakeError)) throw err
+      return c.json({ ok: false, names: 0, latest: null, error: err.message })
+    }
+  })
+  for (const kind of ['slack', 'jira', 'salesforce', 'confluence', 'snowflake'] as const) {
     app.delete(`/connections/${kind}`, withContext, limited(`connect_${kind}`, 10), async (c) => {
       requireOwner(c)
       const ctx = c.get('ctx')

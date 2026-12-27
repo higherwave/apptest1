@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, InlineNotification, Tag } from '@carbon/react'
-import { useConnections, useConnectConfluence, useConnectJira, useConnectSlack, useDisconnect } from '../../api/hooks'
+import { useConnections, useConnectConfluence, useConnectJira, useConnectSlack, useConnectSnowflake, useDisconnect } from '../../api/hooks'
+import { SnowflakeCard } from './SnowflakeCard'
 import { T } from '../../../shared/terms.mjs'
 import { ConnectForm, DisconnectModal } from './ConnectionParts'
 import styles from './PulseSources.module.scss'
@@ -10,11 +11,14 @@ import styles from './PulseSources.module.scss'
 export function ConnectionsSection() {
   const conns = useConnections()
   const c = conns.data
+  const connectSnow = useConnectSnowflake()
+  const disconnectSnow = useDisconnect()
   return (
     <>
       <SlackCard c={c?.slack} loaded={!!c} />
       <JiraCard c={c?.jira} loaded={!!c} />
       <ConfluenceCard c={c?.confluence} jiraConnected={!!c?.jira.connected} loaded={!!c} />
+      <SnowflakeCard c={c?.snowflake} loaded={!!c} connect={connectSnow} disconnect={disconnectSnow} />
     </>
   )
 }

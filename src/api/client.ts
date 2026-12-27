@@ -390,7 +390,9 @@ export const connectSlack = (body: components['schemas']['ConnectSlack']) => req
 export const connectJira = (body: components['schemas']['ConnectJira']) => request<Connections>('/connections/jira', { method: 'PUT', body })
 export const connectSalesforce = (body: components['schemas']['ConnectSalesforce']) => request<Connections>('/connections/salesforce', { method: 'PUT', body })
 export const connectConfluence = (body: components['schemas']['ConnectConfluence']) => request<Connections>('/connections/confluence', { method: 'PUT', body })
-export const disconnectConnection = (kind: 'slack' | 'jira' | 'salesforce' | 'confluence') => request<Connections>(`/connections/${kind}`, { method: 'DELETE' })
+export const connectSnowflake = (body: components['schemas']['ConnectSnowflake']) => request<Connections>('/connections/snowflake', { method: 'PUT', body })
+export const checkSnowflake = () => request<{ ok: boolean; names: number; latest: string | null; error: string | null }>('/connections/snowflake/check', { method: 'POST' })
+export const disconnectConnection = (kind: 'slack' | 'jira' | 'salesforce' | 'confluence' | 'snowflake') => request<Connections>(`/connections/${kind}`, { method: 'DELETE' })
 export const getPulseHubspot = () => request<PulseHubspot>('/pulse/hubspot')
 export const connectPulseHubspot = (body: components['schemas']['ConnectPulseHubspot']) => request<PulseHubspot>('/pulse/hubspot', { method: 'PUT', body })
 export const disconnectPulseHubspot = () => request<PulseHubspot>('/pulse/hubspot', { method: 'DELETE' })
@@ -412,6 +414,12 @@ export const saveLaunchReading = (id: string, measureId: string, body: LaunchRea
 export type ReadingsPreview = components['schemas']['ReadingsPreview']
 export const previewReadingsFile = (id: string, csv: string) => request<ReadingsPreview>(`/launches/${id}/readings/preview`, { method: 'POST', body: { csv } })
 export const importReadingsFile = (id: string, csv: string, keep: string[]) => request<LaunchSuccess>(`/launches/${id}/readings/import`, { method: 'POST', body: { csv, keep } })
+export type LaunchSnowflake = components['schemas']['LaunchSnowflake']
+export type SnowflakePreview = components['schemas']['SnowflakePreview']
+export const getLaunchSnowflake = (id: string) => request<LaunchSnowflake>(`/launches/${id}/snowflake`)
+export const saveMeasureSourceName = (id: string, measureId: string, name: string | null) => request<LaunchSuccess>(`/launches/${id}/measures/${measureId}/source-name`, { method: 'PUT', body: { name } })
+export const previewSnowflakeReadings = (id: string) => request<SnowflakePreview>(`/launches/${id}/snowflake/preview`, { method: 'POST' })
+export const importSnowflakeReadings = (id: string, stamp: string, keep: string[]) => request<LaunchSuccess>(`/launches/${id}/snowflake/import`, { method: 'POST', body: { stamp, keep } })
 export const setWatchRollout = (id: string, accounts: string[] | null) => request<LaunchSuccess>(`/launches/${id}/watch/rollout`, { method: 'PUT', body: { accounts } })
 export const saveLaunchMeasures = (id: string, version: number, body: LaunchMeasuresRequest) => request<LaunchSuccess>(`/launches/${id}/measures`, { method: 'PUT', body, version })
 export const startLaunchSlackThread = (id: string) => request<LaunchSlackResult>(`/launches/${id}/slack`, { method: 'POST' })

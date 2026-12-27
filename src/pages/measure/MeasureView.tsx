@@ -71,7 +71,7 @@ function ReadingLine({ text }: { text: string }) {
   )
 }
 
-const sourceText = (c: LaunchMeasure['checkins'][number]) => (c.source === 'file' ? 'From file' : c.auto ? 'Automatic' : 'Entered by hand')
+const sourceText = (c: LaunchMeasure['checkins'][number]) => (c.source === 'file' ? 'From file' : c.source === 'snowflake' ? 'From Snowflake' : c.auto ? 'Automatic' : 'Entered by hand')
 
 function ResultRow({ m }: { m: LaunchMeasure }) {
   const latest = latestOf(m)

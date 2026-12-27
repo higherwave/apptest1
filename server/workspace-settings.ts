@@ -9,12 +9,13 @@ import { cleanInstanceUrl, isFieldName, makeSalesforce, type SalesforceClient, t
 import { cleanPortalId, makeHubspot, type HubspotClient, type HubspotFetch } from './hubspot.js'
 import { makeSlack, type SlackClient, type SlackFetch } from './slack.js'
 import { fallbackSlug } from './workspace-host.js'
+import { makeSnowflake, type SnowflakeClient, type SnowflakeFetch } from './snowflake.js'
 import { openSecret } from '../shared/secret-box.mjs'
 
 export type JiraClient = ReturnType<typeof makeJira>
-export type Integrations = { slack: SlackClient; jira: JiraClient | null; confluence: Confluence | null; salesforce: SalesforceClient | null; hubspot: HubspotClient | null; source: { slack: 'own' | 'deployment' | 'none'; jira: 'own' | 'deployment' | 'none' } }
+export type Integrations = { slack: SlackClient; jira: JiraClient | null; confluence: Confluence | null; salesforce: SalesforceClient | null; hubspot: HubspotClient | null; snowflake: SnowflakeClient | null; source: { slack: 'own' | 'deployment' | 'none'; jira: 'own' | 'deployment' | 'none' } }
 
-export function makeIntegrations(deps: { env: Env; platformDb: () => Db; slack?: SlackClient; slackFetch?: SlackFetch; jiraFetch?: JiraFetch; salesforceFetch?: SalesforceFetch; hubspotFetch?: HubspotFetch }) {
+export function makeIntegrations(deps: { env: Env; platformDb: () => Db; slack?: SlackClient; slackFetch?: SlackFetch; jiraFetch?: JiraFetch; salesforceFetch?: SalesforceFetch; hubspotFetch?: HubspotFetch; snowflakeFetch?: SnowflakeFetch }) {
   const { env } = deps
   const cache = new Map<string, { at: number; value: Integrations }>()
   const homeSlack = deps.slack ?? makeSlack(env, deps.slackFetch)
@@ -66,7 +67,18 @@ export function makeIntegrations(deps: { env: Env; platformDb: () => Db; slack?:
       const token = openSecret(env, hs.secret_enc)
       if (token) hubspot = makeHubspot({ token, portalId: cleanPortalId(hs.config?.portalId) }, deps.hubspotFetch)
     }
-    return { slack, jira, confluence, salesforce, hubspot, source }
+    // Snowflake (read only, for measure readings): a workspace connects its own, or has none.
+    let snowflake: SnowflakeClient | null = null
+    const snow = own('snowflake')
+    if (snow) {
+      const privateKey = openSecret(env, snow.secret_enc)
+      try {
+        if (privateKey) snowflake = makeSnowflake({ account: String(snow.config?.account ?? ''), user: String(snow.config?.user ?? ''), role: String(snow.config?.role ?? ''), warehouse: String(snow.config?.warehouse ?? ''), view: String(snow.config?.view ?? ''), privateKey }, deps.snowflakeFetch)
+      } catch {
+        /* a row that cannot be used reads as not connected */
+      }
+    }
+    return { slack, jira, confluence, salesforce, hubspot, snowflake, source }
   }
 
   const get = async (workspaceId: string): Promise<Integrations> => {

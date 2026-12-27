@@ -576,6 +576,89 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /launches/{id}/snowflake:
+    get:
+      operationId: getLaunchSnowflake
+      summary: Whether Snowflake is connected and, for each measure, the name it is looked for under and the latest date the view holds for it. Editors of the project's team only. A view that cannot be read is told in `error`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: What the view holds.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaunchSnowflake' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /launches/{id}/measures/{measureId}/source-name:
+    put:
+      operationId: saveMeasureSourceName
+      summary: The name a measure has in the Snowflake view (null goes back to its code). It may change after the go. Editors of the project's team only. Recorded in the audit log.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: measureId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: [string, 'null'], maxLength: 100 } } }
+      responses:
+        '200':
+          description: The success view as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaunchSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /launches/{id}/snowflake/preview:
+    post:
+      operationId: previewSnowflakeReadings
+      summary: >
+        What reading the Snowflake view since the go would do, without saving. Editors of the project's team only; 409 `not_launched` or `not_connected`; 502 when
+        Snowflake cannot be read.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: What would happen.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnowflakePreview' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+  /launches/{id}/snowflake/import:
+    post:
+      operationId: importSnowflakeReadings
+      summary: Reads again and saves. `stamp` is the preview's; 409 `source_changed` when the values are not what was shown. Suggested statuses are applied except for the measures in `keep`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [stamp], properties: { stamp: { type: string }, keep: { type: array, items: { type: string } } } }
+      responses:
+        '200':
+          description: The success view as it is now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaunchSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
   /launches/{id}:
     get:
       operationId: getLaunch
@@ -2542,6 +2625,53 @@ paths:
               schema: { $ref: '#/components/schemas/Connections' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /connections/snowflake:
+    put:
+      operationId: connectSnowflake
+      summary: An owner connects Snowflake (read only) with the account, a service user, its private key, a role, a warehouse and one view of MEASURE, DATE and VALUE. The view is read first; a refusal is a 422 that says what to fix and nothing is stored. The key is stored encrypted and never returned. Recorded in the audit log without it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectSnowflake' }
+      responses:
+        '200':
+          description: The connections after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Connections' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: disconnectSnowflake
+      summary: An owner removes the stored Snowflake key. Readings already saved stay.
+      responses:
+        '200':
+          description: The connections after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Connections' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /connections/snowflake/check:
+    post:
+      operationId: checkSnowflake
+      summary: An owner asks whether the connected view still reads.
+      responses:
+        '200':
+          description: Its names and latest date, or why it cannot be read.
+          content:
+            application/json:
+              schema: { type: object, required: [ok, names, latest, error], properties: { ok: { type: boolean }, names: { type: integer }, latest: { type: [string, 'null'] }, error: { type: [string, 'null'] } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /pulse/demo:
     get:
       operationId: getPulseDemo
@@ -7720,7 +7850,7 @@ components:
         error: { type: [string, 'null'], description: 'Why the last copy failed, if it did.' }
     Connections:
       type: object
-      required: [slack, jira, confluence, salesforce, hubspot]
+      required: [slack, jira, confluence, salesforce, hubspot, snowflake]
       properties:
         team: { type: [string, 'null'], description: 'Only after connecting Slack: the Slack workspace the token belongs to.' }
         slack:
@@ -7746,6 +7876,14 @@ components:
             source: { type: string, enum: [own, deployment, none] }
             spaceKey: { type: [string, 'null'] }
             parentPageId: { type: [string, 'null'] }
+        snowflake:
+          type: object
+          required: [connected, account, user, view]
+          properties:
+            connected: { type: boolean }
+            account: { type: [string, 'null'] }
+            user: { type: [string, 'null'] }
+            view: { type: [string, 'null'] }
         salesforce:
           type: object
           required: [connected, instanceUrl, arrField]
@@ -7778,6 +7916,42 @@ components:
       properties:
         spaceKey: { type: string, description: 'For example PRODUCT. Tried first.' }
         parentPageId: { type: [string, 'null'], description: 'Optional: the number of the page new pages go under.' }
+    ConnectSnowflake:
+      type: object
+      required: [account, user, privateKey, role, warehouse, view]
+      properties:
+        account: { type: string, description: 'The account identifier, for example myorg-myaccount.' }
+        user: { type: string }
+        privateKey: { type: string, description: 'An unencrypted PKCS#8 RSA private key. Tried first, then stored encrypted, never returned.' }
+        role: { type: string }
+        warehouse: { type: string }
+        view: { type: string, description: 'database.schema.view, with the columns MEASURE, DATE and VALUE.' }
+    LaunchSnowflake:
+      type: object
+      required: [connected, view, names, error]
+      properties:
+        connected: { type: boolean }
+        view: { type: [string, 'null'] }
+        error: { type: [string, 'null'] }
+        names:
+          type: array
+          items:
+            type: object
+            required: [measureId, name, found, latest]
+            properties:
+              measureId: { type: string }
+              name: { type: string }
+              found: { type: boolean }
+              latest: { type: [string, 'null'] }
+    SnowflakePreview:
+      type: object
+      required: [rows, suggestions, view, since, stamp]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/ReadingsPreviewRow' } }
+        suggestions: { type: array, items: { $ref: '#/components/schemas/ReadingsSuggestion' } }
+        view: { type: string }
+        since: { type: string, description: The day of the go. }
+        stamp: { type: string, description: Stands for what was shown; sent back to save it. }
     ConnectSalesforce:
       type: object
       required: [instanceUrl, clientId, clientSecret, arrField]
@@ -8243,31 +8417,31 @@ components:
       type: object
       required: [rows, suggestions]
       properties:
-        rows:
-          type: array
-          items:
-            type: object
-            required: [code, measureId, date, value, outcome, reason, previous]
-            properties:
-              code: { type: string }
-              measureId: { type: [string, 'null'] }
-              date: { type: string }
-              value: { type: string }
-              outcome: { type: string, enum: [new, replaces, skipped] }
-              reason: { type: [string, 'null'], description: Why a row is skipped. }
-              previous: { type: [string, 'null'], description: The value a replaced reading has now. }
+        rows: { type: array, items: { $ref: '#/components/schemas/ReadingsPreviewRow' } }
         suggestions:
           type: array
-          description: For each measure whose newest reading would come from the file, the status it suggests.
-          items:
-            type: object
-            required: [measureId, code, status, value, day]
-            properties:
-              measureId: { type: string }
-              code: { type: string }
-              status: { type: string, enum: [worked, needs_attention, on_target, too_early] }
-              value: { type: string }
-              day: { type: integer, description: Days from the final go to the reading. }
+          description: For each measure whose newest reading would come from the source, the status it suggests.
+          items: { $ref: '#/components/schemas/ReadingsSuggestion' }
+    ReadingsPreviewRow:
+      type: object
+      required: [code, measureId, date, value, outcome, reason, previous]
+      properties:
+        code: { type: string }
+        measureId: { type: [string, 'null'] }
+        date: { type: string }
+        value: { type: string }
+        outcome: { type: string, enum: [new, replaces, same, skipped], description: 'same: already held with this value (Snowflake only).' }
+        reason: { type: [string, 'null'], description: Why a row is skipped. }
+        previous: { type: [string, 'null'], description: The value a replaced reading has now. }
+    ReadingsSuggestion:
+      type: object
+      required: [measureId, code, status, value, day]
+      properties:
+        measureId: { type: string }
+        code: { type: string }
+        status: { type: string, enum: [worked, needs_attention, on_target, too_early] }
+        value: { type: string }
+        day: { type: integer, description: Days from the final go to the reading. }
     LaunchReadingRequest:
       type: object
       required: [on, value, verdict]
@@ -8284,7 +8458,7 @@ components:
         value: { type: string }
         verdict: { type: string, enum: [worked, needs_attention, on_target, too_early] }
         note: { type: [string, 'null'] }
-        source: { type: string, enum: [file], description: Came from an imported file. Absent (and not auto) means a person typed it. }
+        source: { type: string, enum: [file, snowflake], description: Came from an imported file or was read from Snowflake. Absent (and not auto) means a person typed it. }
         byId: { type: string }
         by: { type: string, description: Who imported it. }
         auto: { type: boolean, description: True when the closed-loop watch made this reading, not a person. A person's reading holds until the watch's verdict changes. }
@@ -8391,12 +8565,13 @@ components:
           items: { type: object, required: [launchId, launchName, startedOn], properties: { launchId: { type: string }, launchName: { type: string }, startedOn: { type: string } } }
     LaunchMeasure:
       type: object
-      required: [id, code, metricKind, detail, comparison, valueA, valueB, unit, requirementKeys, checkins, result]
+      required: [id, code, sourceName, metricKind, detail, comparison, valueA, valueB, unit, requirementKeys, checkins, result]
       properties:
         checkins: { type: array, items: { $ref: '#/components/schemas/LaunchReading' }, description: The readings since launch, oldest first. }
         result: { type: [string, 'null'], enum: [worked, needs_attention, on_target, too_early, null], description: The newest reading's verdict. }
         id: { type: string }
         code: { type: string, description: 'Short permanent name (M-1041) used by an imported file.' }
+        sourceName: { type: [string, 'null'], description: 'The name it has in the Snowflake view; null is its code.' }
         metricKind: { type: string, enum: [tickets, adoption, engagement, time_to_value, retention, feedback, other] }
         detail: { type: [string, 'null'] }
         comparison: { type: string, enum: [change, below, above, between, reach] }

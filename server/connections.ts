@@ -12,12 +12,13 @@ import { cleanInstanceUrl, isFieldName, makeSalesforce, SalesforceError, type Sa
 import { makeSlack, SlackError, slackProblem, type SlackFetch } from './slack.js'
 import { BadHubspotKey, NoEncryptionKey } from './hubspot-connect.js'
 import type { JiraFetch } from './jira.js'
+import { cleanAccount, isAccount, isName, isViewName, makeSnowflake, pemOf, readPrivateKey, SnowflakeError, type SnowflakeFetch } from './snowflake.js'
 import { sealSecret } from '../shared/secret-box.mjs'
 
 /** A malformed field, or a service that refused what was pasted. The message is shown to the owner as it is. */
 export class BadConnection extends BadHubspotKey {}
-export type ConnectionKind = 'slack' | 'jira' | 'salesforce' | 'confluence'
-const LABEL: Record<ConnectionKind, string> = { slack: 'Slack', jira: 'Jira', salesforce: 'Salesforce', confluence: 'Confluence' }
+export type ConnectionKind = 'slack' | 'jira' | 'salesforce' | 'confluence' | 'snowflake'
+const LABEL: Record<ConnectionKind, string> = { slack: 'Slack', jira: 'Jira', salesforce: 'Salesforce', confluence: 'Confluence', snowflake: 'Snowflake' }
 type Env = Record<string, string | undefined>
 
 async function save(db: Db, env: Env, ctx: RequestContext, kind: ConnectionKind, config: Record<string, unknown>, secret: string): Promise<void> {
@@ -135,6 +136,28 @@ export async function connectSalesforce(db: Db, env: Env, ctx: RequestContext, i
   await save(db, env, ctx, 'salesforce', { instanceUrl, clientId, arrField }, clientSecret)
 }
 
+export async function connectSnowflake(db: Db, env: Env, ctx: RequestContext, input: { account: string; user: string; privateKey: string; role: string; warehouse: string; view: string }, snowflakeFetch?: SnowflakeFetch): Promise<void> {
+  const account = cleanAccount(input.account)
+  const user = input.user.trim()
+  const role = input.role.trim()
+  const warehouse = input.warehouse.trim()
+  const view = input.view.trim()
+  if (!isAccount(account)) throw new BadConnection('The account identifier looks like myorg-myaccount. It is in the address you use for Snowflake, before .snowflakecomputing.com.')
+  if (!isName(user)) throw new BadConnection('A Snowflake user name is letters, numbers and underscores. Use a service user made for this.')
+  if (!isName(role) || !isName(warehouse)) throw new BadConnection('A role and a warehouse name are letters, numbers and underscores.')
+  if (!isViewName(view)) throw new BadConnection('Give the view in full: database.schema.view.')
+  const key = readPrivateKey(input.privateKey)
+  if (!key) throw new BadConnection('Paste the private key file (.p8) whole. It begins with BEGIN PRIVATE KEY and must be an RSA key without a passphrase.')
+  // Snowflake keeps unquoted names in capitals, and the role and warehouse are matched exactly.
+  const config = { account, user: user.toUpperCase(), role: role.toUpperCase(), warehouse: warehouse.toUpperCase(), view: view.toUpperCase() }
+  try {
+    await makeSnowflake({ ...config, privateKey: pemOf(key) }, snowflakeFetch).check()
+  } catch (err) {
+    throw new BadConnection(err instanceof SnowflakeError ? err.message : 'Snowflake could not be checked. Try again in a moment.')
+  }
+  await save(db, env, ctx, 'snowflake', config, pemOf(key))
+}
+
 /** Removes the stored secret. What was already read stays. For Slack and Jira the deployment's own settings (the home workspace's) apply again, if there are any. */
 export async function disconnect(db: Db, ctx: RequestContext, kind: ConnectionKind): Promise<void> {
   await db.transaction(async (tx) => {
@@ -149,13 +172,14 @@ export type ConnectionStatus = {
   confluence: { connected: boolean; source: 'own' | 'deployment' | 'none'; spaceKey: string | null; parentPageId: string | null }
   salesforce: { connected: boolean; instanceUrl: string | null; arrField: string | null }
   hubspot: { connected: boolean; portalId: string | null }
+  snowflake: { connected: boolean; account: string | null; user: string | null; view: string | null }
 }
 
 /** What is connected, with the details that are not secret (the address, the project, the field), never a token or a key. */
 export async function connectionStatus(
   db: Queryable,
   workspaceId: string,
-  integ: { slack: { live: boolean }; jira: unknown | null; confluence: { config: { spaceKey: string; parentPageId: string | null } } | null; salesforce: unknown | null; hubspot: unknown | null; source: { slack: 'own' | 'deployment' | 'none'; jira: 'own' | 'deployment' | 'none' } },
+  integ: { slack: { live: boolean }; jira: unknown | null; confluence: { config: { spaceKey: string; parentPageId: string | null } } | null; salesforce: unknown | null; hubspot: unknown | null; snowflake: unknown | null; source: { slack: 'own' | 'deployment' | 'none'; jira: 'own' | 'deployment' | 'none' } },
 ): Promise<ConnectionStatus> {
   const rows = (await db.query(`select kind, config from core.workspace_integrations where workspace_id = $1`, [workspaceId])).rows as { kind: string; config: Record<string, any> | null }[]
   const cfg = (k: string) => rows.find((r) => r.kind === k)?.config ?? null
@@ -164,11 +188,13 @@ export async function connectionStatus(
   const cf = cfg('confluence')
   const sf = cfg('salesforce')
   const hs = cfg('hubspot')
+  const snow = cfg('snowflake')
   return {
     slack: { connected: integ.slack.live, source: integ.source.slack },
     jira: { connected: !!integ.jira, source: integ.source.jira, siteUrl: str(jira?.baseUrl), projectKey: str(jira?.projectKey), email: str(jira?.email) },
     confluence: { connected: !!integ.confluence, source: !integ.confluence ? 'none' : cf ? 'own' : 'deployment', spaceKey: integ.confluence?.config.spaceKey ?? null, parentPageId: integ.confluence?.config.parentPageId ?? null },
     salesforce: { connected: !!integ.salesforce, instanceUrl: str(sf?.instanceUrl), arrField: str(sf?.arrField) },
     hubspot: { connected: !!integ.hubspot, portalId: str(hs?.portalId) },
+    snowflake: { connected: !!integ.snowflake, account: str(snow?.account), user: str(snow?.user), view: str(snow?.view) },
   }
 }
