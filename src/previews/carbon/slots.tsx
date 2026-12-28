@@ -455,43 +455,6 @@ export function FormSection({ props, state }: SlotProps) {
   )
 }
 
-export function PeopleAndRoles({ props, state, render }: SlotProps) {
-  const columns: Column[] = [{ key: 'name', label: 'Name', sortable: false, end: false, trend: false }, { key: 'email', label: 'Email', sortable: false, end: false, trend: false }, { key: 'role', label: 'Role', sortable: false, end: false, trend: false }]
-  const people = list(props.people)
-  const shown = state === 'many' ? [...people, ...people, ...people].map((p, i): Row => ({ ...p, id: `${text(p.id)}-${i}` })) : people
-  const [said, setSaid] = useState('')
-  const roles = list(props.roles)
-  return (
-    <TableContainer title="People">
-      <TableToolbar aria-label="People actions">
-        <TableToolbarContent>
-          {state === 'many' && <TableToolbarSearch persistent labelText="Find a person" placeholder="Find a person" onChange={() => undefined} />}
-          {props.invite && <Button kind="primary">{text(props.invite)}</Button>}
-        </TableToolbarContent>
-      </TableToolbar>
-      <LiveStatus message={said} />
-      {tableState(state, columns, render, 4) ?? (
-        <Table aria-label="People and their roles">
-          <TableHead><TableRow>{columns.map((c) => <TableHeader key={c.key}>{c.label}</TableHeader>)}</TableRow></TableHead>
-          <TableBody>
-            {shown.map((p) => (
-              <TableRow key={text(p.id)}>
-                <TableCell>{text(p.name)}</TableCell>
-                <TableCell>{text(p.email)}</TableCell>
-                <TableCell>
-                  <Select id={`role-${text(p.id)}`} labelText={`Role for ${text(p.name)}`} hideLabel size="sm" defaultValue={text(p.role)} onChange={(e) => setSaid(`${text(p.name)} is now ${(roles.find((r) => r.id === e.target.value)?.label as string | undefined)?.toLowerCase() ?? e.target.value}.`)}>
-                    {roles.map((r) => <SelectItem key={text(r.id)} value={text(r.id)} text={text(r.label)} />)}
-                  </Select>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </TableContainer>
-  )
-}
-
 export function EmptyState({ props }: SlotProps) {
   return <EmptyStatePart title={text(props.title)} message={props.message ? text(props.message) : undefined} action={props.action ? text(props.action) : undefined} />
 }

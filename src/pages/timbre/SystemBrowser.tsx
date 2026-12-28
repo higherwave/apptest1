@@ -7,7 +7,7 @@ import { FIXTURES } from '../../previews/fixtures'
 import { SYSTEMS, type SystemId } from '../../previews/protocol'
 import { LivePreview } from './LivePreview'
 import { SlotFrame } from './SlotFrame'
-import { GROUP_LABEL, MAPPINGS, SLOTS, STATE_LABEL, SYSTEM_LABEL, SYSTEM_NOTE, slotName } from './slotData'
+import { categoryOf, MAPPINGS, SLOT_CATEGORIES, SLOTS, STATE_LABEL, SYSTEM_LABEL, SYSTEM_NOTE, slotName } from './slotData'
 import { TIER_POLICY } from './tiers'
 import styles from './SystemBrowser.module.scss'
 
@@ -103,18 +103,7 @@ export function SystemBrowser(p: BrowserProps) {
                       {active === VIZ_SECTION
                         ? <VizNav {...p} items={vizItems} current={current?.id ?? null} slotOn={vizSlot ? chosenSlot!.id : null} />
                         : active === SLOT_SECTION
-                        ? PLAIN_SLOTS.map((s) => {
-                            const on = s.id === chosenSlot?.id
-                            const gaps = MAPPINGS[p.system].get(s.id)?.gaps.length ?? 0
-                            return (
-                              <li key={s.id}>
-                                <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-slot-${s.id}`} onClick={() => p.onSlot(s.id)}>
-                                  <span>{slotName(s.id)}</span>
-                                  {gaps > 0 && <span className={styles.flag}>{gaps === 1 ? '1 gap' : `${gaps} gaps`}</span>}
-                                </Button>
-                              </li>
-                            )
-                          })
+                        ? <SlotNav {...p} current={chosenSlot?.id ?? null} />
                         : <FoundationNav {...p} groups={groups} current={current?.id ?? null} />}
                     </ul>
                   </nav>
@@ -176,7 +165,7 @@ function SlotView({ slotId, system, state, values, onSystem, onState }: BrowserP
     <>
       <section className={styles.main} aria-labelledby="timbre-item-title">
         <header className={styles.head}>
-          <p className={styles.eyebrow}>Slot · {GROUP_LABEL[slot.group]}</p>
+          <p className={styles.eyebrow}>Slot · {categoryOf(slot.id)}</p>
           <div className={styles.titleRow}>
             <h2 id="timbre-item-title" className={styles.title}>{name}</h2>
             {mapping && (mapping.gaps.length ? <Tag type="warm-gray" size="md">{mapping.gaps.length === 1 ? '1 gap' : `${mapping.gaps.length} gaps`}</Tag> : <Tag type="green" size="md">Full fit</Tag>)}
@@ -366,6 +355,28 @@ function TokenItem({ p, item, on }: { p: BrowserProps; item: TimbreItem; on: boo
 function FoundationNav(p: BrowserProps & { groups: { section: string; items: TimbreItem[] }[]; current: string | null }) {
   const group = useNavGroups('foundation', (label) => !!p.groups.find((g) => g.section === label)?.items.some((i) => i.id === p.current))
   return <>{p.groups.map((g) => group(g.section, g.items.length, flagFor(p, g.items.map((i) => i.id)), g.items.map((i) => <TokenItem key={i.id} p={p} item={i} on={i.id === p.current} />)))}</>
+}
+
+// Slots: by category, the same collapsing groups as the other tabs. The chosen slot's category is open.
+function SlotNav(p: BrowserProps & { current: string | null }) {
+  const listed = [...SLOT_CATEGORIES.map((c) => c.label), 'Other'].map((label) => ({ label, slots: PLAIN_SLOTS.filter((s) => categoryOf(s.id) === label) })).filter((g) => g.slots.length)
+  const group = useNavGroups('slots', (label) => !!p.current && categoryOf(p.current) === label)
+  return (
+    <>
+      {listed.map((g) => group(g.label, g.slots.length, null, g.slots.map((s) => {
+        const on = s.id === p.current
+        const gaps = MAPPINGS[p.system].get(s.id)?.gaps.length ?? 0
+        return (
+          <li key={s.id}>
+            <Button kind="ghost" size="sm" className={styles.navItem} data-current={on} aria-current={on ? 'true' : undefined} data-testid={`timbre-slot-${s.id}`} onClick={() => p.onSlot(s.id)}>
+              <span>{slotName(s.id)}</span>
+              {gaps > 0 && <span className={styles.flag}>{gaps === 1 ? '1 gap' : `${gaps} gaps`}</span>}
+            </Button>
+          </li>
+        )
+      })))}
+    </>
+  )
 }
 
 // Data visualization: the colours by job (Series, Scales, Status) and the slots that show data. Slots is open at first, the rest closed.

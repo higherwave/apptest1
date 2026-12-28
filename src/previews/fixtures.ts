@@ -182,18 +182,6 @@ export const FIXTURES: Record<string, Fixture> = {
       submit: 'Save details',
     },
   },
-  'people-and-roles': {
-    props: {
-      people: [
-        { id: 'p1', name: 'Sam Rivera', email: 'sam@example.com', role: 'owner' },
-        { id: 'p2', name: 'Alex Kim', email: 'alex@example.com', role: 'editor' },
-        { id: 'p3', name: 'Dana Ortiz', email: 'dana@example.com', role: 'editor' },
-        { id: 'p4', name: 'Priya Shah', email: 'priya@example.com', role: 'viewer' },
-      ],
-      roles: [{ id: 'owner', label: 'Owner' }, { id: 'editor', label: 'Editor' }, { id: 'viewer', label: 'Viewer' }],
-      invite: 'Invite someone',
-    },
-  },
   'empty-state': { props: { title: 'No renewal requests yet', message: 'Requests appear here when an account asks for a change before it renews.', action: 'Add a request' } },
   'loading-skeleton': { props: { shape: 'table', rows: 5 } },
 }

@@ -6,7 +6,7 @@ import { ApiRequestError, friendlyMessage, type TimbreImport } from '../../api/c
 import { useMe, useSubmitTimbreImport, useTimbreImport, useTimbreRules, useUploadTimbreImport } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { COMMANDS, contrastNote, howFound, SYSTEM_NAME } from './importText'
-import { GROUP_LABEL, MAPPINGS, SLOTS, slotName } from './slotData'
+import { categoryOf, MAPPINGS, SLOTS, slotName } from './slotData'
 import { TimbreNotFound } from './TimbreNotFound'
 import table from '../../components/DataTable.module.scss'
 import styles from './Import.module.scss'
@@ -268,7 +268,7 @@ function SlotsStep({ data }: { data: TimbreImport }) {
               const m = mappings?.get(s.id)
               return (
                 <TableRow key={s.id}>
-                  <TableCell>{m && system ? <Link to={`/timbre/system?slot=${s.id}&system=${system}`}>{slotName(s.id)}</Link> : slotName(s.id)}<span className={styles.meta}> · {GROUP_LABEL[s.group]}</span></TableCell>
+                  <TableCell>{m && system ? <Link to={`/timbre/system?slot=${s.id}&system=${system}`}>{slotName(s.id)}</Link> : slotName(s.id)}<span className={styles.meta}> · {categoryOf(s.id)}</span></TableCell>
                   <TableCell>{s.job}</TableCell>
                   <TableCell>{!m ? <Tag type="gray" size="sm">Not mapped yet</Tag> : m.gaps.length ? <Tag type="warm-gray" size="sm">{m.gaps.length === 1 ? '1 gap' : `${m.gaps.length} gaps`}</Tag> : <Tag type="green" size="sm">Full fit</Tag>}</TableCell>
                 </TableRow>

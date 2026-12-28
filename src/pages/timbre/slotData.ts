@@ -1,6 +1,6 @@
 // The slots and how each design system fills them, as Harmonic shows them: the starter slots from the rules package, and each system's
 // mappings from its pinned pack (vendor/design-rules, kept by rules:sync): Carbon from the company pack, shadcn from the starter's pack.
-import { SLOT_GROUPS, STARTER_SLOTS, type Slot, type SlotMapping } from '@higherwave/design-rules'
+import { STARTER_SLOTS, type Slot, type SlotMapping } from '@higherwave/design-rules'
 import type { SystemId } from '../../previews/protocol'
 
 const carbon = import.meta.glob<SlotMapping>('../../../vendor/design-rules/pack/mappings/*.json', { eager: true, import: 'default' })
@@ -15,14 +15,24 @@ export const SYSTEM_NOTE: Record<SystemId, string> = {
   shadcn: 'The starter for teams without a design system. Its tokens are the core names, so the draft’s values, saved or not, are drawn here.',
 }
 
-/** Slots in the order people meet them: by the job's group, then as listed. */
-export const SLOTS: Slot[] = [...STARTER_SLOTS].sort((a, b) => SLOT_GROUPS.indexOf(a.group) - SLOT_GROUPS.indexOf(b.group))
+/** The Slots menu's categories and their order. A slot the rules package adds that is not listed here shows under Other, so none goes missing. */
+export const SLOT_CATEGORIES: { label: string; ids: string[] }[] = [
+  { label: 'Layout', ids: ['page-title-region', 'detail-panel', 'edit-bar'] },
+  { label: 'Navigation', ids: ['side-nav'] },
+  { label: 'State and status', ids: ['empty-state', 'loading-skeleton', 'confirm-dialog', 'page-banner', 'inline-notice'] },
+  { label: 'Cards', ids: ['choice-cards', 'step-card', 'status-card-grid'] },
+  { label: 'Forms', ids: ['form-section', 'setup-wizard'] },
+  { label: 'Data', ids: ['data-table', 'expandable-table', 'bulk-action-table', 'filter-rail'] },
+]
+const CATEGORY_ORDER = SLOT_CATEGORIES.flatMap((c) => c.ids)
+const place = (id: string) => { const i = CATEGORY_ORDER.indexOf(id); return i < 0 ? CATEGORY_ORDER.length : i }
+/** The category a slot is listed under. */
+export const categoryOf = (id: string) => SLOT_CATEGORIES.find((c) => c.ids.includes(id))?.label ?? (STARTER_SLOTS.find((s) => s.id === id)?.section === 'data-visualization' ? 'Data visualization' : 'Other')
+
+/** Slots in the menu's order. */
+export const SLOTS: Slot[] = [...STARTER_SLOTS].sort((a, b) => place(a.id) - place(b.id))
 
 export const slotName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' ')
-export const GROUP_LABEL: Record<string, string> = {
-  orient: 'Orient', 'find-and-compare': 'Find and compare', understand: 'Understand', 'decide-and-approve': 'Decide and approve',
-  'create-and-edit': 'Create and edit', 'collaborate-and-administer': 'Collaborate and administer', states: 'States',
-}
 export const STATE_LABEL: Record<string, string> = {
   default: 'Default', empty: 'Empty', loading: 'Loading', error: 'Error', many: 'Many rows', selected: 'Selected', expanded: 'Expanded', disabled: 'Disabled',
   open: 'Open', closed: 'Closed', dirty: 'Unsaved changes', saving: 'Saving', done: 'Done',

@@ -59,6 +59,8 @@ const typeInto = async (page, selector, value) => {
 }
 // The design system is a browser: the catalog's sections are tabs, and the left menu lists the chosen tab's items. Choosing an item opens its tab if it is not shown, then waits until the item is the one shown
 // (typing before it shows goes into an input that is then replaced, and the edit is lost).
+// The Slots menu is grouped by category, only the chosen slot's category open: open the rest before reaching for another slot.
+const openSlotGroups = async (page) => page.$$eval('[data-testid^="timbre-slots-group-"][aria-expanded="false"]', (all) => all.forEach((b) => b.click()))
 // Page patterns are a Design system tab (since 2026-12-24), not a section of the catalog; going back to a catalog section from there opens Design system's Latest version first.
 const pick = async (page, testid, section) => {
   // A page pattern is a card on its own tab, and a page of its own.
@@ -85,6 +87,7 @@ const pick = async (page, testid, section) => {
       }
     }
   }
+  if (section === 'slots') await openSlotGroups(page)
   await click(page, testid)
   await page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-current') === 'true', { timeout: 8000 }, testid)
 }
@@ -146,7 +149,7 @@ try {
   await waitText(page, 'Nothing is released yet')
   ok('Design system is current in the header on its own page', await page.evaluate(() => [...document.querySelectorAll('nav[data-nav] a')].find((a) => a.getAttribute('aria-current') === 'page')?.innerText.trim() === 'Design system'))
   ok('Design system\'s tabs run along its title region, Latest version open', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-tab-"]')].map((a) => `${a.innerText.trim()}${a.getAttribute('aria-current') === 'page' ? '*' : ''}`).join('|') === 'Latest version*|Page-level patterns|Rules|Checks'))
-  ok('the catalog\'s sections are tabs, Foundation, Slots and Data visualization, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Foundation 22|Slots 19|Data visualization 20'))
+  ok('the catalog\'s sections are tabs, Foundation, Slots and Data visualization, with how many each holds', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-section-"]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()).join('|') === 'Foundation 22|Slots 18|Data visualization 20'))
   await click(page, 'timbre-section-foundation')
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-token-background"]')?.getAttribute('aria-current') === 'true', { timeout: 8000 })
   ok('Foundation\'s menu groups Color, Type, Shape and Spacing, Color open with the first colour chosen', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-foundation-group-"]')].map((b) => `${b.innerText.replace(/\s+/g, ' ').trim()}${b.getAttribute('aria-expanded') === 'true' ? '*' : ''}`).join('|') === 'Color 16*|Type 3|Shape 1|Spacing 2'))
@@ -195,7 +198,11 @@ try {
     throw new Error(`the ${system} preview did not draw ${selector}${words ? ` with "${words}"` : ''}; frames: ${seen.join(' | ') || 'none'}`)
   }
   await page.waitForFunction(() => !!document.querySelector('[data-testid="timbre-slot-preview"]')?.offsetParent, { timeout: 8000 })
-  ok('it opens on the data table slot, with the Slots tab chosen and only the slots in the menu', await page.evaluate(() => document.querySelector('[data-testid="timbre-slot-data-table"]')?.getAttribute('aria-current') === 'true' && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 19 + 1 && !document.querySelector('[data-testid="timbre-slot-key-figures"]') && !document.querySelector('[data-testid^="timbre-token-"]') && !document.querySelector('[data-testid^="timbre-pattern-"]') && document.querySelector('[data-testid="timbre-section-slots"]').getAttribute('aria-selected') === 'true'))
+  ok('it opens on the data table slot, with the Slots tab chosen and only the slots in the menu', await page.evaluate(() => document.querySelector('[data-testid="timbre-slot-data-table"]')?.getAttribute('aria-current') === 'true' && document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 4 + 1 && !document.querySelector('[data-testid="timbre-slot-key-figures"]') && !document.querySelector('[data-testid^="timbre-token-"]') && !document.querySelector('[data-testid^="timbre-pattern-"]') && document.querySelector('[data-testid="timbre-section-slots"]').getAttribute('aria-selected') === 'true'))
+  ok('the Slots menu has six categories, Data open around the chosen slot', await page.evaluate(() => [...document.querySelectorAll('[data-testid^="timbre-slots-group-"]')].map((b) => `${b.innerText.replace(/\s+/g, ' ').trim()}${b.getAttribute('aria-expanded') === 'true' ? '*' : ''}`).join('|') === 'Layout 3|Navigation 1|State and status 5|Cards 3|Forms 2|Data 4*'))
+  await openSlotGroups(page)
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid^="timbre-slot-"]').length === 18 + 1, { timeout: 8000 })
+  ok('opening every category lists the 18 slots', true)
   ok('the mapping sits under the preview, not beside it, so the preview has the width', await page.evaluate(() => { const m = document.querySelector('[data-testid="timbre-mapping"]').getBoundingClientRect(); const f = document.querySelector('[data-testid="timbre-slot-preview"]').getBoundingClientRect(); return m.top > f.bottom && f.width > 800 }))
   ok('its Usage tab names the components, what does not fit, the props and the states, and nothing else shows', await page.$eval('[data-testid="timbre-mapping"]', (e) => ['Usage', 'Accessibility', 'Components', 'What it can’t do yet', 'Props', 'States', 'TableContainer', '@carbon/react'].every((t) => e.innerText.includes(t)) && !e.innerText.includes('What the slot asks for')))
   await click(page, 'timbre-mapping-a11y')
@@ -225,6 +232,7 @@ try {
   tf = await slotFrame('carbon', 'tbody input[type="checkbox"]')
   await tf.evaluate(() => document.querySelector('tbody input[type="checkbox"]').click())
   ok('choosing a row in the bulk-action table shows the batch actions with the count', await tf.evaluate(() => /1 item selected/i.test(document.querySelector('main').innerText) && document.querySelector('main').innerText.includes('Approve')))
+  await openSlotGroups(page)
   await click(page, 'timbre-slot-step-card')
   // A slot that still has gaps (step-card's card-variants note is open; use another such slot if it closes). Wait for this slot's own gaps.
   await page.waitForFunction(() => document.querySelector('[data-testid="timbre-slot-step-card"]')?.getAttribute('aria-current') === 'true' && document.querySelector('[data-testid="timbre-gaps"]')?.innerText.includes('Cards'), { timeout: 8000 }).catch(() => {})
@@ -854,7 +862,7 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   ok('Components: the package read cleanly, and every component in Carbon\'s allowlist was found', (await page.$eval('[data-testid="import-allowlist"]', (e) => e.innerText)).includes('Every allowed component was found'))
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-slots"]', { timeout: 8000 })
-  ok('Slot mapping: the 23 slots with Carbon\'s fit, each a link to its drawing', (await page.$$('[data-testid="import-slots"] tbody tr')).length === 23 && (await page.$$('[data-testid="import-slots"] tbody a[href*="system=carbon"]')).length === 23)
+  ok('Slot mapping: the 22 slots with Carbon\'s fit, each a link to its drawing', (await page.$$('[data-testid="import-slots"] tbody tr')).length === 22 && (await page.$$('[data-testid="import-slots"] tbody a[href*="system=carbon"]')).length === 22)
   await click(page, 'import-next')
   await page.waitForSelector('[data-testid="import-rules"] li', { timeout: 8000 })
   ok('Rule modes: every rule starts in warn', await page.$$eval('[data-testid="import-rules"] li', (lis) => lis.length >= 10 && lis.every((li) => li.innerText.includes('Warn'))))

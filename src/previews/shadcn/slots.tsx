@@ -551,41 +551,6 @@ export function FormSection({ props, state }: SlotProps) {
   )
 }
 
-export function PeopleAndRoles({ props, state, render }: SlotProps) {
-  const people = list(props.people)
-  const roles = list(props.roles)
-  const [said, setSaid] = useState('')
-  const initials = (n: string) => n.split(' ').map((w) => w[0]).join('').slice(0, 2)
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {state === 'many' ? <Input className="max-w-xs" aria-label="Find a person" placeholder="Find a person" /> : <span />}
-        {props.invite && <Button>{text(props.invite)}</Button>}
-      </div>
-      <p className="sr-only" aria-live="polite">{said}</p>
-      {tableState(state, render, 4) ?? (
-        <Table>
-          <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Role</TableHead></TableRow></TableHeader>
-          <TableBody>
-            {(state === 'many' ? many(people) : people).map((p) => (
-              <TableRow key={text(p.id)}>
-                <TableCell><span className="flex items-center gap-2"><Avatar className="size-7"><AvatarFallback className="text-xs">{initials(text(p.name))}</AvatarFallback></Avatar>{text(p.name)}</span></TableCell>
-                <TableCell>{text(p.email)}</TableCell>
-                <TableCell>
-                  <Select defaultValue={text(p.role)} onValueChange={(v) => setSaid(`${text(p.name)} is now ${text(roles.find((r) => r.id === v)?.label, v).toLowerCase()}.`)}>
-                    <SelectTrigger size="sm" aria-label={`Role for ${text(p.name)}`}><SelectValue /></SelectTrigger>
-                    <SelectContent>{roles.map((r) => <SelectItem key={text(r.id)} value={text(r.id)}>{text(r.label)}</SelectItem>)}</SelectContent>
-                  </Select>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </div>
-  )
-}
-
 export function EmptyState({ props }: SlotProps) {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
