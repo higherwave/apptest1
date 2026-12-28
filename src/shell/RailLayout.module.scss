@@ -120,21 +120,23 @@ $drawer: 64rem;
 .locked { color: var(--at-muted); cursor: not-allowed; &:hover { background: transparent; } }
 
 .back {
-  // not-a-heading: the way back, named for where it leads
-  @include tokens.role('title-sm');
+  // The way back, named for where it leads: quiet, so the name under it reads as the panel's heading.
+  @include tokens.role('body-md');
   display: flex;
   align-items: center;
   gap: var(--at-space-xs);
   min-block-size: 2.75rem;
   padding: var(--at-space-xs) var(--at-space-sm) var(--at-space-xs) var(--at-space-xs);
   border-radius: var(--at-radius-sm);
-  color: var(--at-ink);
+  color: var(--at-muted);
   text-decoration: none;
 
-  &:hover { background: var(--at-surface-hover); text-decoration: none; }
+  &:hover { background: var(--at-surface-hover); color: var(--at-ink); text-decoration: none; }
   &:focus-visible { outline: 0.125rem solid var(--at-link); outline-offset: -0.125rem; }
 }
-.deepName { @include tokens.role('body-md'); font-weight: 600; margin: 0; padding-inline: var(--at-space-sm); color: var(--at-ink); overflow-wrap: anywhere; }
+.deepName {
+  // not-a-heading: the name of what is open, over its list
+  @include tokens.role('title-sm'); margin: 0; padding-inline: var(--at-space-sm); color: var(--at-ink); overflow-wrap: anywhere; }
 .tags { display: flex; flex-wrap: wrap; gap: var(--at-space-xs); padding-inline: var(--at-space-sm); }
 
 .page_ { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
