@@ -1,6 +1,7 @@
 import { Close } from '@carbon/icons-react'
 import { Button, InlineNotification, Loading, Modal, Popover, PopoverContent, RadioButton, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextArea, TextInput } from '@carbon/react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { LaunchAnswer, LaunchDetail, LaunchRequestResult, LaunchSlackResult, LaunchStep } from '../../api/client'
 import { answersFor, rationaleRequired } from '../../../shared/launch.mjs'
 import { ProjectHeader } from '../project/ProjectHeader'
@@ -82,13 +83,17 @@ function Section({ step, focus, busy, reviewersHref, onAnswer, onAddLink, onRemo
         {step.used ? <><span className={styles.small}>{T.Approver}:</span> {reviewersLine(step.reviewers.primary, step.reviewers.alternate)}</> : 'This team’s launches do not use this step.'}
       </p>
       {step.state === 'missing' && (
-        <InlineNotification
-          kind="warning"
-          lowContrast
-          hideCloseButton
-          title={`${T.Approver} missing`}
-          subtitle={reviewersHref ? `Nobody is set up to answer this step. An owner can add ${T.a('approver')}.` : `Nobody is set up to answer this step. Ask a workspace owner to add ${T.a('approver')}.`}
-        />
+        <>
+          <InlineNotification
+            kind="warning"
+            lowContrast
+            hideCloseButton
+            title={`${T.Approver} missing`}
+            subtitle={reviewersHref ? 'Nobody is set up to answer this step.' : `Nobody is set up to answer this step. Ask a workspace owner to add ${T.a('approver')}.`}
+          />
+          {/* Under the notice, not in it: a Carbon notice may hold nothing that can be clicked. */}
+          {reviewersHref && <p className={styles.addReviewer}><Link to={reviewersHref} data-testid={`add-reviewer-${step.step}`}>Add {T.a('approver')}</Link></p>}
+        </>
       )}
       {step.answer && <AnswerBlock answer={step.answer} step={step.step} showTag={reopened} />}
       {reopened && <p className={styles.reopened}>The brief changed after this answer was given. {step.canAnswer ? 'Please confirm it, or answer again.' : `The ${T.approver} is asked to confirm it.`}</p>}

@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiRequestError, friendlyMessage } from '../../api/client'
-import { useAddLaunchLink, useAnswerLaunchStep, useLaunch, useRemoveLaunchLink, useRequestLaunchAnswers, useSetUpLaunch, useStartLaunchSlackThread } from '../../api/hooks'
+import { useAddLaunchLink, useAnswerLaunchStep, useLaunch, useMe, useRemoveLaunchLink, useRequestLaunchAnswers, useSetUpLaunch, useStartLaunchSlackThread } from '../../api/hooks'
 import { LaunchView } from './LaunchView'
 
 // Container: one launch, as the signed-in person may see it, and the changes they may make to it. Used for a project's Launch step and for a launch
 // opened by its address (an approver from another team, an external approver).
 export function LaunchScreen({ launchId }: { launchId: string }) {
   const launch = useLaunch(launchId)
+  const me = useMe()
   const answer = useAnswerLaunchStep()
   const addLink = useAddLaunchLink()
   const removeLink = useRemoveLaunchLink()
@@ -36,6 +37,7 @@ export function LaunchScreen({ launchId }: { launchId: string }) {
       busy={answer.isPending || addLink.isPending || removeLink.isPending || setUp.isPending || request.isPending || slack.isPending}
       focusStep={params.get('step')}
       tab={params.get('tab')}
+      reviewersHref={me.data?.role === 'owner' ? '/settings/access?tab=approvals' : undefined}
       onAnswer={(step, key, rationale) => run(() => answer.mutateAsync({ id: launchId, step, body: { answer: key as never, rationale } }))}
       onAddLink={(step, title, url) => run(() => addLink.mutateAsync({ id: launchId, step, body: { title: title.trim() || undefined, url } }))}
       onRemoveLink={(linkId) => void run(() => removeLink.mutateAsync({ id: launchId, linkId }))}
