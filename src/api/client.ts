@@ -416,6 +416,9 @@ export const previewReadingsFile = (id: string, csv: string) => request<Readings
 export const importReadingsFile = (id: string, csv: string, keep: string[]) => request<LaunchSuccess>(`/launches/${id}/readings/import`, { method: 'POST', body: { csv, keep } })
 export type LaunchSnowflake = components['schemas']['LaunchSnowflake']
 export type SnowflakePreview = components['schemas']['SnowflakePreview']
+export type LaunchAutoRead = components['schemas']['LaunchAutoRead']
+export const setLaunchAutoRead = (id: string, on: boolean) => request<LaunchAutoRead>(`/launches/${id}/snowflake/auto`, { method: 'PUT', body: { on } })
+export const confirmScheduledReadings = (id: string, seen: string[], accept: string[]) => request<LaunchSuccess>(`/launches/${id}/snowflake/confirm`, { method: 'POST', body: { seen, accept } })
 export const getLaunchSnowflake = (id: string) => request<LaunchSnowflake>(`/launches/${id}/snowflake`)
 export const saveMeasureSourceName = (id: string, measureId: string, name: string | null) => request<LaunchSuccess>(`/launches/${id}/measures/${measureId}/source-name`, { method: 'PUT', body: { name } })
 export const previewSnowflakeReadings = (id: string) => request<SnowflakePreview>(`/launches/${id}/snowflake/preview`, { method: 'POST' })

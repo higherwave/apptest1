@@ -1,0 +1,35 @@
+@use '../../tokens' as tokens;
+
+// Scheduled reading for a launch: the switch in a card, and what it left to do.
+.card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--at-space-md);
+  padding: var(--at-space-md) var(--at-space-lg);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-md);
+
+  > :global(.cds--form-item), > :global(.cds--toggle) { flex: none; }
+}
+
+.title {
+  // not-a-heading: the name of the switch beside it
+  @include tokens.role('label-md'); margin: 0; color: var(--at-ink); }
+
+.why {
+  @include tokens.role('meta');
+  margin: 0;
+  color: var(--at-muted);
+}
+
+.waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--at-space-sm);
+
+  > :global(.cds--inline-notification) { flex: 1 1 20rem; max-inline-size: none; }
+}
+
+.item { display: flex; flex-direction: column; gap: var(--at-space-xxs); }

@@ -57,7 +57,7 @@ import {
   TemplateMissing, UnknownParticipant, VersionConflict,
 } from './projects.js'
 import { createProjectSchema, METHOD_OPTIONS, parseBody, savePlanSchema, saveTasksSchema, saveTranscriptsSchema, THEME_CATEGORIES, themePatchSchema,
-  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, readingsFileSchema, importReadingsSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreRuleFlagSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, mcpClientSchema, mcpAuthorizeSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, connectSnowflakeSchema, saveSnowflakeSchema, sourceNameSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
+  createSpecSchema, changeRoleSchema, teamMemberRoleSchema, inviteMemberSchema, notificationPrefsSchema, watchRulesSchema, watchRolloutSchema, notificationsReadSchema, editStepSchema, includeThemeSchema, boardSyncSchema, redoSchema, standaloneSpecSchema, captureSchema, themeAreaSchema, createAreaSchema, acceptProposalSchema, dismissProposalSchema, updateAreaSchema, mergeAreaSchema, designSchema, createLaunchSchema, launchMeasuresSchema, launchReadingSchema, readingsFileSchema, importReadingsSchema, setUpLaunchSchema, launchAnswerSchema, launchLinkSchema, topicLinkSchema, reviewerAwaySchema, timbreAnswerSchema, workApprovalAnswerSchema, timbreRuleFlagSchema, timbreRepoSchema, stageReviewersSchema, stageUsedSchema, teamSlackSchema, createTeamSchema, saveTeamSchema, approvalStepSchema, createTicketSchema, workflowSchema, projectWorkflowSchema, mapStageSchema, holdSchema, reopenSchema, setupSchema, pulsePreviewSchema, timbreItemSchema, timbreChangesSchema, timbreReleaseSchema, timbreStorybookSchema, timbreMonitorPageSchema, currentWorkLinkSchema, workSettingsSchema, workHandoffReportSchema, workFigmaSchema, mcpClientSchema, mcpAuthorizeSchema, currentWorkDesignPatchSchema, designWorkSchema, currentWorkPublishTokenSchema, timbrePrototypeSchema, timbrePrototypePatchSchema, timbreRuleSchema, timbreDryRunSchema, addSignalSchema, importNotesSchema, updateSignalSchema, pulseWeightsSchema, updateTopicsSchema, renameTopicSchema, mergeTopicSchema, splitTopicSchema, pulseQuestionsSchema, pulseProjectSchema, pulseViewerSchema, newSourceSchema, newOpportunitySourceSchema, newTicketSourceSchema, connectHubspotSchema, connectSlackSchema, connectJiraSchema, connectConfluenceSchema, connectSalesforceSchema, connectSnowflakeSchema, saveSnowflakeSchema, sourceNameSchema, autoReadSchema, confirmReadingsSchema, dismissTopicSchema, updateSourceSchema } from './schemas.js'
 import {
   getBoard, getStory, NoBoard, StoryNotFound,
 } from './stories.js'
@@ -109,6 +109,7 @@ import { addMonitorPage, checkMonitorPage, listMonitorPages, monitorPageDetail, 
 import { createProjectFromTopics, originOf, suggestFor, topicDetail, UnknownTopic } from './pulse-projects.js'
 import { salesforceStatus, syncAccounts } from './pulse-accounts.js'
 import { SnowflakeError, type SnowflakeFetch } from './snowflake.js'
+import { autoRead, confirmWaiting, runSnowflakeSchedule, setAutoRead } from './snowflake-schedule.js'
 import { HubspotError, type HubspotFetch } from './hubspot.js'
 import { BadHubspotKey, connectHubspot, disconnectHubspot, hubspotPortalId, NoEncryptionKey } from './hubspot-connect.js'
 import { connectConfluence, connectJira, connectionStatus, connectSalesforce, connectSlack, connectSnowflake, disconnect as disconnectConnection } from './connections.js'
@@ -576,16 +577,36 @@ export function createApp(options: AppOptions = {}) {
   }
   app.get('/launches/:id/snowflake', withContext, limited('snowflake_read', 30), async (c) => {
     const id = launchId(c)
-    await readingsFile(c, id)
+    const success = await readingsFile(c, id)
     const client = await snowflakeOf(c)
     c.header('Cache-Control', 'private, no-store')
-    if (!client) return c.json({ connected: false, view: null, names: [], error: null })
+    if (!client) return c.json({ connected: false, view: null, names: [], error: null, auto: null })
+    const auto = success.approvedOn ? await autoRead(getDb(), id, success.approvedOn) : null
     try {
-      return c.json({ connected: true, view: client.view, names: await snowflakeNames(getDb(), id, client), error: null })
+      return c.json({ connected: true, view: client.view, names: await snowflakeNames(getDb(), id, client), error: null, auto })
     } catch (err) {
       if (!(err instanceof SnowflakeError)) throw err
-      return c.json({ connected: true, view: client.view, names: [], error: err.message })
+      return c.json({ connected: true, view: client.view, names: [], error: err.message, auto })
     }
+  })
+  app.put('/launches/:id/snowflake/auto', withContext, limited('snowflake_read', 30), async (c) => {
+    const id = launchId(c)
+    const success = await readingsFile(c, id)
+    const input = parseBody(autoReadSchema, await readJson(c))
+    if (!success.approvedOn) throw new ApiError(409, 'not_launched', 'Readings can be recorded once the final decision is a go.')
+    if (input.on) await connectedSnowflake(c)
+    await setAutoRead(getDb(), c.get('ctx'), id, success.approvedOn, input.on)
+    c.header('Cache-Control', 'no-store')
+    return c.json(await autoRead(getDb(), id, success.approvedOn))
+  })
+  app.post('/launches/:id/snowflake/confirm', withContext, async (c) => {
+    const id = launchId(c)
+    const success = await readingsFile(c, id)
+    const input = parseBody(confirmReadingsSchema, await readJson(c))
+    if (!success.approvedOn) throw new ApiError(409, 'not_launched', 'Readings can be recorded once the final decision is a go.')
+    await confirmWaiting(getDb(), c.get('ctx'), id, success.approvedOn, input.seen, input.accept)
+    c.header('Cache-Control', 'no-store')
+    return c.json((await successView(c, id))!)
   })
   app.put('/launches/:id/measures/:measureId/source-name', withContext, async (c) => {
     const id = launchId(c)
@@ -3510,6 +3531,11 @@ export function createApp(options: AppOptions = {}) {
       console.error('closed loop failed', err instanceof Error ? err.message : err)
       return null
     })
+    // Measures that are read from Snowflake on a schedule (slice 3). Never fails the reminders.
+    const snowflakeReads = await runSnowflakeSchedule({ db: platformDb(), env, mailer, clientFor: async (workspaceId) => (await integrations(workspaceId)).snowflake }).catch((err) => {
+      console.error('snowflake schedule failed', err instanceof Error ? err.message : err)
+      return null
+    })
     // Last, so what the feed and the updates just changed is what gets checked: event-driven Pulse alerts (a topic entering Top Priorities, rising fast, large ARR, no research). Never fails the reminders.
     const pulseAlerts = await runPulseAlerts({ db: platformDb(), env, mailer }).catch((err) => {
       console.error('pulse alerts failed', err instanceof Error ? err.message : err)
@@ -3525,7 +3551,7 @@ export function createApp(options: AppOptions = {}) {
       console.error('pulse digest failed', err instanceof Error ? err.message : err)
       return null
     })
-    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(topicMatching ? { topicMatching } : {}), ...(themeMatching ? { themeMatching } : {}), ...(closedLoop ? { closedLoop } : {}), ...(pulseAlerts ? { pulseAlerts } : {}), ...(pulseDigest ? { pulseDigest } : {}), ...(approvals ? { approvals } : {}) })
+    return c.json({ ...digest, launches, ...(retention ? { retention } : {}), ...(pulse ? { pulse } : {}), ...(demoFeed ? { demoFeed } : {}), ...(topicMatching ? { topicMatching } : {}), ...(themeMatching ? { themeMatching } : {}), ...(closedLoop ? { closedLoop } : {}), ...(pulseAlerts ? { pulseAlerts } : {}), ...(pulseDigest ? { pulseDigest } : {}), ...(approvals ? { approvals } : {}), ...(snowflakeReads ? { snowflakeReads } : {}) })
   })
 
   // Slice 12: the hosted MCP server for Claude on the web and in the desktop app (mcp-hosted.ts). Claude Code uses the local server instead.

@@ -11,6 +11,8 @@
 //   launch.approver_missing a launch that was asked for has a step nobody covers: the owner is told, once a week
 //   launch.verdict          what customers say after launch moved (improving, no change, worse...): the owner, the approvers and whoever started the project from the topic hear it (server/closed-loop.ts)
 //   launch.readings_due     30, 60 or 90 days after the final go: the launch's owner is asked to record what the measures show (skipped when a reading was recorded since the last point)
+//   launch.data_waiting     a scheduled Snowflake read left something to confirm: the launch's owner and whoever switched reading on (server/snowflake-schedule.ts)
+//   launch.data_failed      two scheduled reads in a row failed: the same two and the workspace's owners
 import { baseUrlFor } from './workspace-urls.js'
 import { answerLabel } from '../shared/launch.mjs'
 import type { Db, Env } from './db.js'

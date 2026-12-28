@@ -36,6 +36,11 @@ export function SnowflakeCard({ c, loaded, connect, disconnect }: { c?: Connecti
           {connected && <span className={styles.detail} data-testid="snowflake-detail">{c?.view} · {c?.account} · {c?.user}</span>}
         </div>
       )}
+      {connected && !!c?.autoLaunches && (
+        <p className={styles.text} data-testid="snowflake-schedule">
+          {c.autoLaunches} {c.autoLaunches === 1 ? 'launch reads' : 'launches read'} automatically{c.lastScheduled ? ` · last scheduled read ${dayText(c.lastScheduled.on)}${c.lastScheduled.failed ? ', failed' : ''}` : ''}
+        </p>
+      )}
       {checked && <InlineNotification hideCloseButton lowContrast kind={checked.ok ? 'success' : 'error'} title={checked.ok ? 'Working' : 'Not working'} subtitle={checked.text} data-testid="snowflake-checked" />}
       {connected && (
         <div className={styles.top}>

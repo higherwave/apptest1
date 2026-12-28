@@ -592,6 +592,55 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /launches/{id}/snowflake/auto:
+    put:
+      operationId: setLaunchAutoRead
+      summary: >
+        Switches scheduled reading on or off for one launch (every Monday and on days 30, 60 and 90 after the go, until day 180). Editors of the project's team only;
+        409 `not_launched` or `not_connected`. Recorded in the audit log.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [on], properties: { on: { type: boolean } } }
+      responses:
+        '200':
+          description: How it stands now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaunchAutoRead' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /launches/{id}/snowflake/confirm:
+    post:
+      operationId: confirmScheduledReadings
+      summary: >
+        Answers what scheduled reads left waiting. `seen` is what was shown and `accept` what was ticked; the rest of `seen` is not asked again unless the value
+        changes. Editors of the project's team only.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [seen, accept], properties: { seen: { type: array, items: { type: string } }, accept: { type: array, items: { type: string } } } }
+      responses:
+        '200':
+          description: The launch's success view after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaunchSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /launches/{id}/measures/{measureId}/source-name:
     put:
       operationId: saveMeasureSourceName
@@ -7878,12 +7927,14 @@ components:
             parentPageId: { type: [string, 'null'] }
         snowflake:
           type: object
-          required: [connected, account, user, view]
+          required: [connected, account, user, view, autoLaunches, lastScheduled]
           properties:
             connected: { type: boolean }
             account: { type: [string, 'null'] }
             user: { type: [string, 'null'] }
             view: { type: [string, 'null'] }
+            autoLaunches: { type: integer, description: Launches that read on a schedule. }
+            lastScheduled: { type: [object, 'null'], required: [on, failed], properties: { on: { type: string }, failed: { type: boolean } } }
         salesforce:
           type: object
           required: [connected, instanceUrl, arrField]
@@ -7926,10 +7977,41 @@ components:
         role: { type: string }
         warehouse: { type: string }
         view: { type: string, description: 'database.schema.view, with the columns MEASURE, DATE and VALUE.' }
+    LaunchAutoRead:
+      type: object
+      required: [on, nextOn, endsOn, lastReadOn, lastNew, problem, missing, waiting]
+      properties:
+        on: { type: boolean }
+        nextOn: { type: [string, 'null'], description: The day of the next scheduled read; null when off or past day 180. }
+        endsOn: { type: string, description: Day 180 after the go. }
+        lastReadOn: { type: [string, 'null'] }
+        lastNew: { type: integer, description: How many readings the last read added. }
+        problem:
+          type: [object, 'null']
+          description: Set after two reads in a row have failed.
+          required: [since, last, message]
+          properties: { since: { type: string }, last: { type: string }, message: { type: string } }
+        missing: { type: array, items: { type: string }, description: Names the view did not have at the last read. }
+        waiting:
+          type: array
+          items:
+            type: object
+            required: [key, kind, measureId, code, on, value]
+            properties:
+              key: { type: string }
+              kind: { type: string, enum: [status, value] }
+              measureId: { type: string }
+              code: { type: string }
+              on: { type: string }
+              value: { type: string }
+              status: { type: string, enum: [worked, needs_attention, on_target, too_early] }
+              day: { type: integer }
+              previous: { type: string }
     LaunchSnowflake:
       type: object
-      required: [connected, view, names, error]
+      required: [connected, view, names, error, auto]
       properties:
+        auto: { oneOf: [{ $ref: '#/components/schemas/LaunchAutoRead' }, { type: 'null' }] }
         connected: { type: boolean }
         view: { type: [string, 'null'] }
         error: { type: [string, 'null'] }
@@ -8459,6 +8541,7 @@ components:
         verdict: { type: string, enum: [worked, needs_attention, on_target, too_early] }
         note: { type: [string, 'null'] }
         source: { type: string, enum: [file, snowflake], description: Came from an imported file or was read from Snowflake. Absent (and not auto) means a person typed it. }
+        scheduled: { type: boolean, description: Read by the schedule rather than by a person. }
         byId: { type: string }
         by: { type: string, description: Who imported it. }
         auto: { type: boolean, description: True when the closed-loop watch made this reading, not a person. A person's reading holds until the watch's verdict changes. }

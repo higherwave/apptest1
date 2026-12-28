@@ -13,6 +13,12 @@ select measure_name as measure, measured_on as date, measured_value as value
 from analytics.reporting.product_measures;
 ```
 
+## When it reads
+
+When a person presses "Read from Snowflake" on a launch, and on a schedule for a launch an editor has switched it on for: every Monday and on days 30, 60 and 90
+after the go, until day 180. Scheduled reads come from the hourly job (`.github/workflows/reminders.yml`), from 12:00 UTC. A failed read is tried again the next
+day; two in a row are reported.
+
 ## A user that can only read it
 
 ```sql

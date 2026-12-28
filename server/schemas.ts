@@ -344,6 +344,8 @@ export const launchReadingSchema = z.object({
 export const readingsFileSchema = z.object({ csv: z.string().max(200_000, 'The file is too large. Keep it to 1,000 rows.') })
 export const importReadingsSchema = readingsFileSchema.extend({ keep: z.array(z.uuid()).max(12).default([]) })
 export const saveSnowflakeSchema = z.object({ stamp: z.string().length(64), keep: z.array(z.uuid()).max(12).default([]) })
+export const autoReadSchema = z.object({ on: z.boolean() })
+export const confirmReadingsSchema = z.object({ seen: z.array(z.string().max(300)).max(200), accept: z.array(z.string().max(300)).max(200) })
 export const sourceNameSchema = z.object({ name: z.string().trim().max(100, 'Keep the name to 100 characters.').regex(/^[^\u0000-\u001f]*$/, 'A name is one line.').nullable() })
 
 // A design row: where the prototype is, what it looks like, and the notes. The picture is a small downscaled image sent as base64

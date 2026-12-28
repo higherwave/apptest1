@@ -29,7 +29,7 @@ export type LaunchMeasure = {
   /** The newest reading's verdict, or null before the first. */
   result: Reading['verdict'] | null
 }
-export type Reading = { on: string; value: string; verdict: 'worked' | 'needs_attention' | 'on_target' | 'too_early'; note: string | null; /** Set by the closed-loop watch (server/closed-loop-verdict.ts), not a person. */ auto?: boolean; /** Came from an imported file or was read from Snowflake; with none (and not auto) a person typed it. */ source?: 'file' | 'snowflake'; /** Who imported it. */ byId?: string; by?: string }
+export type Reading = { on: string; value: string; verdict: 'worked' | 'needs_attention' | 'on_target' | 'too_early'; note: string | null; /** Set by the closed-loop watch (server/closed-loop-verdict.ts), not a person. */ auto?: boolean; /** Came from an imported file or was read from Snowflake; with none (and not auto) a person typed it. */ source?: 'file' | 'snowflake'; /** Read by the schedule, not by a person. */ scheduled?: boolean; /** Who imported it. */ byId?: string; by?: string }
 export type LaunchMeasureInput = Omit<LaunchMeasure, 'id' | 'code' | 'sourceName' | 'checkins' | 'result'> & { id?: string | null }
 
 export class MeasuresLocked extends Error {}
@@ -53,7 +53,7 @@ export async function getLaunchMeasures(db: Queryable, launchId: string): Promis
   return {
     version,
     items: rows.map((r) => {
-      const checkins: Reading[] = (Array.isArray(r.checkins) ? r.checkins : []).map((c: any) => ({ on: c.on, value: c.value ?? '', verdict: c.verdict, note: c.note ?? null, ...(c.auto ? { auto: true } : {}), ...(c.source === 'file' || c.source === 'snowflake' ? { source: c.source, byId: c.byId, ...(names.get(c.byId) ? { by: names.get(c.byId)! } : {}) } : {}) }))
+      const checkins: Reading[] = (Array.isArray(r.checkins) ? r.checkins : []).map((c: any) => ({ on: c.on, value: c.value ?? '', verdict: c.verdict, note: c.note ?? null, ...(c.auto ? { auto: true } : {}), ...(c.source === 'file' || c.source === 'snowflake' ? { source: c.source, byId: c.byId, ...(c.scheduled ? { scheduled: true } : {}), ...(names.get(c.byId) ? { by: names.get(c.byId)! } : {}) } : {}) }))
       return { id: r.id, code: codeText(Number(r.code)), sourceName: r.source_name ?? null, metricKind: r.metric_kind, detail: r.detail ?? null, comparison: r.comparison, valueA: r.value_a ?? null, valueB: r.value_b ?? null, unit: r.unit ?? null, requirementKeys: r.requirement_keys ?? [], checkins, result: checkins.length ? checkins[checkins.length - 1].verdict : null }
     }),
   }

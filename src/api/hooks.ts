@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useMutationState, useQ
 import { useSyncExternalStore } from 'react'
 import {
   getAiStatus, getNotificationPreferences, saveNotificationPreferences, sendReminderNow, sendTestAlert, listNotifications, markNotificationsRead, getMyNotifications, sendSampleDigest, getStoryboard, generateStoryboard, listCaseBriefs, getCustomers, getPlatformJourney, getInsightsThemes, getPlatformTheme, listCaseStudies, markThemeReviewed, listMerges, undoMerge, assignPlatformThemeArea, clearPlatformThemeArea, renamePlatformTheme, mergePlatformTheme, findMergeSuggestions, acceptMergeSuggestion, dismissMergeSuggestion, writeRankRationales,
-  getMySlack, createSlackConnectCode, disconnectMySlack, requestLaunchAnswers, startLaunchSlackThread, getProjectLaunch, getProjectLock, createLaunch, getLaunch, getLaunchSuccess, getTopicLinks, setTopicLink, saveLaunchMeasures, saveLaunchReading, previewReadingsFile, importReadingsFile, getLaunchSnowflake, saveMeasureSourceName, previewSnowflakeReadings, importSnowflakeReadings, connectSnowflake, getSetup, markSetup, listLaunches, setUpLaunch, answerLaunchStep, addLaunchLink, removeLaunchLink, getBoard, listTickets, createTicket, getJiraStatus, getDesign, saveDesignItem, captureDesignImage, getMeasureResults, getStory, 
+  getMySlack, createSlackConnectCode, disconnectMySlack, requestLaunchAnswers, startLaunchSlackThread, getProjectLaunch, getProjectLock, createLaunch, getLaunch, getLaunchSuccess, getTopicLinks, setTopicLink, saveLaunchMeasures, saveLaunchReading, previewReadingsFile, importReadingsFile, getLaunchSnowflake, saveMeasureSourceName, previewSnowflakeReadings, importSnowflakeReadings, setLaunchAutoRead, confirmScheduledReadings, connectSnowflake, getSetup, markSetup, listLaunches, setUpLaunch, answerLaunchStep, addLaunchLink, removeLaunchLink, getBoard, listTickets, createTicket, getJiraStatus, getDesign, saveDesignItem, captureDesignImage, getMeasureResults, getStory, 
   addSampleWorkflows, createWorkflow, deleteWorkflow, getProjectBlueprint, listWorkflows, mapProjectStage, saveWorkflow, setProjectWorkflow,
   changeMember, getApprovals, saveApprovalStep, setApproverAway, inviteMember, listAudit, listUsage, listMembers, removeMember, listTeams, createTeam, saveTeam, deleteTeam,
   createProject, listAreaProposals, acceptAreaProposal, dismissAreaProposal, deleteProject, listHolds, placeHold, releaseHold, listTrash, restoreFromTrash, deleteFromTrash, listAreas, createArea, updateArea, mergeArea, retireArea, getMe, getSignInOptions, getProject, getSpec, listSpecs, getProjectStage, getTranscripts, listProjects, listTemplates, saveStudy, saveTasks, saveTranscripts, startAnalysis,
@@ -112,6 +112,20 @@ export const useSaveSourceName = (launchId: string) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (v: { measureId: string; name: string | null }) => saveMeasureSourceName(launchId, v.measureId, v.name),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['launch-success', launchId], data)
+      return queryClient.invalidateQueries({ queryKey: ['launch-snowflake', launchId] })
+    },
+  })
+}
+export const useSetAutoRead = (launchId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({ mutationFn: (on: boolean) => setLaunchAutoRead(launchId, on), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['launch-snowflake', launchId] }) })
+}
+export const useConfirmReadings = (launchId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { seen: string[]; accept: string[] }) => confirmScheduledReadings(launchId, v.seen, v.accept),
     onSuccess: (data) => {
       queryClient.setQueryData(['launch-success', launchId], data)
       return queryClient.invalidateQueries({ queryKey: ['launch-snowflake', launchId] })

@@ -48,6 +48,8 @@ export const SECTION_OF: Record<string, SectionKey> = {
   'launch.approver_missing': 'launches',
   'launch.verdict': 'customers',
   'launch.readings_due': 'todo',
+  'launch.data_waiting': 'todo',
+  'launch.data_failed': 'todo',
   'launch.storyboard': 'releases',
   'pulse.alert': 'topics',
   'approval.decided': 'design',

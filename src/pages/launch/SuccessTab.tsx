@@ -5,6 +5,7 @@ import { ApiRequestError, friendlyMessage, type LaunchMeasure } from '../../api/
 import { useLaunchSnowflake, useLaunchSuccess, useSaveLaunchMeasures, useSaveLaunchReading } from '../../api/hooks'
 import { MEASURE_COMPARISONS, MEASURE_KINDS, readingText, sentenceText } from '../../../shared/measure.mjs'
 import { downloadTemplate, ImportReadings } from './ImportReadings'
+import { AutoReadSection } from './AutoRead'
 import { dayText } from './launchText'
 import { SnowflakeName, SnowflakeReadings } from './SnowflakeReadings'
 import { WatchSection } from './WatchSection'
@@ -35,7 +36,7 @@ const today = () => {
 }
 
 // After launch: the latest reading of one measure, and (for an editor) the form to record the next. A reading for a day already read replaces it; the latest day is the result.
-function ReadingBlock({ launchId, m, index, canEdit, nextDue }: { launchId: string; m: LaunchMeasure; index: number; canEdit: boolean; nextDue: string | null }) {
+function ReadingBlock({ launchId, m, index, canEdit, nextDue, suggested }: { launchId: string; m: LaunchMeasure; index: number; canEdit: boolean; nextDue: string | null; suggested: LaunchMeasure['result'] }) {
   const save = useSaveLaunchReading(launchId)
   const latest = m.checkins[m.checkins.length - 1] ?? null
   const [value, setValue] = useState(latest?.value ?? '')
@@ -70,7 +71,8 @@ function ReadingBlock({ launchId, m, index, canEdit, nextDue }: { launchId: stri
         <span className={styles.readingTags}>
           {latest?.auto && <Tag size="sm" type="outline" data-testid={`reading-auto-${index}`}>Automatic</Tag>}
           {latest?.source === 'file' && <Tag size="sm" type="outline" data-testid={`reading-file-${index}`}>From file</Tag>}
-          {latest?.source === 'snowflake' && <Tag size="sm" type="outline" data-testid={`reading-snowflake-${index}`}>From Snowflake</Tag>}
+          {latest?.source === 'snowflake' && <Tag size="sm" type="outline" data-testid={`reading-snowflake-${index}`}>{latest.scheduled ? 'From Snowflake, on schedule' : 'From Snowflake'}</Tag>}
+          {suggested && <Tag size="sm" type="blue" data-testid={`reading-suggested-${index}`}>{VERDICTS.find((x) => x.key === suggested)?.label} suggested</Tag>}
           {v ? <Tag size="sm" type={v.tag}>{v.label}</Tag> : <Tag size="sm" type="outline">Awaiting a reading</Tag>}
         </span>
       </div>
@@ -242,6 +244,7 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
               ? 'A few measures for the whole release are easier to follow up than one for every requirement. You can change them until the final decision is a go.'
               : 'Only an editor of this team can change them. They are fixed once the final decision is a go.'}
         </p>
+        {snow?.connected && snow.auto && <AutoReadSection launchId={launchId} auto={snow.auto} measures={data.measures} />}
         {snow?.error && <InlineNotification kind="warning" lowContrast hideCloseButton title="Snowflake could not be read" subtitle={snow.error} data-testid="snowflake-problem" />}
         {draft.length === 0 && <p className={styles.empty} data-testid="expectations-empty">{editable ? 'No measures yet.' : 'No measures were set.'}</p>}
         {draft.length > 0 && (
@@ -250,7 +253,7 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
               <Expectation key={m.id} m={m} index={i} requirements={requirements} editable={editable} onChange={(next) => change(i, next)} onRemove={() => { setSaved(false); setDraft(draft.filter((_, j) => j !== i)) }}>
                 {data.locked && data.measures[i] && <p className={styles.meta} data-testid={`measure-code-${i}`}>Code in files: {data.measures[i].code}</p>}
                 {data.locked && canEdit && snow?.connected && data.measures[i] && <SnowflakeName launchId={launchId} m={data.measures[i]} index={i} found={snow.names.find((n) => n.measureId === data.measures[i].id) ?? null} />}
-                {data.locked && data.measures[i] && <ReadingBlock launchId={launchId} m={data.measures[i]} index={i} canEdit={canEdit} nextDue={data.reviewPoints.find((p) => p.on && p.on >= today())?.on ?? null} />}
+                {data.locked && data.measures[i] && <ReadingBlock launchId={launchId} m={data.measures[i]} index={i} canEdit={canEdit} nextDue={data.reviewPoints.find((p) => p.on && p.on >= today())?.on ?? null} suggested={snow?.auto?.waiting.find((w) => w.kind === 'status' && w.measureId === data.measures[i].id)?.status ?? null} />}
               </Expectation>
             ))}
           </ul>

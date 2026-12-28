@@ -452,6 +452,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/launches/{id}/snowflake/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switches scheduled reading on or off for one launch (every Monday and on days 30, 60 and 90 after the go, until day 180). Editors of the project's team only; 409 `not_launched` or `not_connected`. Recorded in the audit log. */
+        put: operations["setLaunchAutoRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/launches/{id}/snowflake/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answers what scheduled reads left waiting. `seen` is what was shown and `accept` what was ticked; the rest of `seen` is not asked again unless the value changes. Editors of the project's team only. */
+        post: operations["confirmScheduledReadings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/launches/{id}/measures/{measureId}/source-name": {
         parameters: {
             query?: never;
@@ -5893,6 +5927,12 @@ export interface components {
                 account: string | null;
                 user: string | null;
                 view: string | null;
+                /** @description Launches that read on a schedule. */
+                autoLaunches: number;
+                lastScheduled: {
+                    on: string;
+                    failed: boolean;
+                } | null;
             };
             salesforce: {
                 connected: boolean;
@@ -5935,7 +5975,39 @@ export interface components {
             /** @description database.schema.view, with the columns MEASURE, DATE and VALUE. */
             view: string;
         };
+        LaunchAutoRead: {
+            on: boolean;
+            /** @description The day of the next scheduled read; null when off or past day 180. */
+            nextOn: string | null;
+            /** @description Day 180 after the go. */
+            endsOn: string;
+            lastReadOn: string | null;
+            /** @description How many readings the last read added. */
+            lastNew: number;
+            /** @description Set after two reads in a row have failed. */
+            problem: {
+                since: string;
+                last: string;
+                message: string;
+            } | null;
+            /** @description Names the view did not have at the last read. */
+            missing: string[];
+            waiting: {
+                key: string;
+                /** @enum {string} */
+                kind: "status" | "value";
+                measureId: string;
+                code: string;
+                on: string;
+                value: string;
+                /** @enum {string} */
+                status?: "worked" | "needs_attention" | "on_target" | "too_early";
+                day?: number;
+                previous?: string;
+            }[];
+        };
         LaunchSnowflake: {
+            auto: components["schemas"]["LaunchAutoRead"] | null;
             connected: boolean;
             view: string | null;
             error: string | null;
@@ -6443,6 +6515,8 @@ export interface components {
              * @enum {string}
              */
             source?: "file" | "snowflake";
+            /** @description Read by the schedule rather than by a person. */
+            scheduled?: boolean;
             byId?: string;
             /** @description Who imported it. */
             by?: string;
@@ -8856,6 +8930,74 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    setLaunchAutoRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description How it stands now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchAutoRead"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    confirmScheduledReadings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    seen: string[];
+                    accept: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The launch's success view after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchSuccess"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     saveMeasureSourceName: {

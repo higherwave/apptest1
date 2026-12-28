@@ -13,7 +13,7 @@ export const INBOX_DAYS = 60
 export const INBOX_LIMIT = 30
 export type InboxItem = { id: string; kind: string; title: string; detail: string | null; path: string; at: string; read: boolean }
 
-const LAUNCH_KINDS = ['launch.requested', 'launch.answered', 'launch.decided', 'launch.ready_for_signoff', 'launch.reopened', 'launch.escalated', 'launch.approver_missing', 'launch.readings_due', 'launch.verdict', 'launch.reviewer_away', 'launch.storyboard', 'launch.requirements_locked', 'launch.requirements_reopened']
+const LAUNCH_KINDS = ['launch.requested', 'launch.answered', 'launch.decided', 'launch.ready_for_signoff', 'launch.reopened', 'launch.escalated', 'launch.approver_missing', 'launch.readings_due', 'launch.data_waiting', 'launch.data_failed', 'launch.verdict', 'launch.reviewer_away', 'launch.storyboard', 'launch.requirements_locked', 'launch.requirements_reopened']
 export const INBOX_KINDS = [...LAUNCH_KINDS, 'pulse.alert', 'pulse.digest', 'timbre.monitor_report', 'work.version_added', 'work.status_changed', 'work.marked_final', ...APPROVAL_MESSAGE_KINDS]
 const WORK_STATUS: Record<string, string> = { exploring: 'In review', in_review: 'In review', set_aside: 'Set aside' }
 
@@ -42,6 +42,8 @@ export function describe(kind: string, payload: Record<string, any>, launchName:
     case 'launch.escalated': return { title: `${name}: a request is still waiting`, detail: labels || null, path: at }
     case 'launch.approver_missing': return { title: `${name}: a step has no ${T.approver}`, detail: null, path: at }
     case 'launch.readings_due': return { title: `${name}: record what the measures show`, detail: null, path: at }
+    case 'launch.data_waiting': return { title: `${name}: ${plural(Number(payload.count ?? 1), 'thing', 'things')} to confirm`, detail: 'From the scheduled Snowflake read', path: `${at.split('?')[0]}?tab=success` }
+    case 'launch.data_failed': return { title: `${name}: Snowflake could not be read`, detail: 'Two reads in a row failed', path: `${at.split('?')[0]}?tab=success` }
     // The launch's result rolled up from its topics; notices from before the roll-up carry only the launch-level verdict.
     case 'launch.verdict': return { title: typeof payload.result === 'string' && payload.result in RESULT_LABEL ? `${name}: ${RESULT_LABEL[payload.result as keyof typeof RESULT_LABEL].toLowerCase()}, from what customers say` : `${name}: customers say ${typeof payload.verdict === 'string' ? (VERDICT_LABEL[payload.verdict as keyof typeof VERDICT_LABEL] ?? payload.verdict).toLowerCase() : 'it changed'}`, detail: null, path: `${at.split('?')[0]}?tab=success` }
     case 'launch.reviewer_away': return { title: typeof payload.away === 'string' ? `You are covering for ${payload.away}` : 'You are covering for someone who is away', detail: Array.isArray(payload.steps) ? payload.steps.join(', ') : null, path: '/launches' }

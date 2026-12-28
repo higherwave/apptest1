@@ -172,7 +172,7 @@ export type ConnectionStatus = {
   confluence: { connected: boolean; source: 'own' | 'deployment' | 'none'; spaceKey: string | null; parentPageId: string | null }
   salesforce: { connected: boolean; instanceUrl: string | null; arrField: string | null }
   hubspot: { connected: boolean; portalId: string | null }
-  snowflake: { connected: boolean; account: string | null; user: string | null; view: string | null }
+  snowflake: { connected: boolean; account: string | null; user: string | null; view: string | null; autoLaunches: number; lastScheduled: { on: string; failed: boolean } | null }
 }
 
 /** What is connected, with the details that are not secret (the address, the project, the field), never a token or a key. */
@@ -189,12 +189,21 @@ export async function connectionStatus(
   const sf = cfg('salesforce')
   const hs = cfg('hubspot')
   const snow = cfg('snowflake')
+  const auto = (
+    await db.query(
+      `select count(*) filter (where enabled)::int as launches, to_char(max(last_read_on), 'YYYY-MM-DD') as read, to_char(max(last_failed_on) filter (where enabled), 'YYYY-MM-DD') as failed
+         from delivery.launch_auto_reads where workspace_id = $1`,
+      [workspaceId],
+    )
+  ).rows[0] as { launches: number; read: string | null; failed: string | null }
+  const failedLast = !!auto.failed && (!auto.read || auto.failed >= auto.read)
+  const last = failedLast ? auto.failed : auto.read
   return {
     slack: { connected: integ.slack.live, source: integ.source.slack },
     jira: { connected: !!integ.jira, source: integ.source.jira, siteUrl: str(jira?.baseUrl), projectKey: str(jira?.projectKey), email: str(jira?.email) },
     confluence: { connected: !!integ.confluence, source: !integ.confluence ? 'none' : cf ? 'own' : 'deployment', spaceKey: integ.confluence?.config.spaceKey ?? null, parentPageId: integ.confluence?.config.parentPageId ?? null },
     salesforce: { connected: !!integ.salesforce, instanceUrl: str(sf?.instanceUrl), arrField: str(sf?.arrField) },
     hubspot: { connected: !!integ.hubspot, portalId: str(hs?.portalId) },
-    snowflake: { connected: !!integ.snowflake, account: str(snow?.account), user: str(snow?.user), view: str(snow?.view) },
+    snowflake: { connected: !!integ.snowflake, account: str(snow?.account), user: str(snow?.user), view: str(snow?.view), autoLaunches: auto.launches, lastScheduled: last ? { on: last, failed: failedLast } : null },
   }
 }
