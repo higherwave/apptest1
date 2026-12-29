@@ -73,7 +73,10 @@
 .thumb { display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-block-end: 1px solid var(--at-hairline); background: var(--at-surface-soft); }
 .thumbImage { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: top; }
 .thumbEmpty { @include tokens.role('caption'); padding: var(--at-space-md); color: var(--at-muted); text-align: center; }
+// Its words; on a gallery card they sit on off white, halfway from the page to white, so the card stands off the page; pure white under the pointer or the keyboard. (In the dark theme, the same steps between the page and a card.)
 .card { display: flex; flex-direction: column; gap: var(--at-space-xs); padding: var(--at-space-md); }
+.galleryTile .card { flex: 1; background: color-mix(in srgb, var(--at-canvas) 50%, var(--at-page)); }
+.galleryTile:hover .card, .galleryTile:focus-visible .card { background: var(--at-canvas); }
 .cardFlags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-xs); }
 .cardTitle { @include tokens.role('heading-3'); margin: 0; color: var(--at-ink); }
 .cardMeta { @include tokens.role('meta'); margin: 0; color: var(--at-muted); }
