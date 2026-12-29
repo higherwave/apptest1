@@ -47,19 +47,18 @@ export function sheetFromStudy(s: CaseStudy): Sheet {
   }
 }
 
-/** What a gallery card shows where a prototype shows its picture: how many measures worked and which, or (with no measures) the outcome in words. */
-export type Cover = { figure: string | null; line: string; measures: string[] }
-const coverFromBrief = (b: CaseBrief): Cover => {
+/** A gallery card's one line under the title: how many measures worked, or (with no measure that worked) the outcome in words. */
+const resultFromBrief = (b: CaseBrief): string => {
   const items = b.results?.items ?? []
-  const worked = items.filter((r) => r.result === 'worked')
-  if (!worked.length) return { figure: null, line: b.outcome ?? 'Nothing has been measured yet.', measures: [] }
-  return { figure: `${worked.length} of ${items.length}`, line: items.length === 1 ? 'measure worked' : 'measures worked', measures: worked.map((r) => r.title) }
+  const worked = items.filter((r) => r.result === 'worked').length
+  if (!worked) return b.outcome ?? 'Nothing has been measured yet.'
+  return `${worked} of ${items.length} ${items.length === 1 ? 'measure' : 'measures'} worked`
 }
 
 /** One entry of the gallery: a project's brief or a case study written by hand, with where it opens and where its PDF is. */
-export type CaseEntry = { key: string; kind: 'p' | 'c'; id: string; sheet: Sheet; cover: Cover; pdfPath: string; prompt: string; study?: CaseStudy }
+export type CaseEntry = { key: string; kind: 'p' | 'c'; id: string; sheet: Sheet; result: string; pdfPath: string; prompt: string; study?: CaseStudy }
 export const entriesOf = (briefs: CaseBrief[], cases: CaseStudy[]): CaseEntry[] => [
-  ...briefs.map((b) => ({ key: `p-${b.projectId}`, kind: 'p' as const, id: b.projectId, sheet: sheetFromBrief(b), cover: coverFromBrief(b), pdfPath: `/projects/${b.projectId}/case-study.pdf`, prompt: b.prompt })),
-  ...cases.map((c) => ({ key: `c-${c.id}`, kind: 'c' as const, id: c.id, sheet: sheetFromStudy(c), cover: { figure: null, line: c.outcome ?? 'Nothing has been recorded yet.', measures: [] }, pdfPath: `/insights/case-studies/${c.id}/pdf`, prompt: c.prompt, study: c })),
+  ...briefs.map((b) => ({ key: `p-${b.projectId}`, kind: 'p' as const, id: b.projectId, sheet: sheetFromBrief(b), result: resultFromBrief(b), pdfPath: `/projects/${b.projectId}/case-study.pdf`, prompt: b.prompt })),
+  ...cases.map((c) => ({ key: `c-${c.id}`, kind: 'c' as const, id: c.id, sheet: sheetFromStudy(c), result: c.outcome ?? 'Nothing has been recorded yet.', pdfPath: `/insights/case-studies/${c.id}/pdf`, prompt: c.prompt, study: c })),
 ]
 export const caseHref = (e: Pick<CaseEntry, 'kind' | 'id'>) => `/measure/case-studies/${e.kind}/${e.id}`

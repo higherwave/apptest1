@@ -1,13 +1,12 @@
 @use '../../tokens' as tokens;
 
-// A case study card's cover, in the place of a prototype's picture: the result in a few words, readable at card size.
-.cover { display: flex; flex-direction: column; align-items: center; gap: var(--at-space-xxs); padding: var(--at-space-lg); text-align: center; min-inline-size: 0; }
-.figure {
-  // not-a-heading: a large number, how many measures worked
-  @include tokens.role('display-sm');
-  margin: 0;
-  color: var(--at-ink);
-}
-.figureLine { @include tokens.role('body-md'); margin: 0; color: var(--at-ink); }
-.words { @include tokens.role('reading-md'); margin: 0; color: var(--at-ink); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.measures { @include tokens.role('meta'); margin: var(--at-space-xs) 0 0; color: var(--at-muted); }
+// A case study card's cover, in the place of a prototype's picture: the title on a quiet tint.
+.cover { padding: var(--at-space-lg); text-align: center; }
+.cover[data-tint='sky'] { background: var(--at-tint-sky); }
+.cover[data-tint='mint'] { background: var(--at-tint-mint); }
+.cover[data-tint='lavender'] { background: var(--at-tint-lavender); }
+.cover[data-tint='cream'] { background: var(--at-tint-cream); }
+.cover[data-tint='rose'] { background: var(--at-tint-rose); }
+.cover[data-tint='blue'] { background: var(--at-tint-blue); }
+.title { @include tokens.role('heading-2'); margin: 0; color: var(--at-ink); overflow-wrap: anywhere; }
+.result { @include tokens.role('body-md'); margin: 0; color: var(--at-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

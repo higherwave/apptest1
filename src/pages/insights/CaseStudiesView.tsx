@@ -14,8 +14,11 @@ export type CaseStudiesViewProps = {
   errorText?: string
 }
 
-// Case studies, laid out like Harmonic's prototype gallery (2026-12-20, `timbre/GalleryPage.tsx`, sharing its styles): a card for each case, a cover saying how it turned out on top, then its
-// kind, title and one line of facts. A card opens the case's own page (large sheet, summary, PDF download). A case is a project's brief (once something it shipped worked) or one written by hand.
+// Each card's cover takes the next colour, by its place among all the cases, so a search does not recolour the cards left.
+const TINTS = ['sky', 'mint', 'lavender', 'cream', 'rose', 'blue']
+
+// Case studies, laid out like Harmonic's prototype gallery (2026-12-20, `timbre/GalleryPage.tsx`, sharing its styles): a card for each case, its title on a tinted cover, then its
+// kind and how it turned out. A card opens the case's own page (large sheet, summary, PDF download). A case is a project's brief (once something it shipped worked) or one written by hand.
 export function CaseStudiesView({ state, cases, briefs, errorText }: CaseStudiesViewProps) {
   const navigate = useNavigate()
   const [text, setText] = useState('')
@@ -36,19 +39,14 @@ export function CaseStudiesView({ state, cases, briefs, errorText }: CaseStudies
           <div className={timbre.cards} data-testid="case-cards">
             {shown.map((e) => (
               <ClickableTile key={e.key} href={caseHref(e)} className={timbre.galleryTile} data-testid={`case-card-${e.key}`} onClick={(ev) => { ev.preventDefault(); navigate(caseHref(e)) }}>
-                <div className={timbre.thumb}>
-                  <div className={styles.cover}>
-                    {e.cover.figure && <p className={styles.figure}>{e.cover.figure}</p>}
-                    <p className={e.cover.figure ? styles.figureLine : styles.words}>{e.cover.line}</p>
-                    {e.cover.measures.length > 0 && <p className={styles.measures}>{e.cover.measures.slice(0, 3).join(' · ')}</p>}
-                  </div>
+                <div className={`${timbre.thumb} ${styles.cover}`} data-tint={TINTS[all.indexOf(e) % TINTS.length]}>
+                  <h3 className={styles.title}>{e.sheet.title}</h3>
                 </div>
                 <div className={timbre.card}>
                   <div className={timbre.cardFlags}>
                     <Tag type={e.kind === 'p' ? 'green' : 'blue'} size="sm">{e.kind === 'p' ? 'From a project' : 'Written up'}</Tag>
                   </div>
-                  <h3 className={timbre.cardTitle}>{e.sheet.title}</h3>
-                  {e.sheet.kicker && <p className={timbre.cardMeta}>{e.sheet.kicker}</p>}
+                  <p className={styles.result}>{e.result}</p>
                 </div>
               </ClickableTile>
             ))}
