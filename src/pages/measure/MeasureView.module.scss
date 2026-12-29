@@ -50,7 +50,8 @@
   gap: var(--at-space-lg);
   align-items: start;
 
-  &[data-wide='true'] { grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem); }
+  // The same split as Platform Insights > Themes: a narrow column of cards, the rest for the chosen one.
+  &[data-wide='true'] { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); }
 }
 
 .aside {
@@ -288,6 +289,7 @@
 // A project that is a case study: a tag and the link to it.
 .caseLine {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--at-space-sm);
   margin: 0;
