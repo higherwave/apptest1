@@ -41,7 +41,7 @@ export function PatternsPage() {
             <ClickableTile key={p.id} href={`/timbre/patterns/${p.id}`} className={styles.galleryTile} data-testid={`timbre-pattern-${p.id}`} onClick={(e) => { e.preventDefault(); navigate(`/timbre/patterns/${p.id}`) }}>
               <PatternThumb pattern={p} values={system.data!.values} />
               <div className={styles.card}>
-                <div className={styles.cardFlags}><Tag type="outline" size="sm">{slotsUsed(p).length} slots</Tag></div>
+                <div className={styles.cardFlags}><Tag type="outline" size="sm">{slotsUsed(p).length} components</Tag></div>
                 <h3 className={styles.cardTitle}>{p.title}</h3>
                 <p className={styles.cardMeta}>{p.job}.</p>
               </div>

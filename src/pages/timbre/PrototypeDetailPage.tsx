@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Button, InlineNotification, Modal, Tag } from '@carbon/react'
-import { ChevronLeft, Launch } from '@carbon/icons-react'
+import { Launch } from '@carbon/icons-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { friendlyMessage } from '../../api/client'
 import { useDeleteTimbrePrototype, useMe, useTimbrePrototype } from '../../api/hooks'
@@ -11,6 +11,7 @@ import { PrototypeForm } from './PrototypeForm'
 import { STATUS_LABEL } from './statusLabels'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
+import { BackLink, ItemHeader } from '../../shell/ItemHeader'
 
 // One prototype (layout of 2026-12-10): the pattern it shows above its title, a summary, the facts in one line and the link that opens it in a new tab; three cards (why it is useful,
 // where it is used, and the rendered checks' totals with View details, which opens everything the checks found in a drawer); then the page's picture from its latest check, enlarged.
@@ -42,24 +43,22 @@ export function PrototypeDetailPage() {
   const points = (xs: string[]) => (xs.length ? <ul className={styles.protoPoints}>{xs.map((x) => <li key={x}>{x}</li>)}</ul> : <p className={styles.protoEmpty}>{empty}</p>)
   return (
     <div className={styles.page}>
-      <div><Link to="/timbre/gallery" className={styles.protoBack} data-testid="proto-back"><ChevronLeft size={20} aria-hidden />Prototypes</Link></div>
+      <BackLink to="/timbre/gallery" label="Prototypes" testId="proto-back" />
       {!p && <SkeletonRegion label="Loading the prototype"><SkeletonCard lines={4} /></SkeletonRegion>}
       {p && (
         <>
-          <header className={styles.protoHead}>
-            <div className={styles.protoHeadText}>
-              {p.pattern && <p className={styles.protoEyebrow} data-testid="proto-pattern">{p.pattern}</p>}
-              <h1 className={styles.protoTitle}>{p.title}</h1>
-              <p className={styles.protoSummary} data-testid="proto-notes">{p.usageNotes ?? 'No summary yet.'}</p>
-            </div>
-            <div className={styles.protoBar}>
-              <div className={styles.protoMeta} data-testid="proto-meta">
+          <ItemHeader
+            eyebrow={p.pattern}
+            title={p.title}
+            summary={p.usageNotes ?? 'No summary yet.'}
+            testIds={{ eyebrow: 'proto-pattern', summary: 'proto-notes', meta: 'proto-meta' }}
+            meta={<>
                 <Tag type={p.status === 'built' ? 'green' : p.status === 'chosen' ? 'blue' : p.status === 'retired' ? 'gray' : 'outline'} size="sm">{STATUS_LABEL[p.status]}</Tag>
                 {p.product && <span>{p.product}</span>}
                 <span>Owner: {p.ownerName ?? 'nobody'}</span>
                 {p.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}
-              </div>
-              <div className={styles.actions}>
+              </>}
+            actions={<>
               {canEdit && <Button kind="tertiary" size="md" data-testid="proto-edit" onClick={() => setEditing(true)}>Change details</Button>}
               {p.work ? (
                 <Button kind="primary" size="md" as={Link} to={`/timbre/work/${p.work.designId}?v=${p.work.number}`} data-testid="proto-open">
@@ -70,9 +69,8 @@ export function PrototypeDetailPage() {
                   Open prototype<span className="cds--visually-hidden"> (opens in a new tab)</span>
                 </Button>
               )}
-              </div>
-            </div>
-          </header>
+              </>}
+          />
           <div className={styles.protoCards}>
             {card('proto-card-why', "Why it's useful", p.why ? <p className={styles.protoText}>{p.why}</p> : <p className={styles.protoEmpty}>{empty}</p>)}
             {card('proto-card-principles', "Where it's used", points(p.principles))}

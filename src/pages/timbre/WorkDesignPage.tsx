@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Button, Dropdown, InlineNotification, OverflowMenu, OverflowMenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
-import { ChevronLeft, Edit, Launch } from '@carbon/icons-react'
+import { Edit, Launch } from '@carbon/icons-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { downloadWorkVersion, friendlyMessage, type WorkDesign, type WorkVersion } from '../../api/client'
 import { useMe, useUpdateWorkDesign, useWorkApproval, useWorkDesign } from '../../api/hooks'
@@ -20,6 +20,7 @@ import { checkLine } from './workCheckText'
 import base from './Timbre.module.scss'
 import table from '../../components/DataTable.module.scss'
 import styles from './CurrentWork.module.scss'
+import { BackLink, ItemHeader } from '../../shell/ItemHeader'
 
 // Current work, slice 2: one design and its versions, laid out like a prototype's page (2026-12-17): title and its actions (change, copy link, open, and a menu), three cards (this
 // version, sign-off, where it is used), the picture, the checks, then the versions. A version switcher, a side-by-side compare of two versions, each version's pinned design
@@ -122,22 +123,20 @@ export function WorkDesignPage() {
   }
   return (
     <div className={base.page}>
-      <div><Link to="/timbre" className={base.protoBack} data-testid="work-back"><ChevronLeft size={20} aria-hidden />Current work</Link></div>
+      <BackLink to="/timbre" label="Current work" testId="work-back" />
       {!d && <SkeletonRegion label="Loading the design"><SkeletonCard lines={4} /></SkeletonRegion>}
       {d && shown && (
         <>
-          <header className={base.protoHead}>
-            <div className={base.protoHeadText}>
-              <h1 className={base.protoTitle}>{d.name}</h1>
-              <p className={base.protoSummary} data-testid="work-note">{shown.note ?? `${label(shown)} has no note.`}</p>
-            </div>
-            <div className={base.protoBar}>
-              <div className={base.protoMeta} data-testid="work-meta">
+          <ItemHeader
+            title={d.name}
+            summary={shown.note ?? `${label(shown)} has no note.`}
+            testIds={{ summary: 'work-note', meta: 'work-meta' }}
+            meta={<>
                 {d.status === 'set_aside' && <Tag type="gray" size="sm" data-testid="work-aside-tag">Set aside</Tag>}
                 {shown.final ? <FinalTag version={shown} /> : <Tag type="blue" size="sm" data-testid="work-status-tag">In review</Tag>}
                 {d.tags.map((t) => <Tag key={t} type="outline" size="sm">{t}</Tag>)}
-              </div>
-              <div className={base.actions}>
+              </>}
+            actions={<>
                 {canEdit && <Button kind="tertiary" size="md" hasIconOnly renderIcon={Edit} iconDescription="Change details" data-testid="work-edit" onClick={() => setEditing(true)} />}
                 {!comparing && <WorkCopyLink designId={d.id} versionId={shown.id} number={shown.number} />}
                 <Button kind="primary" size="md" renderIcon={Launch} as={Link} to={shown.number === d.versions[0].number ? `/timbre/work/${d.id}/view` : `/timbre/work/versions/${shown.id}/view`} target="_blank" data-testid="work-open">
@@ -151,9 +150,8 @@ export function WorkDesignPage() {
                     {access === 'owner' && !comparing && <OverflowMenuItem itemText="Delete design" isDelete hasDivider onClick={() => setDeleting(true)} data-testid="work-delete" />}
                   </OverflowMenu>
                 )}
-              </div>
-            </div>
-          </header>
+              </>}
+          />
           {downloadError && <InlineNotification lowContrast kind="error" title="Not downloaded" subtitle={downloadError} onCloseButtonClick={() => setDownloadError(null)} />}
           {asideError && <InlineNotification lowContrast kind="error" title="Not changed" subtitle={asideError} onCloseButtonClick={() => setAsideError(null)} />}
           <FinalError message={finalError} onClose={() => setFinalError(null)} />

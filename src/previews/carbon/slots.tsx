@@ -8,6 +8,7 @@ import {
 import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
 import { RightPanel } from '../../components/RightPanel'
 import { ProjectHeader } from '../../pages/project/ProjectHeader'
+import { ItemHeader } from '../../shell/ItemHeader'
 import { PageHero } from '../../shell/PageHero'
 import { LoadingSkeleton as LoadingSkeletonPart, type SkeletonShape } from '../../components/Skeletons'
 import { STATE_TEXT, flag, list, num, text } from '../protocol'
@@ -68,7 +69,7 @@ function tableState(state: SlotState, columns: Column[], render: SlotProps['rend
 const errorNote = (state: SlotState) => state === 'error' && <InlineNotification kind="error" lowContrast hideCloseButton title={STATE_TEXT.error} />
 
 // The app's own two title pieces. A main screen takes PageHero (the rings picture, and links for the sections of one area); a step inside a project takes
-// ProjectHeader. On a page it is the main one; on its own the example shows both.
+// ProjectHeader; one item's own page takes ItemHeader. On a page it is the main one; on its own the example shows all three.
 export function PageTitleRegion({ props, inPage, sizes }: SlotProps) {
   const tabs = list(props.tabs)
   const at = Math.max(0, tabs.findIndex((t) => t.id === props.selectedTab))
@@ -95,6 +96,8 @@ export function PageTitleRegion({ props, inPage, sizes }: SlotProps) {
       {main}
       <p className={styles.muted}>Project step</p>
       <ProjectHeader title={text(props.title)} description={text(props.description)} actions={actions('step-range')} />
+      <p className={styles.muted}>One item</p>
+      <ItemHeader eyebrow="Kind of item" title={text(props.title)} summary={text(props.description)} meta={<span>Owner: Sam Rivera</span>} actions={actions('item-range')} />
     </div>
   )
 }

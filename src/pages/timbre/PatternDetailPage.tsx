@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Button, ContentSwitcher, InlineNotification, Switch, Tag } from '@carbon/react'
-import { ChevronLeft } from '@carbon/icons-react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { STARTER_PATTERNS, STARTER_SLOTS, bindPattern, slotsUsed, type PagePattern } from '@higherwave/design-rules'
 import { friendlyMessage } from '../../api/client'
 import { useMe, useTimbreDesignSystem } from '../../api/hooks'
@@ -13,6 +12,7 @@ import { SlotFrame } from './SlotFrame'
 import { MAPPINGS, SYSTEM_LABEL, SYSTEM_NOTE, slotName } from './slotData'
 import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
+import { BackLink, ItemHeader } from '../../shell/ItemHeader'
 
 // One page pattern, laid out like a prototype's page (2026-12-17): what it is for, three cards (the design system it is drawn with, the slots it uses,
 // when to use it), then the whole page, exactly as the pattern is shipped with only its sample data filled in (bindPattern). Data that
@@ -28,7 +28,7 @@ export function PatternDetailPage() {
   if (!pattern) return <TimbreNotFound />
   return (
     <div className={styles.page}>
-      <div><Link to="/timbre/patterns" className={styles.protoBack} data-testid="pattern-back"><ChevronLeft size={20} aria-hidden />Page-level patterns</Link></div>
+      <BackLink to="/timbre/patterns" label="Page-level patterns" testId="pattern-back" />
       {system.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(system.error)} />}
       {!system.data && !system.isError && <SkeletonRegion label="Loading the pattern"><SkeletonCard lines={4} /></SkeletonRegion>}
       {system.data && <Pattern key={pattern.id} pattern={pattern} values={system.data.values} />}
@@ -57,16 +57,7 @@ function Pattern({ pattern, values }: { pattern: PagePattern; values: Record<str
   const page = useMemo(() => (closed ? bound.slots.map((n) => (typeof n.props?.open === 'boolean' ? { ...n, props: { ...n.props, open: false } } : n)) : bound.slots), [bound, closed])
   return (
     <>
-      <header className={styles.protoHead}>
-        <div className={styles.protoHeadText}>
-          <p className={styles.protoEyebrow}>Page pattern</p>
-          <h1 className={styles.protoTitle}>{pattern.title}</h1>
-          <p className={styles.protoSummary}>{pattern.job}.</p>
-        </div>
-        <div className={styles.protoBar}>
-          <div className={styles.protoMeta}><Tag type="outline" size="sm">{used.length} slots</Tag></div>
-        </div>
-      </header>
+      <ItemHeader eyebrow="Page pattern" title={pattern.title} summary={`${pattern.job}.`} meta={<Tag type="outline" size="sm">{used.length} components</Tag>} />
       <div className={styles.protoCards}>
         {card('pattern-card-system', 'Drawn with', (
           <>
