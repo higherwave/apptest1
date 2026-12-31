@@ -2,6 +2,7 @@ import { Button, InlineNotification, Loading } from '@carbon/react'
 import type { ProjectDetail } from '../../api/client'
 import { ProjectHeader } from '../project/ProjectHeader'
 import styles from './RequirementsEntry.module.scss'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type RequirementsEntryProps = {
   state: 'loading' | 'drafting' | 'error' | 'not_analyzed' | 'not_started'
@@ -17,7 +18,8 @@ export function RequirementsEntry({ state, project, errorText, onRetry, onGoToTr
   return (
     <div className={styles.page}>
       {project && <ProjectHeader title="Requirements" description="Turn the themes into a reviewed product brief and requirements, then publish them to the board." />}
-      {(state === 'loading' || state === 'drafting') && <Loading small withOverlay={false} description={state === 'drafting' ? 'Drafting the first step from the themes' : 'Loading'} />}
+      {state === 'loading' && <LoadingSkeleton label="Loading" shape="panel" />}
+      {state === 'drafting' && <Loading small withOverlay={false} description="Drafting the first step from the themes" />}
       {state === 'drafting' && <p>Drafting the first step from the themes. This takes a few seconds.</p>}
       {state === 'error' && (
         <>

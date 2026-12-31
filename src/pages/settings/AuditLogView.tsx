@@ -1,8 +1,9 @@
-import { Button, Dropdown, InlineNotification, Loading, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow } from '@carbon/react'
 import type { AuditEntry, AuditGroup } from '../../api/client'
 import { AUDIT_RANGES, describe, GROUP_LABEL, type AuditRange } from './auditText'
 import table from '../../components/DataTable.module.scss'
 import styles from './AuditLogView.module.scss'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 const FILTERS: { key: AuditGroup | 'all'; label: string }[] = [{ key: 'all', label: 'All changes' }, ...(Object.keys(GROUP_LABEL) as AuditGroup[]).map((key) => ({ key, label: GROUP_LABEL[key] }))]
 
@@ -70,7 +71,7 @@ export function AuditLogView(p: AuditLogViewProps) {
       </div>
 
       {p.errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={p.errorText} />}
-      {p.state === 'loading' && <Loading small withOverlay={false} description="Loading the audit log" />}
+      {p.state === 'loading' && <LoadingSkeleton label="Loading the audit log" shape="table" rows={8} />}
       {p.state === 'ready' && p.entries.length === 0 && <p className={styles.intro}>{p.range === 'all' ? 'Nothing has changed yet.' : 'Nothing changed in that time.'}</p>}
       {p.state === 'ready' && p.entries.length > 0 && (
         <TableContainer className={`${table.table} ${table.compact}`}>

@@ -1,4 +1,4 @@
-import { Button, Dropdown, InlineNotification, Loading, Tag } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, Tag } from '@carbon/react'
 import { useState } from 'react'
 import { friendlyMessage, type TopicLinks } from '../../api/client'
 import { useSetTopicLink, useTopicLinks } from '../../api/hooks'
@@ -6,6 +6,7 @@ import { LifecycleStrip } from '../../components/LifecycleStrip'
 import { reasonText } from '../project/topicCard'
 import styles from './WatchTopics.module.scss'
 import { EmptyNote } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 type Link = TopicLinks['links'][number]
 type Choice = TopicLinks['available'][number]
@@ -20,7 +21,7 @@ export function WatchTopics({ projectId, canEdit, launched, goOn, verdict }: { p
   const set = useSetTopicLink(projectId)
   const [adding, setAdding] = useState<Choice | null>(null)
   const [error, setError] = useState<string | undefined>()
-  if (q.isPending) return <Loading small withOverlay={false} description="Loading" />
+  if (q.isPending) return <LoadingSkeleton label="Loading" shape="panel" rows={2} />
   const data = q.data
   // Nothing to show when Pulse is off, or has no topics for this project and none to add.
   if (q.isError || !data || (data.links.length === 0 && data.available.length === 0)) return null

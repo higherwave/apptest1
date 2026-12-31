@@ -1,5 +1,5 @@
 import { AreaPicker } from '../areas/AreaPicker'
-import { Button, ClickableTile, InlineNotification, Loading, TextArea } from '@carbon/react'
+import { Button, ClickableTile, InlineNotification, TextArea } from '@carbon/react'
 import { useState } from 'react'
 import type { ProjectDetail, Theme, ThemeCategory, ThemePatch } from '../../api/client'
 import { ProjectHeader } from '../project/ProjectHeader'
@@ -8,6 +8,7 @@ import { ORIGIN_LABEL, teamConversations } from '../insights/labels'
 import { CATEGORIES, CATEGORY_LABEL, LEVEL_LABEL, participantsLabel, type Level } from './themeEdits'
 import styles from './ThemesView.module.scss'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type ThemesViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -44,7 +45,7 @@ export function ThemesView({ state, project, themes, category, selectedId, canEd
     <div className={styles.page}>
       {project && <ProjectHeader title="Themes" description="What participants said, grouped by what it means. Each one is placed on the priorities map for you to review." />}
 
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading themes" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading themes" shape="list" />}
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Themes" subtitle={errorText} />}
       {state === 'empty' && (
         <EmptyState title="No themes yet" message="Add transcripts and run the analysis to find them." action={{ label: 'Go to Transcripts', onClick: onGoTranscripts }} />

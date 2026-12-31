@@ -1,11 +1,11 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "d125ea591df302167e46aea1aed55d16ec46c527",
+  "commit": "b6c5e895354fb37a681a8884117acc2458d847cf",
   "pack": {
     "name": "Harmonic (Signal Flow)",
-    "version": "dev-d125ea5",
-    "id": "eeb491cf45ce4a86b12f8195e9395732cd18d33094f8a460d87702dacd8b7fe0"
+    "version": "dev-b6c5e89",
+    "id": "f2ee72f75c45d1b167a36e890e807e1476f0e70f917d563d1b46c9b5ee2d1b0e"
   },
   "files": {
     "pack/components.json": {
@@ -51,7 +51,7 @@
       "sha256": "8ef1e0639683f6c5793ca6c9c6386df44bbd40a9809158513f4f4f971724f0c3"
     },
     "pack/mappings/loading-skeleton.json": {
-      "sha256": "cb5d8b70070000a783b586432e4f4c4833d0722d3d341557a407949c88721c45"
+      "sha256": "b01aadc9668091dbe898e3c4f2ee8c76b6994c563db81bdb9f9011d3bd76d058"
     },
     "pack/mappings/page-banner.json": {
       "sha256": "d6a4aaab15db46b823f837d5d293bee8978c45601a328e862322c10c6f7792d1"
@@ -78,7 +78,7 @@
       "sha256": "1b76042250e757aa0f7c61dfea7f1045b41275a33d8450fd9993f59ab595cb4d"
     },
     "pack/pack.json": {
-      "sha256": "93553a6f4b1e96093bcce10bd272e1abafb84c65214066359bf2c87c1b11e47e"
+      "sha256": "fd5a27f7e7c7d6022e0c36d53d865dfa8bdd216acc0428835d7cad17c6042928"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -333,7 +333,7 @@
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "2e3bfacaf2e15b37560333ed397da95e94eec7aba7823f2ec95db2f7c96695fe"
+      "sha256": "41baa499e60fac12ff9e157e1a97bf041a68ad0a210e1f4746515052acfa9686"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"

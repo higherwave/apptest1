@@ -1,5 +1,5 @@
 import { Copy } from '@carbon/icons-react'
-import { Button, ComboBox, Dropdown, Loading, Tag } from '@carbon/react'
+import { Button, ComboBox, Dropdown, Tag } from '@carbon/react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { PeekLink } from '../../peek/PeekLink'
 import type { LaunchMeasure, MeasureResults } from '../../api/client'
@@ -11,6 +11,7 @@ import { themeSummaryLine, themeSummaryText } from './summaryText'
 import { useRailMode } from '../../shell/railMode'
 import styles from './MeasureView.module.scss'
 import { EmptyNote, EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type MeasureViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -204,7 +205,7 @@ export function MeasureView(props: MeasureViewProps) {
   return (
     <div className={styles.page}>
       <PageHero title={rail ? 'Results' : 'Resonance'} description="Did it work? What the measures across every project and launch showed once they were read, gathered by theme, so the next study starts from results. Only what has been read, or watched in what customers say, is here." glow="left" variant="wave" />
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading the results" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading the results" shape="list" />}
       {state === 'error' && <p className={styles.muted}>{errorText ?? 'The results could not be loaded.'}</p>}
       {state === 'empty' && (
         <EmptyState testId="measure-empty" title="No results yet" message="Results appear here once a launched project has a reading on one of its measures." />

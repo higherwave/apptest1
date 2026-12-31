@@ -1,5 +1,5 @@
 import { Close } from '@carbon/icons-react'
-import { Button, InlineNotification, Loading, Modal, Popover, PopoverContent, RadioButton, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextArea, TextInput } from '@carbon/react'
+import { Button, InlineNotification, Modal, Popover, PopoverContent, RadioButton, Tab, TabList, TabPanel, TabPanels, Tabs, Tag, TextArea, TextInput } from '@carbon/react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { LaunchAnswer, LaunchDetail, LaunchRequestResult, LaunchSlackResult, LaunchStep } from '../../api/client'
@@ -10,6 +10,7 @@ import { SuccessTab } from './SuccessTab'
 import { BriefVerdict } from './WatchSection'
 import styles from './LaunchView.module.scss'
 import { T } from '../../../shared/terms.mjs'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type LaunchViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -422,7 +423,7 @@ export function LaunchView(p: LaunchViewProps) {
     <div className={styles.page}>
       <ProjectHeader title="Launch" description={`The go signals from each function, with the evidence behind them. Everyone sees every section; each step’s ${T.approver} answers their own.`} />
       {p.errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={p.errorText} />}
-      {p.state === 'loading' && <Loading small withOverlay={false} description="Loading the launch" />}
+      {p.state === 'loading' && <LoadingSkeleton label="Loading the launch" shape="list" />}
       {p.state === 'error' && !p.errorText && <p className={styles.small}>The launch could not be loaded.</p>}
       {p.state === 'ready' && launch && (
         <>

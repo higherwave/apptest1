@@ -1,6 +1,6 @@
 import { Close } from '@carbon/icons-react'
 import { startOpen } from '../../shell/startOpen'
-import { Button, Dropdown, FileUploaderDropContainer, InlineNotification, Loading, Tab, TabList, TabPanel, TabPanels, Tabs, TextArea, TextInput } from '@carbon/react'
+import { Button, Dropdown, FileUploaderDropContainer, InlineNotification, Tab, TabList, TabPanel, TabPanels, Tabs, TextArea, TextInput } from '@carbon/react'
 import { useState } from 'react'
 import type { ProjectDetail, TranscriptList } from '../../api/client'
 import { ProjectHeader } from '../project/ProjectHeader'
@@ -10,6 +10,7 @@ import type { Platform, Source, TranscriptErrors, TranscriptItem } from './form'
 import { ACCEPTED_FILES, PLATFORM_DROP, PLATFORM_FILES, PLATFORM_LABEL, PLATFORM_SHORT } from './platformHelp'
 import styles from './TranscriptsView.module.scss'
 import { EmptyNote } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type TranscriptsViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -58,7 +59,7 @@ export function TranscriptsView({ state, project, items, saved, errors, errorTex
   }
   const [source, setSource] = useState<Source>('customer') // Customer feedback is the default tab
 
-  if (state === 'loading') return <Loading small withOverlay={false} description="Loading transcripts" />
+  if (state === 'loading') return <LoadingSkeleton label="Loading transcripts" shape="form" />
   if (state === 'error' || !project) return <InlineNotification kind="warning" lowContrast hideCloseButton title="Transcripts" subtitle={errorText} />
 
   const readOnly = !save.canEdit

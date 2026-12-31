@@ -1,9 +1,10 @@
-import { InlineNotification, Loading, ProgressBar, Tag } from '@carbon/react'
+import { InlineNotification, ProgressBar, Tag } from '@carbon/react'
 import { StatusTag } from '../../components/StatusTag'
 import { friendlyMessage } from '../../api/client'
 import { useMe, useUsage, useWorkStorage } from '../../api/hooks'
 import { formatBytes, LEVEL_LABEL, share } from './usageText'
 import styles from './AppStatusPage.module.scss'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 // How much of each limit the app has used. Owners only: the Settings gate sends everyone else away, and the server refuses them. Today the database's
 // size against the plan's limit; more rows come when the accounts behind the app are on plans worth connecting.
@@ -13,7 +14,7 @@ export function SystemUsage() {
     <div className={styles.stack}>
       <p className={styles.text}>How much of each limit the app has used. The figures are read from the app’s own database; nothing here connects to another account.</p>
       {usage.isError && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={friendlyMessage(usage.error)} />}
-      {usage.isPending && <Loading small withOverlay={false} description="Loading usage" />}
+      {usage.isPending && <LoadingSkeleton label="Loading usage" shape="cards" rows={3} />}
       {usage.data?.map((row) => (
         <section key={row.key} className={styles.card} aria-label={row.label} data-testid={`usage-${row.key}`}>
           <h2 className={styles.head}>

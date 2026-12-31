@@ -1,4 +1,4 @@
-import { Button, InlineNotification, Loading, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import { Button, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
 import type { CreateTeamInput, Member, SaveTeamInput, Team } from '../../api/client'
 import { RightPanel } from '../../components/RightPanel'
 import { initials } from '../people/peopleLogic'
@@ -6,6 +6,7 @@ import { TeamPanel } from './TeamPanel'
 import table from '../../components/DataTable.module.scss'
 import styles from './TeamsView.module.scss'
 import { T } from '../../../shared/terms.mjs'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type TeamsViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -44,7 +45,7 @@ export function TeamsView(p: TeamsViewProps) {
       </div>
       {p.errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={p.errorText} />}
       {p.notice && <InlineNotification kind="success" lowContrast hideCloseButton title="Saved" subtitle={p.notice} data-testid="teams-notice" />}
-      {p.state === 'loading' && <Loading small withOverlay={false} description="Loading teams" />}
+      {p.state === 'loading' && <LoadingSkeleton label="Loading teams" shape="table" />}
       {p.state === 'ready' && (
         <TableContainer className={table.table}>
           <Table size="lg" aria-label="Teams" data-testid="teams-table">

@@ -1,4 +1,4 @@
-import { Button, InlineNotification, Loading } from '@carbon/react'
+import { Button, InlineNotification, } from '@carbon/react'
 import type { ProjectDetail } from '../../api/client'
 import type { FieldErrors, PlanForm, TaskForm } from '../testplan/form'
 import { TestPlanForm } from '../testplan/TestPlanForm'
@@ -7,6 +7,7 @@ import { SaveAlerts, type SaveBarProps } from './SaveBar'
 import { TaskListBody } from './TaskListView'
 import { CustomerTopics, type FromPulse } from './CustomerTopics'
 import styles from './TestPlanView.module.scss'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type TestPlanTabsViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -28,7 +29,7 @@ export type TestPlanTabsViewProps = {
 // Presentational: the Test Plan, one title and one Save. The setup fields are on the left and the questions and tasks on the right, so what the test is,
 // what kind of test it is and what will be asked are all in one view.
 export function TestPlanTabsView({ state, project, form, tasks, errors, methodOptions, errorText, save, onChangePlan, onChangeTasks, fromPulse, topics }: TestPlanTabsViewProps) {
-  if (state === 'loading') return <Loading small withOverlay={false} description="Loading the test plan" />
+  if (state === 'loading') return <LoadingSkeleton label="Loading the test plan" shape="form" />
   if (state === 'error' || !project) return <InlineNotification kind="warning" lowContrast hideCloseButton title="Test Plan" subtitle={errorText} />
   return (
     <div className={styles.page}>

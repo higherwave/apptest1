@@ -1,10 +1,11 @@
-import { InlineNotification, Loading } from '@carbon/react'
+import { InlineNotification, } from '@carbon/react'
 import type { ProjectDetail } from '../../api/client'
 import type { FieldErrors, PlanForm } from '../testplan/form'
 import { TestPlanForm } from '../testplan/TestPlanForm'
 import { ProjectHeader } from './ProjectHeader'
 import { SaveAlerts, type SaveBarProps } from './SaveBar'
 import styles from './TestPlanView.module.scss'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type ParticipantsViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -19,7 +20,7 @@ export type ParticipantsViewProps = {
 
 // Presentational: the Participants screen. Loading, error and ready are declared here.
 export function ParticipantsView({ state, project, form, errors, methodOptions, errorText, save, onChange }: ParticipantsViewProps) {
-  if (state === 'loading') return <Loading small withOverlay={false} description="Loading the participants" />
+  if (state === 'loading') return <LoadingSkeleton label="Loading the participants" shape="table" />
   if (state === 'error' || !project) return <InlineNotification kind="warning" lowContrast hideCloseButton title="Participants" subtitle={errorText} />
   return (
     <div className={styles.page}>

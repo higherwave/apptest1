@@ -1,4 +1,4 @@
-import { Loading, Tag } from '@carbon/react'
+import { Tag } from '@carbon/react'
 import { useNavigate } from 'react-router-dom'
 import { friendlyMessage } from '../../api/client'
 import { useLaunches } from '../../api/hooks'
@@ -8,6 +8,7 @@ import styles from './LaunchesPage.module.scss'
 import { STEP_LABELS } from './stepLabels'
 import { T } from '../../../shared/terms.mjs'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 // The launches the signed-in person may see, with what is waiting on them. How an approver finds a launch of a team they are not in.
 export function LaunchesPage({ title = `My ${T.approvals}`, description = 'The launches you can see, and where your answer is waiting.' }: { title?: string; description?: string }) {
@@ -17,7 +18,7 @@ export function LaunchesPage({ title = `My ${T.approvals}`, description = 'The l
   return (
     <div className={styles.page}>
       <PageHero title={title} description={description} glow="left" variant="wave" />
-      {list.isPending && <Loading small withOverlay={false} description="Loading launches" />}
+      {list.isPending && <LoadingSkeleton label="Loading launches" shape="list" rows={4} />}
       {list.isError && <p className={styles.muted}>{friendlyMessage(list.error)}</p>}
       {list.isSuccess && items.length === 0 && <EmptyState testId="no-launches" title="No launches yet" message="When you are asked to review one, it appears here." />}
       {items.length > 0 && (

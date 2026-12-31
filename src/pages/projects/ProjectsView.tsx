@@ -1,5 +1,5 @@
 import { Help } from '@carbon/icons-react'
-import { Button, Dropdown, InlineNotification, Loading, Modal, OverflowMenu, OverflowMenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tile } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, Modal, OverflowMenu, OverflowMenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tile } from '@carbon/react'
 import { useState } from 'react'
 import type { Project } from '../../api/client'
 import { PageHero } from '../../shell/PageHero'
@@ -9,6 +9,7 @@ import { goTo, STAT_STEPS, stepHref, type ProjectStep } from './ProjectStats'
 import table from '../../components/DataTable.module.scss'
 import styles from './ProjectsView.module.scss'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type ProjectsViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -77,7 +78,7 @@ export function ProjectsView({ state, projects, errorText, readOnly, onOpen, onG
       </PageHero>
 
       <div className={styles.body}>
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading projects" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading projects" shape="cards" rows={4} />}
 
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Projects" subtitle={errorText} />}
 

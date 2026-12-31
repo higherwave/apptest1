@@ -1,5 +1,5 @@
 import { ArrowRight } from '@carbon/icons-react'
-import { Button, Dropdown, InlineNotification, Loading, OverflowMenu, OverflowMenuItem } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, OverflowMenu, OverflowMenuItem } from '@carbon/react'
 import { useState } from 'react'
 import type { ProjectBlueprint, ProjectDetail, Theme, ThemePatch, Workflow } from '../../api/client'
 import { ProjectHeader } from '../project/ProjectHeader'
@@ -7,6 +7,7 @@ import { stageBackstage, stageFlow, stageOpportunity, stagePainPoints } from './
 import { CATEGORY_LABEL, LEVEL_LABEL, type Level } from './themeEdits'
 import styles from './JourneyView.module.scss'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -70,7 +71,7 @@ export function JourneyView({ state, project, stages, themes, canEdit, pending, 
         </div>
       )}
 
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading the journey map" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading the journey map" shape="table" />}
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Journey Map" subtitle={errorText} />}
       {state === 'empty' && (
         <EmptyState title="No themes yet" message="Add transcripts and run the analysis to find them." action={{ label: 'Go to Transcripts', onClick: onGoTranscripts }} />

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ClickableTile, InlineNotification, Loading, Search, Tag } from '@carbon/react'
+import { ClickableTile, InlineNotification, Search, Tag } from '@carbon/react'
 import { useNavigate } from 'react-router-dom'
 import type { CaseBrief, CaseStudy } from '../../api/client'
 import { PageHero } from '../../shell/PageHero'
@@ -7,6 +7,7 @@ import timbre from '../timbre/Timbre.module.scss'
 import { caseHref, entriesOf } from './caseEntries'
 import styles from './CaseStudiesView.module.scss'
 import { EmptyNote, EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type CaseStudiesViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -29,7 +30,7 @@ export function CaseStudiesView({ state, cases, briefs, errorText }: CaseStudies
     <div className={timbre.page}>
       <PageHero title="Case studies" description="What the team changed because of what it learned, for each project where something it shipped worked. Open one for the whole story, and download it as a PDF." glow="left" variant="wave" />
       {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading case studies" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading case studies" shape="cards" rows={4} />}
       {state === 'empty' && <EmptyState testId="cases-empty" title="No case studies yet" message="A project appears here once something it shipped has worked: the latest reading of one of its launch’s measures says Worked, and none says it needs attention." />}
       {state === 'ready' && (
         <>

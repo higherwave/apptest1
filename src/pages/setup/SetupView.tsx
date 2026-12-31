@@ -1,9 +1,10 @@
-import { Button, ClickableTile, InlineNotification, Loading, ProgressBar } from '@carbon/react'
+import { Button, ClickableTile, InlineNotification, ProgressBar } from '@carbon/react'
 import type { Setup } from '../../api/client'
 import { RightPanel } from '../../components/RightPanel'
 import { ORDER, SETUP, STEPS, type SetupKey } from './setupText'
 import { SetupStep } from './SetupSteps'
 import styles from './SetupView.module.scss'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type SetupViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -27,7 +28,7 @@ const STATUS_LABEL = { current: 'In progress', done: 'Done', locked: 'Locked', s
 // Presentational: workspace setup on one screen. Level one is the five categories as cards, in order, the ones ahead locked. Level two is a panel from the right with
 // the category's own steps; Continue carries on from step to step and from category to category, so nobody goes back to the cards in between.
 export function SetupView(p: SetupViewProps) {
-  if (p.state === 'loading') return <Loading small withOverlay={false} description="Loading setup" />
+  if (p.state === 'loading') return <LoadingSkeleton label="Loading setup" shape="cards" rows={4} />
   if (p.state === 'error' || !p.setup) return <InlineNotification kind="warning" lowContrast hideCloseButton title="Setup" subtitle={p.errorText} />
   const s = p.setup
   const cat = p.open ? s.categories.find((c) => c.key === p.open) : undefined

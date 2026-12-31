@@ -1,4 +1,4 @@
-import { Button, Dropdown, InlineNotification, Loading } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, } from '@carbon/react'
 import type { ReactNode } from 'react'
 import type { PlatformJourney, Workflow } from '../../api/client'
 import { CATEGORY_LABEL } from '../themes/themeEdits'
@@ -10,6 +10,7 @@ import map from '../themes/JourneyView.module.scss'
 import styles from './PlatformJourneyView.module.scss'
 import flow from './WorkflowJourney.module.scss'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export const ALL = 'all'
 
@@ -97,7 +98,7 @@ export function PlatformJourneyView(p: PlatformJourneyViewProps) {
 
       {p.editor}
 
-      {!p.editor && state === 'loading' && <Loading small withOverlay={false} description="Loading the journey" />}
+      {!p.editor && state === 'loading' && <LoadingSkeleton label="Loading the journey" shape="table" />}
       {/* With nothing to show, this is the page's empty state; over a map folded from projects it is only an offer. */}
       {!p.editor && p.workflows.length === 0 && state !== 'loading' && p.canEdit && (state === 'ready' ? (
         <div className={flow.emptyBox}>

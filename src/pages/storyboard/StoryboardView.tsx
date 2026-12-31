@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Download } from '@carbon/icons-react'
-import { Button, InlineNotification, Loading, Modal } from '@carbon/react'
+import { Button, InlineNotification, Modal } from '@carbon/react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ProjectDetail, Storyboard } from '../../api/client'
@@ -9,6 +9,7 @@ import { ScaledSlide, Slide, type Deck } from './Slides'
 import { slidePlan, slideTitle } from './storyboardText'
 import styles from './StoryboardView.module.scss'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type StoryboardViewProps = {
   /** `ungenerated`: the project has themes but nobody has written the deck's text yet. */
@@ -97,7 +98,7 @@ export function StoryboardView({ state, project, board, author, canEdit, generat
         </section>
       )}
 
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading the storyboard" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading the storyboard" shape="panel" rows={8} />}
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Storyboard" subtitle={errorText} />}
       {state === 'empty' && (
         <EmptyState title="No themes yet" message="Add transcripts and run the analysis to find them, and the storyboard is written from them." action={{ label: 'Go to Transcripts', onClick: onGoTranscripts }} />

@@ -1,9 +1,10 @@
-import { Button, Dropdown, InlineNotification, Loading } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, } from '@carbon/react'
 import type { FieldErrors, PlanForm } from './form'
 import splitStyles from '../project/TestPlanView.module.scss'
 import { TestPlanForm } from './TestPlanForm'
 import { ProjectHeader } from '../project/ProjectHeader'
 import styles from './NewTestPlanView.module.scss'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type NewTestPlanViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -36,7 +37,7 @@ export function NewTestPlanView({ state, form, errors, teams, teamId, onTeam, me
         }
       />
 
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading the test methods" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading the test methods" shape="form" />}
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Test methods" subtitle={loadError} />}
       {state === 'ready' && (
         <div className={splitStyles.split}>

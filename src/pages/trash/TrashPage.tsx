@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Button, InlineNotification, Loading, Modal, Tag } from '@carbon/react'
+import { Button, InlineNotification, Modal, Tag } from '@carbon/react'
 import { friendlyMessage, type TrashItem } from '../../api/client'
 import { useDeleteFromTrash, useMe, useRestoreFromTrash, useTrash } from '../../api/hooks'
 import { PageHero } from '../../shell/PageHero'
 import styles from './TrashPage.module.scss'
 import { plural, summaryText } from './trashText'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 const KIND: Record<TrashItem['kind'], string> = { project: 'Project', document: 'Document', journey: 'Journey', design: 'Design' }
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -28,7 +29,7 @@ export function TrashPage() {
         glow="left"
         variant="wave"
       />
-      {trash.isPending && <Loading small withOverlay={false} description="Loading deleted items" />}
+      {trash.isPending && <LoadingSkeleton label="Loading deleted items" shape="list" rows={4} />}
       {trash.isError && <p className={styles.muted}>{friendlyMessage(trash.error)}</p>}
       {trash.isSuccess && items.length === 0 && (
         <EmptyState testId="trash-empty" title="Nothing deleted" message={`Anything you delete is held here for ${days} days, so you can put it back.`} />

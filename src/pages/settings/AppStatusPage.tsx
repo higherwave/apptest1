@@ -2,6 +2,7 @@ import { ProgressBar, Tag } from '@carbon/react'
 import { StatusTag } from '../../components/StatusTag'
 import { useAiStatus, useMe } from '../../api/hooks'
 import styles from './AppStatusPage.module.scss'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 const PURPOSE_LABEL: Record<string, string> = { analysis: 'Transcript analysis', spec_step: 'Requirements drafting', theme_match: 'Theme matching', storyboard: 'Storyboard' }
 const SPEND_LABEL = { half: '50% reached', high: '80% reached', reached: 'Budget reached' } as const
@@ -15,6 +16,7 @@ export function AiUsage() {
   const pct = (spent: number, budget: number) => Math.round((spent / Math.max(budget, 0.01)) * 100)
   return (
     <div className={styles.stack}>
+      {(me.isPending || (owner && ai.isPending)) && <LoadingSkeleton label="Loading AI usage" shape="panel" rows={3} />}
       {owner && ai.isSuccess && (
         <>
           <section className={styles.card} aria-label="AI mode">

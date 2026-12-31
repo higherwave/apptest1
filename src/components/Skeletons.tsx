@@ -1,5 +1,6 @@
-import { SkeletonPlaceholder, SkeletonText } from '@carbon/react'
+import { DataTableSkeleton, SkeletonPlaceholder, SkeletonText } from '@carbon/react'
 import type { ReactNode } from 'react'
+import table from './DataTable.module.scss'
 import styles from './Skeletons.module.scss'
 
 // Loading placeholders: the shapes of the page that is coming, in grey, so people know at once that it is on its way. They are announced once ("Loading the topic") and are hidden from assistive technology
@@ -60,7 +61,7 @@ export function SkeletonList({ cards = 0, toolbar = false, rows = 6 }: { cards?:
           ))}
         </div>
       )}
-      <div className={styles.table}>
+      {rows > 0 && <div className={styles.table}>
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className={styles.row}>
             <div>
@@ -71,7 +72,26 @@ export function SkeletonList({ cards = 0, toolbar = false, rows = 6 }: { cards?:
             <SkeletonText width="50%" />
           </div>
         ))}
-      </div>
+      </div>}
     </>
+  )
+}
+
+export type SkeletonShape = 'table' | 'list' | 'cards' | 'panel' | 'form'
+
+/**
+ * A page or section on its way: one announcement and the shape of what is coming. `rows` is how many rows, cards or fields. Use it for loading content;
+ * a spinner is for an action someone started (drafting, approving, capturing).
+ */
+export function LoadingSkeleton({ label, shape, rows }: { label: string; shape: SkeletonShape; rows?: number }) {
+  return (
+    <SkeletonRegion label={label}>
+      {/* The shared table style reaches its rows from a wrapper: Carbon's skeleton puts a class of its own on the table itself. */}
+      {shape === 'table' && <div className={table.table}><DataTableSkeleton rowCount={rows ?? 5} columnCount={4} showHeader={false} showToolbar={false} /></div>}
+      {shape === 'list' && <SkeletonList rows={rows ?? 5} />}
+      {shape === 'cards' && <SkeletonList cards={rows ?? 4} rows={0} />}
+      {shape === 'panel' && <SkeletonCard lines={rows ?? 5} />}
+      {shape === 'form' && <><SkeletonCard lines={rows ?? 4} headingWidth="40%" /><SkeletonCard lines={rows ?? 4} headingWidth="40%" /></>}
+    </SkeletonRegion>
   )
 }

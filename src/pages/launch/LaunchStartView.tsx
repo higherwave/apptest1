@@ -1,8 +1,9 @@
-import { Button, InlineNotification, Loading, TextInput } from '@carbon/react'
+import { Button, InlineNotification, TextInput } from '@carbon/react'
 import { useState } from 'react'
 import { ProjectHeader } from '../project/ProjectHeader'
 import styles from './LaunchView.module.scss'
 import { T } from '../../../shared/terms.mjs'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type LaunchStartViewProps = {
   state: 'loading' | 'ready'
@@ -25,7 +26,7 @@ export function LaunchStartView(p: LaunchStartViewProps) {
     <div className={styles.page}>
       <ProjectHeader title="Launch" description={`The go signals from each function, with the evidence behind them. Everyone sees every section; each step’s ${T.approver} answers their own.`} />
       {p.errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Not started" subtitle={p.errorText} />}
-      {p.state === 'loading' && <Loading small withOverlay={false} description="Loading the launch" />}
+      {p.state === 'loading' && <LoadingSkeleton label="Loading the launch" shape="panel" />}
       {p.state === 'ready' && (
         <section className={styles.start} aria-label="Start the launch" data-testid="launch-start">
           <h2 className={styles.launchName}>No launch yet</h2>

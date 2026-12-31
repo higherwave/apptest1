@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp } from '@carbon/icons-react'
 import { startOpen } from '../../shell/startOpen'
-import { Button, InlineNotification, Loading, Tag } from '@carbon/react'
+import { Button, InlineNotification, Tag } from '@carbon/react'
 import { useState } from 'react'
 import type { Customers } from '../../api/client'
 import { CategoryBadge } from '../themes/CategoryBadge'
@@ -11,6 +11,7 @@ import { PageHero } from '../../shell/PageHero'
 import { STATUS } from './labels'
 import styles from './CustomersView.module.scss'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type CustomersViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -93,7 +94,7 @@ export function CustomersView({ state, customers, errorText, onOpenTheme, onOpen
     <div className={styles.page}>
       <PageHero title="Personas" description="Who our customers are, in the words of the people we have talked to." glow="left" variant="wave" />
       {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading personas" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading personas" shape="list" />}
       {state === 'empty' && <EmptyState title="No personas yet" message="Analyze a project’s transcripts and the people in it appear here, grouped by their role." />}
       {state === 'ready' && customers && (
         <>

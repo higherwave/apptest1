@@ -1,4 +1,4 @@
-import { Button, InlineNotification, Loading, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import { Button, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
 import type { Member, MemberRole, Team } from '../../api/client'
 import { RightPanel } from '../../components/RightPanel'
 import { InvitePanel, type InviteInput } from './InvitePanel'
@@ -7,6 +7,7 @@ import { PersonPanel } from './PersonPanel'
 import table from '../../components/DataTable.module.scss'
 import styles from './PeopleView.module.scss'
 import { T } from '../../../shared/terms.mjs'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type PeopleViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -48,7 +49,7 @@ export function PeopleView(p: PeopleViewProps) {
       )}
       {p.errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={p.errorText} />}
       {p.notice && <InlineNotification kind="success" lowContrast hideCloseButton title="Saved" subtitle={p.notice} data-testid="people-notice" />}
-      {p.state === 'loading' && <Loading small withOverlay={false} description="Loading people" />}
+      {p.state === 'loading' && <LoadingSkeleton label="Loading people" shape="table" />}
       {p.state === 'ready' && (
         <TableContainer className={table.table}>
           <Table size="lg" aria-label="People" data-testid="people-table">

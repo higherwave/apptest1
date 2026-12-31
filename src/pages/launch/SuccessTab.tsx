@@ -1,5 +1,5 @@
 import { Add, TrashCan } from '@carbon/icons-react'
-import { Button, Checkbox, Dropdown, InlineNotification, Loading, Tag, TextInput } from '@carbon/react'
+import { Button, Checkbox, Dropdown, InlineNotification, Tag, TextInput } from '@carbon/react'
 import { useEffect, useState } from 'react'
 import { ApiRequestError, friendlyMessage, type LaunchMeasure } from '../../api/client'
 import { useLaunchSnowflake, useLaunchSuccess, useSaveLaunchMeasures, useSaveLaunchReading } from '../../api/hooks'
@@ -13,6 +13,7 @@ import { WatchTopics } from './WatchTopics'
 import measureStyles from '../measure/MeasurePanel.module.scss'
 import styles from './SuccessTab.module.scss'
 import { EmptyNote } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 type Requirement = { key: string; title: string }
 type Draft = Omit<LaunchMeasure, 'code' | 'sourceName' | 'checkins' | 'result'>
@@ -182,7 +183,7 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
   useEffect(() => {
     if (data) setDraft(data.measures.map(toDraft))
   }, [data?.measuresVersion, data?.measures.length])
-  if (q.isPending || (data && !draft)) return <Loading small withOverlay={false} description="Loading" />
+  if (q.isPending || (data && !draft)) return <LoadingSkeleton label="Loading" shape="table" />
   if (q.isError || !data || !draft) return <InlineNotification kind="warning" lowContrast hideCloseButton title="Not available" subtitle="This could not be loaded. Try again in a moment." />
   const editable = canEdit && !data.locked
   const dirty = !same(draft, data.measures)

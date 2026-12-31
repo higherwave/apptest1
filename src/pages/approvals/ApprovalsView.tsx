@@ -1,4 +1,4 @@
-import { Button, InlineNotification, Loading, Modal, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, Toggle } from '@carbon/react'
+import { Button, InlineNotification, Modal, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, Toggle } from '@carbon/react'
 import type { ApprovalPerson, ApprovalsOverview, ApprovalStep, ApprovalStepInput, ApprovalTeamCell } from '../../api/client'
 import { RightPanel } from '../../components/RightPanel'
 import { backupsFor } from './approvalsLogic'
@@ -6,6 +6,7 @@ import { StepPanel } from './StepPanel'
 import table from '../../components/DataTable.module.scss'
 import styles from './ApprovalsView.module.scss'
 import { T } from '../../../shared/terms.mjs'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type ApprovalsViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -68,7 +69,7 @@ export function ApprovalsView(p: ApprovalsViewProps) {
       </div>
       {p.errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={p.errorText} />}
       {p.notice && <InlineNotification kind="success" lowContrast hideCloseButton title="Saved" subtitle={p.notice} data-testid="approvals-notice" />}
-      {p.state === 'loading' && <Loading small withOverlay={false} description={`Loading ${T.approvals}`} />}
+      {p.state === 'loading' && <LoadingSkeleton label={`Loading ${T.approvals}`} shape="table" />}
       {p.state === 'ready' && o && (
         <TableContainer className={table.table}>
           <Table size="lg" aria-label="Who approves each step, by team" data-testid="approvals-grid">

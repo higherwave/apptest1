@@ -9,6 +9,7 @@ import { makeThumbnail } from './image'
 import { DesignWork } from './DesignWork'
 import styles from './DesignView.module.scss'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type DesignViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -348,7 +349,7 @@ export function DesignView(props: DesignViewProps) {
         )}
       </div>
       {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={errorText} />}
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading the design table" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading the design table" shape="list" rows={4} />}
       {state === 'error' && !errorText && <p className={styles.muted}>The design table could not be loaded.</p>}
       {state === 'empty' && (
         <EmptyState title="No requirements yet" message="Publish a requirements document to put its requirements here." action={{ label: 'Go to Requirements', onClick: props.onGoRequirements }} />

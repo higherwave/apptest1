@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp } from '@carbon/icons-react'
-import { Button, InlineNotification, Loading, Modal, Tag, TextArea } from '@carbon/react'
+import { Button, InlineNotification, Modal, Tag, TextArea } from '@carbon/react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { BoardSyncPlan, SpecDetail, SpecStep } from '../../api/client'
 import { CATEGORY_LABEL } from '../themes/themeEdits'
@@ -10,6 +10,7 @@ import { StepCard } from './StepCard'
 import { T } from '../../../shared/terms.mjs'
 import { lockText } from '../../components/lockText'
 import styles from './WriterView.module.scss'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 /** What the page is busy with, step by step: approving a step, then (once that has gone through) writing the next one; or a redo. */
 export type StepWork = { kind: 'approve' | 'write' | 'redo'; id: string; nextId: string | null }
@@ -105,7 +106,7 @@ export function WriterView(p: WriterViewProps) {
     window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' })
     banner.current.focus({ preventScroll: true })
   }, [p.readyCue])
-  if (state === 'loading') return <Loading small withOverlay={false} description="Loading the document" />
+  if (state === 'loading') return <LoadingSkeleton label="Loading the document" shape="panel" rows={10} />
   if (state === 'error' || !spec) return <InlineNotification kind="warning" lowContrast hideCloseButton title="Requirements" subtitle={p.errorText} />
   const published = spec.status === 'published'
   const boardWaiting = p.canEdit && spec.boardChanges !== null && spec.boardChanges > 0

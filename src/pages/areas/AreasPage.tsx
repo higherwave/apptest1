@@ -1,4 +1,4 @@
-import { Button, Dropdown, InlineNotification, Loading, Modal, OverflowMenu, OverflowMenuItem, Tab, TabList, TabPanel, TabPanels, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tabs, Tag, TextInput } from '@carbon/react'
+import { Button, Dropdown, InlineNotification, Modal, OverflowMenu, OverflowMenuItem, Tab, TabList, TabPanel, TabPanels, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tabs, Tag, TextInput } from '@carbon/react'
 import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiRequestError, friendlyMessage, type Area } from '../../api/client'
@@ -6,6 +6,7 @@ import { useAcceptAreaProposal, useAreaProposals, useAreas, useCreateArea, useDi
 import table from '../../components/DataTable.module.scss'
 import styles from './AreasPage.module.scss'
 import { EmptyNote } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 // The distinct theme titles behind a suggestion (the same theme is often raised in several projects).
 const titles = (p: { themes: { title: string }[] }) => [...new Set(p.themes.map((t) => t.title))]
@@ -142,7 +143,7 @@ export function AreasPage({ embedded = false }: { /** Inside the workspace setup
           {heard.error && <InlineNotification kind="error" lowContrast hideCloseButton title="Not added" subtitle={heard.error} />}
         </div>
       )}
-      {areas.isPending && <Loading small withOverlay={false} description="Loading the experience categories" />}
+      {areas.isPending && <LoadingSkeleton label="Loading the experience categories" shape="list" rows={4} />}
       {areas.isError && <InlineNotification kind="error" lowContrast hideCloseButton title="Could not load the categories" subtitle={friendlyMessage(areas.error)} />}
       {areas.isSuccess && live.length === 0 && <EmptyNote>No experience categories yet. Add the first one, or type one in the Experience category box on a question in the Test Plan.</EmptyNote>}
       {live.length > 0 && (

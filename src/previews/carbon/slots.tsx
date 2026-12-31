@@ -7,7 +7,7 @@ import {
 } from '@carbon/react'
 import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
 import { RightPanel } from '../../components/RightPanel'
-import { SkeletonCard, SkeletonList, SkeletonRegion } from '../../components/Skeletons'
+import { LoadingSkeleton as LoadingSkeletonPart, type SkeletonShape } from '../../components/Skeletons'
 import { STATE_TEXT, flag, list, num, text } from '../protocol'
 import { historyOf, trendWords } from '../charts'
 import { StatusTag } from '../../components/StatusTag'
@@ -475,15 +475,19 @@ export function EmptyState({ props, inPage, sizes }: SlotProps) {
   )
 }
 
-export function LoadingSkeleton({ props }: SlotProps) {
+export function LoadingSkeletonSlot({ props, inPage, sizes }: SlotProps) {
   const rows = num(props.rows, 5)
-  const shape = text(props.shape, 'table')
+  const shape = text(props.shape, 'table') as SkeletonShape
+  if (inPage || !sizes) return <LoadingSkeletonPart label={STATE_TEXT.loading} shape={shape} rows={rows} />
   return (
-    <SkeletonRegion label={STATE_TEXT.loading}>
-      {shape === 'table' && <DataTableSkeleton rowCount={rows} columnCount={4} showHeader={false} showToolbar={false} />}
-      {shape === 'cards' && <SkeletonList cards={rows} rows={0} />}
-      {shape === 'panel' && <SkeletonCard lines={rows} />}
-      {shape === 'form' && <SkeletonCard lines={rows * 2} headingWidth="40%" />}
-    </SkeletonRegion>
+    <div className={styles.step}>
+      {(['table', 'list', 'cards', 'panel', 'form'] as const).map((s) => (
+        <Fragment key={s}>
+          <p className={styles.muted}>{SHAPE_USE[s]}</p>
+          <LoadingSkeletonPart label={STATE_TEXT.loading} shape={s} rows={3} />
+        </Fragment>
+      ))}
+    </div>
   )
 }
+const SHAPE_USE: Record<SkeletonShape, string> = { table: 'Table', list: 'List', cards: 'Cards', panel: 'Panel', form: 'Form' }

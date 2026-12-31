@@ -1,10 +1,11 @@
-import { Button, InlineNotification, Loading } from '@carbon/react'
+import { Button, InlineNotification, } from '@carbon/react'
 import type { ProjectDetail, Theme, ThemePatch } from '../../api/client'
 import { ProjectHeader } from '../project/ProjectHeader'
 import { PriorityNode } from './PriorityNode'
 import { EFFORT_LABEL, LEVEL_LABEL, ZONES, cellKey, levelOf, matrixPatch } from './themeEdits'
 import styles from './PrioritiesView.module.scss'
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type PrioritiesViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -32,7 +33,7 @@ export function PrioritiesView({ state, project, themes, canEdit, pending, error
     <div className={styles.page}>
       {project && <ProjectHeader title="Priorities" description="Importance against effort. Drag a theme, or use its three-dot menu, to override the suggestion. Rest on a theme to see its details." />}
 
-      {state === 'loading' && <Loading small withOverlay={false} description="Loading priorities" />}
+      {state === 'loading' && <LoadingSkeleton label="Loading priorities" shape="panel" rows={10} />}
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Priorities" subtitle={errorText} />}
       {state === 'empty' && (
         <EmptyState title="No themes yet" message="Add transcripts and run the analysis to find them." action={{ label: 'Go to Transcripts', onClick: onGoTranscripts }} />

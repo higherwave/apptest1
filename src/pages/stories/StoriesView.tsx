@@ -31,6 +31,7 @@ import { priorityLabel, readiness, storyMarkdown } from "./jira";
 import table from "../../components/DataTable.module.scss";
 import styles from "./StoriesView.module.scss";
 import { EmptyState } from '../../components/EmptyState'
+import { LoadingSkeleton } from '../../components/Skeletons'
 
 export type StoriesViewProps = {
   state: "loading" | "error" | "empty" | "ready";
@@ -110,7 +111,7 @@ export function StoriesView(props: StoriesViewProps) {
         />
       )}
       {state === "loading" && (
-        <Loading small withOverlay={false} description="Loading the stories" />
+        <LoadingSkeleton label="Loading the stories" shape="list" />
       )}
       {state === "error" && !errorText && (
         <p className={styles.empty}>The stories could not be loaded.</p>
@@ -297,7 +298,7 @@ function Selected({
           )}
         </div>
         {!detail && (
-          <Loading small withOverlay={false} description="Loading the story" />
+          <LoadingSkeleton label="Loading the story" shape="panel" />
         )}
         {detail && (
           <>
