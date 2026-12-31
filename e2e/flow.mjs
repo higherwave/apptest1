@@ -1041,7 +1041,7 @@ try {
   await page.goto(`${BASE}/measure`, { waitUntil: 'networkidle0' })
   await page.waitForSelector('[data-testid="measure-empty"]', { timeout: 8000 })
   ok('the header says Resonance, with Results as its open item', await page.evaluate(() => document.querySelector('[data-testid="app-brand"]')?.innerText.trim() === 'Resonance' && document.querySelector('[data-nav] a[data-label="Results"]')?.getAttribute('aria-current') === 'page'))
-  ok('before anything has been read, Resonance says so and lists no themes', await page.evaluate(() => /Nothing has been read yet/.test(document.body.innerText) && !document.querySelector('[data-testid^="measure-theme-"]')))
+  ok('before anything has been read, Resonance says so and lists no themes', await page.evaluate(() => /No results yet/.test(document.body.innerText) && !document.querySelector('[data-testid^="measure-theme-"]')))
   ok('an old project /measure address still lands on Resonance', await (async () => { await page.goto(`${BASE}/projects/${projectId}/measure`, { waitUntil: 'networkidle0' }); await page.waitForSelector('[data-testid="measure-empty"]'); return !page.url().includes('/projects/') })())
   // The final decision a go starts the clock and fixes the measures; a reading on one of them is what puts it on Resonance.
   const goRes = await fetch(`${API}/api/v1/launches/${launchId}/steps/final_decision`, { method: 'PUT', headers: auth, body: JSON.stringify({ answer: 'go', rationale: 'Ship it.' }) })

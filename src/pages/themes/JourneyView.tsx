@@ -6,6 +6,7 @@ import { ProjectHeader } from '../project/ProjectHeader'
 import { stageBackstage, stageFlow, stageOpportunity, stagePainPoints } from './journeyMap'
 import { CATEGORY_LABEL, LEVEL_LABEL, type Level } from './themeEdits'
 import styles from './JourneyView.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -72,12 +73,7 @@ export function JourneyView({ state, project, stages, themes, canEdit, pending, 
       {state === 'loading' && <Loading small withOverlay={false} description="Loading the journey map" />}
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Journey Map" subtitle={errorText} />}
       {state === 'empty' && (
-        <div className={styles.empty}>
-          <p>No themes yet. Add transcripts and run the analysis to find them.</p>
-          <Button kind="secondary" onClick={onGoTranscripts}>
-            Go to Transcripts
-          </Button>
-        </div>
+        <EmptyState title="No themes yet" message="Add transcripts and run the analysis to find them." action={{ label: 'Go to Transcripts', onClick: onGoTranscripts }} />
       )}
       {errorText && state === 'ready' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Not saved" subtitle={errorText} />}
 

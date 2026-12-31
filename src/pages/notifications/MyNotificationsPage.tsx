@@ -6,6 +6,7 @@ import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { PageHero } from '../../shell/PageHero'
 import { NotificationSectionTable } from './NotificationSectionTable'
 import styles from './MyNotificationsPage.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })
 
@@ -28,7 +29,7 @@ export function MyNotificationsPage() {
             {period} {data.week && <Link to="/my-notifications">See the last seven days</Link>}
           </p>
         )}
-        {data && data.sections.length === 0 && <p className={styles.empty} data-testid="my-empty">Nothing this week. When something needs you, or one of your launches or topics moves, it appears here and in the bell.</p>}
+        {data && data.sections.length === 0 && <EmptyState testId="my-empty" title="Nothing this week" message="When something needs you, or one of your launches or topics moves, it appears here and in the bell." />}
         {data?.sections.map((s) => <NotificationSectionTable key={s.key} section={s} />)}
       </div>
     </div>

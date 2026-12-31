@@ -8,6 +8,7 @@ import { ProjectCard } from './ProjectCard'
 import { goTo, STAT_STEPS, stepHref, type ProjectStep } from './ProjectStats'
 import table from '../../components/DataTable.module.scss'
 import styles from './ProjectsView.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 export type ProjectsViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -81,10 +82,7 @@ export function ProjectsView({ state, projects, errorText, readOnly, onOpen, onG
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Projects" subtitle={errorText} />}
 
       {state === 'empty' && (
-        <Tile className={styles.empty}>
-          <p className={styles.emptyTitle}>No projects yet</p>
-          <p className={styles.emptyText}>Start a project to plan a study and add transcripts.</p>
-        </Tile>
+        <EmptyState title="No projects yet" message="Start a project to plan a study and add transcripts." />
       )}
 
       {state === 'ready' && (

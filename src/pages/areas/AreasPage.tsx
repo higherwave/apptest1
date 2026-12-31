@@ -5,6 +5,7 @@ import { ApiRequestError, friendlyMessage, type Area } from '../../api/client'
 import { useAcceptAreaProposal, useAreaProposals, useAreas, useCreateArea, useDismissAreaProposal, useMe, useMergeArea, useRetireArea, useUpdateArea } from '../../api/hooks'
 import table from '../../components/DataTable.module.scss'
 import styles from './AreasPage.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 // The distinct theme titles behind a suggestion (the same theme is often raised in several projects).
 const titles = (p: { themes: { title: string }[] }) => [...new Set(p.themes.map((t) => t.title))]
@@ -143,7 +144,7 @@ export function AreasPage({ embedded = false }: { /** Inside the workspace setup
       )}
       {areas.isPending && <Loading small withOverlay={false} description="Loading the experience categories" />}
       {areas.isError && <InlineNotification kind="error" lowContrast hideCloseButton title="Could not load the categories" subtitle={friendlyMessage(areas.error)} />}
-      {areas.isSuccess && live.length === 0 && <p className={styles.empty}>No experience categories yet. Add the first one, or type one in the Experience category box on a question in the Test Plan.</p>}
+      {areas.isSuccess && live.length === 0 && <EmptyNote>No experience categories yet. Add the first one, or type one in the Experience category box on a question in the Test Plan.</EmptyNote>}
       {live.length > 0 && (
         <TableContainer className={table.table}>
           <Table size="lg" aria-label="Experience categories">
@@ -208,7 +209,7 @@ export function AreasPage({ embedded = false }: { /** Inside the workspace setup
         {tab === 1 && (
         <section className={styles.proposals} aria-label="Relevant word matches" data-testid="area-proposals">
           <h2 className={styles.retiredHead}>Relevant word matches</h2>
-          {(proposals.data?.length ?? 0) === 0 && <p className={styles.empty}>No matches right now. When themes with no category keep coming back around a word that no category covers, it is offered here.</p>}
+          {(proposals.data?.length ?? 0) === 0 && <EmptyNote>No matches right now. When themes with no category keep coming back around a word that no category covers, it is offered here.</EmptyNote>}
           <p className={styles.definition}>Themes with no category keep coming back around these words. Add one and its themes are filed under it for everyone.</p>
           {(proposals.data ?? []).map((p) => (
             <div key={p.key} className={styles.proposal} data-testid={`area-proposal-${p.name}`}>

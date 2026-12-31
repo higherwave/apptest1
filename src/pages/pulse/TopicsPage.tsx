@@ -19,6 +19,7 @@ import { trendTag } from './trend'
 import { useRailMode } from '../../shell/railMode'
 import table from '../../components/DataTable.module.scss'
 import styles from './TopicsPage.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 /** Top Priorities shows this many topics; All Topics has them all. */
 const TOP_N = 6
@@ -123,17 +124,13 @@ export function TopicsPage() {
       )}
 
       {list && !list.topics.length && (
-        <section className={styles.empty} data-testid="topics-empty">
-          <p className={styles.text}>No topics yet. A topic forms when at least two signals are about the same thing. Topics come from the Slack channels and Salesforce notes set up in Settings; you can also add call notes.</p>
-          {canStart && <div className={styles.emptyActions}>
-            <Button kind="primary" size="md" data-testid="topics-update" disabled={update.isPending} onClick={() => update.mutate('regroup')}>
-              Update topics
-            </Button>
-            <Button kind="ghost" size="md" data-testid="empty-add-notes" onClick={() => setAdding(true)}>
-              Add call notes
-            </Button>
-          </div>}
-        </section>
+        <EmptyState
+          testId="topics-empty"
+          title="No topics yet"
+          message="A topic forms when at least two signals are about the same thing. Topics come from the Slack channels and Salesforce notes set up in Settings; you can also add call notes."
+          action={canStart ? { label: 'Update topics', testId: 'topics-update', disabled: update.isPending, onClick: () => update.mutate('regroup') } : undefined}
+          secondary={canStart ? { label: 'Add call notes', testId: 'empty-add-notes', onClick: () => setAdding(true) } : undefined}
+        />
       )}
 
       {list && list.topics.length > 0 && (

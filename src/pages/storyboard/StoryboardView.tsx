@@ -8,6 +8,7 @@ import { ProjectHeader } from '../project/ProjectHeader'
 import { ScaledSlide, Slide, type Deck } from './Slides'
 import { slidePlan, slideTitle } from './storyboardText'
 import styles from './StoryboardView.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 export type StoryboardViewProps = {
   /** `ungenerated`: the project has themes but nobody has written the deck's text yet. */
@@ -99,26 +100,14 @@ export function StoryboardView({ state, project, board, author, canEdit, generat
       {state === 'loading' && <Loading small withOverlay={false} description="Loading the storyboard" />}
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Storyboard" subtitle={errorText} />}
       {state === 'empty' && (
-        <div className={styles.empty}>
-          <p>No themes yet. Add transcripts and run the analysis to find them, and the storyboard is written from them.</p>
-          <Button kind="secondary" onClick={onGoTranscripts}>
-            Go to Transcripts
-          </Button>
-        </div>
+        <EmptyState title="No themes yet" message="Add transcripts and run the analysis to find them, and the storyboard is written from them." action={{ label: 'Go to Transcripts', onClick: onGoTranscripts }} />
       )}
       {state === 'ungenerated' && (
-        <div className={styles.empty}>
-          {canEdit ? (
-            <>
-              <p>The storyboard has not been written yet. It tells the problem, what people said, the recommended solutions and their trade-offs from this project’s themes. The solutions and trade-offs are an AI’s best guess.</p>
-              <Button kind="primary" disabled={generating} onClick={onGenerate}>
-                {generating ? 'Writing the storyboard…' : 'Generate the storyboard'}
-              </Button>
-            </>
-          ) : (
-            <p>The storyboard has not been written yet. An owner or editor can generate it from this project’s themes.</p>
-          )}
-        </div>
+        <EmptyState
+          title="No storyboard yet"
+          message={canEdit ? 'It tells the problem, what people said, the recommended solutions and their trade-offs from this project’s themes. The solutions and trade-offs are an AI’s best guess.' : 'An owner or editor can generate it from this project’s themes.'}
+          action={canEdit ? { label: generating ? 'Writing the storyboard…' : 'Generate the storyboard', onClick: onGenerate, disabled: generating } : undefined}
+        />
       )}
       {errorText && (state === 'ungenerated' || state === 'ready') && <InlineNotification kind="warning" lowContrast hideCloseButton title="Storyboard" subtitle={errorText} />}
       {fallback && <InlineNotification kind="info" lowContrast hideCloseButton title="Plain draft" subtitle={`The AI ${fallback === 'budget' ? 'budget for this month is used up' : 'credit is used up'}, so this draft was made without the AI model. Generate it again once that is sorted out.`} />}

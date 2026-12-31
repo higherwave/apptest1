@@ -6,6 +6,7 @@ import { PageHero } from '../../shell/PageHero'
 import timbre from '../timbre/Timbre.module.scss'
 import { caseHref, entriesOf } from './caseEntries'
 import styles from './CaseStudiesView.module.scss'
+import { EmptyNote, EmptyState } from '../../components/EmptyState'
 
 export type CaseStudiesViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -29,13 +30,13 @@ export function CaseStudiesView({ state, cases, briefs, errorText }: CaseStudies
       <PageHero title="Case studies" description="What the team changed because of what it learned, for each project where something it shipped worked. Open one for the whole story, and download it as a PDF." glow="left" variant="wave" />
       {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
       {state === 'loading' && <Loading small withOverlay={false} description="Loading case studies" />}
-      {state === 'empty' && <p className={timbre.empty} data-testid="cases-empty">No case studies yet. A project appears here once something it shipped has worked: the latest reading of one of its launch’s measures says Worked, and none says it needs attention.</p>}
+      {state === 'empty' && <EmptyState testId="cases-empty" title="No case studies yet" message="A project appears here once something it shipped has worked: the latest reading of one of its launch’s measures says Worked, and none says it needs attention." />}
       {state === 'ready' && (
         <>
           <div className={timbre.filters}>
             <Search id="case-q" labelText="Search case studies" placeholder="Search titles and outcomes" size="md" value={text} onChange={(e) => setText(e.target.value)} onClear={() => setText('')} data-testid="case-q" />
           </div>
-          {shown.length === 0 && <p className={timbre.empty}>No case study matches that search.</p>}
+          {shown.length === 0 && <EmptyNote live>No case study matches that search.</EmptyNote>}
           <div className={timbre.cards} data-testid="case-cards">
             {shown.map((e) => (
               <ClickableTile key={e.key} href={caseHref(e)} className={timbre.galleryTile} data-testid={`case-card-${e.key}`} onClick={(ev) => { ev.preventDefault(); navigate(caseHref(e)) }}>

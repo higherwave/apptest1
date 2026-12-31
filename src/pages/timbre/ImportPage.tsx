@@ -10,6 +10,7 @@ import { categoryOf, MAPPINGS, SLOTS, shownText, slotName } from './slotData'
 import { TimbreNotFound } from './TimbreNotFound'
 import table from '../../components/DataTable.module.scss'
 import styles from './Import.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 // The import wizard (Harmonic step 2b): pick sources -> review tokens -> component inventory -> slot mapping -> rule modes -> submit version 1 for approval.
 // Its first step takes the results file `design-rules import` wrote on the team's machine; the server reads it strictly and keeps it, and every later step
@@ -108,7 +109,7 @@ function SourcesStep({ data, canEdit, onUploaded }: { data: TimbreImport | null;
       {canEdit ? (
         <FileUploaderDropContainer labelText="Drag harmonic-import.json here or choose it" accept={['.json', 'application/json']} multiple={false} disabled={upload.isPending} onAddFiles={(_e, { addedFiles }) => void take(addedFiles[0])} data-testid="import-upload" />
       ) : (
-        <p className={styles.empty}>Owners and editors upload imports.</p>
+        <EmptyNote>Owners and editors upload imports.</EmptyNote>
       )}
       {upload.isPending && <p className={styles.meta}>Reading the file…</p>}
       {problem && (
@@ -223,7 +224,7 @@ function ComponentsStep({ data }: { data: TimbreImport }) {
     <section className={styles.section} aria-labelledby="import-components">
       <h2 id="import-components" className={styles.heading}>Elements</h2>
       {inventories.length === 0 ? (
-        <p className={styles.empty}>This import read no components. Run the command with <span className={styles.code}>--package</span> or <span className={styles.code}>--folder</span> to list them.</p>
+        <EmptyNote>This import read no components. Run the command with <span className={styles.code}>--package</span> or <span className={styles.code}>--folder</span> to list them.</EmptyNote>
       ) : (
         <ul className={styles.list} data-testid="import-inventories">
           {inventories.map((c) => (
@@ -330,7 +331,7 @@ function SubmitStep({ data, owner }: { data: TimbreImport; owner: boolean }) {
       {owner ? (
         <div className={styles.nav}><Button kind="primary" size="md" disabled={data.blockers.length > 0 || submit.isPending} data-testid="import-submit" onClick={() => submit.mutate(data.id)}>Submit for approval</Button></div>
       ) : (
-        <p className={styles.empty}>Only an owner submits a design system for approval.</p>
+        <EmptyNote>Only an owner submits a design system for approval.</EmptyNote>
       )}
     </section>
   )

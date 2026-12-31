@@ -9,6 +9,7 @@ import { journeyPersonas, WorkflowJourneyMap } from './WorkflowJourneyMap'
 import map from '../themes/JourneyView.module.scss'
 import styles from './PlatformJourneyView.module.scss'
 import flow from './WorkflowJourney.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 export const ALL = 'all'
 
@@ -44,6 +45,8 @@ const weight = (opportunity: boolean, status: string) => (opportunity ? 'high' :
 // Presentational: the platform journey. Pick a workflow to see it as a service blueprint (its stages and backstage, with the research of the projects on
 // it laid over them, and a persona to trace), or "All studies" for every analysed project's journey map folded together by stage name. Read-only
 // except the blueprint, which owners and editors edit in place. A theme opens on the Themes screen.
+const BLUEPRINT = 'A journey is the blueprint of one app or feature: its stages, and the teams, systems and processes that work behind each one. Edit it once here and every project on it shows it.'
+
 export function PlatformJourneyView(p: PlatformJourneyViewProps) {
   const { state, journey, errorText, onOpenTheme } = p
   const stages = journey?.stages ?? []
@@ -95,17 +98,22 @@ export function PlatformJourneyView(p: PlatformJourneyViewProps) {
       {p.editor}
 
       {!p.editor && state === 'loading' && <Loading small withOverlay={false} description="Loading the journey" />}
-      {!p.editor && p.workflows.length === 0 && state !== 'loading' && p.canEdit && (
+      {/* With nothing to show, this is the page's empty state; over a map folded from projects it is only an offer. */}
+      {!p.editor && p.workflows.length === 0 && state !== 'loading' && p.canEdit && (state === 'ready' ? (
         <div className={flow.emptyBox}>
-          <p className={styles.muted}>
-            A journey is the blueprint of one app or feature: its stages, and the teams, systems and processes that work behind each one. Edit it once here and every project on it shows it.
-          </p>
+          <p className={styles.muted}>{BLUEPRINT}</p>
           <Button kind="primary" size="md" disabled={p.addingSamples} onClick={p.onAddSamples}>
             {p.addingSamples ? 'Adding…' : 'Add the Anchor CX example'}
           </Button>
         </div>
-      )}
-      {!p.editor && state === 'empty' && p.selected === ALL && <p className={styles.muted}>No journey yet. Analyze a project’s transcripts and its journey map is folded in here.</p>}
+      ) : (
+        <EmptyState
+          title="No journeys yet"
+          message={BLUEPRINT}
+          action={{ label: p.addingSamples ? 'Adding…' : 'Add the Anchor CX example', onClick: p.onAddSamples, disabled: p.addingSamples }}
+        />
+      ))}
+      {!p.editor && state === 'empty' && p.selected === ALL && !(p.workflows.length === 0 && p.canEdit) && <EmptyState title="No journey yet" message="Analyze a project’s transcripts and its journey map is folded in here." />}
 
       {!p.editor && onWorkflow && state === 'ready' && journey?.workflow && (
         <>

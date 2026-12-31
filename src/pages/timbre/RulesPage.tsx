@@ -8,6 +8,7 @@ import { DesignSystemHeader } from './DesignSystemHeader'
 import { RuleForm } from './RuleForm'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
 const flagTag = (flag: string) => <StatusTag kind={flag === 'block' ? 'error' : 'warning'} size="sm">{flag === 'block' ? 'Block' : 'Warn'}</StatusTag>
@@ -83,7 +84,7 @@ export function RulesPage() {
               {isOwner && <Button kind="primary" size="md" data-testid="rule-add" onClick={() => setForm({})}>Add a rule</Button>}
             </div>
             {data.custom.length === 0 ? (
-              <p className={styles.empty} data-testid="rules-none">{isOwner ? 'You have no rules of your own yet. Add one from a template, and try a dry run to see how many prototypes it would flag.' : 'There are no rules of your own yet. An owner can add them.'}</p>
+              <EmptyNote testId="rules-none">{isOwner ? 'You have no rules of your own yet. Add one from a template, and try a dry run to see how many prototypes it would flag.' : 'There are no rules of your own yet. An owner can add them.'}</EmptyNote>
             ) : (
               <ul className={styles.rules}>
                 {data.custom.map((r) => (

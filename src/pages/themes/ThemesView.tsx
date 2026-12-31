@@ -7,6 +7,7 @@ import { CategoryBadge } from './CategoryBadge'
 import { ORIGIN_LABEL, teamConversations } from '../insights/labels'
 import { CATEGORIES, CATEGORY_LABEL, LEVEL_LABEL, participantsLabel, type Level } from './themeEdits'
 import styles from './ThemesView.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 export type ThemesViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -46,12 +47,7 @@ export function ThemesView({ state, project, themes, category, selectedId, canEd
       {state === 'loading' && <Loading small withOverlay={false} description="Loading themes" />}
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Themes" subtitle={errorText} />}
       {state === 'empty' && (
-        <div className={styles.empty}>
-          <p>No themes yet. Add transcripts and run the analysis to find them.</p>
-          <Button kind="secondary" onClick={onGoTranscripts}>
-            Go to Transcripts
-          </Button>
-        </div>
+        <EmptyState title="No themes yet" message="Add transcripts and run the analysis to find them." action={{ label: 'Go to Transcripts', onClick: onGoTranscripts }} />
       )}
       {errorText && state === 'ready' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Not saved" subtitle={errorText} />}
 

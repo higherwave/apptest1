@@ -7,6 +7,7 @@ import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { SYSTEM_NAME, when } from './importText'
 import table from '../../components/DataTable.module.scss'
 import styles from './Import.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 // Connect sources (Harmonic step 2b): what a team's design system is read from, and how each source was last found. Token files, packages and element folders
 // are known from the imports that read them (`design-rules import` reads them on the team's machine; only its results are uploaded). A Storybook link is saved
@@ -60,7 +61,7 @@ export function SourcesSection() {
           <section className={styles.section} aria-labelledby="sources-list">
             <h2 id="sources-list" className={styles.heading}>Connected</h2>
             {data.sources.length === 0 ? (
-              <p className={styles.empty}>No sources yet. An import adds the token files, packages and folders it read; a Storybook link can be added below.</p>
+              <EmptyNote>No sources yet. An import adds the token files, packages and folders it read; a Storybook link can be added below.</EmptyNote>
             ) : (
               <TableContainer className={`${table.table} ${table.compact} ${styles.table}`}>
                 <Table size="md" aria-label="Connected sources" data-testid="sources-table">

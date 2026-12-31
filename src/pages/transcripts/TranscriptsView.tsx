@@ -9,6 +9,7 @@ import { AnalysisProgress } from './AnalysisProgress'
 import type { Platform, Source, TranscriptErrors, TranscriptItem } from './form'
 import { ACCEPTED_FILES, PLATFORM_DROP, PLATFORM_FILES, PLATFORM_LABEL, PLATFORM_SHORT } from './platformHelp'
 import styles from './TranscriptsView.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 export type TranscriptsViewProps = {
   state: 'loading' | 'error' | 'ready'
@@ -125,7 +126,7 @@ export function TranscriptsView({ state, project, items, saved, errors, errorTex
       )}
 
       <section className={styles.list} aria-label="Transcripts">
-        {!items.some((t) => t.source === source) && <p className={styles.empty}>No {source === 'team' ? 'team' : 'customer'} transcripts yet.{readOnly ? '' : ' Add one above.'}</p>}
+        {!items.some((t) => t.source === source) && <EmptyNote>No {source === 'team' ? 'team' : 'customer'} transcripts yet.{readOnly ? '' : ' Add one above.'}</EmptyNote>}
         {items.map((t, i) => {
           if (t.source !== source) return null
           const info = saved?.transcripts.find((s) => s.id === t.id)

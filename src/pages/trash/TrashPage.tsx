@@ -5,6 +5,7 @@ import { useDeleteFromTrash, useMe, useRestoreFromTrash, useTrash } from '../../
 import { PageHero } from '../../shell/PageHero'
 import styles from './TrashPage.module.scss'
 import { plural, summaryText } from './trashText'
+import { EmptyState } from '../../components/EmptyState'
 
 const KIND: Record<TrashItem['kind'], string> = { project: 'Project', document: 'Document', journey: 'Journey', design: 'Design' }
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -30,9 +31,7 @@ export function TrashPage() {
       {trash.isPending && <Loading small withOverlay={false} description="Loading deleted items" />}
       {trash.isError && <p className={styles.muted}>{friendlyMessage(trash.error)}</p>}
       {trash.isSuccess && items.length === 0 && (
-        <p className={styles.muted} data-testid="trash-empty">
-          Nothing deleted. Anything you delete is held here for {days} days, so you can put it back.
-        </p>
+        <EmptyState testId="trash-empty" title="Nothing deleted" message={`Anything you delete is held here for ${days} days, so you can put it back.`} />
       )}
       {back && (
         <InlineNotification

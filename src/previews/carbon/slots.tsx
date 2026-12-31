@@ -12,7 +12,7 @@ import { STATE_TEXT, flag, list, num, text } from '../protocol'
 import { historyOf, trendWords } from '../charts'
 import { StatusTag } from '../../components/StatusTag'
 import { TrendCell, TrendSparkline } from '../../components/TrendSparkline'
-import { EmptyState as EmptyStatePart } from '../../components/EmptyState'
+import { EmptyNote, EmptyState as EmptyStatePart } from '../../components/EmptyState'
 import { LiveStatus } from '../../components/LiveStatus'
 import { SideNavGroup } from '../../components/SideNavGroup'
 import table from '../../components/DataTable.module.scss'
@@ -27,6 +27,8 @@ export type SlotProps = {
   render: (node: PatternNode, state: SlotState) => ReactNode
   /** Drawn as part of a whole page: a panel or dialog opens over the page itself, with no stand-in note and no button to open it. */
   inPage?: boolean
+  /** Drawn alone as its own example, so a component that comes in sizes shows each. */
+  sizes?: boolean
 }
 
 type Row = Record<string, PropValue>
@@ -459,8 +461,18 @@ export function FormSection({ props, state }: SlotProps) {
   )
 }
 
-export function EmptyState({ props }: SlotProps) {
-  return <EmptyStatePart title={text(props.title)} message={props.message ? text(props.message) : undefined} action={props.action ? text(props.action) : undefined} />
+// On its own the example shows both sizes; on a page, or inside a table, it is the full one.
+export function EmptyState({ props, inPage, sizes }: SlotProps) {
+  const full = <EmptyStatePart title={text(props.title)} message={props.message ? text(props.message) : undefined} action={props.action ? { label: text(props.action), onClick: () => undefined } : undefined} />
+  if (inPage || !sizes) return full
+  return (
+    <div className={styles.step}>
+      <p className={styles.muted}>Full, for an empty page</p>
+      {full}
+      <p className={styles.muted}>Section, for an empty part of a page</p>
+      <EmptyNote>No notes on this account yet.</EmptyNote>
+    </div>
+  )
 }
 
 export function LoadingSkeleton({ props }: SlotProps) {

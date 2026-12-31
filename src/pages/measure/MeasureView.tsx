@@ -10,6 +10,7 @@ import { shownAs, topicReading } from '../launch/WatchSection'
 import { themeSummaryLine, themeSummaryText } from './summaryText'
 import { useRailMode } from '../../shell/railMode'
 import styles from './MeasureView.module.scss'
+import { EmptyNote, EmptyState } from '../../components/EmptyState'
 
 export type MeasureViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -206,9 +207,7 @@ export function MeasureView(props: MeasureViewProps) {
       {state === 'loading' && <Loading small withOverlay={false} description="Loading the results" />}
       {state === 'error' && <p className={styles.muted}>{errorText ?? 'The results could not be loaded.'}</p>}
       {state === 'empty' && (
-        <div className={styles.emptyState} data-testid="measure-empty">
-          <p className={styles.muted}>Nothing has been read yet. Results appear here once a launched project has a reading on one of its measures.</p>
-        </div>
+        <EmptyState testId="measure-empty" title="No results yet" message="Results appear here once a launched project has a reading on one of its measures." />
       )}
       {state === 'ready' && data && (
         <>
@@ -252,7 +251,7 @@ export function MeasureView(props: MeasureViewProps) {
             </p>
           )}
           {shown.length === 0 ? (
-            <p className={styles.muted}>Nothing matches those choices.</p>
+            <EmptyNote live>Nothing matches those choices.</EmptyNote>
           ) : (
             <div className={styles.layout} data-wide={wide}>
               <div className={styles.listCol}>

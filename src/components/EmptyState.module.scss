@@ -19,3 +19,19 @@
   color: var(--at-muted);
   margin: 0;
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--at-space-sm);
+  margin-block-start: var(--at-space-xs);
+}
+
+// The one-line version, where an empty part of a page would be.
+.note {
+  @include tokens.role('body-md');
+  color: var(--at-muted);
+  margin: 0;
+  padding-block: var(--at-space-sm);
+}

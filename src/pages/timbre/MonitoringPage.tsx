@@ -14,6 +14,7 @@ import { scoreTag } from './scoreTag'
 import { TimbreNotFound } from './TimbreNotFound'
 import table from '../../components/DataTable.module.scss'
 import styles from './Timbre.module.scss'
+import { EmptyNote, EmptyState } from '../../components/EmptyState'
 
 // Monitoring (drift monitoring, slice 1): one row per watched page, showing its newest check, worst first. Checks are run by hand. A page that could not be opened says so and keeps
 // its earlier result, so it is never read as clean.
@@ -170,7 +171,7 @@ export function MonitoringPage() {
       {pages.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(pages.error)} />}
       {!pages.data && !pages.isError && <SkeletonRegion label="Loading the pages"><SkeletonCard lines={4} /></SkeletonRegion>}
       {pages.data && !list.length && (
-        <p className={styles.empty} data-testid="monitor-none">{canEdit ? 'No page is watched yet. Add a page by its address, then run a check.' : 'No page is watched yet. An owner or editor adds them.'}</p>
+        <EmptyState testId="monitor-none" title="No page is watched yet" message={canEdit ? 'Add a page by its address, then run a check.' : 'An owner or editor adds them.'} />
       )}
       {list.length > 0 && (
         <>
@@ -216,7 +217,7 @@ export function MonitoringPage() {
                   ))}
                 </TableBody>
               </Table>
-              {!shown.length && <p className={styles.empty} data-testid="monitor-no-match">No page matches.</p>}
+              {!shown.length && <EmptyNote live testId="monitor-no-match">No page matches.</EmptyNote>}
             </TableContainer>
             {wide && detail && <aside className={styles.monitorAside} aria-label={selected.name} data-testid="monitor-detail">{detail}</aside>}
           </div>

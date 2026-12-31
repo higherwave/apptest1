@@ -30,6 +30,7 @@ import { CreateTicketModal } from "./CreateTicketModal";
 import { priorityLabel, readiness, storyMarkdown } from "./jira";
 import table from "../../components/DataTable.module.scss";
 import styles from "./StoriesView.module.scss";
+import { EmptyState } from '../../components/EmptyState'
 
 export type StoriesViewProps = {
   state: "loading" | "error" | "empty" | "ready";
@@ -115,15 +116,7 @@ export function StoriesView(props: StoriesViewProps) {
         <p className={styles.empty}>The stories could not be loaded.</p>
       )}
       {state === "empty" && (
-        <div className={styles.emptyState}>
-          <p className={styles.empty}>
-            Publish a requirements document and its requirements appear here,
-            ready for Jira.
-          </p>
-          <Button kind="primary" size="md" onClick={props.onGoRequirements}>
-            Go to Requirements
-          </Button>
-        </div>
+        <EmptyState title="No requirements yet" message="Publish a requirements document and its requirements appear here, ready for Jira." action={{ label: 'Go to Requirements', onClick: props.onGoRequirements }} />
       )}
       {state === "ready" && (
         <Tabs
@@ -464,10 +457,7 @@ function SentList({
         so nothing reached Jira.
       </p>
       {tickets.length === 0 ? (
-        <p className={styles.emptyBox}>
-          Nothing sent yet. Open a requirement on Prepare for Jira and choose
-          Create Jira ticket.
-        </p>
+        <EmptyState title="Nothing sent yet" message="Open a requirement on Prepare for Jira and choose Create Jira ticket." />
       ) : (
         <TableContainer className={table.table}>
           <Table size="lg" aria-label="Tickets sent to Jira" data-testid="sent-table">

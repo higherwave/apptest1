@@ -11,6 +11,7 @@ import { DesignSystemHeader } from './DesignSystemHeader'
 import { TimbreNotFound } from './TimbreNotFound'
 import table from '../../components/DataTable.module.scss'
 import styles from './Timbre.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 // Checks (Harmonic step 3, task 6): what a team's repos sent from CI, by the design-rules check run against the committed rule pack. A run carries rule ids,
 // file paths, line numbers and counts only (the repo never sends code), so this page shows where a finding is, never the code itself. An owner connects
@@ -130,7 +131,7 @@ export function ChecksPage() {
         {removeRevoked.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not removed" subtitle={friendlyMessage(removeRevoked.error)} />}
         {!repos.data && !repos.isError && <SkeletonRegion label="Loading the repos"><SkeletonCard lines={2} /></SkeletonRegion>}
         {repos.data && !repos.data.repos.length && (
-          <p className={styles.empty} data-testid="repos-none">{isOwner ? 'No repo is connected yet. Connect one, and its pull requests are checked against your rules.' : 'No repo is connected yet. An owner connects them.'}</p>
+          <EmptyNote testId="repos-none">{isOwner ? 'No repo is connected yet. Connect one, and its pull requests are checked against your rules.' : 'No repo is connected yet. An owner connects them.'}</EmptyNote>
         )}
         {repos.data && repos.data.repos.length > 0 && (
           <ul className={styles.rules}>
@@ -182,7 +183,7 @@ export function ChecksPage() {
         {runs.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(runs.error)} />}
         {!runs.data && !runs.isError && <SkeletonRegion label="Loading the runs"><SkeletonCard lines={3} /></SkeletonRegion>}
         {runs.data && !runs.data.runs.length && (
-          <p className={styles.empty} data-testid="runs-none">{live.length ? 'No runs yet. The next pull request in a connected repo shows here.' : 'No runs yet. Connect a repo first.'}</p>
+          <EmptyNote testId="runs-none">{live.length ? 'No runs yet. The next pull request in a connected repo shows here.' : 'No runs yet. Connect a repo first.'}</EmptyNote>
         )}
         {runs.data && runs.data.runs.length > 0 && (
           <TableContainer className={`${table.table} ${table.compact}`}>

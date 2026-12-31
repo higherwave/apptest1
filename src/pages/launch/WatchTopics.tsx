@@ -5,6 +5,7 @@ import { useSetTopicLink, useTopicLinks } from '../../api/hooks'
 import { LifecycleStrip } from '../../components/LifecycleStrip'
 import { reasonText } from '../project/topicCard'
 import styles from './WatchTopics.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 type Link = TopicLinks['links'][number]
 type Choice = TopicLinks['available'][number]
@@ -44,7 +45,7 @@ export function WatchTopics({ projectId, canEdit, launched, goOn, verdict }: { p
           : 'What customers say about these topics is read automatically after the final go. Suggestions are found automatically. A strong match counts at once; a weaker one waits for you. You can change this until the go.'}
       </p>
       <LifecycleStrip label="Where this release is" stage={launched ? 'launched' : 'launch'} signals={data.links.filter((l) => l.counts).reduce((a, l) => a + l.signals, 0)} goOn={goOn} verdict={verdict} />
-      {data.links.length === 0 && <p className={styles.empty} data-testid="watch-topics-empty">No topic is linked yet.</p>}
+      {data.links.length === 0 && <EmptyNote testId="watch-topics-empty">No topic is linked yet.</EmptyNote>}
       {data.links.length > 0 && (
         <ul className={styles.list} aria-label="Topics">
           {data.links.map((l) => (

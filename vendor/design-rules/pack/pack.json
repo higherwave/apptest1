@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Harmonic (Signal Flow)",
-  "version": "dev-6a54ac2",
-  "id": "4d1f0313c29f5b1598c6767a5770cf0361196f0ce8152ed936237c665a364969",
+  "version": "dev-d125ea5",
+  "id": "eeb491cf45ce4a86b12f8195e9395732cd18d33094f8a460d87702dacd8b7fe0",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "6a54ac2a2181257401dc72a65edc1d26945e1bec"
+    "commit": "d125ea591df302167e46aea1aed55d16ec46c527"
   },
   "files": {
     "components.json": {
@@ -41,8 +41,8 @@
       "bytes": 849
     },
     "mappings/empty-state.json": {
-      "sha256": "72a4d9afc71480eedd56793089f90fb35d6178009f55bd1420538db5db42e237",
-      "bytes": 484
+      "sha256": "50497014ec7365bf2d1830bd5e22a673c51f84cba6b91d2894885f6181b7e20b",
+      "bytes": 779
     },
     "mappings/expandable-table.json": {
       "sha256": "645e29373a4d242a11f55f52e838f25e3224a3798f666727b6b3e8e0264d3e0f",

@@ -10,6 +10,7 @@ import groupStyles from './GroupBy.module.scss'
 import { PageHero } from '../../shell/PageHero'
 import { STATUS } from './labels'
 import styles from './CustomersView.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 export type CustomersViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -93,7 +94,7 @@ export function CustomersView({ state, customers, errorText, onOpenTheme, onOpen
       <PageHero title="Personas" description="Who our customers are, in the words of the people we have talked to." glow="left" variant="wave" />
       {errorText && <InlineNotification kind="error" lowContrast hideCloseButton title="Something went wrong" subtitle={errorText} />}
       {state === 'loading' && <Loading small withOverlay={false} description="Loading personas" />}
-      {state === 'empty' && <p className={styles.muted}>No personas yet. Analyze a project’s transcripts and the people in it appear here, grouped by their role.</p>}
+      {state === 'empty' && <EmptyState title="No personas yet" message="Analyze a project’s transcripts and the people in it appear here, grouped by their role." />}
       {state === 'ready' && customers && (
         <>
           <div className={styles.listTools}>

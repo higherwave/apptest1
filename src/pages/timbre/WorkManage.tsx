@@ -10,6 +10,7 @@ import { LogsHeader } from './DesignSystemHeader'
 import base from './Timbre.module.scss'
 import table from '../../components/DataTable.module.scss'
 import styles from './CurrentWork.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 // Current work, slice 8 (David, 2026-12-16): what an owner manages. Deleting a
 // whole design (it goes to the Trash for 90 days, and nothing final, in review, in the gallery or used by a requirement can be deleted), and the log.
@@ -107,7 +108,7 @@ export function WorkLogPage() {
           {filtered && <Button kind="ghost" size="sm" data-testid="work-log-clear" onClick={() => { setCleared((n) => n + 1); setParams({}, { replace: true }) }}>Clear filters</Button>}
         </div>
       )}
-      {log.data && count === 0 && <p className={base.empty}>{filtered ? 'Nothing matches.' : 'Nothing has been recorded yet.'}</p>}
+      {log.data && count === 0 && <EmptyNote live>{filtered ? 'Nothing matches.' : 'Nothing has been recorded yet.'}</EmptyNote>}
       {log.data && count > 0 && (
         <TableContainer className={`${table.table} ${table.compact}`}>
           <Table size="md" aria-label="Current work log" data-testid="work-log-table">

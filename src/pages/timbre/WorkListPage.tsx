@@ -12,6 +12,7 @@ import { ConnectClaudeDialog } from './ConnectClaude'
 import { WorkPicture } from './WorkPicture'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
+import { EmptyNote, EmptyState } from '../../components/EmptyState'
 
 // Current work, slice 3 (Harmonic's first page since 2026-12-24, before that a tab of Patterns and prototypes; TimbreHome.tsx): a card with a picture for every design in progress, newest upload first. Search covers names,
 // owners, tags and version notes; status, owner and tag narrow the list. Set-aside designs stay out of the working list until asked for. The
@@ -74,9 +75,9 @@ export function WorkListPage() {
       {list.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(list.error)} />}
       {!data && !list.isError && <SkeletonRegion label="Loading Current work"><SkeletonList cards={3} rows={0} /></SkeletonRegion>}
       {data && data.designs.length === 0 && (
-        <p className={base.empty} data-testid="work-empty">
-          {filtered ? 'No design matches these filters.' : 'Nothing in progress yet. Designs appear here when Claude Code publishes them with the design-rules publish command.'}
-        </p>
+        filtered
+            ? <EmptyNote live testId="work-empty">No design matches these filters.</EmptyNote>
+            : <EmptyState testId="work-empty" title="Nothing in progress yet" message="Designs appear here when Claude Code publishes them with the design-rules publish command." />
       )}
       {data && data.designs.length > 0 && (
         <div className={base.cards} data-testid="work-cards">

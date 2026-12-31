@@ -4,6 +4,7 @@ import { ProjectHeader } from '../project/ProjectHeader'
 import { PriorityNode } from './PriorityNode'
 import { EFFORT_LABEL, LEVEL_LABEL, ZONES, cellKey, levelOf, matrixPatch } from './themeEdits'
 import styles from './PrioritiesView.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 export type PrioritiesViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -34,12 +35,7 @@ export function PrioritiesView({ state, project, themes, canEdit, pending, error
       {state === 'loading' && <Loading small withOverlay={false} description="Loading priorities" />}
       {state === 'error' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Priorities" subtitle={errorText} />}
       {state === 'empty' && (
-        <div className={styles.empty}>
-          <p>No themes yet. Add transcripts and run the analysis to find them.</p>
-          <Button kind="secondary" onClick={onGoTranscripts}>
-            Go to Transcripts
-          </Button>
-        </div>
+        <EmptyState title="No themes yet" message="Add transcripts and run the analysis to find them." action={{ label: 'Go to Transcripts', onClick: onGoTranscripts }} />
       )}
       {errorText && state === 'ready' && <InlineNotification kind="warning" lowContrast hideCloseButton title="Not saved" subtitle={errorText} />}
 

@@ -1,6 +1,7 @@
 import { Button, InlineNotification, Tag } from '@carbon/react'
 import type { InsightsThemes, MergeRecord } from '../../api/client'
 import styles from './ThemeCuration.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 type Row = InsightsThemes['themes'][number]
 
@@ -52,7 +53,7 @@ export function RecentMerges({ curation }: { curation: Curation }) {
   return (
     <section className={styles.recent} aria-label="Recent merges" data-testid="recent-merges">
       <h2 className={styles.sectionHeading}>Recent merges</h2>
-      {!merges.length && <p className={styles.text}>None yet. When two themes say the same thing, the clear pairs are merged here on their own, and you can undo any of them.</p>}
+      {!merges.length && <EmptyNote>None yet. When two themes say the same thing, the clear pairs are merged here on their own, and you can undo any of them.</EmptyNote>}
       <ul className={styles.matches}>
         {merges.map((m) => (
           <li key={m.id} className={styles.mergeRow} data-testid={`merge-${m.id}`}>

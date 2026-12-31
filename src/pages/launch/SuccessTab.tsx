@@ -12,6 +12,7 @@ import { WatchSection } from './WatchSection'
 import { WatchTopics } from './WatchTopics'
 import measureStyles from '../measure/MeasurePanel.module.scss'
 import styles from './SuccessTab.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 type Requirement = { key: string; title: string }
 type Draft = Omit<LaunchMeasure, 'code' | 'sourceName' | 'checkins' | 'result'>
@@ -246,7 +247,7 @@ export function SuccessTab({ launchId, canEdit, requirements }: { launchId: stri
         </p>
         {snow?.connected && snow.auto && <AutoReadSection launchId={launchId} auto={snow.auto} measures={data.measures} />}
         {snow?.error && <InlineNotification kind="warning" lowContrast hideCloseButton title="Snowflake could not be read" subtitle={snow.error} data-testid="snowflake-problem" />}
-        {draft.length === 0 && <p className={styles.empty} data-testid="expectations-empty">{editable ? 'No measures yet.' : 'No measures were set.'}</p>}
+        {draft.length === 0 && <EmptyNote testId="expectations-empty">{editable ? 'No measures yet.' : 'No measures were set.'}</EmptyNote>}
         {draft.length > 0 && (
           <ul className={styles.expectations} aria-label="Measures">
             {draft.map((m, i) => (

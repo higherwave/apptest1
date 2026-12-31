@@ -12,6 +12,7 @@ import { scoreTag } from './scoreTag'
 import { STATUS_LABEL } from './statusLabels'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
+import { EmptyNote, EmptyState } from '../../components/EmptyState'
 
 const KEYS = ['status', 'owner', 'product', 'pattern', 'tag', 'q'] as const
 
@@ -64,9 +65,9 @@ export function GalleryPage() {
       {list.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(list.error)} />}
       {!data && !list.isError && <SkeletonRegion label="Loading the gallery"><SkeletonList cards={3} rows={0} /></SkeletonRegion>}
       {data && data.prototypes.length === 0 && (
-        <p className={styles.empty} data-testid="gallery-empty">
-          {filtered ? 'Nothing in the gallery matches these filters.' : canEdit ? 'The gallery is empty. Add a prototype by its link to start the pattern library.' : 'The gallery is empty.'}
-        </p>
+        filtered
+            ? <EmptyNote live testId="gallery-empty">Nothing in the gallery matches these filters.</EmptyNote>
+            : <EmptyState testId="gallery-empty" title="The gallery is empty" message={canEdit ? 'Add a prototype by its link to start the pattern library.' : undefined} />
       )}
       {data && data.prototypes.length > 0 && (
         <div className={styles.cards} data-testid="gallery-cards">

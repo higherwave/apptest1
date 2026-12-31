@@ -12,9 +12,9 @@ import { ChartColours, CompareCategories, PartOfWhole, TrendOverTime } from './c
 import { BulkActionTable, ChoiceCards, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterRail, FormSection, InlineNotice, KeyFigures, LoadingSkeleton, PageBanner, PageTitleRegion, SetupWizard, SideNavSlot, StatusCardGrid, StepCard, type SlotProps } from './slots'
 import styles from './Preview.module.scss'
 
-function render(node: PatternNode, state: SlotState, inPage = false): ReactNode {
+function render(node: PatternNode, state: SlotState, inPage = false, sizes = false): ReactNode {
   const Slot = CARBON_SLOTS[node.slot]
-  return Slot ? <Slot props={node.props ?? {}} state={state} nested={node.children} render={(n, st) => render(n, st, inPage)} inPage={inPage} /> : null
+  return Slot ? <Slot props={node.props ?? {}} state={state} nested={node.children} render={(n, st) => render(n, st, inPage)} inPage={inPage} sizes={sizes} /> : null
 }
 
 
@@ -65,7 +65,7 @@ function Frame() {
   if (!m) return null
   return (
     <ChartColours.Provider value={m.values ?? {}}>
-      <main ref={frame.measure} className={styles.stage} key={m.page ? 'page' : `${m.slot}:${m.state}`}>{m.page ? <Page page={m.page} /> : render({ slot: m.slot, props: m.props, children: m.children }, m.state)}</main>
+      <main ref={frame.measure} className={styles.stage} key={m.page ? 'page' : `${m.slot}:${m.state}`}>{m.page ? <Page page={m.page} /> : render({ slot: m.slot, props: m.props, children: m.children }, m.state, false, true)}</main>
     </ChartColours.Provider>
   )
 }

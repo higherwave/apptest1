@@ -6,6 +6,7 @@ import { useSetTopicLink, useTopicLinks } from '../../api/hooks'
 import styles from './CustomerTopics.module.scss'
 import { knowsMore, projectStatus, readingTag, readingText, reasonText, splitLinks } from './topicCard'
 import { PeekLink } from '../../peek/PeekLink'
+import { EmptyNote } from '../../components/EmptyState'
 
 type Link = TopicLinks['links'][number]
 type Choice = TopicLinks['available'][number]
@@ -122,7 +123,7 @@ export function CustomerTopics({ projectId, canEdit, find = true, fromPulse }: {
                 ? 'The launch has its go and customers are listened to on the linked topics. A topic linked from now on is marked as added after launch.'
                 : 'What customers are raising in Pulse that this project is about, found automatically. Linked topics are what customers are listened to on after launch.'}
             </p>
-            {linked.length === 0 && questions.length === 0 && <p className={styles.empty} data-testid="customer-topics-empty">No customer topic matches this project yet.</p>}
+            {linked.length === 0 && questions.length === 0 && <EmptyNote testId="customer-topics-empty">No customer topic matches this project yet.</EmptyNote>}
             {linked.length > 0 && (
               <ul className={styles.list} aria-label="Linked topics">
                 {linked.map((l) => (

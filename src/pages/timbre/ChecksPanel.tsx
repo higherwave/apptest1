@@ -6,6 +6,7 @@ import { useCheckTimbrePrototype, useTimbreCheckImage, useTimbreCheckState, useT
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
 import { scoreTag } from './scoreTag'
 import styles from './Timbre.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -90,7 +91,7 @@ export function ChecksPanel({ id, canRun, enabled }: { id: string; canRun: boole
       {state?.error && <InlineNotification hideCloseButton lowContrast kind="error" title="Not checked" subtitle={friendlyMessage(state.error)} data-testid="check-error" />}
       {checks.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(checks.error)} />}
       {!checks.data && !checks.isError && <SkeletonRegion label="Loading the checks"><SkeletonCard lines={3} /></SkeletonRegion>}
-      {checks.data && !latest && <p className={styles.empty} data-testid="check-none">This page has not been checked yet.{canRun ? ' Run a check to see its score and findings.' : ''}</p>}
+      {checks.data && !latest && <EmptyNote testId="check-none">This page has not been checked yet.{canRun ? ' Run a check to see its score and findings.' : ''}</EmptyNote>}
       {latest && (
         <>
           <div className={styles.score} data-testid="check-score">

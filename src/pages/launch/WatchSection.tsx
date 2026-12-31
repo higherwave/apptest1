@@ -5,6 +5,7 @@ import { useLaunchSuccess, useSetWatchRollout } from '../../api/hooks'
 import { money } from '../pulse/money'
 import { dayText } from './launchText'
 import styles from './WatchSection.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 type Watch = NonNullable<LaunchSuccess['watch']>
 type Check = Watch['history'][number]
@@ -79,7 +80,7 @@ export function WatchSection({ watch, launchId, canEdit = false }: { watch: Watc
           {latest.result && <p className={styles.meta}>It worked when every topic is better. It needs attention when any topic is worse, or still raised 180 days after the go, when readings are confirmed.</p>}
         </div>
       ) : (
-        <p className={styles.empty} data-testid="watch-pending">The first reading is made within the hour.</p>
+        <EmptyNote testId="watch-pending">The first reading is made within the hour.</EmptyNote>
       )}
       <dl className={styles.facts}>
         <div>

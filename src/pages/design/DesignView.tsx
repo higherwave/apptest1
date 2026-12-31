@@ -8,6 +8,7 @@ import { ClampedBlock } from '../requirements/ClampedBlock'
 import { makeThumbnail } from './image'
 import { DesignWork } from './DesignWork'
 import styles from './DesignView.module.scss'
+import { EmptyState } from '../../components/EmptyState'
 
 export type DesignViewProps = {
   state: 'loading' | 'error' | 'empty' | 'ready'
@@ -350,12 +351,7 @@ export function DesignView(props: DesignViewProps) {
       {state === 'loading' && <Loading small withOverlay={false} description="Loading the design table" />}
       {state === 'error' && !errorText && <p className={styles.muted}>The design table could not be loaded.</p>}
       {state === 'empty' && (
-        <div className={styles.emptyState}>
-          <p className={styles.muted}>Publish a requirements document to put its requirements here.</p>
-          <Button kind="primary" size="md" onClick={props.onGoRequirements}>
-            Go to Requirements
-          </Button>
-        </div>
+        <EmptyState title="No requirements yet" message="Publish a requirements document to put its requirements here." action={{ label: 'Go to Requirements', onClick: props.onGoRequirements }} />
       )}
       {state === 'ready' && design && (
         <>

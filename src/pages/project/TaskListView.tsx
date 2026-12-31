@@ -3,6 +3,7 @@ import { Button, TextInput } from '@carbon/react'
 import type { TaskForm } from '../testplan/form'
 import { AreaPicker } from '../areas/AreaPicker'
 import styles from './TaskListView.module.scss'
+import { EmptyNote } from '../../components/EmptyState'
 
 // Presentational: the questions and follow-ups participants will be asked, in order. The Test Plan page around it owns the title, tabs and Save.
 export function TaskListBody({ tasks, readOnly, onChange }: { tasks: TaskForm; readOnly: boolean; onChange: (next: TaskForm) => void }) {
@@ -16,7 +17,7 @@ export function TaskListBody({ tasks, readOnly, onChange }: { tasks: TaskForm; r
           {tasks.filter((t) => t.areaId).length} of {tasks.length} {tasks.length === 1 ? 'has' : 'have'} an experience category. The analysis files what people say under these areas, so a question with none is filed by what was said alone.
         </p>
       )}
-      {tasks.length === 0 && <p className={styles.empty}>No questions or tasks yet. Add the first one.</p>}
+      {tasks.length === 0 && <EmptyNote>No questions or tasks yet. Add the first one.</EmptyNote>}
 
       {tasks.map((task, i) => (
         <fieldset key={i} className={styles.task}>

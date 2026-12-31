@@ -17,6 +17,7 @@ import { ORIGIN_LABEL, STATUS, teamConversations } from './labels'
 import { readingText } from '../project/topicCard'
 import table from '../../components/DataTable.module.scss'
 import styles from './InsightThemesView.module.scss'
+import { EmptyNote, EmptyState } from '../../components/EmptyState'
 
 // The expand column, then Themes, Type, Source, Status, Trend and Participants.
 const HEAD_COUNT = 7
@@ -287,7 +288,7 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
             </p>
           )}
 
-          {shown.length === 0 && <p className={styles.empty} role="status">No theme matches {needle ? `“${query.trim()}”` : 'that'}. Search looks at a theme’s title, summary and other names.</p>}
+          {shown.length === 0 && <EmptyNote live>No theme matches {needle ? `“${query.trim()}”` : 'that'}. Search looks at a theme’s title, summary and other names.</EmptyNote>}
           <TableContainer className={`${table.table} ${table.tall}`}>
             <Table size="lg" aria-labelledby="themes-heading" className={styles.grid}>
               <TableHead>
@@ -337,7 +338,7 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
           <SkeletonList cards={3} toolbar rows={6} />
         </SkeletonRegion>
       )}
-      {state === 'empty' && <p className={styles.empty}>No themes yet. Analyze a project’s transcripts and its themes appear here.</p>}
+      {state === 'empty' && <EmptyState title="No themes yet" message="Analyze a project’s transcripts and its themes appear here." />}
       {state === 'ready' && overview && tabs ? (
         <Tabs selectedIndex={tabs.active === 'new' ? 0 : 1} onChange={({ selectedIndex }) => tabs.onChange(selectedIndex === 0 ? 'new' : 'themes')}>
           <TabList aria-label="Platform Insights views">

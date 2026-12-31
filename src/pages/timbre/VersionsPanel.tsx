@@ -6,6 +6,7 @@ import { useRestoreTimbreVersion, useTimbreCompare, useTimbreVersions } from '..
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import styles from './Timbre.module.scss'
 import { T } from '../../../shared/terms.mjs'
+import { EmptyState } from '../../components/EmptyState'
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -33,7 +34,7 @@ export function VersionsPanel({ latest, isOwner, waiting }: { latest: number | n
   if (versions.isError) return <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(versions.error)} />
   if (!versions.data) return <SkeletonRegion label="Loading versions"><SkeletonList rows={4} /></SkeletonRegion>
   const list = versions.data.versions
-  if (!list.length) return <p className={styles.empty} data-testid="timbre-no-versions">Nothing is released yet. When the draft is approved, it appears here as version 1.</p>
+  if (!list.length) return <EmptyState testId="timbre-no-versions" title="Nothing is released yet" message="When the draft is approved, it appears here as version 1." />
   return (
     <div className={styles.page}>
       {downloadError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not downloaded" subtitle={downloadError} />}

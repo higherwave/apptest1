@@ -9,6 +9,7 @@ import { LogsHeader } from './DesignSystemHeader'
 import { TimbreNotFound } from './TimbreNotFound'
 import table from '../../components/DataTable.module.scss'
 import styles from './Timbre.module.scss'
+import { EmptyNote, EmptyState } from '../../components/EmptyState'
 
 // Gaps (slice C, 2026-12-18): what is out of compliance now, from the newest check of everything that is checked. It is the answer to "what is out of compliance?";
 // "what to use" is the design system and the patterns, kept apart. Filters are read in the browser: a workspace's gaps are a short list.
@@ -43,11 +44,15 @@ export function GapsPage() {
       {!data && !gaps.isError && <SkeletonRegion label="Loading the gaps"><SkeletonCard lines={4} /></SkeletonRegion>}
       {data && (
         <>
+          {all.length === 0 && looked === 0 ? (
+            <EmptyState testId="gaps-count" title="Nothing has been checked yet" message="Gaps appear here once a prototype, watched page, design or connected repo has been checked." />
+          ) : (
           <p className={styles.itemText} role="status" data-testid="gaps-count">
             {all.length === 0
-              ? looked === 0 ? 'Nothing has been checked yet, so there is nothing to report.' : `No gaps. ${looked} checked ${looked === 1 ? 'item has' : 'items have'} none.`
+              ? `No gaps. ${looked} checked ${looked === 1 ? 'item has' : 'items have'} none.`
               : `${shown.length === all.length ? all.length : `${shown.length} of ${all.length}`} ${all.length === 1 ? 'gap' : 'gaps'}, ${blocks} ${blocks === 1 ? 'is a Block' : 'are Blocks'}. Blocks first.`}
           </p>
+          )}
           {all.length > 0 && (
             <div className={styles.monitorFilters}>
               <Search size="md" labelText="Search the gaps" placeholder="Search by item or rule" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="gaps-search" />
@@ -89,7 +94,7 @@ export function GapsPage() {
               </Table>
             </TableContainer>
           )}
-          {all.length > 0 && shown.length === 0 && <p className={styles.empty} data-testid="gaps-no-match">No gap matches.</p>}
+          {all.length > 0 && shown.length === 0 && <EmptyNote live testId="gaps-no-match">No gap matches.</EmptyNote>}
         </>
       )}
     </div>
