@@ -1,12 +1,14 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import {
   ActionableNotification, Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading,
-  InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Tab, Table, TableBatchAction,
+  InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Table, TableBatchAction,
   TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll,
-  SideNav, SideNavItems, SideNavLink, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tabs, TabList, Tag, TextArea, TextInput, Tile, TileGroup,
+  SideNav, SideNavItems, SideNavLink, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tag, TextArea, TextInput, Tile, TileGroup,
 } from '@carbon/react'
 import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
 import { RightPanel } from '../../components/RightPanel'
+import { ProjectHeader } from '../../pages/project/ProjectHeader'
+import { PageHero } from '../../shell/PageHero'
 import { LoadingSkeleton as LoadingSkeletonPart, type SkeletonShape } from '../../components/Skeletons'
 import { STATE_TEXT, flag, list, num, text } from '../protocol'
 import { historyOf, trendWords } from '../charts'
@@ -65,31 +67,35 @@ function tableState(state: SlotState, columns: Column[], render: SlotProps['rend
 
 const errorNote = (state: SlotState) => state === 'error' && <InlineNotification kind="error" lowContrast hideCloseButton title={STATE_TEXT.error} />
 
-export function PageTitleRegion({ props }: SlotProps) {
+// The app's own two title pieces. A main screen takes PageHero (the rings picture, and links for the sections of one area); a step inside a project takes
+// ProjectHeader. On a page it is the main one; on its own the example shows both.
+export function PageTitleRegion({ props, inPage, sizes }: SlotProps) {
   const tabs = list(props.tabs)
   const at = Math.max(0, tabs.findIndex((t) => t.id === props.selectedTab))
   const ranges = list(props.ranges).map((r) => ({ id: text(r.id), label: text(r.label) }))
-  return (
-    <header className={styles.step}>
-      <div className={styles.between}>
-        <div className={styles.step}>
-          <h1 className={styles.title}>{text(props.title)}</h1>
-          {props.description && <p className={styles.description}>{text(props.description)}</p>}
-        </div>
-        <div className={styles.row}>
-          {ranges.length > 0 && (
-            <Dropdown id="page-range" className={styles.range} titleText="Time range" label="Time range" items={ranges} itemToString={(r) => r?.label ?? ''}
-              initialSelectedItem={ranges.find((r) => r.id === text(props.selectedRange)) ?? ranges[0]} data-testid="page-range" />
-          )}
-          {props.primaryAction && <Button kind="primary">{text(props.primaryAction)}</Button>}
-        </div>
-      </div>
-      {tabs.length > 0 && (
-        <Tabs defaultSelectedIndex={at}>
-          <TabList aria-label={`${text(props.title)} views`}>{tabs.map((t) => <Tab key={text(t.id)}>{text(t.label)}</Tab>)}</TabList>
-        </Tabs>
+  const actions = (id: string) => (
+    <div className={styles.row}>
+      {ranges.length > 0 && (
+        <Dropdown id={id} className={styles.range} titleText="Time range" label="Time range" items={ranges} itemToString={(r) => r?.label ?? ''}
+          initialSelectedItem={ranges.find((r) => r.id === text(props.selectedRange)) ?? ranges[0]} data-testid={id} />
       )}
-    </header>
+      {props.primaryAction && <Button kind="primary">{text(props.primaryAction)}</Button>}
+    </div>
+  )
+  const main = (
+    <PageHero title={text(props.title)} description={text(props.description)} variant="wave" flush tabsLabel={`${text(props.title)} sections`} onTab={() => undefined}
+      tabs={tabs.map((t, i) => ({ label: text(t.label), to: `#${text(t.id)}`, active: i === at }))}>
+      {actions('page-range')}
+    </PageHero>
+  )
+  if (inPage || !sizes) return main
+  return (
+    <div className={styles.step}>
+      <p className={styles.muted}>Main page</p>
+      {main}
+      <p className={styles.muted}>Project step</p>
+      <ProjectHeader title={text(props.title)} description={text(props.description)} actions={actions('step-range')} />
+    </div>
   )
 }
 
