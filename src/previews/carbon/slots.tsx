@@ -15,6 +15,7 @@ import { TrendCell, TrendSparkline } from '../../components/TrendSparkline'
 import { EmptyState as EmptyStatePart } from '../../components/EmptyState'
 import { LiveStatus } from '../../components/LiveStatus'
 import { SideNavGroup } from '../../components/SideNavGroup'
+import table from '../../components/DataTable.module.scss'
 import styles from './Preview.module.scss'
 
 // The 18 starter slots drawn with Carbon as Signal Flow uses it, following vendor/design-rules/pack/mappings (the Carbon mappings). Each takes
@@ -50,9 +51,12 @@ function useSort(rows: Record<string, PropValue>[]) {
   return { sorted, header }
 }
 
+/** The shared table style's cell classes: the first column names the row, numbers sit at the end. */
+const cellClass = (c: Column, i: number) => [i === 0 && table.name, c.end && table.end].filter(Boolean).join(' ') || undefined
+
 /** What every table shows for its non-data states, or null when it shows rows. */
 function tableState(state: SlotState, columns: Column[], render: SlotProps['render'], rowCount = 5) {
-  if (state === 'loading') return <DataTableSkeleton headers={columns.map((c) => ({ key: c.key, header: c.label }))} rowCount={rowCount} columnCount={columns.length} showToolbar={false} />
+  if (state === 'loading') return <DataTableSkeleton headers={columns.map((c) => ({ key: c.key, header: c.label }))} rowCount={rowCount} columnCount={columns.length} showToolbar={false} showHeader={false} />
   if (state === 'empty') return render({ slot: 'empty-state', props: { title: STATE_TEXT.empty.title, message: STATE_TEXT.empty.message } }, 'default')
   return null
 }
@@ -174,16 +178,16 @@ export function DataTableSlot({ props, state, render }: SlotProps) {
   return (
     <div className={styles.step}>
       {errorNote(state)}
-      <TableContainer title={text(props.title)}>
+      <TableContainer className={table.table} title={text(props.title)}>
         {state === 'many' && <TableToolbar><TableToolbarContent><TableToolbarSearch persistent labelText="Find an account" placeholder="Find an account" onChange={() => undefined} /></TableToolbarContent></TableToolbar>}
         {other ?? (
           <Table aria-label={text(props.title)}>
-            <TableHead><TableRow>{columns.map((c) => <TableHeader key={c.key} {...header(c)} className={c.end ? styles.end : undefined}>{c.label}</TableHeader>)}</TableRow></TableHead>
+            <TableHead><TableRow>{columns.map((c) => <TableHeader key={c.key} {...header(c)} className={c.end ? table.end : undefined}>{c.label}</TableHeader>)}</TableRow></TableHead>
             <TableBody>
               {sorted.map((r) => (
                 <TableRow key={text(r.id)}>
                   {columns.map((c, i) => (
-                    <TableCell key={c.key} className={c.end ? styles.end : undefined}>{i === 0 && props.open ? <Button kind="ghost" size="sm">{cell(r, c.key)}</Button> : show(r, c)}</TableCell>
+                    <TableCell key={c.key} className={cellClass(c, i)}>{i === 0 && props.open ? <a href="#open" onClick={(e) => e.preventDefault()}>{cell(r, c.key)}</a> : show(r, c)}</TableCell>
                   ))}
                 </TableRow>
               ))}
@@ -203,10 +207,10 @@ export function ExpandableTable({ props, state, render }: SlotProps) {
   return (
     <div className={styles.step}>
       {errorNote(state)}
-      <TableContainer title={text(props.title)}>
+      <TableContainer className={table.table} title={text(props.title)}>
         {other ?? (
           <Table aria-label={text(props.title)}>
-            <TableHead><TableRow><TableExpandHeader aria-label="Details" />{columns.map((c) => <TableHeader key={c.key} {...header(c)} className={c.end ? styles.end : undefined}>{c.label}</TableHeader>)}</TableRow></TableHead>
+            <TableHead><TableRow><TableExpandHeader aria-label="Details" />{columns.map((c) => <TableHeader key={c.key} {...header(c)} className={c.end ? table.end : undefined}>{c.label}</TableHeader>)}</TableRow></TableHead>
             <TableBody>
               {sorted.map((r) => {
                 const id = text(r.id)
@@ -214,7 +218,7 @@ export function ExpandableTable({ props, state, render }: SlotProps) {
                 return (
                   <Fragment key={id}>
                     <TableExpandRow isExpanded={isOpen} aria-label={`${isOpen ? 'Hide' : 'Show'} details for ${cell(r, columns[0]?.key ?? 'id')}`} onExpand={() => setOpen((x) => (isOpen ? x.filter((y) => y !== id) : [...x, id]))}>
-                      {columns.map((c) => <TableCell key={c.key} className={c.end ? styles.end : undefined}>{show(r, c)}</TableCell>)}
+                      {columns.map((c, i) => <TableCell key={c.key} className={cellClass(c, i)}>{show(r, c)}</TableCell>)}
                     </TableExpandRow>
                     {isOpen && <TableExpandedRow colSpan={columns.length + 1}><p className={styles.body}>{cell(r, text(props.detailKey))}</p></TableExpandedRow>}
                   </Fragment>
@@ -238,7 +242,7 @@ export function BulkActionTable({ props, state, render }: SlotProps) {
   return (
     <div className={styles.step}>
       {errorNote(state)}
-      <TableContainer title={text(props.title)}>
+      <TableContainer className={table.table} title={text(props.title)}>
         <TableToolbar aria-label={`${text(props.title)} actions`}>
           <TableBatchActions shouldShowBatchActions={chosen.length > 0} totalSelected={chosen.length} onCancel={() => setChosen([])}>
             {list(props.bulkActions).map((a) => <TableBatchAction key={text(a.label)}>{text(a.label)}</TableBatchAction>)}
@@ -250,7 +254,7 @@ export function BulkActionTable({ props, state, render }: SlotProps) {
             <TableHead>
               <TableRow>
                 <TableSelectAll id="select-all" name="select-all" aria-label="Select all rows" checked={all} indeterminate={chosen.length > 0 && !all} onSelect={() => setChosen(all ? [] : rows.map((r) => text(r.id)))} />
-                {columns.map((c) => <TableHeader key={c.key} {...header(c)} className={c.end ? styles.end : undefined}>{c.label}</TableHeader>)}
+                {columns.map((c) => <TableHeader key={c.key} {...header(c)} className={c.end ? table.end : undefined}>{c.label}</TableHeader>)}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -260,7 +264,7 @@ export function BulkActionTable({ props, state, render }: SlotProps) {
                 return (
                   <TableRow key={id} isSelected={on}>
                     <TableSelectRow id={`select-${id}`} name={`select-${id}`} aria-label={`Select ${cell(r, columns[0]?.key ?? 'id')}`} checked={on} onSelect={() => setChosen((x) => (on ? x.filter((y) => y !== id) : [...x, id]))} />
-                    {columns.map((c) => <TableCell key={c.key} className={c.end ? styles.end : undefined}>{show(r, c)}</TableCell>)}
+                    {columns.map((c, i) => <TableCell key={c.key} className={cellClass(c, i)}>{show(r, c)}</TableCell>)}
                   </TableRow>
                 )
               })}

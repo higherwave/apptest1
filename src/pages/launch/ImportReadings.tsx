@@ -1,8 +1,9 @@
-import { Button, Checkbox, FileUploaderDropContainer, InlineNotification, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
+import { Button, Checkbox, FileUploaderDropContainer, InlineNotification, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag } from '@carbon/react'
 import { useState } from 'react'
 import { friendlyMessage, type LaunchMeasure, type ReadingsPreview } from '../../api/client'
 import { useImportReadings, usePreviewReadings } from '../../api/hooks'
 import { RightPanel } from '../../components/RightPanel'
+import table from '../../components/DataTable.module.scss'
 import panel from '../../components/PanelParts.module.scss'
 import { templateCsv } from '../../../shared/measure-import.mjs'
 import { MEASURE_KINDS, readingText } from '../../../shared/measure.mjs'
@@ -37,31 +38,33 @@ export function ReadingsPlan({ plan, measures, keep, onKeep, labelOf }: { plan: 
   return (
     <>
     {plan.rows.length > 0 && (
-      <Table size="lg" aria-label="What the file will do">
-        <TableHead>
-          <TableRow>
-            <TableHeader>Measure</TableHeader>
-            <TableHeader>Date</TableHeader>
-            <TableHeader>Value</TableHeader>
-            <TableHeader>What happens</TableHeader>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {plan.rows.map((r, i) => (
-            <TableRow key={i} data-outcome={r.outcome}>
-              <TableCell>
-                {label(r.measureId, r.code) || '–'}
-                {nameOf(r.measureId) && <span className={styles.name}>{nameOf(r.measureId)}</span>}
-              </TableCell>
-              <TableCell>{/^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.reason !== 'Date not readable' ? dayText(r.date) : r.date || '–'}</TableCell>
-              <TableCell>{readingText(r.value, byId.get(r.measureId ?? '')?.unit ?? null) || '–'}</TableCell>
-              <TableCell>
-                <Tag size="sm" type={r.outcome === 'new' ? 'green' : r.outcome === 'replaces' ? 'warm-gray' : r.outcome === 'same' ? 'gray' : 'red'}>{r.outcome === 'new' ? 'New' : r.outcome === 'replaces' ? `Replaces ${r.previous || 'a reading'}` : r.outcome === 'same' ? 'Already here' : r.reason}</Tag>
-              </TableCell>
+      <TableContainer className={table.table}>
+        <Table size="lg" aria-label="What the file will do">
+          <TableHead>
+            <TableRow>
+              <TableHeader>Measure</TableHeader>
+              <TableHeader>Date</TableHeader>
+              <TableHeader>Value</TableHeader>
+              <TableHeader>What happens</TableHeader>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHead>
+          <TableBody>
+            {plan.rows.map((r, i) => (
+              <TableRow key={i} data-outcome={r.outcome}>
+                <TableCell>
+                  {label(r.measureId, r.code) || '–'}
+                  {nameOf(r.measureId) && <span className={styles.name}>{nameOf(r.measureId)}</span>}
+                </TableCell>
+                <TableCell>{/^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.reason !== 'Date not readable' ? dayText(r.date) : r.date || '–'}</TableCell>
+                <TableCell>{readingText(r.value, byId.get(r.measureId ?? '')?.unit ?? null) || '–'}</TableCell>
+                <TableCell>
+                  <Tag size="sm" type={r.outcome === 'new' ? 'green' : r.outcome === 'replaces' ? 'warm-gray' : r.outcome === 'same' ? 'gray' : 'red'}>{r.outcome === 'new' ? 'New' : r.outcome === 'replaces' ? `Replaces ${r.previous || 'a reading'}` : r.outcome === 'same' ? 'Already here' : r.reason}</Tag>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
     )}
     {plan.suggestions.length > 0 && (
       <fieldset className={styles.suggestions}>
