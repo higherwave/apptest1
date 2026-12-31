@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import {
-  ActionableNotification, Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading,
+  Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading,
   InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Table, TableBatchAction,
   TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll,
   SideNav, SideNavItems, SideNavLink, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tag, TextArea, TextInput, Tile, TileGroup,
@@ -9,6 +9,8 @@ import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules
 import { RightPanel } from '../../components/RightPanel'
 import { ProjectHeader } from '../../pages/project/ProjectHeader'
 import { ItemHeader } from '../../shell/ItemHeader'
+import { SaveControls } from '../../pages/project/SaveBar'
+import { PageBanner } from '../../shell/PageBanner'
 import { PageHero } from '../../shell/PageHero'
 import { LoadingSkeleton as LoadingSkeletonPart, type SkeletonShape } from '../../components/Skeletons'
 import { STATE_TEXT, flag, list, num, text } from '../protocol'
@@ -117,7 +119,7 @@ export function DetailPanel({ props, state, nested, render, inPage }: SlotProps)
   )
 }
 
-export function EditBar({ props, state }: SlotProps) {
+export function EditBar({ props, state, sizes }: SlotProps) {
   const n = num(props.changes)
   return (
     <div className={styles.step}>
@@ -129,14 +131,20 @@ export function EditBar({ props, state }: SlotProps) {
         </div>
       </div>
       {state === 'error' && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={text(props.error, STATE_TEXT.error)} />}
+      {sizes && (
+        <>
+          <p className={styles.muted}>In a title region</p>
+          <SaveControls dirty={state !== 'saving'} saving={state === 'saving'} canEdit saveLabel={text(props.save)} conflict={false} onSave={() => {}} onReload={() => {}} onOverwrite={() => {}} />
+        </>
+      )}
     </div>
   )
 }
 
-export function PageBanner({ props }: SlotProps) {
-  const kind = text(props.kind, 'info') as 'info' | 'success' | 'warning' | 'error'
+export function PageBannerSlot({ props }: SlotProps) {
+  const action = text(props.action)
   return (
-    <ActionableNotification inline lowContrast kind={kind} title={text(props.title)} subtitle={text(props.message)} actionButtonLabel={text(props.action)} hideCloseButton={!flag(props.dismissible)} role={kind === 'error' ? 'alert' : 'status'} />
+    <PageBanner kind={text(props.kind, 'info') as 'info' | 'success' | 'warning' | 'error'} title={text(props.title)} message={text(props.message)} action={action ? { label: action, onClick: () => {} } : undefined} onDismiss={flag(props.dismissible) ? () => {} : undefined} />
   )
 }
 

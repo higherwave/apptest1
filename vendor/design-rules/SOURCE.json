@@ -1,11 +1,11 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "5e9ac428841aa2b2348f2b8a31ca91884ae93e4b",
+  "commit": "3e86d6734274598550f671bbeb9764ba0cfb5535",
   "pack": {
     "name": "Harmonic (Signal Flow)",
-    "version": "dev-5e9ac42",
-    "id": "5a3e6f7fa2dfcfa03938675489817d468ccc6afe37b349e06834d63bf79400a7"
+    "version": "dev-3e86d67",
+    "id": "09df243285c5fe20540af78a95e75a85db174f1f97c3be7c5df503eb5e63383f"
   },
   "files": {
     "pack/components.json": {
@@ -27,10 +27,10 @@
       "sha256": "a9705400b1c1590701464f3109d1389cb219bef17c590888f81e5a2ae3bf61d8"
     },
     "pack/mappings/detail-panel.json": {
-      "sha256": "ee286a2c7ce959e2bea52bc9628c0ed26160bdbaee7253f9de0ad2c2f41e3892"
+      "sha256": "99751336944d729a28084db275eb815e8d311887bdee443663270c9ee09b1577"
     },
     "pack/mappings/edit-bar.json": {
-      "sha256": "3677888ed03cb9324403dae2da8d78cd503b07eb3172cf4943f73399d179f493"
+      "sha256": "28be3a45a6491d0cfa5d38870f3ff8acf58ce39659f83b760a637443ccad2a04"
     },
     "pack/mappings/empty-state.json": {
       "sha256": "50497014ec7365bf2d1830bd5e22a673c51f84cba6b91d2894885f6181b7e20b"
@@ -54,7 +54,7 @@
       "sha256": "b01aadc9668091dbe898e3c4f2ee8c76b6994c563db81bdb9f9011d3bd76d058"
     },
     "pack/mappings/page-banner.json": {
-      "sha256": "d6a4aaab15db46b823f837d5d293bee8978c45601a328e862322c10c6f7792d1"
+      "sha256": "43232eeac771dd879bc354063f5167c3142c9cc2340e2234230a1781eb45ca97"
     },
     "pack/mappings/page-title-region.json": {
       "sha256": "9f955f41e65f44d267611af1dde44617a55c8493b226159f4a7c1c45738a3140"
@@ -78,7 +78,7 @@
       "sha256": "1b76042250e757aa0f7c61dfea7f1045b41275a33d8450fd9993f59ab595cb4d"
     },
     "pack/pack.json": {
-      "sha256": "e01a804600e2abcd3c7834f9de3b460e43e4206eac413c2c139daddad53ad642"
+      "sha256": "362f1277cc671dd074ce7838eaef05f6efc6b4bec31acd4e866774bd0998380d"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -333,7 +333,7 @@
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "69ce86adf67054cd4fa165385a7b5d7867461236d74971dba098e755d4effe96"
+      "sha256": "f9c75cb66cffe99ccf1c923c86b7485f3034e20776fa40f0472b9f15f79c5b9e"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"

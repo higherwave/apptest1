@@ -1,0 +1,19 @@
+// The notification fills the width it is given.
+.banner > * {
+  max-inline-size: none;
+  inline-size: 100%;
+  margin: 0;
+}
+
+// Carbon adds two hidden focus stops for a notification that is a dialog; this one is not.
+.banner [role='link'] {
+  display: none;
+}
+
+// A bar fixed above the app header.
+.fixed {
+  position: fixed;
+  inset-inline: var(--at-banner-start, 0) 0; // the rail sets --at-banner-start so the bar begins beside it
+  z-index: var(--at-z-banner);
+  background: var(--at-canvas); // the notification's tint may be see-through
+}

@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client'
 import type { PatternNode, SlotState } from '@higherwave/design-rules'
 import { pageAreas, serveFrame, stateInPage } from '../protocol'
 import { ChartColours, CompareCategories, PartOfWhole, TrendOverTime } from './charts'
-import { BulkActionTable, ChoiceCards, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterRail, FormSection, InlineNotice, KeyFigures, LoadingSkeletonSlot, PageBanner, PageTitleRegion, SetupWizard, SideNavSlot, StatusCardGrid, StepCard, type SlotProps } from './slots'
+import { BulkActionTable, ChoiceCards, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterRail, FormSection, InlineNotice, KeyFigures, LoadingSkeletonSlot, PageBannerSlot, PageTitleRegion, SetupWizard, SideNavSlot, StatusCardGrid, StepCard, type SlotProps } from './slots'
 import styles from './Preview.module.scss'
 
 function render(node: PatternNode, state: SlotState, inPage = false, sizes = false): ReactNode {
@@ -22,7 +22,7 @@ const CARBON_SLOTS: Record<string, (p: SlotProps) => ReactNode> = {
   'page-title-region': PageTitleRegion,
   'detail-panel': DetailPanel,
   'edit-bar': EditBar,
-  'page-banner': PageBanner,
+  'page-banner': PageBannerSlot,
   'inline-notice': InlineNotice,
   'filter-rail': FilterRail,
   'data-table': DataTableSlot,

@@ -1,7 +1,6 @@
-import { Close } from '@carbon/icons-react'
-import { Button } from '@carbon/react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useAiStatus, useMe } from '../api/hooks'
+import { PageBanner } from './PageBanner'
 import styles from './SpendBanner.module.scss'
 
 // Owners only: a bar above the app header once the month's AI spend reaches 50%, 80% and 100% of the budget. Dismissing it hides
@@ -29,7 +28,6 @@ const HEADLINE = { half: 'Half of the monthly AI budget is used', high: 'Most of
 export function SpendBanner({ onHeight }: { onHeight: (rem: number) => void }) {
   const me = useMe()
   const ai = useAiStatus()
-  const ref = useRef<HTMLDivElement>(null)
   const [dismissed, setDismissed] = useState<string | null>(read)
 
   const s = ai.data
@@ -37,43 +35,22 @@ export function SpendBanner({ onHeight }: { onHeight: (rem: number) => void }) {
   const key = s?.month && level ? `${s.month}:${level}` : null
   const show = me.data?.role === 'owner' && s?.mode === 'live' && !!level && level !== 'ok' && !!key && dismissed !== key
 
-  useEffect(() => {
-    const el = ref.current
-    if (!show || !el) {
-      onHeight(0)
-      return
-    }
-    const measure = () => onHeight(el.getBoundingClientRect().height / 16)
-    measure()
-    const watcher = new ResizeObserver(measure)
-    watcher.observe(el)
-    return () => {
-      watcher.disconnect()
-      onHeight(0)
-    }
-  }, [show, onHeight])
-
   if (!show || !s || !level || !key) return null
   const pct = s.budgetUsd ? Math.round(((s.spentUsd ?? 0) / s.budgetUsd) * 100) : 100
   return (
-    <div ref={ref} className={styles.banner} data-level={level} role={level === 'half' ? 'status' : 'alert'} data-testid="spend-banner">
-      <p className={styles.text}>
-        <strong>{HEADLINE[level]}.</strong> {money(s.spentUsd ?? 0)} of {money(s.budgetUsd ?? 0)} spent so far this month ({pct}%).{' '}
-        {level === 'reached' ? 'AI steps now use the simulation until next month or a higher budget (AI_MONTHLY_BUDGET_USD).' : 'At 100% AI steps switch to the simulation.'}
-      </p>
-      <Button
-        kind="ghost"
-        size="sm"
-        hasIconOnly
-        renderIcon={Close}
-        iconDescription="Dismiss spend alert"
-        tooltipPosition="left"
-        data-testid="spend-banner-dismiss"
-        onClick={() => {
-          write(key)
-          setDismissed(key)
-        }}
-      />
-    </div>
+    <PageBanner
+      kind={level === 'half' ? 'warning' : 'error'}
+      title={HEADLINE[level]}
+      message={`${money(s.spentUsd ?? 0)} of ${money(s.budgetUsd ?? 0)} spent so far this month (${pct}%). ${level === 'reached' ? 'AI steps now use the simulation until next month or a higher budget (AI_MONTHLY_BUDGET_USD).' : 'At 100% AI steps switch to the simulation.'}`}
+      onDismiss={() => {
+        write(key)
+        setDismissed(key)
+      }}
+      dismissLabel="Dismiss spend alert"
+      onHeight={onHeight}
+      className={styles.spend}
+      level={level}
+      testId="spend-banner"
+    />
   )
 }

@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Harmonic (Signal Flow)",
-  "version": "dev-5e9ac42",
-  "id": "5a3e6f7fa2dfcfa03938675489817d468ccc6afe37b349e06834d63bf79400a7",
+  "version": "dev-3e86d67",
+  "id": "09df243285c5fe20540af78a95e75a85db174f1f97c3be7c5df503eb5e63383f",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "5e9ac428841aa2b2348f2b8a31ca91884ae93e4b"
+    "commit": "3e86d6734274598550f671bbeb9764ba0cfb5535"
   },
   "files": {
     "components.json": {
@@ -33,12 +33,12 @@
       "bytes": 2630
     },
     "mappings/detail-panel.json": {
-      "sha256": "ee286a2c7ce959e2bea52bc9628c0ed26160bdbaee7253f9de0ad2c2f41e3892",
-      "bytes": 511
+      "sha256": "99751336944d729a28084db275eb815e8d311887bdee443663270c9ee09b1577",
+      "bytes": 587
     },
     "mappings/edit-bar.json": {
-      "sha256": "3677888ed03cb9324403dae2da8d78cd503b07eb3172cf4943f73399d179f493",
-      "bytes": 849
+      "sha256": "28be3a45a6491d0cfa5d38870f3ff8acf58ce39659f83b760a637443ccad2a04",
+      "bytes": 1284
     },
     "mappings/empty-state.json": {
       "sha256": "50497014ec7365bf2d1830bd5e22a673c51f84cba6b91d2894885f6181b7e20b",
@@ -69,8 +69,8 @@
       "bytes": 1034
     },
     "mappings/page-banner.json": {
-      "sha256": "d6a4aaab15db46b823f837d5d293bee8978c45601a328e862322c10c6f7792d1",
-      "bytes": 532
+      "sha256": "43232eeac771dd879bc354063f5167c3142c9cc2340e2234230a1781eb45ca97",
+      "bytes": 817
     },
     "mappings/page-title-region.json": {
       "sha256": "9f955f41e65f44d267611af1dde44617a55c8493b226159f4a7c1c45738a3140",
