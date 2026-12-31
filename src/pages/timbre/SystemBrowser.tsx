@@ -7,7 +7,7 @@ import { FIXTURES } from '../../previews/fixtures'
 import { SYSTEMS, type SystemId } from '../../previews/protocol'
 import { LivePreview } from './LivePreview'
 import { SlotFrame } from './SlotFrame'
-import { categoryOf, MAPPINGS, SLOT_CATEGORIES, SLOTS, STATE_LABEL, SYSTEM_LABEL, SYSTEM_NOTE, slotName } from './slotData'
+import { categoryOf, MAPPINGS, SLOT_CATEGORIES, SLOTS, shownText, STATE_LABEL, SYSTEM_LABEL, SYSTEM_NOTE, slotName } from './slotData'
 import { TIER_POLICY } from './tiers'
 import styles from './SystemBrowser.module.scss'
 
@@ -58,7 +58,7 @@ export type BrowserProps = {
   onReset: (id: string) => void
 }
 
-const SLOT_SECTION = 'Slots'
+const SLOT_SECTION = 'Components'
 /** Charts and the slots that show data (key figures): their colours and slots share a tab. */
 const VIZ_SECTION = 'Data visualization'
 const VIZ_SLOTS = SLOTS.filter((s) => s.section === 'data-visualization')
@@ -165,13 +165,13 @@ function SlotView({ slotId, system, state, values, onSystem, onState }: BrowserP
     <>
       <section className={styles.main} aria-labelledby="timbre-item-title">
         <header className={styles.head}>
-          <p className={styles.eyebrow}>Slot · {categoryOf(slot.id)}</p>
+          <p className={styles.eyebrow}>Component · {categoryOf(slot.id)}</p>
           <div className={styles.titleRow}>
             <h2 id="timbre-item-title" className={styles.title}>{name}</h2>
             {mapping && (mapping.gaps.length ? <Tag type="warm-gray" size="md">{mapping.gaps.length === 1 ? '1 gap' : `${mapping.gaps.length} gaps`}</Tag> : <Tag type="green" size="md">Full fit</Tag>)}
             {mapping && <Tag type="outline" size="md">{mapping.confirmedBy ? `Confirmed by ${mapping.confirmedBy}` : 'Not confirmed yet'}</Tag>}
           </div>
-          <p className={styles.description}>{slot.job}.</p>
+          <p className={styles.description}>{shownText(slot.job)}.</p>
         </header>
         <div className={styles.block}>
           <ContentSwitcher key={system} size="lg" className={styles.switcher} selectedIndex={SYSTEMS.indexOf(system)} onChange={(e) => onSystem(SYSTEMS[e.index ?? 0])} aria-label="Design system to draw it with">
@@ -190,7 +190,7 @@ function SlotView({ slotId, system, state, values, onSystem, onState }: BrowserP
           {mapping && fixture ? (
             <SlotFrame key={system} system={system} slot={slotId} state={shown} props={fixture.props} nested={fixture.children} values={values} title={`${name}, drawn with ${SYSTEM_LABEL[system]}`} />
           ) : (
-            <p className={styles.note}>{SYSTEM_LABEL[system]} does not fill this slot yet.</p>
+            <p className={styles.note}>{SYSTEM_LABEL[system]} does not have this component yet.</p>
           )}
         </div>
       </section>
@@ -205,29 +205,29 @@ function SlotView({ slotId, system, state, values, onSystem, onState }: BrowserP
             <TabPanels>
               <TabPanel className={styles.panelBody} data-testid="timbre-mapping-usage-panel">
                 <div className={styles.fact}>
-                  <h3 className={styles.factTitle}>Components</h3>
+                  <h3 className={styles.factTitle}>Built from</h3>
                   <ul className={styles.defs}>
                     {mapping.components.map((c) => <li key={c.name}><span className={styles.term}>{c.name}</span><span className={styles.code}>{c.import}</span></li>)}
                   </ul>
                 </div>
                 <div className={styles.fact}>
                   <h3 className={styles.factTitle}>What it can’t do yet</h3>
-                  {mapping.gaps.length ? <ul className={styles.bullets} data-testid="timbre-gaps">{mapping.gaps.map((g) => <li key={g}>{g}</li>)}</ul> : <p className={styles.factText}>Nothing: a full fit.</p>}
+                  {mapping.gaps.length ? <ul className={styles.bullets} data-testid="timbre-gaps">{mapping.gaps.map((g) => <li key={g}>{shownText(g)}</li>)}</ul> : <p className={styles.factText}>Nothing: a full fit.</p>}
                 </div>
                 <div className={styles.fact}>
                   <h3 className={styles.factTitle}>Props</h3>
-                  <ul className={styles.defs}>{Object.entries(mapping.props).map(([k, v]) => <li key={k}><span className={styles.term}>{k}</span><span className={styles.factText}>{v}</span></li>)}</ul>
+                  <ul className={styles.defs}>{Object.entries(mapping.props).map(([k, v]) => <li key={k}><span className={styles.term}>{k}</span><span className={styles.factText}>{shownText(v)}</span></li>)}</ul>
                 </div>
                 <div className={styles.fact}>
                   <h3 className={styles.factTitle}>States</h3>
-                  <ul className={styles.defs}>{Object.entries(mapping.states).map(([k, v]) => <li key={k}><span className={styles.term}>{STATE_LABEL[k] ?? k}</span><span className={styles.factText}>{v}</span></li>)}</ul>
+                  <ul className={styles.defs}>{Object.entries(mapping.states).map(([k, v]) => <li key={k}><span className={styles.term}>{STATE_LABEL[k] ?? k}</span><span className={styles.factText}>{shownText(v)}</span></li>)}</ul>
                 </div>
               </TabPanel>
               <TabPanel className={styles.panelBody} data-testid="timbre-mapping-a11y-panel">
                 <div className={styles.fact}>
-                  <h3 className={styles.factTitle}>What the slot asks for</h3>
-                  <p className={styles.factText}>Every system that fills this slot must do these, whatever its components.</p>
-                  <ul className={styles.bullets}>{slot.a11y.map((a) => <li key={a}>{a}</li>)}</ul>
+                  <h3 className={styles.factTitle}>What the component asks for</h3>
+                  <p className={styles.factText}>Every system that has this component must do these, whatever elements it is built from.</p>
+                  <ul className={styles.bullets}>{slot.a11y.map((a) => <li key={a}>{shownText(a)}</li>)}</ul>
                 </div>
               </TabPanel>
             </TabPanels>
@@ -382,14 +382,14 @@ function SlotNav(p: BrowserProps & { current: string | null }) {
 // Data visualization: the colours by job (Series, Scales, Status) and the slots that show data. Slots is open at first, the rest closed.
 function VizNav(p: BrowserProps & { items: TimbreItem[]; current: string | null; slotOn: string | null }) {
   const byId = new Map(p.items.map((i) => [i.id, i]))
-  const toggle = useNavGroups('viz', (label) => (label === 'Slots' ? !!p.slotOn : VIZ_GROUPS.find((g) => g.label === label)!.ids.includes(p.current ?? '')), 'Slots')
+  const toggle = useNavGroups('viz', (label) => (label === 'Components' ? !!p.slotOn : VIZ_GROUPS.find((g) => g.label === label)!.ids.includes(p.current ?? '')), 'Components')
   return (
     <>
       {VIZ_GROUPS.map((g) => {
         const items = g.ids.map((id) => byId.get(id)).filter((i): i is TimbreItem => !!i)
         return toggle(g.label, items.length, flagFor(p, g.ids), items.map((i) => <TokenItem key={i.id} p={p} item={i} on={i.id === p.current} />))
       })}
-      {toggle('Slots', VIZ_SLOTS.length, null, VIZ_SLOTS.map((s) => {
+      {toggle('Components', VIZ_SLOTS.length, null, VIZ_SLOTS.map((s) => {
         const on = s.id === p.slotOn
         return (
           <li key={s.id}>
@@ -491,7 +491,7 @@ function TokenUsage({ item }: { item: TimbreItem }) {
       </div>
       <div className={styles.fact}>
         <h3 className={styles.factTitle}>Where it shows</h3>
-        <p className={styles.factText}>{item.category === VIZ_SECTION ? vizUse(item.id) : 'In the live preview here, and in every slot drawn with the Tailwind + shadcn/ui starter, whose tokens go by the same names.'}</p>
+        <p className={styles.factText}>{item.category === VIZ_SECTION ? vizUse(item.id) : 'In the live preview here, and in every component drawn with the Tailwind + shadcn/ui starter, whose tokens go by the same names.'}</p>
       </div>
     </div>
   )

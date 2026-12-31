@@ -33,6 +33,8 @@ export const categoryOf = (id: string) => SLOT_CATEGORIES.find((c) => c.ids.incl
 export const SLOTS: Slot[] = [...STARTER_SLOTS].sort((a, b) => place(a.id) - place(b.id))
 
 export const slotName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' ')
+/** Text from the rules packs as a reader sees it: what the code and the packs call a slot, Harmonic calls a component. */
+export const shownText = (text: string) => text.replace(/\b([Ss])lot(s?)\b/g, (_, s: string, plural: string) => `${s === 'S' ? 'C' : 'c'}omponent${plural}`)
 export const STATE_LABEL: Record<string, string> = {
   default: 'Default', empty: 'Empty', loading: 'Loading', error: 'Error', many: 'Many rows', selected: 'Selected', expanded: 'Expanded', disabled: 'Disabled',
   open: 'Open', closed: 'Closed', dirty: 'Unsaved changes', saving: 'Saving', done: 'Done',

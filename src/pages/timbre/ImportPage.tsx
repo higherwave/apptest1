@@ -6,7 +6,7 @@ import { ApiRequestError, friendlyMessage, type TimbreImport } from '../../api/c
 import { useMe, useSubmitTimbreImport, useTimbreImport, useTimbreRules, useUploadTimbreImport } from '../../api/hooks'
 import { SkeletonList, SkeletonRegion } from '../../components/Skeletons'
 import { COMMANDS, contrastNote, howFound, SYSTEM_NAME } from './importText'
-import { categoryOf, MAPPINGS, SLOTS, slotName } from './slotData'
+import { categoryOf, MAPPINGS, SLOTS, shownText, slotName } from './slotData'
 import { TimbreNotFound } from './TimbreNotFound'
 import table from '../../components/DataTable.module.scss'
 import styles from './Import.module.scss'
@@ -18,8 +18,8 @@ import styles from './Import.module.scss'
 const STEPS = [
   { key: 'sources', label: 'Sources' },
   { key: 'tokens', label: 'Tokens' },
-  { key: 'components', label: 'Components' },
-  { key: 'slots', label: 'Slot mapping' },
+  { key: 'components', label: 'Elements' },
+  { key: 'slots', label: 'Component mapping' },
   { key: 'rules', label: 'Rule modes' },
   { key: 'submit', label: 'Submit' },
 ] as const
@@ -55,7 +55,7 @@ export function ImportPage() {
       <Link to="/settings/apps?tab=timbre" data-testid="import-back">Back to Harmonic settings</Link>
       <div>
         <h2 className={styles.heading}>Import your design system</h2>
-        <p className={styles.intro}>Read your tokens and components where your code lives, upload the results, check what Harmonic found, and ask for it to be released as your design system.</p>
+        <p className={styles.intro}>Read your tokens and elements where your code lives, upload the results, check what Harmonic found, and ask for it to be released as your design system.</p>
       </div>
       <ProgressIndicator currentIndex={at} spaceEqually className={styles.progress} data-testid="import-steps">
         {STEPS.map((s, i) => (
@@ -97,7 +97,7 @@ function SourcesStep({ data, canEdit, onUploaded }: { data: TimbreImport | null;
   return (
     <section className={styles.section} aria-labelledby="import-sources">
       <h2 id="import-sources" className={styles.heading}>1. Read your design system where it lives</h2>
-      <p className={styles.body}>Run this in your app’s folder. It reads your token files and components on your machine and writes <span className={styles.code}>harmonic-import.json</span>: token values, component names and their import paths, and anything it could not read. No code leaves your machine.</p>
+      <p className={styles.body}>Run this in your app’s folder. It reads your token files and elements on your machine and writes <span className={styles.code}>harmonic-import.json</span>: token values, element names and their import paths, and anything it could not read. No code leaves your machine.</p>
       <dl className={styles.commands}>
         <dt>Harmonic (Carbon)</dt><dd className={styles.codeBlock}>{COMMANDS.carbon}</dd>
         <dt>Tailwind + shadcn/ui</dt><dd className={styles.codeBlock}>{COMMANDS.shadcn}</dd>
@@ -121,7 +121,7 @@ function SourcesStep({ data, canEdit, onUploaded }: { data: TimbreImport | null;
             {fileOf(data).tokens && <li className={styles.listItem}><span>Tokens from {fileOf(data).tokens!.files.join(', ')}</span><span className={styles.meta}>{data.tokenCount} core tokens found</span></li>}
             {fileOf(data).components.map((c) => <li key={c.from} className={styles.listItem}><span className={styles.code}>{c.from}</span><span className={styles.meta}>{c.items.length} exports</span></li>)}
           </ul>
-          <p className={styles.body}>{data.system ? `Recognised as ${SYSTEM_NAME(data.system)}: its slot mappings are offered.` : 'Not a system Harmonic knows yet: its slots are not mapped.'}</p>
+          <p className={styles.body}>{data.system ? `Recognised as ${SYSTEM_NAME(data.system)}: its component mappings are offered.` : 'Not a system Harmonic knows yet: its components are not mapped.'}</p>
           {data.fileProblems.length > 0 && <Problems title="Fix before submitting" items={data.fileProblems} />}
         </div>
       )}
@@ -221,7 +221,7 @@ function ComponentsStep({ data }: { data: TimbreImport }) {
   const used = allowed ? allowed.filter((n) => offered.has(n)).length : 0
   return (
     <section className={styles.section} aria-labelledby="import-components">
-      <h2 id="import-components" className={styles.heading}>Components</h2>
+      <h2 id="import-components" className={styles.heading}>Elements</h2>
       {inventories.length === 0 ? (
         <p className={styles.empty}>This import read no components. Run the command with <span className={styles.code}>--package</span> or <span className={styles.code}>--folder</span> to list them.</p>
       ) : (
@@ -229,7 +229,7 @@ function ComponentsStep({ data }: { data: TimbreImport }) {
           {inventories.map((c) => (
             <li key={c.from} className={styles.listItem}>
               <span className={styles.code}>{c.from}</span>
-              <span className={styles.meta}>{c.items.filter((i) => i.kind === 'component').length} components{c.items.some((i) => i.status === 'preview') ? `, ${c.items.filter((i) => i.status === 'preview').length} in preview` : ''}</span>
+              <span className={styles.meta}>{c.items.filter((i) => i.kind === 'component').length} elements{c.items.some((i) => i.status === 'preview') ? `, ${c.items.filter((i) => i.status === 'preview').length} in preview` : ''}</span>
               {c.problems.length ? <Tag type="red" size="sm">{c.problems.length === 1 ? '1 problem' : `${c.problems.length} problems`}</Tag> : <Tag type="green" size="sm">Read cleanly</Tag>}
             </li>
           ))}
@@ -238,10 +238,10 @@ function ComponentsStep({ data }: { data: TimbreImport }) {
       {allowed ? (
         <div className={styles.facts} data-testid="import-allowlist">
           <p className={styles.body}>{SYSTEM_NAME(data.system)}’s allowlist names {allowed.length} components pages may use; {used} of them are in what was read.</p>
-          {missing.length > 0 ? <Problems title="In the allowlist but not found" items={missing} /> : <p className={styles.body}>Every allowed component was found.</p>}
+          {missing.length > 0 ? <Problems title="In the allowlist but not found" items={missing} /> : <p className={styles.body}>Every allowed element was found.</p>}
         </div>
       ) : (
-        <p className={styles.body}>Harmonic does not know this system’s allowlist yet; the components are kept with the import for when its slots are mapped.</p>
+        <p className={styles.body}>Harmonic does not know this system’s allowlist yet; the elements are kept with the import for when its components are mapped.</p>
       )}
     </section>
   )
@@ -252,13 +252,13 @@ function SlotsStep({ data }: { data: TimbreImport }) {
   const mappings = system ? MAPPINGS[system] : null
   return (
     <section className={styles.section} aria-labelledby="import-slots">
-      <h2 id="import-slots" className={styles.heading}>Slot mapping</h2>
-      <p className={styles.body}>{mappings ? `The ${STARTER_SLOTS.length} slots and how ${SYSTEM_NAME(system)} fills each one. Open a slot to see it drawn with these components.` : `The ${STARTER_SLOTS.length} slots are not mapped for this system yet. Mapping your own components to slots comes in a later release.`}</p>
+      <h2 id="import-slots" className={styles.heading}>Component mapping</h2>
+      <p className={styles.body}>{mappings ? `The ${STARTER_SLOTS.length} components and how ${SYSTEM_NAME(system)} builds each one. Open one to see it drawn.` : `The ${STARTER_SLOTS.length} components are not mapped for this system yet. Mapping your own elements to them comes in a later release.`}</p>
       <TableContainer className={`${table.table} ${table.compact} ${styles.table}`}>
-        <Table size="md" aria-label="Slot mapping" data-testid="import-slots">
+        <Table size="md" aria-label="Component mapping" data-testid="import-slots">
           <TableHead>
             <TableRow>
-              <TableHeader>Slot</TableHeader>
+              <TableHeader>Component</TableHeader>
               <TableHeader>Job</TableHeader>
               <TableHeader>Fit</TableHeader>
             </TableRow>
@@ -269,7 +269,7 @@ function SlotsStep({ data }: { data: TimbreImport }) {
               return (
                 <TableRow key={s.id}>
                   <TableCell>{m && system ? <Link to={`/timbre/system?slot=${s.id}&system=${system}`}>{slotName(s.id)}</Link> : slotName(s.id)}<span className={styles.meta}> · {categoryOf(s.id)}</span></TableCell>
-                  <TableCell>{s.job}</TableCell>
+                  <TableCell>{shownText(s.job)}</TableCell>
                   <TableCell>{!m ? <Tag type="gray" size="sm">Not mapped yet</Tag> : m.gaps.length ? <Tag type="warm-gray" size="sm">{m.gaps.length === 1 ? '1 gap' : `${m.gaps.length} gaps`}</Tag> : <Tag type="green" size="sm">Full fit</Tag>}</TableCell>
                 </TableRow>
               )

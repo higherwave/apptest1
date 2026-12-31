@@ -76,7 +76,7 @@ function Pattern({ pattern, values }: { pattern: PagePattern; values: Record<str
             <p className={styles.protoEmpty}>Drawn from the pattern as shipped, unedited; only the sample data is filled in. {SYSTEM_NOTE[system]}</p>
           </>
         ))}
-        {card('timbre-pattern-slots', 'The slots it uses', (
+        {card('timbre-pattern-slots', 'The components it uses', (
           <ul className={styles.patternSlots}>
             {used.map((s) => <li key={s}><Button kind="ghost" size="sm" data-testid={`timbre-pattern-slot-${s}`} onClick={() => navigate(`/timbre/system?${new URLSearchParams({ slot: s, system })}`)}>{slotName(s)}</Button></li>)}
           </ul>
@@ -98,7 +98,7 @@ function Pattern({ pattern, values }: { pattern: PagePattern; values: Record<str
       <div className={styles.patternStage}>
         {problems.length || unmapped.length ? (
           <ul className={styles.protoPoints} data-testid="timbre-pattern-problems">
-            {unmapped.map((s) => <li key={s}>{SYSTEM_LABEL[system]} does not fill the {slotName(s).toLowerCase()} slot yet.</li>)}
+            {unmapped.map((s) => <li key={s}>{SYSTEM_LABEL[system]} does not have the {slotName(s).toLowerCase()} component yet.</li>)}
             {problems.map((x) => <li key={x}>{x}</li>)}
           </ul>
         ) : (

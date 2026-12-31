@@ -34,7 +34,7 @@ export function ConnectAuthorizePage() {
       {info.data && (
         <div className={base.connect} data-testid="mcp-authorize">
           <p className={base.connectText}>
-            <strong>{info.data.connector}</strong> in Claude is asking to read the design system of <strong>{info.data.workspace}</strong>: its tokens, components, slots and page patterns,
+            <strong>{info.data.connector}</strong> in Claude is asking to read the design system of <strong>{info.data.workspace}</strong>: its tokens, elements, components and page patterns,
             and to check a page against its rules.
           </p>
           <p className={base.connectText} data-testid="mcp-publish-notice">

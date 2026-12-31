@@ -8,18 +8,18 @@ import { SYSTEM_NAME, when } from './importText'
 import table from '../../components/DataTable.module.scss'
 import styles from './Import.module.scss'
 
-// Connect sources (Harmonic step 2b): what a team's design system is read from, and how each source was last found. Token files, packages and component folders
+// Connect sources (Harmonic step 2b): what a team's design system is read from, and how each source was last found. Token files, packages and element folders
 // are known from the imports that read them (`design-rules import` reads them on the team's machine; only its results are uploaded). A Storybook link is saved
 // for people to find and never opened by Harmonic. A GitHub repo comes with the hand-off step.
 
-const KIND: Record<TimbreSource['kind'], string> = { tokens: 'Token file', package: 'Package', folder: 'Component folder', storybook: 'Storybook' }
+const KIND: Record<TimbreSource['kind'], string> = { tokens: 'Token file', package: 'Package', folder: 'Element folder', storybook: 'Storybook' }
 
 function health(s: TimbreSource): { text: string; tag: { type: 'green' | 'red' | 'gray'; label: string } } {
   const problems = s.summary.problems ?? 0
   const tag = s.kind === 'storybook' ? { type: 'gray' as const, label: 'Link only' } : problems ? { type: 'red' as const, label: problems === 1 ? '1 problem' : `${problems} problems` } : { type: 'green' as const, label: 'Read cleanly' }
   if (s.kind === 'storybook') return { text: 'Saved for people to open. Harmonic does not fetch it.', tag }
   if (s.kind === 'tokens') return { text: `${s.summary.read ?? 0} tokens read`, tag }
-  return { text: `${s.summary.components ?? 0} components${s.summary.version ? `, version ${s.summary.version}` : ''}`, tag }
+  return { text: `${s.summary.components ?? 0} elements${s.summary.version ? `, version ${s.summary.version}` : ''}`, tag }
 }
 
 // Settings, Apps, Harmonic: the section for where the design system comes from. Imports are rare (once at setup, then tweaked in releases), so they live here and not among the design system's tabs.
@@ -39,7 +39,7 @@ export function SourcesSection() {
   const current = data?.current ?? null
   return (
     <>
-      <p className={styles.intro}>Where your design system comes from: the token files, packages and component folders an import read, and links people use. Your code stays on your machines; only the results of reading it come here.</p>
+      <p className={styles.intro}>Where your design system comes from: the token files, packages and element folders an import read, and links people use. Your code stays on your machines; only the results of reading it come here.</p>
       {sources.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(sources.error)} />}
       {!data ? (
         <SkeletonRegion label="Loading sources"><SkeletonList rows={4} /></SkeletonRegion>
@@ -49,7 +49,7 @@ export function SourcesSection() {
             <div className={styles.bandText}>
               <h2 id="sources-current" className={styles.heading}>In use</h2>
               {current ? (
-                <p className={styles.body}>{SYSTEM_NAME(current.system)}, imported {when(current.submittedAt ?? current.uploadedAt)}: {current.tokenCount} tokens and {current.componentCount} components. <Link to={`/settings/apps/import/${current.id}?step=tokens`}>See what was imported</Link></p>
+                <p className={styles.body}>{SYSTEM_NAME(current.system)}, imported {when(current.submittedAt ?? current.uploadedAt)}: {current.tokenCount} tokens and {current.componentCount} elements. <Link to={`/settings/apps/import/${current.id}?step=tokens`}>See what was imported</Link></p>
               ) : (
                 <p className={styles.body}>Nothing is imported yet: the design system is Harmonic’s core, with any changes made on the Design system page.</p>
               )}
@@ -100,8 +100,8 @@ export function SourcesSection() {
             <h2 id="sources-add" className={styles.heading}>Add a source</h2>
             <div className={styles.cards}>
               <Tile className={styles.card}>
-                <h3 className={styles.cardTitle}>Tokens and components</h3>
-                <p className={styles.body}>Read on your machine by <span className={styles.code}>design-rules import</span>: DTCG JSON, CSS variables or a Tailwind v4 theme, an installed package and a folder of components. Upload what it writes.</p>
+                <h3 className={styles.cardTitle}>Tokens and elements</h3>
+                <p className={styles.body}>Read on your machine by <span className={styles.code}>design-rules import</span>: DTCG JSON, CSS variables or a Tailwind v4 theme, an installed package and a folder of elements. Upload what it writes.</p>
                 {canEdit && <Button kind="tertiary" size="md" onClick={() => navigate('/settings/apps/import')}>Import</Button>}
               </Tile>
               <Tile className={styles.card}>
@@ -129,7 +129,7 @@ export function SourcesSection() {
                 {data.imports.map((i) => (
                   <li key={i.id} className={styles.listItem}>
                     <Link to={`/settings/apps/import/${i.id}?step=tokens`}>{SYSTEM_NAME(i.system)}, {when(i.uploadedAt)}</Link>
-                    <span className={styles.meta}>{i.tokenCount} tokens, {i.componentCount} components{i.uploadedBy ? `, uploaded by ${i.uploadedBy}` : ''}</span>
+                    <span className={styles.meta}>{i.tokenCount} tokens, {i.componentCount} elements{i.uploadedBy ? `, uploaded by ${i.uploadedBy}` : ''}</span>
                     {i.status === 'submitted' ? <Tag type="green" size="sm">Submitted</Tag> : i.problems ? <Tag type="red" size="sm">{i.problems === 1 ? '1 problem' : `${i.problems} problems`}</Tag> : <Tag type="cool-gray" size="sm">Not submitted</Tag>}
                   </li>
                 ))}

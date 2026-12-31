@@ -12,7 +12,7 @@ import { TimbreNotFound, TimbreOff } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
 
 // Page-level patterns (2026-12-17, laid out like Prototypes): a card with a picture for each pattern; choosing one opens its own page. The search covers
-// names, what a pattern is for and the slots it uses. An address from before the cards (?pattern=) goes to that pattern's page.
+// names, what a pattern is for and the components it uses. An address from before the cards (?pattern=) goes to that pattern's page.
 export function PatternsPage() {
   const me = useMe()
   const access = me.data?.timbre ?? null
@@ -29,8 +29,8 @@ export function PatternsPage() {
   return (
     <div className={styles.page}>
       <DesignSystemHeader />
-      <p className={styles.intro}>Whole pages your products are built from. Open one to see it drawn in full, when to use it and the slots it uses.</p>
-      <Search id="pattern-q" labelText="Search page patterns" placeholder="Search names, uses and slots" size="md" value={q} onChange={(e) => setQ(e.target.value)} data-testid="pattern-q" />
+      <p className={styles.intro}>Whole pages your products are built from. Open one to see it drawn in full, when to use it and the components it uses.</p>
+      <Search id="pattern-q" labelText="Search page patterns" placeholder="Search names, uses and components" size="md" value={q} onChange={(e) => setQ(e.target.value)} data-testid="pattern-q" />
       {system.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(system.error)} />}
       {!system.data && !system.isError && <SkeletonRegion label="Loading page patterns"><SkeletonList cards={2} rows={0} /></SkeletonRegion>}
       {system.data && shown.length === 0 && <p className={styles.empty} data-testid="pattern-empty">No page pattern matches.</p>}
