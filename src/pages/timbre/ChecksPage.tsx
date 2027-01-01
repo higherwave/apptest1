@@ -3,6 +3,7 @@ import {
   Button, InlineLoading, InlineNotification, Modal, Table, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead,
   TableHeader, TableRow, Tag, TextInput, Select, SelectItem,
 } from '@carbon/react'
+import { CardAccordion } from '../../components/CardAccordion'
 import { friendlyMessage, type TimbreCiRun, type TimbreRepoToken } from '../../api/client'
 import { useCreateTimbreRepoToken, useMe, useRemoveRevokedTimbreRepoToken, useRevokeTimbreRepoToken, useTimbreRepos, useTimbreRun, useTimbreRuns } from '../../api/hooks'
 import { SkeletonCard, SkeletonRegion } from '../../components/Skeletons'
@@ -163,8 +164,7 @@ export function ChecksPage() {
         )}
       </section>
 
-      <section aria-labelledby="checks-signed-in" className={styles.group} data-testid="checks-signed-in">
-        <h3 id="checks-signed-in" className={styles.groupTitle}>Pages behind a sign-in</h3>
+      <CardAccordion title="Pages behind a sign-in" summary="How your own CI checks pages that need a login" testId="checks-signed-in">
         <p className={styles.itemText}>
           Harmonic cannot sign in to your product, and should not. Your own CI opens these pages with a read-only test account and sends only what it read: colors, sizes and whether things have names. Harmonic never receives page words, the page address, or the account. The page is listed on Logs and monitors under the name you give it, marked Run by CI.
         </p>
@@ -176,7 +176,7 @@ export function ChecksPage() {
           <li>Add <strong>puppeteer</strong> to the repo (or <strong>puppeteer-core</strong> with <strong>CHROME_PATH</strong>), then in CI run <strong>design-rules monitor</strong> with <strong>DESIGN_RULES_TOKEN</strong>, the test account's details and <strong>HARMONIC_URL</strong> ({window.location.origin}) set. Run it on a schedule or after each deploy. Try it first with <strong>design-rules monitor --dry-run</strong>: it reads the pages and sends nothing.</li>
           <li>A page the runner was sent away from (a redirect to a sign-in page) is not reported, so it never looks clean. A page not reported for over a week shows as <strong>Not reported</strong> and counts as not checked in the weekly report.</li>
         </ol>
-      </section>
+      </CardAccordion>
 
       <section aria-labelledby="checks-runs" className={styles.group} data-testid="checks-runs">
         <h3 id="checks-runs" className={styles.groupTitle}>Recent runs</h3>
