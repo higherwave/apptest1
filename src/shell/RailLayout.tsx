@@ -11,6 +11,7 @@ import { appFor } from './apps'
 import { LockTag } from './LockTag'
 import { ADMIN_GROUPS, settingsTabAsked, STEPS } from './nav'
 import { NotificationBell } from './NotificationBell'
+import { PanelLinks } from './PanelLinks'
 import { RAIL_APPS, railAppFor } from './railNav'
 import { StatusTag } from './StatusTag'
 import styles from './RailLayout.module.scss'
@@ -161,21 +162,13 @@ export function RailLayout({ children }: { children: ReactNode }) {
               <span>{app ? app.name : 'Settings'}</span>
             </div>
             <p className={styles.about}>{app ? app.description : 'Categories, usage, notifications and who can do what in your workspace.'}</p>
-            <div className={styles.pages}>
-              {settings && settingsGroups.map((g) => {
-                const active = g.items.some((i) => i.match(pathname))
-                return (
-                  <a key={g.label} href={g.items[0].to} data-label={g.label} aria-current={active ? 'page' : undefined} className={styles.page} onClick={go(g.items[0].to)}>
-                    {g.label}
-                  </a>
-                )
-              })}
-              {pages.map((p) => (
-                <a key={p.to} href={p.to} data-label={p.label} aria-current={p.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(p.to)}>
-                  {p.label}
-                </a>
-              ))}
-            </div>
+            <PanelLinks
+              onGo={go}
+              items={[
+                ...(settings ? settingsGroups.map((g) => ({ key: g.label, label: g.label, to: g.items[0].to, current: g.items.some((i) => i.match(pathname)) })) : []),
+                ...pages.map((p) => ({ key: p.to, label: p.label, to: p.to, current: p.match(pathname) })),
+              ]}
+            />
           </div>
           <div className={cx(styles.view, styles.viewIn, !deeper && styles.viewOffRight)} inert={!deeper}>
             <a href={back.to} className={styles.back} data-label={back.label} aria-label={`Back to ${back.label.toLowerCase()}`} onClick={go(back.to)}>
@@ -190,15 +183,7 @@ export function RailLayout({ children }: { children: ReactNode }) {
               </div>
             )}
             {inTopic && <p className={styles.about}>The customer words behind this topic, who raised it, and why it ranks where it does.</p>}
-            {group && (
-              <div className={styles.pages}>
-                {group.tabs.map((t) => (
-                  <a key={t.key} href={t.to} data-label={t.label} aria-current={t.match(pathname) ? 'page' : undefined} className={styles.page} onClick={go(t.to)}>
-                    {t.label}
-                  </a>
-                ))}
-              </div>
-            )}
+            {group && <PanelLinks onGo={go} items={group.tabs.map((t) => ({ key: t.key, label: t.label, to: t.to, current: t.match(pathname) }))} />}
             {inProject && (
               <div className={styles.pages} data-nav>
                 {STEPS.map((s) => {

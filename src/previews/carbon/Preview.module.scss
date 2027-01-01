@@ -233,3 +233,9 @@
   padding: 0 var(--at-space-sm);
 }
 
+
+.trendCell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--at-space-xs);
+}

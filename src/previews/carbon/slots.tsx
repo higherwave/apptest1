@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading, InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Table, TableBatchAction, TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll, SideNav, SideNavItems, SideNavLink, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tag, TextArea, TextInput, Tile, TileGroup, Search } from '@carbon/react'
+import { Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading, InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Table, TableBatchAction, TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tag, TextArea, TextInput, Tile, TileGroup, Search } from '@carbon/react'
 import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
 import { RightPanel } from '../../components/RightPanel'
 import { ProjectHeader } from '../../pages/project/ProjectHeader'
@@ -7,16 +7,17 @@ import { ItemHeader } from '../../shell/ItemHeader'
 import { CardAccordion } from '../../components/CardAccordion'
 import { FilterBar } from '../../shell/FilterBar'
 import { SaveControls } from '../../pages/project/SaveBar'
+import { Sparkline } from '../../pages/insights/Sparkline'
+import { TrendLine } from '../../pages/timbre/TrendLine'
+import { PanelLinks } from '../../shell/PanelLinks'
 import { PageBanner } from '../../shell/PageBanner'
 import { PageHero } from '../../shell/PageHero'
 import { LoadingSkeleton as LoadingSkeletonPart, type SkeletonShape } from '../../components/Skeletons'
 import { STATE_TEXT, flag, list, num, text } from '../protocol'
 import { historyOf, trendWords } from '../charts'
 import { StatusTag } from '../../components/StatusTag'
-import { TrendCell, TrendSparkline } from '../../components/TrendSparkline'
 import { EmptyNote, EmptyState as EmptyStatePart } from '../../components/EmptyState'
 import { LiveStatus } from '../../components/LiveStatus'
-import { SideNavGroup } from '../../components/SideNavGroup'
 import table from '../../components/DataTable.module.scss'
 import styles from './Preview.module.scss'
 
@@ -38,6 +39,13 @@ type Column = { key: string; label: string; sortable: boolean; end: boolean; tre
 const columnsOf = (v: PropValue | undefined): Column[] => list(v).map((c) => ({ key: text(c.key), label: text(c.label), sortable: flag(c.sortable), end: c.align === 'end', trend: c.kind === 'trend' }))
 const cell = (row: Record<string, PropValue>, key: string) => text(row[key])
 // What a column shows in a row: its text, or for a trend column the small line with the latest value and its direction in words.
+// A trend column: the app's small chart, then the words for it.
+function TrendCell({ values, words }: { values: number[]; words: string }) {
+  const [first, last] = [values[0], values[values.length - 1]]
+  const trend = last > first ? 'growing' : last < first ? 'fading' : 'steady'
+  return <span className={styles.trendCell}><Sparkline values={values} trend={trend} label={`Trend: ${words}`} note={words} /><span>{words}</span></span>
+}
+
 const show = (row: Record<string, PropValue>, c: Column) => (c.trend ? <TrendCell values={historyOf(row[c.key])} words={trendWords(historyOf(row[c.key]))} /> : cell(row, c.key))
 
 function useSort(rows: Record<string, PropValue>[]) {
@@ -146,12 +154,19 @@ export function PageBannerSlot({ props }: SlotProps) {
 }
 
 // On its own the notice is shown with a stand-in field it describes; on a page it sits by the item the page puts it next to.
-export function InlineNotice({ props, inPage }: SlotProps) {
-  const kind = text(props.kind, 'info') as 'info' | 'warning' | 'error'
+export function InlineNotice({ props, inPage, sizes }: SlotProps) {
+  const kind = text(props.kind, 'info') as 'info' | 'success' | 'warning' | 'error'
   return (
     <div className={styles.step}>
       {!inPage && <TextInput id="notice-field" labelText="Renews on" defaultValue="2027-02-01" aria-describedby="notice" />}
       <InlineNotification id="notice" kind={kind} lowContrast hideCloseButton title={text(props.message)} subtitle={text(props.fix)} role={kind === 'error' ? 'alert' : 'status'} />
+      {sizes && (
+        <>
+          <p className={styles.muted}>About a section or an action</p>
+          <InlineNotification kind="error" lowContrast hideCloseButton title="Could not load" subtitle="The requests did not load. Try again." role="alert" />
+          <InlineNotification kind="success" lowContrast hideCloseButton title="Saved" subtitle="The account team sees the change now." role="status" />
+        </>
+      )}
     </div>
   )
 }
@@ -345,17 +360,13 @@ export function StepCard({ props }: SlotProps) {
 }
 
 export function SideNavSlot({ props }: SlotProps) {
+  const stay = () => (e: { preventDefault: () => void }) => e.preventDefault()
+  const links = (v: PropValue | undefined) => list(v).map((i) => ({ key: text(i.id), label: text(i.label), to: '#', current: flag(i.current) }))
   return (
     <nav className={styles.sideNav} aria-label={text(props.label, 'Sections')}>
       {props.title && <p className={styles.navTitle}>{text(props.title)}</p>}
-      <SideNav aria-label={text(props.label, 'Sections')} expanded isFixedNav isChildOfHeader={false}>
-        <SideNavItems>
-          {list(props.items).map((i) => <SideNavLink key={text(i.id)} href="#" isActive={flag(i.current)} onClick={(e) => e.preventDefault()}>{text(i.label)}</SideNavLink>)}
-        </SideNavItems>
-      </SideNav>
-      {list(props.groups).map((g) => (
-        <SideNavGroup key={text(g.label)} label={text(g.label)} items={list(g.items).map((i) => ({ id: text(i.id), label: text(i.label), href: '#', current: flag(i.current), ...(i.count !== undefined ? { count: num(i.count) } : {}) }))} onNavigate={() => undefined} />
-      ))}
+      <PanelLinks items={links(props.items)} onGo={stay} />
+      {list(props.groups).map((g) => <PanelLinks key={text(g.label)} label={text(g.label)} items={links(g.items)} onGo={stay} />)}
     </nav>
   )
 }
@@ -370,7 +381,7 @@ export function KeyFigures({ props, state }: SlotProps) {
           <Tile className={styles.tile}>
             <p className={styles.label}>{text(f.label)}</p>
             {state === 'loading' ? <SkeletonText heading /> : <p className={styles.figure}>{text(f.value)}</p>}
-            {state !== 'loading' && <TrendSparkline values={historyOf(f.history)} />}
+            {state !== 'loading' && <TrendLine max={Math.max(...historyOf(f.history), 1)} label={`${text(f.label)} over time`} points={historyOf(f.history).map((v) => ({ value: v, note: String(v) }))} />}
             {state !== 'loading' && f.change && <p className={styles.muted}>{f.trend ? `${TREND[text(f.trend) as keyof typeof TREND]}: ` : ''}{text(f.change)}</p>}
           </Tile>
         </Column>

@@ -1,18 +1,18 @@
 {
   "repo": "higherwave/design-system-mcp",
   "ref": "main",
-  "commit": "5fe7292d58d69e949e8b36e6027589474e26cf9f",
+  "commit": "3811ac6ee55cd5677a054ef07c42a3d432b66dbf",
   "pack": {
     "name": "Harmonic (Signal Flow)",
-    "version": "dev-5fe7292",
-    "id": "e4dcfcc879cc6ee3fe85ef6f17efa4060acdf731030f7c047ce3b8336c03ee44"
+    "version": "dev-3811ac6",
+    "id": "40704db8277d94bbe2d02f928f15f0c791eb4ceaed1a1a579c476b81b52de0d4"
   },
   "files": {
     "pack/components.json": {
       "sha256": "fe4428594a354ceb620826cc2f7ab91881b2578ce697d39048a658b829b1356d"
     },
     "pack/mappings/bulk-action-table.json": {
-      "sha256": "9479be67b56eac529eb0d0807b46044512b6bb24b7af3abf69f29869eecb9e47"
+      "sha256": "5c392364f8a5702ccaf1a5db0d367acb90f9a0454295c8861065039c37caac9a"
     },
     "pack/mappings/choice-cards.json": {
       "sha256": "038caa50c05056850c7e51d5274ba79407c307f6a742536a5bc399e4a65a9705"
@@ -27,7 +27,7 @@
       "sha256": "9dab3f966718190aa7c70e9e66b1fc9ba98ba96a2aeaba3a07801f8e0f28fb8e"
     },
     "pack/mappings/data-table.json": {
-      "sha256": "a9705400b1c1590701464f3109d1389cb219bef17c590888f81e5a2ae3bf61d8"
+      "sha256": "fe3b0c8d223469a59d10681bbff4950d6b5fd4f430241b67a4ce05356f9536b3"
     },
     "pack/mappings/detail-panel.json": {
       "sha256": "99751336944d729a28084db275eb815e8d311887bdee443663270c9ee09b1577"
@@ -39,7 +39,7 @@
       "sha256": "50497014ec7365bf2d1830bd5e22a673c51f84cba6b91d2894885f6181b7e20b"
     },
     "pack/mappings/expandable-table.json": {
-      "sha256": "645e29373a4d242a11f55f52e838f25e3224a3798f666727b6b3e8e0264d3e0f"
+      "sha256": "250ba1b20bf6cdc5b89415635d0edfcde68cc92ee942285cd3eec34b74449047"
     },
     "pack/mappings/filter-bar.json": {
       "sha256": "8e6130cbb90c0f6aae2d93071e637d63e4b66969d8a574e881c1bac90b4e22c3"
@@ -54,10 +54,10 @@
       "sha256": "b8d2c0e01322221329e95d014839f8fc02084e72e571081cc3a6566585e94db6"
     },
     "pack/mappings/inline-notice.json": {
-      "sha256": "0de75c3db31a83f090c1d368d9da8dc375a21712578cc99b04c14af520bdeddc"
+      "sha256": "c8210bac32015cd940dec16c91db8a4ffe4b0cbc58d0f70bfe0fd1bcd3f18ad3"
     },
     "pack/mappings/key-figures.json": {
-      "sha256": "8ef1e0639683f6c5793ca6c9c6386df44bbd40a9809158513f4f4f971724f0c3"
+      "sha256": "1bdb1f04d0a15c5701725d82c265d4e98d56b76fa2dc44988b9efe12a8edb81c"
     },
     "pack/mappings/loading-skeleton.json": {
       "sha256": "b01aadc9668091dbe898e3c4f2ee8c76b6994c563db81bdb9f9011d3bd76d058"
@@ -75,7 +75,7 @@
       "sha256": "481650ee0bf0811bb4f98ad112c7117b9bb6ecc3a48f597a1af80f3b66d865eb"
     },
     "pack/mappings/side-nav.json": {
-      "sha256": "ef4a5350d3888170985e587cca4ae9056d755c984f39afb17f87928115cc46e3"
+      "sha256": "38131c4f3c11ab5595d18df94cad9ce55c3ee4e971a23b56aab45a39e2322dcc"
     },
     "pack/mappings/status-card-grid.json": {
       "sha256": "c261859bce86d96e8ff534d460304ffdc622208931ffef6681cfe49d0c42f35a"
@@ -87,7 +87,7 @@
       "sha256": "1b76042250e757aa0f7c61dfea7f1045b41275a33d8450fd9993f59ab595cb4d"
     },
     "pack/pack.json": {
-      "sha256": "74aa463510ef8a9dd6269703e6015c4ae0cab684a38efe2df021be06739b334e"
+      "sha256": "34319cd3692477c8d66b50f10f300e7489a0a682e6b98cc98bd595f0f4f6af33"
     },
     "pack/patterns/carbon-smoke-test.json": {
       "sha256": "b9aafef3a2f96ab0df3e5b1b2b8f6b9bce90d406eb4c89bda4d9dc9632c5bc3f"
@@ -261,7 +261,7 @@
       "sha256": "530b43a5d1f0a0d203d100bf36d1a6faf689486690d8f7620c93f31ce347f80b"
     },
     "packages/rules/starterSlots.js": {
-      "sha256": "3cac02b5da0c0ae9cf296e130de63511aea426cf26f91fc73f7c4860270c4d37"
+      "sha256": "c011b230c72554cf20c6835c7c8327edaf339d0c02c0a03018adcde2566b1dab"
     },
     "packages/rules/tokens.d.ts": {
       "sha256": "4b324c4afe1ba5f1c4062c96e54e151bbd62ab54f908fb2c8c70a9bfa7d19dbf"
@@ -318,7 +318,7 @@
       "sha256": "bdde0715557a41b5f47136f6676d2913a1be27ebe7dc3286800590669f5f8a8e"
     },
     "starters/shadcn/pack/mappings/inline-notice.json": {
-      "sha256": "3b29ba3854284c17697dee573285cfdcaee771f3747493757d287af1b5eca5d8"
+      "sha256": "e2a99b84f22730e9f353a1be1847f39effd43fe884b950bde73c84d59f43c9b2"
     },
     "starters/shadcn/pack/mappings/key-figures.json": {
       "sha256": "4a895e7bb234b592a2453dcb9e3fb792dd31d4d6fbce4cc418223ae1b5fce6ef"
@@ -351,7 +351,7 @@
       "sha256": "22871d60ce12ad62e319e184c634227ef339a3349ee9832452f54138ce8e1e36"
     },
     "starters/shadcn/pack/pack.json": {
-      "sha256": "ab2cabb502b82a8ac648286d14ab612f6877657e03bde728278ba30851876035"
+      "sha256": "47e071dee3a1e8fe634b5b49668ccbe5eb32c90a2652dab0d15ab505df00d246"
     },
     "starters/shadcn/pack/profile.json": {
       "sha256": "2e58c4db20df09a06dc6ed2ef539dc66c84bf5e0c43d55eb9de4976f1bbbf4c8"
