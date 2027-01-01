@@ -95,6 +95,9 @@ export function LegalHoldCard() {
       <Modal
         open={releasing !== null}
         size="sm"
+        // Hard to undo (what was held can then be deleted), so it is an alert dialog with focus on Cancel.
+        alert
+        selectorPrimaryFocus=".cds--modal-footer .cds--btn--secondary"
         modalHeading="Release this hold?"
         primaryButtonText={release.isPending ? 'Releasing…' : 'Release'}
         secondaryButtonText="Cancel"
