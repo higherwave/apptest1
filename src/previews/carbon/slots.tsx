@@ -1,14 +1,14 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading, InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Table, TableBatchAction, TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tag, TextArea, TextInput, Tile, TileGroup, Search } from '@carbon/react'
+import { Button, Checkbox, ClickableTile, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, InlineLoading, InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, Stack, Table, TableBatchAction, TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tag, TextArea, TextInput, Tile, TileGroup, Search } from '@carbon/react'
 import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
 import { RightPanel } from '../../components/RightPanel'
 import { ProjectHeader } from '../../pages/project/ProjectHeader'
 import { ItemHeader } from '../../shell/ItemHeader'
+import { KeyFigures } from '../../components/KeyFigures'
 import { CardAccordion } from '../../components/CardAccordion'
 import { FilterBar } from '../../shell/FilterBar'
 import { SaveControls } from '../../pages/project/SaveBar'
 import { Sparkline } from '../../pages/insights/Sparkline'
-import { TrendLine } from '../../pages/timbre/TrendLine'
 import { PanelLinks } from '../../shell/PanelLinks'
 import { PageBanner } from '../../shell/PageBanner'
 import { PageHero } from '../../shell/PageHero'
@@ -373,21 +373,15 @@ export function SideNavSlot({ props }: SlotProps) {
 
 const TREND = { up: 'Up', down: 'Down', flat: 'No change' } as const
 
-export function KeyFigures({ props, state }: SlotProps) {
-  return (
-    <Grid narrow>
-      {list(props.figures).map((f) => (
-        <Column key={text(f.label)} sm={2} md={4} lg={4}>
-          <Tile className={styles.tile}>
-            <p className={styles.label}>{text(f.label)}</p>
-            {state === 'loading' ? <SkeletonText heading /> : <p className={styles.figure}>{text(f.value)}</p>}
-            {state !== 'loading' && <TrendLine max={Math.max(...historyOf(f.history), 1)} label={`${text(f.label)} over time`} points={historyOf(f.history).map((v) => ({ value: v, note: String(v) }))} />}
-            {state !== 'loading' && f.change && <p className={styles.muted}>{f.trend ? `${TREND[text(f.trend) as keyof typeof TREND]}: ` : ''}{text(f.change)}</p>}
-          </Tile>
-        </Column>
-      ))}
-    </Grid>
-  )
+export function KeyFiguresSlot({ props, state }: SlotProps) {
+  const figures = list(props.figures).map((f, i) => ({
+    id: `figure-${i}`,
+    label: text(f.label),
+    value: text(f.value),
+    note: f.change ? `${f.trend ? `${TREND[text(f.trend) as keyof typeof TREND]}: ` : ''}${text(f.change)}` : undefined,
+    history: historyOf(f.history).map((v) => ({ value: v, note: String(v) })),
+  }))
+  return <KeyFigures figures={figures} loading={state === 'loading'} />
 }
 
 export function ChoiceCards({ props, state }: SlotProps) {

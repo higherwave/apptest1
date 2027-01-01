@@ -1,0 +1,34 @@
+@use '../tokens' as tokens;
+
+// As many to a row as fit, sharing it evenly.
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--at-space-lg);
+}
+
+.figure {
+  padding: var(--at-space-md) var(--at-space-lg);
+  border: 1px solid var(--at-hairline);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-canvas);
+}
+
+.label {
+  // not-a-heading: a figure's name, over the figure
+  @include tokens.role('label-md');
+  margin: 0;
+  color: var(--at-ink);
+}
+
+.value {
+  @include tokens.role('heading-section');
+  margin: var(--at-space-xxs) 0 0;
+  color: var(--at-ink);
+}
+
+.note {
+  @include tokens.role('meta');
+  margin: var(--at-space-xxs) 0 0;
+  color: var(--at-muted);
+}

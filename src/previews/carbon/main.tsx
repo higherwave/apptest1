@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client'
 import type { PatternNode, SlotState } from '@higherwave/design-rules'
 import { pageAreas, serveFrame, stateInPage } from '../protocol'
 import { ChartColours, CompareCategories, PartOfWhole, TrendOverTime } from './charts'
-import { BulkActionTable, ChoiceCards, CollapsibleCard, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterBarSlot, FilterRail, FormDialog, FormSection, InlineNotice, KeyFigures, LoadingSkeletonSlot, PageBannerSlot, PageTitleRegion, SetupWizard, SideNavSlot, StatusCardGrid, StepCard, type SlotProps } from './slots'
+import { BulkActionTable, ChoiceCards, CollapsibleCard, ConfirmDialog, DataTableSlot, DetailPanel, EditBar, EmptyState, ExpandableTable, FilterBarSlot, FilterRail, FormDialog, FormSection, InlineNotice, KeyFiguresSlot, LoadingSkeletonSlot, PageBannerSlot, PageTitleRegion, SetupWizard, SideNavSlot, StatusCardGrid, StepCard, type SlotProps } from './slots'
 import styles from './Preview.module.scss'
 
 function render(node: PatternNode, state: SlotState, inPage = false, sizes = false): ReactNode {
@@ -34,7 +34,7 @@ const CARBON_SLOTS: Record<string, (p: SlotProps) => ReactNode> = {
   'status-card-grid': StatusCardGrid,
   'step-card': StepCard,
   'side-nav': SideNavSlot,
-  'key-figures': KeyFigures,
+  'key-figures': KeyFiguresSlot,
   'trend-over-time': TrendOverTime,
   'compare-categories': CompareCategories,
   'part-of-whole': PartOfWhole,
