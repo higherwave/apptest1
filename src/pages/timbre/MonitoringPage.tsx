@@ -233,7 +233,7 @@ export function MonitoringPage() {
       {removing && (
         <Modal
           open
-          danger
+          danger alert
           size="sm"
           modalLabel="Production pages"
           modalHeading={`Stop watching ${removing.name}?`}

@@ -26,7 +26,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
     return (
       <Modal
         open
-        danger
+        danger alert
         size="sm"
         modalLabel="Publish from Claude Code"
         modalHeading={`Revoke the token ending ${revoking.hint}?`}

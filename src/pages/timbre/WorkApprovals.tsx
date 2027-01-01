@@ -119,7 +119,7 @@ export function WorkApprovals({ version, canEdit, focus, onError, beside }: { ve
       <Modal
         open={!!withdrawing}
         size="sm"
-        danger
+        danger alert
         modalHeading="Withdraw this request?"
         modalLabel={`Version ${version.number}`}
         primaryButtonText={act.isPending ? 'Withdrawing…' : 'Withdraw'}

@@ -170,7 +170,7 @@ export function ApprovalPanel({ approval, focus }: { approval: TimbreApproval; f
       <Modal
         open={withdrawing}
         size="sm"
-        danger
+        danger alert
         modalHeading={`Withdraw ${approval.title}?`}
         modalLabel="Design system"
         primaryButtonText={withdraw.isPending ? 'Withdrawing…' : 'Withdraw'}

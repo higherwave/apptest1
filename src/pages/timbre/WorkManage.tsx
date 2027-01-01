@@ -24,7 +24,7 @@ export function DeleteDesign({ design, open, onClose }: { design: WorkDesign; op
     <Modal
       open={open}
       size="sm"
-      danger
+      danger alert
       modalHeading={`Delete ${design.name}?`}
       modalLabel="Current work"
       primaryButtonText={del.isPending ? 'Deleting…' : 'Delete'}

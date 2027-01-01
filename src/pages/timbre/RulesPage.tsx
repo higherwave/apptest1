@@ -120,7 +120,7 @@ export function RulesPage() {
             <Modal
               open
               size="sm"
-              danger
+              danger alert
               modalLabel="Rules"
               modalHeading="Remove this rule?"
               primaryButtonText={remove.isPending ? 'Removing…' : 'Remove'}

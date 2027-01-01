@@ -438,7 +438,7 @@ export function WriterView(p: WriterViewProps) {
       </Modal>
       <Modal
         open={p.startOverOpen}
-        danger
+        danger alert
         size="sm"
         modalHeading="Start this document over?"
         primaryButtonText="Start over"

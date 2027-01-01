@@ -39,7 +39,7 @@ export function BlueprintActions({ draft, initial, projectCount, saving, deletin
 
       <Modal
         open={askDelete}
-        danger
+        danger alert
         size="sm"
         modalHeading={`Delete ${initial.name || 'this journey'}?`}
         primaryButtonText={deleting ? 'Deleting…' : 'Delete'}

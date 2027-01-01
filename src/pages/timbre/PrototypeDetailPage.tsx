@@ -87,7 +87,7 @@ export function PrototypeDetailPage() {
       <Modal
         open={removing}
         size="sm"
-        danger
+        danger alert
         modalHeading="Remove this prototype?"
         modalLabel="Prototypes"
         primaryButtonText={remove.isPending ? 'Removing…' : 'Remove'}

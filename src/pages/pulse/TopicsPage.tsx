@@ -382,7 +382,7 @@ function DismissModal({ topic, onClose }: { topic: PulseTopic | null; onClose: (
     }
   }
   return (
-    <Modal open={!!topic} danger modalHeading="Dismiss this topic?" primaryButtonText={dismiss.isPending ? 'Dismissing…' : 'Dismiss topic'} secondaryButtonText="Cancel" primaryButtonDisabled={!reason || needsComment || dismiss.isPending} onRequestClose={onClose} onRequestSubmit={run} data-testid="dismiss-modal">
+    <Modal open={!!topic} danger alert modalHeading="Dismiss this topic?" primaryButtonText={dismiss.isPending ? 'Dismissing…' : 'Dismiss topic'} secondaryButtonText="Cancel" primaryButtonDisabled={!reason || needsComment || dismiss.isPending} onRequestClose={onClose} onRequestSubmit={run} data-testid="dismiss-modal">
       <p className={styles.modalNote}>
         “{topic?.title}” leaves the lists for everyone. Its signals are kept, and the topic comes back by itself if three or more new signals join it.
       </p>

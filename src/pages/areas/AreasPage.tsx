@@ -283,7 +283,7 @@ export function AreasPage({ embedded = false }: { /** Inside the workspace setup
 
       <Modal
         open={action?.kind === 'retire'}
-        danger
+        danger alert
         size="sm"
         modalHeading={`Retire ${action?.area.name ?? 'category'}?`}
         primaryButtonText={busy ? 'Retiring…' : 'Retire'}

@@ -191,7 +191,7 @@ export function ProjectsView({ state, projects, errorText, readOnly, onOpen, onG
       {forGood ? (
         <Modal
           open={removing !== null}
-          danger
+          danger alert
           size="sm"
           modalHeading="Delete now?"
           primaryButtonText={removePending ? 'Deleting…' : 'Delete now'}

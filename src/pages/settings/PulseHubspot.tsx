@@ -105,7 +105,7 @@ export function PulseHubspot() {
         </>
       )}
       {has && <p className={styles.detail}>Support tickets are read about once an hour. Check them now, switch them off or remove them under Where Pulse listens.</p>}
-      <Modal open={confirming} danger modalHeading="Disconnect HubSpot?" primaryButtonText={disconnect.isPending ? 'Disconnecting…' : 'Disconnect'} secondaryButtonText="Cancel" primaryButtonDisabled={disconnect.isPending} onRequestClose={() => setConfirming(false)} onRequestSubmit={remove} data-testid="hubspot-disconnect-modal">
+      <Modal open={confirming} danger alert modalHeading="Disconnect HubSpot?" primaryButtonText={disconnect.isPending ? 'Disconnecting…' : 'Disconnect'} secondaryButtonText="Cancel" primaryButtonDisabled={disconnect.isPending} onRequestClose={() => setConfirming(false)} onRequestSubmit={remove} data-testid="hubspot-disconnect-modal">
         <p>The stored key is deleted and no new tickets are read. Tickets Pulse has already read stay, and you can connect again at any time.</p>
         {disconnect.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Not disconnected" subtitle={friendlyMessage(disconnect.error)} />}
       </Modal>

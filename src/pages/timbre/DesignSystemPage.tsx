@@ -250,7 +250,7 @@ export function DesignSystemPage() {
       <Modal
         open={discarding}
         size="sm"
-        danger
+        danger alert
         modalHeading="Discard the changes?"
         modalLabel="Design system"
         primaryButtonText="Discard changes"

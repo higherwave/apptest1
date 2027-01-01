@@ -236,7 +236,7 @@ export function ChecksPage() {
       {revoking && (
         <Modal
           open
-          danger
+          danger alert
           size="sm"
           modalLabel="Checks"
           modalHeading={`Revoke the token for ${revoking.repo}?`}

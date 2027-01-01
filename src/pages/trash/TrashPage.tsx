@@ -81,7 +81,7 @@ export function TrashPage() {
       )}
       <Modal
         open={removing !== null}
-        danger
+        danger alert
         size="sm"
         modalHeading="Delete now?"
         primaryButtonText={purge.isPending ? 'Deleting…' : 'Delete now'}

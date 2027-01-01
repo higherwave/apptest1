@@ -48,7 +48,7 @@ export function ConnectForm({ kind, intro, fields, submitLabel, pending, error, 
 
 export function DisconnectModal({ kind, name, open, pending, error, extra, onClose, onConfirm }: { kind: string; name: string; open: boolean; pending: boolean; error: unknown; extra?: string; onClose: () => void; onConfirm: () => void }) {
   return (
-    <Modal open={open} danger modalHeading={`Disconnect ${name}?`} primaryButtonText={pending ? 'Disconnecting…' : 'Disconnect'} secondaryButtonText="Cancel" primaryButtonDisabled={pending} onRequestClose={onClose} onRequestSubmit={onConfirm} data-testid={`disconnect-${kind}-modal`}>
+    <Modal open={open} danger alert modalHeading={`Disconnect ${name}?`} primaryButtonText={pending ? 'Disconnecting…' : 'Disconnect'} secondaryButtonText="Cancel" primaryButtonDisabled={pending} onRequestClose={onClose} onRequestSubmit={onConfirm} data-testid={`disconnect-${kind}-modal`}>
       <p>The stored secret is deleted. {extra ?? 'What was already read stays.'} You can connect again at any time.</p>
       {error ? <InlineNotification hideCloseButton lowContrast kind="error" title="Not disconnected" subtitle={friendlyMessage(error)} /> : null}
     </Modal>

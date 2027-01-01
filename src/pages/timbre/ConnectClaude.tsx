@@ -33,7 +33,7 @@ export function ConnectClaudeDialog({ onClose }: { onClose: () => void }) {
     return (
       <Modal
         open
-        danger
+        danger alert
         size="sm"
         modalLabel="Connect Claude"
         modalHeading={`Revoke ${revoking.label ?? 'this connector'}?`}
