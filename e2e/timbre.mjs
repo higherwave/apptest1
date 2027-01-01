@@ -901,6 +901,16 @@ a { color: ${sysNow.primary}; display: inline-block; min-height: 48px; }
   await page.waitForSelector('[data-testid="signed-in-steps"]', { timeout: 5000 })
   const signedIn = await page.$eval('[data-testid="checks-signed-in"]', (e) => e.innerText)
   ok('the Checks tab tells a team how to check pages behind a sign-in: a read-only test account, a login script, design-rules monitor, and what is never sent', ['Pages behind a sign-in', 'read-only test account', 'design-rules.monitor.json', 'design-rules monitor --dry-run', 'never receives page words, the page address, or the account', 'Run by CI', 'Not reported'].every((t) => signedIn.includes(t)), signedIn.slice(0, 120))
+  // Closing a dialog gives focus back to what opened it (every dialog, one place: src/shell/dialogFocus.ts).
+  for (const [how, close] of [['Escape', () => page.keyboard.press('Escape')], ['its close button', () => page.$eval('.cds--modal.is-visible .cds--modal-close', (b) => b.click())]]) {
+    await click(page, 'repo-connect')
+    await page.waitForSelector('.cds--modal.is-visible [data-testid="repo-name"]', { timeout: 5000 })
+    await wait(400)
+    await close()
+    const back = await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'repo-connect', { timeout: 3000 }).then(() => true, () => false)
+    ok(`closing a dialog with ${how} gives focus back to the button that opened it`, back, await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)))
+    await wait(400)
+  }
   await click(page, 'repo-connect')
   await page.waitForSelector('.cds--modal.is-visible [data-testid="repo-name"]', { timeout: 5000 })
   await page.type('.cds--modal.is-visible [data-testid="repo-name"]', 'acme/storefront')

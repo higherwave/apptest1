@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import '@fontsource-variable/inter/opsz.css' // Inter, self-hosted, with the optical-size axis (large text gets the Display cut by itself)
 import './index.scss'
 import { App } from './App'
+import { installDialogFocusReturn } from './shell/dialogFocus'
 import { ProblemBanner } from './shell/ProblemBanner'
 import { watchPage } from './shell/problems'
 import './inputMode'
@@ -21,6 +22,7 @@ const problemRoot = document.createElement('div')
 problemRoot.id = 'problem-root'
 document.body.append(problemRoot)
 createRoot(problemRoot).render(<ProblemBanner />)
+installDialogFocusReturn()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
