@@ -4,7 +4,7 @@ import {
   Alert, AlertDescription, AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
   AlertDialogTitle, Avatar, AvatarFallback, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Collapsible, CollapsibleContent,
   CollapsibleTrigger, Input, Label, Progress, RadioGroup, RadioGroupItem, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Separator, Sheet,
-  SheetClose, SheetContent, SheetHeader, SheetTitle, Skeleton, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsList,
+  SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTitle, Skeleton, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsList,
   TabsTrigger, Textarea, AlertTitle,
 } from '@/components/ui'
 import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
@@ -440,6 +440,88 @@ export function ChoiceCards({ props, state }: SlotProps) {
           </Label>
         ))}
       </RadioGroup>
+    </div>
+  )
+}
+
+export function FilterBar({ props, state }: SlotProps) {
+  return (
+    <div className="flex flex-wrap items-end gap-4" role="group" aria-label="Search and filters">
+      <div className="flex min-w-0 flex-[2_1_14rem] flex-col gap-2">
+        <Label htmlFor="filter-bar-search">{text(props.search)}</Label>
+        <Input id="filter-bar-search" type="search" />
+      </div>
+      {list(props.filters).map((f) => {
+        const options = list(f.options)
+        return (
+          <div key={`${text(f.id)}-${state}`} className="flex min-w-0 flex-[1_1_10rem] flex-col gap-2">
+            <Label htmlFor={`filter-bar-${text(f.id)}`}>{text(f.label)}</Label>
+            <Select defaultValue={state === 'selected' ? text(options[0]?.value) : undefined}>
+              <SelectTrigger id={`filter-bar-${text(f.id)}`} className="w-full"><SelectValue placeholder="All" /></SelectTrigger>
+              <SelectContent>{options.map((o) => <SelectItem key={text(o.value)} value={text(o.value)}>{text(o.label)}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export function CollapsibleCard({ props, state, nested, render }: SlotProps) {
+  return (
+    <Collapsible key={state} defaultOpen={state === 'open'}>
+      <Card>
+        <CardHeader>
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" className="h-auto w-full justify-between p-0 text-left">
+              <span className="flex flex-col gap-1">
+                <CardTitle>{text(props.title)}</CardTitle>
+                <CardDescription>{text(props.summary)}</CardDescription>
+              </span>
+              <ChevronDown aria-hidden />
+            </Button>
+          </CollapsibleTrigger>
+        </CardHeader>
+        <CollapsibleContent>
+          <CardContent>{nested?.map((c, i) => <Fragment key={i}>{render(c, 'default')}</Fragment>)}</CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
+  )
+}
+
+export function FormDialog({ props, state, inPage }: SlotProps) {
+  const [open, setOpen] = useState(state !== 'closed')
+  if (inPage && state === 'closed') return null
+  const dialog = (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>{text(props.title)}</SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4">
+          {list(props.fields).map((f) => (
+            <div key={text(f.name)} className="flex flex-col gap-2">
+              <Label htmlFor={`form-dialog-${text(f.name)}`}>{text(f.label)}</Label>
+              {f.kind === 'textarea' ? <Textarea id={`form-dialog-${text(f.name)}`} /> : <Input id={`form-dialog-${text(f.name)}`} />}
+              {f.help && <p className="text-sm text-muted-foreground">{text(f.help)}</p>}
+            </div>
+          ))}
+          {state === 'error' && <Alert variant="destructive"><AlertDescription>{text(props.error, STATE_TEXT.error)}</AlertDescription></Alert>}
+        </div>
+        <SheetFooter>
+          <Button disabled={state === 'saving'}>{state === 'saving' ? STATE_TEXT.saving : text(props.submit)}</Button>
+          <Button variant="outline" onClick={() => setOpen(false)}>{text(props.cancel, 'Cancel')}</Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+  if (inPage) return dialog
+  return (
+    <div className="min-h-[34rem]">
+      <p className="text-muted-foreground">The page stays behind the panel.</p>
+      {!open && <Button variant="outline" className="mt-4" onClick={() => setOpen(true)}>{text(props.title)}</Button>}
+      {dialog}
     </div>
   )
 }

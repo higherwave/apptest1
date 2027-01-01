@@ -10,6 +10,7 @@ import { TimbreNotFound } from './TimbreNotFound'
 import table from '../../components/DataTable.module.scss'
 import styles from './Timbre.module.scss'
 import { EmptyNote, EmptyState } from '../../components/EmptyState'
+import { FilterBar } from '../../shell/FilterBar'
 
 // Gaps (slice C, 2026-12-18): what is out of compliance now, from the newest check of everything that is checked. It is the answer to "what is out of compliance?";
 // "what to use" is the design system and the patterns, kept apart. Filters are read in the browser: a workspace's gaps are a short list.
@@ -54,13 +55,13 @@ export function GapsPage() {
           </p>
           )}
           {all.length > 0 && (
-            <div className={styles.monitorFilters}>
+            <FilterBar>
               <Search size="md" labelText="Search the gaps" placeholder="Search by item or rule" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="gaps-search" />
               <Dropdown id="gaps-flag" titleText="Flag" label="Flag" size="md" items={[ANY, { key: 'block', label: 'Block' }, { key: 'warn', label: 'Warn' }]} itemToString={(o) => (o ? (o.key === 'any' ? 'Any flag' : o.label) : '')} selectedItem={flag} onChange={({ selectedItem }) => setFlag(selectedItem ?? ANY)} />
               <Dropdown id="gaps-group" titleText="Category" label="Category" size="md" items={[ANY, ...data.groups.map((g) => ({ key: g.id, label: g.title }))]} itemToString={(o) => (o ? (o.key === 'any' ? 'Any category' : o.label) : '')} selectedItem={group} onChange={({ selectedItem }) => setGroup(selectedItem ?? ANY)} />
               <Dropdown id="gaps-where" titleText="Found in" label="Found in" size="md" items={[ANY, ...Object.entries(WHERE).map(([key, label]) => ({ key, label }))]} itemToString={(o) => (o ? (o.key === 'any' ? 'Anywhere' : o.label) : '')} selectedItem={where} onChange={({ selectedItem }) => setWhere(selectedItem ?? ANY)} />
               <Dropdown id="gaps-rule" titleText="Rule" label="Rule" size="md" items={rules} itemToString={(o) => (o ? (o.key === 'any' ? 'Any rule' : o.label) : '')} selectedItem={rule} onChange={({ selectedItem }) => setRule(selectedItem ?? ANY)} />
-            </div>
+            </FilterBar>
           )}
           {shown.length > 0 && (
             <TableContainer className={`${table.table} ${table.compact}`}>

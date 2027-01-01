@@ -18,6 +18,7 @@ import { readingText } from '../project/topicCard'
 import table from '../../components/DataTable.module.scss'
 import styles from './InsightThemesView.module.scss'
 import { EmptyNote, EmptyState } from '../../components/EmptyState'
+import { FilterBar } from '../../shell/FilterBar'
 
 // The expand column, then Themes, Type, Source, Status, Trend and Participants.
 const HEAD_COUNT = 7
@@ -241,7 +242,7 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
           <div className={styles.group}>
             <h2 id="themes-heading" className={tabs ? styles.hidden : styles.sectionHeading}>Themes across projects</h2>
 
-            <div className={styles.controls}>
+            <FilterBar>
               <div className={styles.search}>
                 <Search size="md" labelText="Search themes" placeholder="Search themes" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="theme-search" />
               </div>
@@ -274,7 +275,7 @@ export function InsightThemesView({ state, overview, openId, errorText, onToggle
                 />
               </div>
               <div className={styles.pick}>{onGroupBy && <GroupBy compact value={groupBy} onChange={onGroupBy} />}</div>
-            </div>
+            </FilterBar>
           </div>
 
           {rec && (

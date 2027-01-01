@@ -13,6 +13,7 @@ import { WorkPicture } from './WorkPicture'
 import base from './Timbre.module.scss'
 import styles from './CurrentWork.module.scss'
 import { EmptyNote, EmptyState } from '../../components/EmptyState'
+import { FilterBar } from '../../shell/FilterBar'
 
 // Current work, slice 3 (Harmonic's first page since 2026-12-24, before that a tab of Patterns and prototypes; TimbreHome.tsx): a card with a picture for every design in progress, newest upload first. Search covers names,
 // owners, tags and version notes; status, owner and tag narrow the list. Set-aside designs stay out of the working list until asked for. The
@@ -55,7 +56,7 @@ export function WorkListPage() {
         {canEdit && <Button kind="tertiary" size="md" data-testid="work-publish-open" onClick={() => setPublishing(true)}>Publish from Claude Code</Button>}
         {access === 'owner' && <Button kind="tertiary" size="md" data-testid="mcp-connect-open" onClick={() => setConnecting(true)}>Connect Claude</Button>}
       </div>
-      <div className={styles.listFilters}>
+      <FilterBar>
         <Search id="work-q" labelText="Search Current work" placeholder="Search names, owners, tags and notes" size="md" value={text} onChange={(e) => { setText(e.target.value); set('q', e.target.value) }} data-testid="work-q" />
         <Select id="work-status" labelText="Status" size="md" value={params.get('status') ?? ''} onChange={(e) => set('status', e.target.value)} data-testid="work-status">
           <SelectItem value="" text="All" />
@@ -66,7 +67,7 @@ export function WorkListPage() {
           <SelectItem value="" text="Anyone" />
           {(facets?.owners ?? []).map((o) => <SelectItem key={o.id} value={o.id} text={o.name} />)}
         </Select>
-      </div>
+      </FilterBar>
       {!!facets?.tags.length && (
         <div className={base.tagRow} aria-label="Tags">
           {facets.tags.map((t) => <Tag key={t} type={params.get('tag') === t ? 'blue' : 'outline'} size="md" onClick={() => set('tag', params.get('tag') === t ? '' : t)} data-testid={`work-tag-${t}`}>{t}</Tag>)}

@@ -163,21 +163,9 @@ th.participantsCol.participantsCol { inline-size: 10rem; width: 10rem; }
   color: var(--at-ink);
 }
 
-// One toolbar: search, then the Show, Order by and Group by dropdowns. Search takes the room the dropdowns leave.
-.controls {
-  display: grid;
-  grid-template-columns: minmax(12rem, 1fr) repeat(3, minmax(11rem, 14rem));
-  align-items: center;
-  gap: var(--at-space-sm) var(--at-space-md);
-
-  @media (max-width: 64rem) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (max-width: 48rem) { grid-template-columns: 1fr; }
-}
-
+// The toolbar's search (FilterBar gives it the first and widest place).
 .search {
   min-inline-size: 0;
-
-  @media (max-width: 64rem) { grid-column: 1 / -1; }
 }
 
 // The tab already names the list, so its heading stays for screen readers only.

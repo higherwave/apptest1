@@ -156,6 +156,29 @@ export const FIXTURES: Record<string, Fixture> = {
   'confirm-dialog': {
     props: { title: 'Reject 3 requests?', message: 'Each owner is told at once, and a rejected request cannot be reopened.', confirm: 'Reject 3 requests', cancel: 'Keep them', danger: true, open: true },
   },
+  'filter-bar': {
+    props: {
+      search: 'Search requests',
+      filters: [
+        { id: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }, { value: 'decided', label: 'Decided' }] },
+        { id: 'owner', label: 'Owner', options: [{ value: 'sam', label: 'Sam Rivera' }, { value: 'alex', label: 'Alex Kim' }] },
+      ],
+    },
+  },
+  'collapsible-card': {
+    props: { title: 'Renewal reminders', summary: 'Who is told, and how long before an account renews' },
+    children: [{ slot: 'inline-notice', props: { kind: 'info', message: 'Owners are told 30 days before an account renews.' } }],
+  },
+  'form-dialog': {
+    props: {
+      title: 'Add a request',
+      fields: [
+        { name: 'account', label: 'Account', kind: 'text', required: true },
+        { name: 'change', label: 'What they are asking for', kind: 'textarea', help: 'In their own words.' },
+      ],
+      submit: 'Add the request', cancel: 'Cancel', error: 'The connection dropped. What you typed is kept.', open: true,
+    },
+  },
   'setup-wizard': {
     props: {
       steps: [

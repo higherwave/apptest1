@@ -15,6 +15,7 @@ import { TimbreNotFound } from './TimbreNotFound'
 import table from '../../components/DataTable.module.scss'
 import styles from './Timbre.module.scss'
 import { EmptyNote, EmptyState } from '../../components/EmptyState'
+import { FilterBar } from '../../shell/FilterBar'
 
 // Monitoring (drift monitoring, slice 1): one row per watched page, showing its newest check, worst first. Checks are run by hand. A page that could not be opened says so and keeps
 // its earlier result, so it is never read as clean.
@@ -178,11 +179,11 @@ export function MonitoringPage() {
           {pages.data && <MonitorWeeklyBox weekly={pages.data.weekly} isOwner={access === 'owner'} onChoose={choose} />}
           {pages.data && <MonitorDarkBox on={pages.data.darkChecks} isOwner={access === 'owner'} />}
           <MonitorSummary pages={list} trend={pages.data?.trend ?? []} />
-          <div className={styles.monitorFilters}>
+          <FilterBar>
             <Search size="md" labelText="Search the pages" placeholder="Search by name or address" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="monitor-search" />
             <Dropdown id="monitor-show" titleText="Show" hideLabel label="All pages" size="md" items={SHOW} itemToString={(o) => o?.label ?? ''} selectedItem={show} onChange={({ selectedItem }) => setShow(selectedItem ?? SHOW[0])} />
             <Dropdown id="monitor-checked" titleText="Checked" hideLabel label="Any time" size="md" items={CHECKED} itemToString={(o) => o?.label ?? ''} selectedItem={checked} onChange={({ selectedItem }) => setChecked(selectedItem ?? CHECKED[0])} />
-          </div>
+          </FilterBar>
           <p className={styles.itemText} role="status" data-testid="monitor-count">{shown.length === list.length ? `${list.length} ${list.length === 1 ? 'page' : 'pages'}, worst first` : `${shown.length} of ${list.length} pages`}</p>
           <div className={styles.monitorSplit} data-wide={wide}>
             <TableContainer className={`${table.table} ${table.compact} ${styles.monitorTable}`}>

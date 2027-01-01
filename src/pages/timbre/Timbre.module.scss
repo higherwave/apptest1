@@ -204,14 +204,6 @@
 }
 
 // Monitoring: the table of watched pages, and beside it (on a wide window) the chosen page's findings, which stay in view and scroll on their own.
-.monitorFilters {
-  display: grid;
-  grid-template-columns: minmax(12rem, 1fr) repeat(2, minmax(11rem, 14rem));
-  align-items: center;
-  gap: var(--at-space-md);
-
-  @media (max-width: 48rem) { grid-template-columns: minmax(0, 1fr); }
-}
 .monitorSplit {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

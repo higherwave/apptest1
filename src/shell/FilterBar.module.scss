@@ -1,0 +1,22 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--at-space-sm) var(--at-space-md);
+}
+
+.bar > * {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.bar > :first-child {
+  flex: 2 1 18rem;
+}
+
+// On a tablet the search has its own row and the filters share the next.
+@media (max-width: 64rem) {
+  .bar > :first-child {
+    flex-basis: 100%;
+  }
+}

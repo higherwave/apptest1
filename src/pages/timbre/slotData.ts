@@ -20,9 +20,9 @@ export const SLOT_CATEGORIES: { label: string; ids: string[] }[] = [
   { label: 'Layout', ids: ['page-title-region', 'detail-panel', 'edit-bar'] },
   { label: 'Navigation', ids: ['side-nav'] },
   { label: 'State and status', ids: ['empty-state', 'loading-skeleton', 'confirm-dialog', 'page-banner', 'inline-notice'] },
-  { label: 'Cards', ids: ['choice-cards', 'step-card', 'status-card-grid'] },
-  { label: 'Forms', ids: ['form-section', 'setup-wizard'] },
-  { label: 'Data', ids: ['data-table', 'expandable-table', 'bulk-action-table', 'filter-rail'] },
+  { label: 'Cards', ids: ['choice-cards', 'step-card', 'status-card-grid', 'collapsible-card'] },
+  { label: 'Forms', ids: ['form-section', 'form-dialog', 'setup-wizard'] },
+  { label: 'Data', ids: ['data-table', 'expandable-table', 'bulk-action-table', 'filter-bar', 'filter-rail'] },
 ]
 const CATEGORY_ORDER = SLOT_CATEGORIES.flatMap((c) => c.ids)
 const place = (id: string) => { const i = CATEGORY_ORDER.indexOf(id); return i < 0 ? CATEGORY_ORDER.length : i }

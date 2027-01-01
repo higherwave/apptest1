@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "Tailwind and shadcn/ui starter",
-  "version": "dev-3e86d67",
-  "id": "3b2612b0142ccd6add13ab3c3138e559158f29f3e919763fa10766d6dfb2c32b",
+  "version": "dev-47e8c3d",
+  "id": "642d8c7b1f3ccff77072f5d7f86c75709659eb560efc1517f60d17bd9d05f6c1",
   "source": {
     "repo": "higherwave/design-system-mcp",
-    "commit": "3e86d6734274598550f671bbeb9764ba0cfb5535"
+    "commit": "47e8c3df9c1aad7445e46148351a670ad5ed3dba"
   },
   "files": {
     "components.json": {
@@ -19,6 +19,10 @@
     "mappings/choice-cards.json": {
       "sha256": "47e77cc7ab1b2ed57741708e06d0f19206f4277c62a223e8b033eca19bbd8a31",
       "bytes": 787
+    },
+    "mappings/collapsible-card.json": {
+      "sha256": "ca1384fda78b7e5d2a1fe7feb24e0d23edfc87a360f1698b31b9eef4d3a22790",
+      "bytes": 1046
     },
     "mappings/compare-categories.json": {
       "sha256": "0697d77570b6d2ad580706e4e4e8d4c4dff230aeb953cd3856f5beeda8be050c",
@@ -48,9 +52,17 @@
       "sha256": "975938cd35b0334ce9e1d6e03c4c0dcdfbcca0ec46ef61299c3c76f4390f73fe",
       "bytes": 2670
     },
+    "mappings/filter-bar.json": {
+      "sha256": "e3204d37a1762aa908d108d7c728e3459ed77125fda599c16ce06d0c81efd913",
+      "bytes": 871
+    },
     "mappings/filter-rail.json": {
       "sha256": "63b6236be7e3f5527ab55f6336e1be6ce39759b5c571adb97ccb1e91103f30b6",
       "bytes": 1086
+    },
+    "mappings/form-dialog.json": {
+      "sha256": "ccc1da1a082b8fcac638e80dd0b54d5e4144cbd1edc009422ce0014e1179cd4e",
+      "bytes": 1477
     },
     "mappings/form-section.json": {
       "sha256": "bdde0715557a41b5f47136f6676d2913a1be27ebe7dc3286800590669f5f8a8e",

@@ -13,6 +13,7 @@ import { STATUS_LABEL } from './statusLabels'
 import { TimbreNotFound } from './TimbreNotFound'
 import styles from './Timbre.module.scss'
 import { EmptyNote, EmptyState } from '../../components/EmptyState'
+import { FilterBar } from '../../shell/FilterBar'
 
 const KEYS = ['status', 'owner', 'product', 'pattern', 'tag', 'q'] as const
 
@@ -54,13 +55,13 @@ export function GalleryPage() {
         <div className={styles.tagRow}>{facets?.tags.map((t) => <Tag key={t} type={params.get('tag') === t ? 'blue' : 'outline'} size="md" onClick={() => set('tag', params.get('tag') === t ? '' : t)} data-testid={`gallery-tag-${t}`}>{t}</Tag>)}</div>
         {canEdit && <Button kind="primary" size="md" data-testid="gallery-add" onClick={() => setAdding(true)}>Add a prototype</Button>}
       </div>
-      <div className={styles.filters}>
+      <FilterBar>
         <Search id="gallery-q" labelText="Search the gallery" placeholder="Search titles, patterns and notes" size="md" value={text} onChange={(e) => { setText(e.target.value); set('q', e.target.value) }} data-testid="gallery-q" />
         {choose('gallery-status', 'Status', 'status', (facets?.statuses ?? []).map((s) => ({ value: s, text: STATUS_LABEL[s] ?? s })))}
         {choose('gallery-owner', 'Owner', 'owner', (facets?.owners ?? []).map((o) => ({ value: o.id, text: o.name })))}
         {choose('gallery-product', 'Product', 'product', (facets?.products ?? []).map((p) => ({ value: p, text: p })))}
         {choose('gallery-pattern', 'Pattern', 'pattern', (facets?.patterns ?? []).map((p) => ({ value: p, text: p })))}
-      </div>
+      </FilterBar>
       {canEdit && data && <CheckMissing prototypes={data.prototypes} />}
       {list.isError && <InlineNotification hideCloseButton lowContrast kind="error" title="Could not load" subtitle={friendlyMessage(list.error)} />}
       {!data && !list.isError && <SkeletonRegion label="Loading the gallery"><SkeletonList cards={3} rows={0} /></SkeletonRegion>}

@@ -1,14 +1,11 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import {
-  Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading,
-  InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Table, TableBatchAction,
-  TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll,
-  SideNav, SideNavItems, SideNavLink, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tag, TextArea, TextInput, Tile, TileGroup,
-} from '@carbon/react'
+import { Button, Checkbox, ClickableTile, Column, DataTableSkeleton, DatePicker, DatePickerInput, Dropdown, Form, FormGroup, Grid, InlineLoading, InlineNotification, Modal, NumberInput, ProgressIndicator, ProgressStep, RadioTile, Select, SelectItem, SkeletonText, Stack, Table, TableBatchAction, TableBatchActions, TableBody, TableCell, TableContainer, TableExpandHeader, TableExpandRow, TableExpandedRow, TableHead, TableHeader, TableRow, TableSelectAll, SideNav, SideNavItems, SideNavLink, TableSelectRow, TableToolbar, TableToolbarContent, TableToolbarSearch, Tag, TextArea, TextInput, Tile, TileGroup, Search } from '@carbon/react'
 import type { PatternNode, PropValue, SlotState } from '@higherwave/design-rules'
 import { RightPanel } from '../../components/RightPanel'
 import { ProjectHeader } from '../../pages/project/ProjectHeader'
 import { ItemHeader } from '../../shell/ItemHeader'
+import { CardAccordion } from '../../components/CardAccordion'
+import { FilterBar } from '../../shell/FilterBar'
 import { SaveControls } from '../../pages/project/SaveBar'
 import { PageBanner } from '../../shell/PageBanner'
 import { PageHero } from '../../shell/PageHero'
@@ -392,6 +389,60 @@ export function ChoiceCards({ props, state }: SlotProps) {
         </RadioTile>
       ))}
     </TileGroup>
+  )
+}
+
+export function FilterBarSlot({ props, state }: SlotProps) {
+  return (
+    <FilterBar>
+      <Search size="md" labelText={text(props.search)} placeholder={text(props.search)} />
+      {list(props.filters).map((f) => {
+        const options = list(f.options)
+        return (
+          <Select key={`${text(f.id)}-${state}`} id={`filter-bar-${text(f.id)}`} size="md" labelText={text(f.label)} defaultValue={state === 'selected' ? text(options[0]?.value) : ''}>
+            <SelectItem value="" text="All" />
+            {options.map((o) => <SelectItem key={text(o.value)} value={text(o.value)} text={text(o.label)} />)}
+          </Select>
+        )
+      })}
+    </FilterBar>
+  )
+}
+
+export function CollapsibleCard({ props, state, nested, render }: SlotProps) {
+  return (
+    <CardAccordion key={state} title={text(props.title)} summary={text(props.summary)} defaultOpen={state === 'open'}>
+      {nested?.map((c, i) => <Fragment key={i}>{render(c, 'default')}</Fragment>)}
+    </CardAccordion>
+  )
+}
+
+export function FormDialog({ props, state, inPage }: SlotProps) {
+  if (inPage && state === 'closed') return null
+  const dialog = (
+    <Modal
+      open={state !== 'closed'}
+      size="sm"
+      modalHeading={text(props.title)}
+      primaryButtonText={state === 'saving' ? STATE_TEXT.saving : text(props.submit)}
+      secondaryButtonText={text(props.cancel, 'Cancel')}
+      primaryButtonDisabled={state === 'saving'}
+      onRequestClose={() => undefined}
+    >
+      <div className={styles.step}>
+        {list(props.fields).map((f) => f.kind === 'textarea'
+          ? <TextArea key={text(f.name)} id={`form-dialog-${text(f.name)}`} labelText={text(f.label)} helperText={text(f.help)} rows={3} />
+          : <TextInput key={text(f.name)} id={`form-dialog-${text(f.name)}`} labelText={text(f.label)} helperText={text(f.help)} />)}
+        {state === 'error' && <InlineNotification kind="error" lowContrast hideCloseButton title="Not saved" subtitle={text(props.error, STATE_TEXT.error)} />}
+      </div>
+    </Modal>
+  )
+  if (inPage) return dialog
+  return (
+    <div className={styles.overlay}>
+      <p className={styles.muted}>The page stays behind the dialog.</p>
+      {dialog}
+    </div>
   )
 }
 
